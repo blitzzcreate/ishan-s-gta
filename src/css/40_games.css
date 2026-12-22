@@ -1,0 +1,53 @@
+  #mission .tm{min-width:270px;max-width:min(430px,calc(100vw - 24px))}
+  #mission .tm span{white-space:normal;text-align:center;line-height:1.35}
+  #mission .tm small,#mission .kick{color:var(--pink)}
+  #mission .tm .bar i{background:var(--pink)}
+  #mission .tm.gold .bar i{background:#ffd23d}
+  #mission .stars{margin:0;font-size:38px;line-height:1;letter-spacing:6px;color:#ffd23d}
+  #mission .stars i{font-style:normal;color:rgba(255,255,255,.22)}
+  #mission .stars:empty{display:none}
+  body.hunted #btns,body.hunted #mini,body.hunted #speedo,body.hunted #tl,body.hunted .game .tm,body.chased #btns,body.chased #mini,body.chased #speedo,body.chased #tl,body.chased .game .tm{display:none!important}
+  .game .tm{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;min-width:236px;box-sizing:border-box;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:7px 18px 9px;backdrop-filter:blur(6px)}
+  .game .tm small{font-size:10.5px;letter-spacing:1.3px;text-transform:uppercase;color:#ffd23d}
+  .game .tm b{font-family:var(--display);font-weight:900;font-size:34px;line-height:1.02;font-variant-numeric:tabular-nums}
+  .game .tm span{font-size:12.5px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .game .tm .bar{display:block;align-self:stretch;height:4px;margin-top:6px;border-radius:2px;background:rgba(255,255,255,.16);overflow:hidden}
+  .game .tm .bar i{display:block;height:100%;width:0;background:#ffd23d;border-radius:2px}
+  .game .tm.rules{max-width:min(300px,calc(100vw - 24px))}
+  .game .tm.rules span{white-space:normal;text-align:center;line-height:1.4;color:var(--ink);margin-top:2px}
+  .game .tm.warn b{color:#ff8db5}
+  .game .tm.warn .bar i{background:#ff5f9e}
+  #home #hCvR{padding-left:30px;background:radial-gradient(circle at 11px 36%,#ff5a48 0 3.5px,transparent 4.5px),radial-gradient(circle at 11px 64%,#5c8fff 0 3.5px,transparent 4.5px),rgba(18,22,29,.72)}
+  #home #hCvR:hover,#home #hCvR:focus-visible,#home #hCvR[aria-expanded=true]{background:radial-gradient(circle at 11px 36%,#ff8a7a 0 4px,transparent 5px),radial-gradient(circle at 11px 64%,#93b4ff 0 4px,transparent 5px),rgba(28,33,42,.86)}
+  #home #hCvR[aria-expanded=true]{border-color:var(--pink)}
+  /* the question Cops vs Robbers asks: which side? Two buttons side by side under it */
+  #home .side{display:none;grid-template-columns:1fr 1fr;gap:8px;margin:-2px 0 2px 18px}
+  #home .side.open{display:grid}
+  #home .menu .side button{padding:9px 12px;grid-template-areas:"t k" "d d"}
+  #home .menu .side .t{font-size:18px}
+  #home .menu .side .d{font-size:12px;line-height:1.3}
+  #chase .tm small,#chase .kick{color:#ff6b5c}
+  #chase .tm .bar i{background:#ff5a48}
+  #chase .tm.warn b,#chase .msg.warn{color:#ff7566}
+  .game .heat{position:absolute;inset:0;opacity:0;transition:opacity .3s;box-shadow:inset 0 0 90px 6px rgba(255,36,18,.5)}
+  body.chased #chase .heat{opacity:.45!important}
+  .game .msg{position:absolute;top:37%;left:50%;transform:translate(-50%,-50%);font-family:var(--display);font-weight:900;font-size:clamp(34px,6vw,66px);letter-spacing:1px;text-shadow:0 3px 20px rgba(0,0,0,.65);opacity:0;transition:opacity .25s;white-space:nowrap}
+  .game .msg.show{opacity:1}
+  .game .msg.warn{color:#ffd23d}
+  .game .end{position:absolute;inset:0;display:none;overflow-y:auto;pointer-events:auto}
+  .game .end.show{display:block}
+  .game .end::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,rgba(7,9,13,.92) 0,rgba(7,9,13,.76) 28%,rgba(7,9,13,.3) 56%,rgba(7,9,13,0) 78%)}
+  .game .end .col{box-sizing:border-box;width:min(100%,560px);min-height:100%;padding:clamp(16px,4.5vh,52px) 24px 20px clamp(18px,5vw,64px);display:flex;flex-direction:column;justify-content:center;gap:10px}
+  .game .end .col>*{flex:none;animation:rise .55s cubic-bezier(.2,.7,.2,1) backwards}
+  .game .end .col>:nth-child(2){animation-delay:.06s}.game .end .col>:nth-child(3){animation-delay:.12s}.game .end .col>:nth-child(4){animation-delay:.2s}.game .end .col>:nth-child(5){animation-delay:.3s}
+  .game .kick{margin:0;font-size:12px;letter-spacing:1.6px;text-transform:uppercase;color:var(--pink)}
+  .game h2{margin:0;font-family:var(--display);font-weight:900;font-size:clamp(40px,6.4vw,64px);line-height:1;letter-spacing:-.5px}
+  .game .sum{margin:0;font-size:15px;line-height:1.5;color:var(--mute);max-width:40ch}
+  .game .acts,.cut .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+  .game .acts button,.cut .acts button{background:rgba(18,22,29,.72);border:1px solid var(--line);border-radius:12px;padding:11px 16px;color:var(--ink);font-family:var(--display);font-weight:800;font-size:19px;cursor:pointer;transition:transform .16s,border-color .16s,background .16s}
+  .game .acts button kbd,.cut .acts button kbd{font-family:var(--body);font-weight:400;font-size:11.5px;color:rgba(255,255,255,.85);border:1px solid rgba(255,255,255,.4);border-radius:6px;padding:3px 7px;margin-left:12px;vertical-align:2px}
+  .game .acts .go,.cut .acts .go{background:var(--pink-deep);border-color:transparent}
+  .game .acts button:hover,.game .acts button:focus-visible,.cut .acts button:hover,.cut .acts button:focus-visible{border-color:#fff;outline:none;transform:translateY(-2px)}
+  .game .acts .go:hover,.game .acts .go:focus-visible,.cut .acts .go:hover,.cut .acts .go:focus-visible{background:var(--pink)}
+  @media (max-width:879px){.game .tm{top:70px;left:12px;transform:none;align-items:flex-start}.game .tm.rules span{text-align:left}#mission .tm span{text-align:left}}
+  @media (max-width:1063px){body.mission #nav{top:178px}}   /* no room between the street sign and the buttons: under the sign */

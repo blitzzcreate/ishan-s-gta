@@ -1,0 +1,52 @@
+  /* ---- The people of the story (86_city.js): a card each, with what is known of them so far and, for some, something of theirs that money buys */
+  #gFolk,#gSaga{display:block;overflow:hidden;background:radial-gradient(120% 90% at 50% 0%,#141b2a 0%,#07090d 64%)}
+  #gSaga .sg{box-sizing:border-box;height:100%;max-width:1240px;margin:0 auto;padding:clamp(10px,2.4vh,26px) clamp(14px,3vw,44px) clamp(8px,1.6vh,16px);display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto;gap:clamp(8px,1.6vh,14px)}
+  #gSaga header{display:flex;justify-content:space-between;align-items:flex-end;gap:20px}#gSaga h2{margin:2px 0 0;font-size:clamp(24px,3.3vw,40px)}
+  #gSaga .at{margin:0 0 4px;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:rgba(255,255,255,.6);text-align:right}
+  #gSaga .last{padding:13px 18px 15px;border-radius:14px;border:1px solid rgba(255,210,61,.5);background:rgba(255,210,61,.06)}#gSaga .last .kick{margin:0;color:#ffd23d}
+  #gSaga .last h3{margin:2px 0 6px;font-family:var(--display);font-weight:900;font-size:22px;line-height:1.08;letter-spacing:.2px;text-transform:none;color:#fff}#gSaga .last .txt{margin:0;font-size:clamp(15px,1.45vw,17px);line-height:1.5;color:#fff}
+  #gSaga .now{padding:13px 18px 15px;border-radius:14px;border:1px solid rgba(255,95,168,.55);background:rgba(255,95,168,.09)}#gSaga .now .kick{margin:0 0 5px;color:var(--pink)}
+  #gSaga .now p+p{margin:0;font-size:clamp(17px,1.75vw,21px);line-height:1.38;font-weight:600;color:#fff}
+  #gSaga .grid{min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#2a2d33 transparent;display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px;align-content:start;padding:1px}
+  #gSaga .grid>.kick{grid-column:1/-1;margin:2px 0 -4px;color:rgba(255,255,255,.55)}#gSaga article{padding:13px 16px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.04)}#gSaga article .kick{margin:0;color:rgba(255,255,255,.55)}
+  #gSaga article h3{margin:2px 0 7px;font-family:var(--display);font-weight:900;font-size:20px;line-height:1.08;letter-spacing:.2px;text-transform:none;color:#fff}
+  #gSaga article .txt{margin:0;font-size:14px;line-height:1.5;color:rgba(255,255,255,.84)}
+  #gSaga .acts{position:static;margin:0;padding:0 0 2px;background:none;display:flex;align-items:center;gap:10px}#gSaga .tip{margin:0 0 0 auto;font-size:12px;color:rgba(255,255,255,.45)}
+  #gFolk .fk{box-sizing:border-box;height:100%;max-width:1420px;margin:0 auto;padding:clamp(10px,2.4vh,26px) clamp(14px,3vw,44px) clamp(8px,1.6vh,16px);display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(8px,1.6vh,16px)}
+  #gFolk header{display:flex;justify-content:space-between;align-items:flex-end;gap:20px}#gFolk h2{margin:2px 0 0;font-size:clamp(24px,3.3vw,40px)}
+  #gFolk .cash{text-align:right}#gFolk .cash b{display:block;font-family:var(--display);font-weight:900;font-size:clamp(22px,2.6vw,31px);line-height:1;color:#7be0a2;font-variant-numeric:tabular-nums}#gFolk .cash small{display:block;margin-top:4px;font-size:11.5px;letter-spacing:1.5px;text-transform:uppercase;color:rgba(255,255,255,.6)}
+  #gFolk .grid{min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#2a2d33 transparent;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;align-content:start;padding:1px}
+  #gFolk article{display:grid;grid-template-columns:64px minmax(0,1fr);gap:4px 14px;align-content:start;padding:14px 16px;border-radius:14px;border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.04)}
+  #gFolk article .pic{grid-row:1/span 2;width:64px;height:64px;border-radius:50%;overflow:hidden}#gFolk article .pic svg{display:block;width:100%;height:100%}
+  #gFolk article h3{margin:4px 0 0;font-family:var(--display);font-weight:900;font-size:21px;line-height:1.05;letter-spacing:.2px;text-transform:none;color:#fff}
+  #gFolk article .role{margin:0;font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:rgba(255,255,255,.55)}
+  #gFolk article .file{grid-column:1/-1;margin:8px 0 0;padding:0;list-style:none;font-size:13.5px;line-height:1.45;color:rgba(255,255,255,.84)}#gFolk article .file li{margin:0 0 7px;padding-left:14px;position:relative}#gFolk article .file li::before{content:"";position:absolute;left:1px;top:.62em;width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.35)}
+  #gFolk article .file li.new{color:#fff}#gFolk article .file li.new::before{background:var(--pink)}
+  #gFolk article .perk{grid-column:1/-1;margin-top:4px;padding:10px 12px;border-radius:11px;border:1px solid rgba(255,210,61,.4);background:rgba(255,210,61,.07);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center}
+  #gFolk article .perk b{font-size:14.5px}#gFolk article .perk small{grid-column:1;font-size:12.5px;line-height:1.38;color:rgba(255,255,255,.72)}
+  #gFolk article .perk button{grid-column:2;grid-row:1/span 2;padding:8px 13px;border-radius:10px;border:0;background:var(--pink-deep);color:#fff;font-family:var(--display);font-weight:800;font-size:16px;cursor:pointer;white-space:nowrap}#gFolk article .perk button:disabled{background:rgba(255,255,255,.12);color:rgba(255,255,255,.6);cursor:default}
+  #gFolk article .perk.own{border-color:rgba(123,224,162,.45);background:rgba(123,224,162,.07)}#gFolk article .perk.own button{background:none;color:#7be0a2}
+  #gFolk article .tr{grid-column:1/-1;margin:7px 0 0;display:flex;align-items:center;gap:4px;font-size:11px;letter-spacing:1.3px;text-transform:uppercase;color:rgba(255,255,255,.62)}
+  #gFolk article .tr i{width:17px;height:6px;border-radius:3px;background:rgba(255,255,255,.16)}#gFolk article .tr i.on{background:#7be0a2}#gFolk article .tr span{margin-left:7px}
+  #gFolk article .gv{grid-column:1/-1;margin:5px 0 2px;padding:0;list-style:none;font-size:12.5px;line-height:1.4;color:rgba(255,255,255,.46)}#gFolk article .gv li{margin:0 0 2px}
+  #gFolk article .gv li b{display:inline-block;width:1.5em;font-weight:800}#gFolk article .gv li.got{color:#bfeccf}
+  /* The phone (86_city.js; P on the streets): the people met so far and what each will do for a fee, in a panel at the side. The street stands still behind it */
+  #gPhone{position:fixed;inset:0;z-index:24;display:flex;align-items:center;justify-content:flex-end;padding:0 clamp(10px,4vw,64px);background:rgba(4,6,10,.5);color:#fff;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .16s,visibility 0s .16s}
+  #gPhone.show{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .16s}
+  #gPhone .ph{box-sizing:border-box;width:min(430px,94vw);max-height:min(90vh,760px);display:flex;flex-direction:column;gap:10px;padding:18px 14px 14px;border-radius:28px;border:1px solid rgba(255,255,255,.2);background:#0c1017;box-shadow:0 30px 80px rgba(0,0,0,.65)}
+  #gPhone header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding:0 6px}#gPhone .kick{margin:0;font-size:11px;letter-spacing:1.8px;text-transform:uppercase;color:var(--pink)}
+  #gPhone h2{margin:2px 0 0;font-family:var(--display);font-weight:900;font-size:27px;line-height:1}#gPhone .cash{margin:0;font-family:var(--display);font-weight:900;font-size:21px;color:#7be0a2;font-variant-numeric:tabular-nums}
+  #gPhone .rows{min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#2a2d33 transparent;display:flex;flex-direction:column;gap:6px}
+  #gPhone .row{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:1px 11px;align-items:center;text-align:left;padding:9px 12px 9px 10px;border-radius:15px;border:1px solid transparent;background:rgba(255,255,255,.06);color:#fff;font:inherit;cursor:pointer}
+  #gPhone .row .pic{grid-row:1/span 2;width:44px;height:44px;border-radius:50%;overflow:hidden}#gPhone .row .pic svg{display:block;width:100%;height:100%}
+  #gPhone .row b{font-size:15.5px;font-weight:800;line-height:1.2}#gPhone .row small{grid-column:2/span 2;font-size:12.5px;line-height:1.35;color:rgba(255,255,255,.72)}
+  #gPhone .row .fee{font-family:var(--display);font-weight:800;font-size:16px;color:#ffd23d;white-space:nowrap}
+  #gPhone .row.sel{border-color:var(--pink);background:rgba(255,95,168,.14)}#gPhone .row.no b,#gPhone .row.no .fee{color:rgba(255,255,255,.5)}#gPhone .row.no .pic{opacity:.5}
+  #gPhone .head{margin:7px 6px 0;font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:rgba(255,255,255,.55)}
+  #gPhone .none{margin:6px;font-size:13.5px;line-height:1.4;color:rgba(255,255,255,.72)}
+  #gPhone .acts{display:flex;gap:8px;padding:0 2px}
+  #gPhone .acts button{background:rgba(18,22,29,.72);border:1px solid var(--line);border-radius:12px;padding:9px 14px;color:var(--ink);font-family:var(--display);font-weight:800;font-size:17px;cursor:pointer}
+  #gPhone .acts button kbd{font-family:var(--body);font-weight:400;font-size:11px;color:rgba(255,255,255,.85);border:1px solid rgba(255,255,255,.4);border-radius:6px;padding:2px 6px;margin-left:10px;vertical-align:2px}
+  #gPhone .acts .go{background:var(--pink-deep);border-color:transparent;flex:1}#gPhone .acts button:disabled{opacity:.45;cursor:default}
+  #gPhone .acts button:hover:not(:disabled),#gPhone .acts button:focus-visible{border-color:#fff;outline:none}
+  #gFolk .acts{position:static;margin:0;padding:0 0 2px;background:none;display:flex;align-items:center;gap:10px}#gFolk .tip{margin:0 0 0 auto;font-size:12px;color:rgba(255,255,255,.45)}

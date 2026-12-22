@@ -1,0 +1,66 @@
+  /* The story map (86_city.js): where Grand Thief Auto VII is played from. It comes up from the menu and after every step of the story. A heading with how far the
+     story has come; the board, with the three towns as they lie; beside it what has just been done and what is next; along the bottom the story, step by step */
+  #stMap{display:block;overflow:hidden;background:radial-gradient(120% 90% at 28% 0%,#131a29 0%,#07090d 64%)}
+  #stMap .sm{box-sizing:border-box;height:100%;max-width:1560px;margin:0 auto;padding:clamp(10px,2.4vh,26px) clamp(14px,3vw,44px) clamp(8px,1.6vh,16px);display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;gap:clamp(8px,1.5vh,14px)}
+  #stMap.show .sm>*{animation:rise .6s cubic-bezier(.2,.7,.2,1) backwards}#stMap.show .sm>.main{animation-delay:.08s}#stMap.show .sm>.track{animation-delay:.16s}#stMap.show .sm>.acts{animation-delay:.24s}
+  #stMap header{display:grid;grid-template-columns:auto minmax(150px,1fr) auto;gap:clamp(18px,3vw,46px);align-items:end}
+  #stMap h2{margin:2px 0 0;font-size:clamp(24px,3.3vw,40px);white-space:nowrap}
+  #stMap .aim{grid-column:1/-1;margin:-2px 0 0;display:flex;align-items:center;gap:11px;font-size:14.5px;line-height:1.35;color:rgba(255,255,255,.9)}#stMap .aim>b{flex:none;padding:3px 8px 2px;border-radius:6px;background:var(--pink-deep);font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#fff}
+  #stMap .aim span{flex:1;min-width:0}#stMap .aim button{flex:none;display:flex;align-items:center;gap:8px;padding:5px 11px;border-radius:9px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);color:#fff;font:inherit;font-size:13px;font-weight:600;cursor:pointer}#stMap .aim button:hover,#stMap .aim button:focus-visible{background:rgba(255,255,255,.14)}
+  #stMap .aim kbd{padding:1px 6px;border-radius:5px;border:1px solid rgba(255,255,255,.3);font:inherit;font-size:11px;color:rgba(255,255,255,.8)}
+  #stMap .prog p{margin:0 0 7px;font-size:13.5px;color:rgba(255,255,255,.7)}#stMap .prog b{font-size:16px;color:#fff}
+  #stMap .bar{height:8px;border-radius:99px;background:rgba(255,255,255,.13);overflow:hidden}#stMap .bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--pink),#ffd23d)}
+  #stMap .cash{text-align:right}#stMap .cash b{display:block;font-family:var(--display);font-weight:900;font-size:clamp(22px,2.6vw,31px);line-height:1;color:#7be0a2;font-variant-numeric:tabular-nums}
+  #stMap .cash small{display:block;margin-top:4px;font-size:11.5px;letter-spacing:1.5px;text-transform:uppercase;color:rgba(255,255,255,.6)}
+  #stMap .main{display:grid;grid-template-columns:minmax(0,1fr) clamp(290px,29vw,410px);gap:clamp(10px,1.4vw,18px);min-height:0}
+  #stMap .board{position:relative;min-height:0;border-radius:16px;overflow:hidden;border:1px solid rgba(255,255,255,.11);background:#090d14}
+  #stMap canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  #stMap aside{min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#2a2d33 transparent;display:flex;flex-direction:column;gap:10px}
+  #stMap aside section{flex:none;border:1px solid rgba(255,255,255,.13);border-radius:14px;padding:13px 16px 14px;background:rgba(255,255,255,.04)}
+  #stMap aside section.next{border-color:rgba(255,61,149,.55);background:linear-gradient(180deg,rgba(255,61,149,.12),rgba(255,61,149,.03))}
+  #stMap aside section.res{border-color:rgba(255,210,61,.5);background:linear-gradient(180deg,rgba(255,210,61,.13),rgba(255,210,61,.03))}#stMap aside .res .kick{color:#ffd23d}
+  #stMap aside .kick{font-size:11px;letter-spacing:1.5px}
+  #stMap aside h3{margin:5px 0 0;font-family:var(--display);font-weight:900;font-size:clamp(20px,2vw,26px);line-height:1.05;letter-spacing:.3px;text-transform:none;color:#fff}
+  #stMap aside .meta{margin:5px 0 0;font-size:12.5px;line-height:1.35;color:rgba(255,255,255,.62)}
+  #stMap aside .quote{margin-top:9px;font-size:14.5px;line-height:1.45}#stMap aside .quote cite{font-size:12px}
+  #stMap aside .sum{margin-top:8px;font-size:13.5px;line-height:1.45}
+  #stMap aside .so{margin:9px 0 0;font-size:14px;line-height:1.48;color:#fff}#stMap aside .so b{display:block;margin-bottom:2px;font-size:10.5px;letter-spacing:1.4px;text-transform:uppercase;color:rgba(255,255,255,.62)}
+  #stMap aside ul{margin:9px 0 0;font-size:13.5px;line-height:1.42}#stMap aside li{margin-bottom:5px}
+  #stMap aside .pay{margin:9px 0 0;font-size:13px;font-weight:600;color:#7be0a2}
+  #stMap aside .tale{margin:10px 0 0;padding-top:9px;border-top:1px solid rgba(255,255,255,.14);font-size:13.5px;line-height:1.48;color:rgba(255,255,255,.86)}
+  #stMap aside .after .kick{color:rgba(255,255,255,.55)}#stMap aside .after ol{margin:8px 0 0;padding-left:26px;font-size:14px;line-height:1.3}#stMap aside .after li{margin-bottom:7px}#stMap aside .after li::marker{color:rgba(255,255,255,.5);font-weight:700}#stMap aside .after small{display:block;font-size:12px;color:rgba(255,255,255,.55)}
+  #stMap aside .top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}#stMap aside .top .st{margin:0;font-size:21px;letter-spacing:3px;white-space:nowrap}
+  #stMap .st{margin:7px 0 0;font-size:25px;line-height:1;letter-spacing:5px;color:#ffd23d}#stMap .st b{display:inline-block;font-weight:400}#stMap .st i{font-style:normal;color:rgba(255,255,255,.2)}
+  #stMap.fresh .res .st b{animation:smStar .5s cubic-bezier(.2,1.7,.4,1) backwards}#stMap.fresh .res .st b:nth-child(1){animation-delay:.45s}#stMap.fresh .res .st b:nth-child(2){animation-delay:.7s}#stMap.fresh .res .st b:nth-child(3){animation-delay:.95s}
+  #stMap .track{overflow-x:auto;scrollbar-width:none;padding:3px 0 0}#stMap .tin{display:flex;width:max-content;margin:0 auto}
+  #stMap .ch{flex:none}#stMap .ch+.ch{margin-left:11px;padding-left:11px;border-left:1px solid rgba(255,255,255,.11)}
+  #stMap .ch p{margin:0 0 6px 5px;font-size:10.5px;letter-spacing:1.3px;text-transform:uppercase;white-space:nowrap;color:rgba(255,255,255,.45)}#stMap .ch.cur p{color:#fff}
+  #stMap .ns{display:flex}
+  #stMap .n{appearance:none;background:none;border:0;padding:0;margin:0;width:34px;display:flex;flex-direction:column;align-items:center;font:inherit;color:#aab3c2;cursor:pointer}
+  #stMap .n b{position:relative;box-sizing:border-box;width:25px;height:25px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;background:#1a202b;border:1.5px solid #566072;transition:transform .15s}
+  #stMap .n.t b{border-radius:7px}
+  #stMap .n.s b{border-radius:5px;transform:rotate(45deg) scale(.86)}#stMap .n.s b>span{display:block;transform:rotate(-45deg)}#stMap .n.s:hover b,#stMap .n.s:focus-visible b{transform:rotate(45deg) scale(1)}
+  #stMap .n+.n b::before{content:"";position:absolute;right:calc(100% + 1.5px);top:50%;width:9px;height:2px;margin-top:-1px;background:#39414f}
+  #stMap .n.done b{background:#2f6b45;border-color:#59b07a;color:#fff}#stMap .n.done+.n.done b::before,#stMap .n.done+.n.now b::before{background:#59b07a}
+  #stMap .n.now b{background:var(--pink);border-color:#fff;color:#fff;animation:smNow 1.6s ease-in-out infinite}
+  #stMap .n i{height:9px;margin-top:3px;font-style:normal;font-size:8px;line-height:9px;letter-spacing:.6px;color:#ffd23d}
+  #stMap .n:hover b,#stMap .n:focus-visible b{transform:scale(1.16)}#stMap .n:focus-visible{outline:none}
+  #stMap .n.sel b{outline:2px solid #fff;outline-offset:2px}
+  #stMap.fresh .n.new b{animation:smDone .95s .45s cubic-bezier(.2,1.5,.4,1) backwards}#stMap.fresh .n.new i{animation:tipIn .4s 1.1s backwards}   /* the step just done turns green with a pop, and then the next one lights up */
+  #stMap.fresh .n.now b{animation:smArrive .6s 1.3s backwards,smNow 1.6s 1.9s ease-in-out infinite}
+  @keyframes smNow{0%,100%{box-shadow:0 0 0 0 rgba(255,61,149,.6)}50%{box-shadow:0 0 0 7px rgba(255,61,149,0)}}
+  @keyframes smDone{0%{background:var(--pink);border-color:#fff;transform:scale(1)}45%{background:var(--pink);border-color:#fff;transform:scale(1.6)}100%{transform:scale(1)}}
+  @keyframes smArrive{from{background:#1a202b;border-color:#566072;color:#aab3c2;transform:scale(.7)}}
+  @keyframes smStar{from{opacity:0;transform:scale(2.4) rotate(-30deg)}}
+  #stMap .acts{position:static;margin:0;padding:0 0 2px;background:none;display:flex;flex-wrap:nowrap;align-items:center;gap:10px}#stMap .acts button{flex:none}
+  #stMap .tip{margin:0 0 0 auto;font-size:12px;color:rgba(255,255,255,.45);white-space:nowrap}
+  #stMap #stGar,#stMap #stFolk{position:relative}#stMap #stGar.new::after,#stMap #stFolk.new::after{content:"";position:absolute;top:-4px;right:-4px;width:11px;height:11px;border-radius:50%;background:var(--pink);box-shadow:0 0 0 3px #0a0d13}
+  #stMap .gar{margin:0;min-width:0;padding:9px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.16);font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:rgba(255,255,255,.72)}#stMap .gar:empty{display:none}
+  #stMap .gar.want{border-color:rgba(255,210,61,.55);background:rgba(255,210,61,.1);color:#ffd23d}#stMap .gar.fresh{border-color:rgba(123,224,162,.5);background:rgba(123,224,162,.08);color:#7be0a2}
+  #stMap aside .needs{margin:9px 0 0;padding:7px 11px;border-radius:9px;border:1px solid rgba(255,210,61,.5);background:rgba(255,210,61,.1);font-size:13px;line-height:1.35;color:#ffd23d}
+  @media (max-height:700px){#stMap .cash small{display:none}#stMap aside section{padding:10px 13px 11px}#stMap aside .quote{font-size:13.5px}#stMap .acts button{padding:8px 14px;font-size:17px}}
+  #stMap aside .res+.res+.next .quote{display:none}   /* (two things done to show at once: there is no room for the small talk of what is next) */
+  @media (max-height:630px){#stMap aside .res+.next .quote{display:none}}   /* (a short window, and something just done to show: what is next keeps its name and what to do, and its small talk waits for the streets) */
+  @media (max-width:1200px){#stMap .n{width:30px}#stMap .n b{width:23px;height:23px}#stMap .ch+.ch{margin-left:8px;padding-left:8px}#stMap .tip{display:none}}
+  @media (max-width:900px){#stMap .n{width:23px}#stMap .n b{width:20px;height:20px;font-size:9.5px}#stMap .n+.n b::before{width:3px}#stMap .ch+.ch{margin-left:5px;padding-left:5px}#stMap .ch p{width:0;min-width:100%;margin-left:2px;overflow:hidden;text-overflow:ellipsis;letter-spacing:.6px}#stMap .n i{font-size:6.5px;letter-spacing:0}}
+  @media (prefers-reduced-motion:reduce){#stMap *{animation:none!important}}

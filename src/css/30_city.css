@@ -1,0 +1,65 @@
+  /* ---- the two games for the town at night, Manhunt and Pursuit: a panel in the top middle (the countdown for the flashing car, or how long you have lasted), and the result down the left like the race's */
+  .game{position:fixed;inset:0;pointer-events:none;z-index:4;display:none}
+  body.hunt #hunt,body.chase #chase,body.mission #mission{display:block}
+  /* The Eastside (86_city.js): money and stars at the top, what there is to do at the bottom */
+  body.city #city{display:block}
+  body.city #bEat,body.city #bHunt,body.city #bChase{display:none!important}
+  body.city #btns{max-width:min(60vw,calc(50vw - 170px))}
+  body.city #nav{top:146px}
+  body.afoot #speedo,body.afoot #limit{display:none!important}
+  body:not(.city) #helpC,body.city #helpD{display:none}
+  #city .tm{min-width:240px}
+  #city .tm small{color:#7fe0a0}
+  #city .tm b{color:#8df0ad}
+  #city .stars{margin:3px 0 1px;font-size:18px;letter-spacing:5px;line-height:1;color:rgba(255,255,255,.2)}
+  #city .stars i{font-style:normal;color:#ffd23d}
+  #city .stars.cool i{animation:cyBlink .7s steps(2,jump-none) infinite}
+  @keyframes cyBlink{50%{opacity:.25}}
+  #city .tm .bar{opacity:0}#city .tm.hot .bar{opacity:1}
+  #city .pops{position:absolute;top:150px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px}
+  #city .pops span{font-family:var(--display);font-weight:800;font-size:21px;color:#8df0ad;text-shadow:0 2px 10px rgba(0,0,0,.75);white-space:nowrap;animation:cyPop 2.6s ease-out forwards}
+  #city .pops span.bad{color:#ff8a7a}
+  @keyframes cyPop{0%{opacity:0;transform:translateY(8px)}10%{opacity:1;transform:none}78%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
+  #city .ask{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;max-width:calc(100vw - 420px)}
+  #city .ask p{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 13px;font-size:14.5px;backdrop-filter:blur(6px);white-space:nowrap}
+  #city .ask p.no{color:var(--mute)}
+  #city .ask kbd{font:inherit;font-weight:700;border:1px solid rgba(255,255,255,.55);border-radius:6px;padding:1px 7px;margin-right:9px}
+  #city .ask .do{display:block;height:5px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden;margin-top:7px}
+  #city .ask .do i{display:block;height:100%;width:0;background:#8df0ad}
+  body.cine #city .ask,body.cine #city .pops,body.citied #city .ask,body.citied #city .tm,body.citied #btns,body.citied #mini,body.citied #speedo,body.citied #tl,body.citied #nav{display:none!important}
+  #cyCard .kick{color:#7fe0a0}
+  #cyCard ul{margin:12px 0 0;padding-left:20px;font-size:15.5px;line-height:1.6;color:rgba(255,255,255,.86);max-width:72ch}
+  #cyCard ul:empty{display:none}
+  #cyCard.bad .kick{color:#ff8a7a}
+  body.hunt #nav,body.hunt #note,body.hunt #bEat,body.hunt #bHelp,body.hunt #help,body.chase #nav,body.chase #note,body.chase #bEat,body.chase #bHelp,body.chase #help{display:none!important}
+  body.hunt #btns,body.chase #btns{max-width:min(60vw,calc(50vw - 168px))}
+  body.hunt #bTod,body.chase #bTod,body.hunt #bTraf,body.chase #bTraf{display:none!important}
+  body[data-mode="race"] #bHunt,body[data-mode="race"] #bChase,body[data-mode="race"] #bTraf,body.hunt #bChase,body.chase #bHunt{display:none!important}
+  body.mission #bEat,body.mission #bHelp,body.mission #help,body.mission #bHunt,body.mission #bChase,body.mission #bTod,body.mission #bTraf,body.mission #note{display:none!important}
+  body.mission #btns{max-width:min(60vw,calc(50vw - 190px))}
+  body.mission #nav{top:130px}   /* the way to the next stop, under the mission's panel */
+  body.missioned #btns,body.missioned #mini,body.missioned #speedo,body.missioned #tl,body.missioned #nav,body.missioned .game .tm,body.cine #btns,body.cine #mini,body.cine #speedo,body.cine #tl,body.cine #nav,body.cine .game .tm,body.cine #toast{display:none!important}
+  body.cine #fx .bar{transform:none}   /* a mission's count-in and its last moments are played between black bars */
+  /* ---- between missions the screen is black: how the last one went and what its boss said, then the job that is up, what to do and what is expected */
+  .cut{position:fixed;inset:0;z-index:24;background:#000;color:#fff;display:flex;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#2a2d33 #000;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .55s,visibility 0s .55s}
+  .cut.show{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .35s}
+  .cut .in{box-sizing:border-box;width:min(100%,1000px);margin:auto;padding:clamp(14px,3.6vh,48px) clamp(18px,5vw,60px);display:flex;flex-direction:column;gap:13px}
+  .cut.show .in>*{animation:rise .7s cubic-bezier(.2,.7,.2,1) backwards}
+  .cut.show .in>.job{animation-delay:.3s}.cut.show .in>.acts{animation-delay:.6s}
+  .cut .kick{margin:0;font-size:12px;letter-spacing:1.8px;text-transform:uppercase;color:var(--pink)}
+  .cut h2{margin:4px 0 0;font-family:var(--display);font-weight:900;font-size:clamp(32px,5.4vw,58px);line-height:1;letter-spacing:.5px}
+  .cut .res{padding-bottom:14px;border-bottom:1px solid rgba(255,255,255,.18)}
+  .cut .res h2{font-size:clamp(26px,4vw,40px);color:#ffd23d}
+  .cut .sum{margin:7px 0 0;font-size:15.5px;line-height:1.5;color:rgba(255,255,255,.82);max-width:70ch}
+  .cut .quote{margin:8px 0 0;font-size:clamp(16px,1.9vw,19px);line-height:1.5;font-style:italic;color:#fff;max-width:66ch}
+  .cut .quote cite{display:block;margin-top:5px;font-style:normal;font-size:12.5px;letter-spacing:.4px;color:rgba(255,255,255,.6)}
+  .cut .cols{display:grid;grid-template-columns:1fr 1fr;gap:12px 38px;margin-top:13px}
+  .cut h3{margin:0 0 7px;font-size:12px;letter-spacing:1.6px;text-transform:uppercase;color:rgba(255,255,255,.6);font-weight:700}
+  .cut ol,.cut ul{margin:0;padding-left:20px;font-size:15px;line-height:1.5;color:rgba(255,255,255,.92)}
+  .cut li{margin:0 0 6px}.cut ol li::marker{color:var(--pink);font-weight:800}
+  .cut ul{list-style:none;padding-left:0}.cut ul li{padding-left:18px;position:relative}.cut ul li::before{content:"";position:absolute;left:2px;top:.6em;width:7px;height:7px;border-radius:50%;background:#ffd23d}
+  @media (max-width:760px){.cut .cols{grid-template-columns:1fr}}
+  .cut .need{margin:2px 0 0;padding:10px 14px;border-radius:12px;border:1px solid rgba(255,210,61,.55);background:rgba(255,210,61,.1);font-size:14.5px;line-height:1.4;color:rgba(255,255,255,.88)}   /* what a job asks of the car, when the car has not got it */
+  .cut .need b{display:block;font-size:16px;color:#ffd23d}
+  .cut .acts{position:sticky;bottom:0;margin-top:2px;padding:14px 0 clamp(8px,2vh,16px);background:linear-gradient(rgba(0,0,0,0),#000 34%)}
+  @media (max-height:760px){.cut .in{gap:9px;padding-top:14px;padding-bottom:0}.cut h2{font-size:clamp(28px,4.2vw,42px)}.cut .res{padding-bottom:10px}.cut .res h2{font-size:clamp(21px,3vw,28px)}.cut .sum{font-size:14.5px;margin-top:5px}.cut .quote{font-size:15.5px;line-height:1.42;margin-top:6px}.cut .cols{margin-top:7px;gap:8px 34px}.cut ol,.cut ul{font-size:14px;line-height:1.42}.cut li{margin-bottom:4px}}

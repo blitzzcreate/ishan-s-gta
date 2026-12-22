@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market St, Kirkland — Drive Test</title>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+/*{{css}}*/
+</style>
+</head>
+<body data-mode="home">
+<div id="fx" aria-hidden="true"><i class="vig"></i><i class="bar t"></i><i class="bar b"></i></div>
+<div id="fade" aria-hidden="true"></div>
+<div id="skip" aria-hidden="true">Press any key to skip</div>
+<div id="load"><b>Downtown Kirkland</b><div class="steps"><span>Building the street…</span><span>Planting the trees…</span><span>Parking the cars…</span><span>Putting up the signs…</span><span>Switching on the lights…</span><span>Warming up the engine…</span></div><div class="bar"><i></i></div><small class="tip">W A S D or the arrow keys to drive. Press R on the menu to race.</small></div>
+<div id="home" role="dialog" aria-modal="true" aria-labelledby="homeT">
+  <button id="hReset" type="button" title="Start the whole game over: money, story, records and your car">Reset game</button>
+  <div class="col">
+    <div class="signs" aria-hidden="true"><i class="pole"></i><span class="blade b1">Market <small>ST</small></span><span class="blade b2">Central <small>WAY</small></span></div>
+    <h1 id="homeT">Downtown Kirkland</h1>
+    <p class="lede">Pick a car, then follow the arrows to dinner, take it racing, hunt or be hunted after dark, play Grand Thief Auto VII, or <span id="homeG">drive through the gate on Central Way to downtown Redmond</span>.</p>
+    <nav class="menu" aria-label="Start">
+      <button id="hDrive" class="go" type="button"><span class="t">Drive</span><span class="d">Explore the town. Press E to find a restaurant</span><kbd>Enter</kbd></button>
+      <button id="hEast" type="button"><span class="t">Grand Thief Auto VII</span><span class="d" id="hEastD">Find your missing brother: one story across three towns</span><span class="pill" id="hEastK">$0</span></button>
+      <button id="hRace" type="button"><span class="t">Race</span><span class="d" id="hRaceD">Cascade Skyway, against five rivals or your own ghosts</span><kbd>R</kbd></button>
+      <button id="hCvR" type="button" aria-expanded="false" aria-controls="hSide"><span class="t">Cops vs Robbers</span><span class="d" id="hCvRD">After dark. Play as the cop or the robber</span></button>
+      <div class="side" id="hSide" role="group" aria-label="Pick a side">
+        <button id="hHunt" type="button"><span class="t">Cop</span><span class="d" id="hHuntD">Manhunt: ram the car that flashes its lights</span><kbd>N</kbd></button>
+        <button id="hChase" type="button"><span class="t">Robber</span><span class="d" id="hChaseD">Pursuit: the police come after you</span><kbd>P</kbd></button>
+      </div>
+      <button id="hGarage" type="button"><span class="t">Garage</span><span class="d" id="hRide">Change your car and its color</span><kbd>G</kbd></button>
+    </nav>
+    <div class="chips"><button id="hTime" type="button">Time: sunset</button><button id="hSound" type="button">Sound: on</button><button id="hTraf" type="button">Traffic: medium<kbd>B</kbd></button><button id="hMap" type="button">Full map<kbd>F</kbd></button></div>
+    <p class="keys">W A S D or the arrow keys to drive. Space is the handbrake. Esc brings you back to this screen.</p>
+  </div>
+</div>
+<div id="garage">
+  <div class="panel">
+    <button id="gBack" class="back" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg><span id="gBackT">Home</span></button>
+    <h2 id="gTitle">Garage</h2>
+    <p class="sub" id="gName"></p>
+    <div class="list">
+      <div id="gRoster" class="roster" role="radiogroup" aria-label="The lineup"></div>
+    </div>
+    <div class="edit">
+      <h3><label for="gOwnName">Name</label></h3>
+      <input id="gOwnName" type="text" maxlength="24" placeholder="Call it anything you like" autocomplete="off" autocorrect="off" spellcheck="false">
+      <h3 id="gCarsT">Body</h3>
+      <div id="gCars" class="cars" role="radiogroup" aria-labelledby="gCarsT"></div>
+      <h3 id="gEngT">Engine</h3>
+      <div id="gEng" class="seg four" role="radiogroup" aria-labelledby="gEngT"></div>
+      <p class="engl" id="gEngL"></p>
+      <h3 id="gPaintsT">Color</h3>
+      <div id="gPaints" class="paints" role="radiogroup" aria-labelledby="gPaintsT"></div>
+      <div class="mix" id="gMix">
+        <label><span>Color</span><input id="gHue" type="range" min="0" max="360" step="1" aria-label="Paint color"></label>
+        <label><span>Strength</span><input id="gSat" type="range" min="0" max="100" step="1" aria-label="How strong the color is"></label>
+        <label><span>Light</span><input id="gLum" type="range" min="4" max="96" step="1" aria-label="How light or dark the color is"></label>
+      </div>
+      <h3 id="gFinishT">Finish</h3>
+      <div id="gFinish" class="seg" role="radiogroup" aria-labelledby="gFinishT"></div>
+      <h3 id="gKitT">Extras</h3>
+      <div id="gKit" class="kit" role="group" aria-labelledby="gKitT"></div>
+      <h3><label for="gPlate">License plate</label></h3>
+      <input id="gPlate" type="text" maxlength="8" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false">
+    </div>
+    <button id="gDrive" class="go" type="button">Drive this car</button>
+    <p class="hint" id="gHint"></p>
+  </div>
+  <div id="gCard" class="card" aria-live="polite">
+    <p class="k" id="gcKind"></p>
+    <h3 id="gcName"></h3>
+    <p class="l" id="gcLine"></p>
+    <div id="gBars" class="bars"></div>
+    <button id="gcEdit" type="button">Change it</button>
+  </div>
+</div>
+<div id="hunt" class="game">
+  <div class="tm" id="mhTm"><small id="mhN">Manhunt</small><b id="mhT">–</b><span id="mhL">Get ready</span><i class="bar"><i id="mhBar"></i></i></div>
+  <div class="msg" id="mhMsg" role="status"></div>
+  <div class="end" id="mhEnd" role="dialog" aria-modal="true" aria-labelledby="mhEndT">
+    <div class="col">
+      <p class="kick">Manhunt</p>
+      <h2 id="mhEndT">Got it</h2>
+      <p class="sum" id="mhEndS"></p>
+      <div class="acts"><button id="mhAgain" class="go" type="button">Hunt again<kbd>Enter</kbd></button><button id="mhHome" type="button">Home<kbd>Esc</kbd></button></div>
+    </div>
+  </div>
+</div>
+<div id="chase" class="game">
+  <i class="heat" id="chHeat" aria-hidden="true"></i>
+  <div class="tm" id="chTm"><small id="chN">Pursuit</small><b id="chT">–</b><span id="chL">Get ready</span><i class="bar"><i id="chBar"></i></i></div>
+  <div class="msg" id="chMsg" role="status"></div>
+  <div class="end" id="chEnd" role="dialog" aria-modal="true" aria-labelledby="chEndT">
+    <div class="col">
+      <p class="kick">Pursuit</p>
+      <h2 id="chEndT">Caught</h2>
+      <p class="sum" id="chEndS"></p>
+      <div class="acts"><button id="chAgain" class="go" type="button">Run again<kbd>Enter</kbd></button><button id="chHome" type="button">Home<kbd>Esc</kbd></button></div>
+    </div>
+  </div>
+</div>
+<div id="mission" class="game">
+  <i class="heat" id="msHeat" aria-hidden="true"></i>
+  <div class="tm" id="msTm"><small id="msN">Mission</small><b id="msT">–</b><span id="msL">Get ready</span><i class="bar"><i id="msBar"></i></i></div>
+  <div class="msg" id="msMsg" role="status"></div>
+</div>
+<div id="city" class="game">
+  <i class="heat" id="cyHeat" aria-hidden="true"></i>
+  <div class="tm" id="cyTm"><small id="cyK">Grand Thief Auto VII</small><b id="cyCash">$0</b><p class="stars" id="cyStars" role="img" aria-label="Not wanted"></p><span id="cyLine"></span><i class="bar"><i id="cyBar"></i></i></div>
+  <div class="msg" id="cyMsg" role="status"></div>
+  <div class="pops" id="cyPops" aria-live="polite"></div>
+  <div class="ask" id="cyAsk"></div>
+</div>
+<div id="stMap" class="cut" role="dialog" aria-modal="true" aria-labelledby="stT">
+  <div class="sm">
+    <header>
+      <div><p class="kick">Grand Thief Auto VII</p><h2 id="stT">The story</h2></div>
+      <div class="prog"><p><b id="stN">0</b> of <span id="stOf">30</span> steps done</p><div class="bar"><i id="stBar"></i></div></div>
+      <div class="cash"><b id="stCash">$0</b><small id="stRank">Nobody</small></div>
+      <p class="aim"><b>Now</b><span id="stAimT"></span><button id="stSaga" type="button">The story so far<kbd>S</kbd></button></p>
+    </header>
+    <div class="main">
+      <div class="board"><canvas id="stC" aria-label="Kirkland, Redmond and Bellevue, with the jobs of the story on them"></canvas></div>
+      <aside id="stSide"></aside>
+    </div>
+    <div class="track"><div class="tin" id="stTrack"></div></div>
+    <div class="acts"><button id="stGo" class="go" type="button"><span id="stGoT">Play</span><kbd>Enter</kbd></button><button id="stAgain" type="button">Again<kbd>R</kbd></button><button id="stBack" type="button">Back<kbd>Esc</kbd></button><button id="stGar" type="button">Leo’s garage<kbd>G</kbd></button><button id="stFolk" type="button">People<kbd>P</kbd></button><p class="gar" id="stGarT"></p><p class="tip">Left and right look through the story</p></div>
+  </div>
+</div>
+<div id="cyCard" class="cut" role="dialog" aria-modal="true" aria-labelledby="cyCT">
+  <div class="in">
+    <div class="job"><p class="kick" id="cyCK"></p><h2 id="cyCT"></h2><p class="quote" id="cyCQ"></p><ul id="cyCL"></ul></div>
+    <div class="acts"><button id="cyCGo" class="go" type="button"><span id="cyCGoT">Go on</span><kbd>Enter</kbd></button></div>
+  </div>
+</div>
+<div id="msCut" class="cut" role="dialog" aria-modal="true" aria-labelledby="mxT">
+  <div class="in">
+    <div class="res" id="mxRes"><p class="kick" id="mxRK"></p><h2 id="mxRT"></h2><p class="sum" id="mxRS"></p><p class="quote" id="mxRQ"></p></div>
+    <div class="job"><p class="kick" id="mxK"></p><h2 id="mxT"></h2><p class="quote" id="mxQ"></p>
+      <div class="cols"><div><h3>What to do</h3><ol id="mxDo"></ol></div><div><h3 id="mxEH">What they expect</h3><ul id="mxEx"></ul></div></div></div>
+    <p class="need" id="mxNeed"><b></b><span></span></p>
+    <div class="acts"><button id="mxGo" class="go" type="button"><span id="mxGoT">Drive</span><kbd>Enter</kbd></button><button id="mxBack" type="button">Streets<kbd>Esc</kbd></button></div>
+  </div>
+</div>
+<div id="gTalk" class="cut" role="dialog" aria-modal="true" aria-labelledby="gtN">
+  <div class="tk">
+    <p class="kick" id="gtK"></p>
+    <div class="box" id="gtBox">
+      <div class="pic" id="gtPic"></div>
+      <div class="txt"><p class="who"><b id="gtN"></b><small id="gtR"></small></p><p class="say" id="gtS" aria-live="polite"></p></div>
+    </div>
+    <div class="opts" id="gtO"></div>
+    <div class="acts"><button id="gtGo" class="go" type="button"><span id="gtGoT">Go on</span><kbd>Enter</kbd></button><button id="gtSkip" type="button"><span id="gtSkipT">Skip</span><kbd>Esc</kbd></button><p class="cash" id="gtCash"></p><p class="tip" id="gtTip"></p></div>
+  </div>
+</div>
+<div id="gSaga" class="cut" role="dialog" aria-modal="true" aria-labelledby="gaT">
+  <div class="sg">
+    <header>
+      <div><p class="kick">Grand Thief Auto VII</p><h2 id="gaT">The story so far</h2></div>
+      <p class="at" id="gaAt"></p>
+    </header>
+    <section class="last"><p class="kick" id="gaLK"></p><h3 id="gaLT"></h3><p class="txt" id="gaLast"></p></section>
+    <section class="now"><p class="kick" id="gaNK">What you are after now</p><p id="gaNow"></p></section>
+    <div class="grid" id="gaG"></div>
+    <div class="acts"><button id="gaBack" class="go" type="button">Got it<kbd>Enter</kbd></button><p class="tip">S on the story map brings this page back. Who is who is under P</p></div>
+  </div>
+</div>
+<div id="gFolk" class="cut" role="dialog" aria-modal="true" aria-labelledby="gfT">
+  <div class="fk">
+    <header>
+      <div><p class="kick">Grand Thief Auto VII</p><h2 id="gfT">People</h2></div>
+      <div class="cash"><b id="gfCash">$0</b><small>to spend</small></div>
+    </header>
+    <div class="grid" id="gfG"></div>
+    <div class="acts"><button id="gfBack" class="go" type="button">Done<kbd>Esc</kbd></button><p class="tip">Trust comes from their jobs, driven well, from what you choose, and from how you carry on in the streets. What some of them sell is bought here</p></div>
+  </div>
+</div>
+<div id="gPhone" role="dialog" aria-modal="true" aria-labelledby="phT">
+  <div class="ph">
+    <header><div><p class="kick" id="phK">Phone</p><h2 id="phT">Who to call</h2></div><p class="cash" id="phCash">$0</p></header>
+    <div class="rows" id="phR"></div>
+    <div class="acts"><button id="phGo" class="go" type="button"><span id="phGoT">Go</span><kbd>Enter</kbd></button><button id="phBack" type="button"><span id="phBackT">Put it away</span><kbd>Esc</kbd></button></div>
+  </div>
+</div>
+<div id="gShop" class="cut" role="dialog" aria-modal="true" aria-labelledby="gsT">
+  <div class="gs">
+    <header>
+      <div><p class="kick" id="gsK">Leo’s garage</p><h2 id="gsT">Your car</h2></div>
+      <div class="cash"><b id="gsCash">$0</b><small>to spend</small></div>
+    </header>
+    <div class="main">
+      <div class="stage">
+        <div class="pic" id="gsPic"></div>
+        <p class="what" id="gsWhat"></p>
+        <dl id="gsBars"></dl>
+        <p class="quote" id="gsSay"></p>
+      </div>
+      <div class="list">
+        <div class="tabs" id="gsTabs" role="tablist"></div>
+        <div class="rows" id="gsRows"></div>
+      </div>
+    </div>
+    <div class="acts"><button id="gsGo" class="go" type="button"><span id="gsGoT">Buy</span><kbd>Enter</kbd></button><button id="gsFix" type="button"><span id="gsFixT">Repairs</span><kbd>R</kbd></button><button id="gsBack" type="button">Done<kbd>Esc</kbd></button><p class="tip" id="gsTip">Left and right change the shelf, up and down what is on it</p></div>
+  </div>
+</div>
+<div id="tl"><div id="blade">—</div><div id="limit" class="none"><small>SPEED<br>LIMIT</small><b>25</b></div></div>
+<div id="note"></div>
+<div id="nav"><svg id="navI" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></svg><div><div id="navA"></div><div id="navB"></div></div></div>
+<div id="btns">
+  <button id="bMenu" type="button" aria-expanded="false">Menu</button>
+  <button id="bHome">Home<kbd>Esc</kbd></button>
+  <button id="bEat">Restaurant<kbd>E</kbd></button>
+  <button id="bHunt">Manhunt<kbd>N</kbd></button>
+  <button id="bChase">Pursuit<kbd>P</kbd></button>
+  <button id="bTrack">Back on track<kbd>R</kbd></button>
+  <button id="bWipe" class="wipe">Reset ghosts</button>
+  <button id="bCam">Camera<kbd>C</kbd></button>
+  <button id="bTod">Time: sunset<kbd>T</kbd></button>
+  <button id="bTraf">Traffic: medium<kbd>B</kbd></button>
+  <button id="bSnd">Sound: on<kbd>Z</kbd></button>
+  <button id="bHelp">Help<kbd>H</kbd></button>
+</div>
+<div id="help">
+  <dl id="helpC">
+    <dt>W A S D</dt><dd>Drive, or walk and turn on foot</dd>
+    <dt>Shift</dt><dd>Run (on foot)</dd>
+    <dt>F</dt><dd>Get out of the car, or into one: yours, a parked one, or one stopped in traffic</dd>
+    <dt>E</dt><dd>Do what the prompt says: talk to someone with a job, a cash machine, a pocket, a purchase</dd>
+    <dt>G</dt><dd>Point the arrows at what the story wants next, then home, Leo’s garage, chop shop</dd>
+    <dt>Space</dt><dd>Handbrake</dd>
+    <dt>J</dt><dd>The story map: what is done and what is next. G there is Leo’s garage</dd>
+    <dt>P</dt><dd>The phone: work to take on, and what the people you have met will do for a fee. The street waits while it is out</dd>
+    <dt>Tab</dt><dd>Town map: click a place for arrows to it. M: the map beside you</dd>
+    <dt>C T B Z</dt><dd>Camera, time of day, traffic, sound</dd>
+    <dt>Story</dt><dd>The line under your money says what is next: a job or a word with whoever stands at a pink letter, a call, or something to do on the streets. After each one the story map comes up, with what you are after now at the top of it. S there is the story so far, in plain words; P there is People: who is who, how far each of them trusts you, and what some of them sell. How it ends is yours to choose, and a short last chapter follows that turns on the choice</dd>
+    <dt>On the side</dt><dd>Over the phone: fares to drive for Maya, breakdowns to tow in for Leo, and later a valet stand in Bellevue. Each run in a row pays more. Rivals wait at an R on the map to race for money, against a see-through car that drives their run. Now and then something happens in the street: a getaway to ram, somebody who wants a lift, a stranger who wants to race</dd>
+    <dt>Stars</dt><dd>Crimes that are seen bring the police. Put a building between you and them and stay out of sight until the stars go out, or drive in at Leo’s garage (P) unseen. A faster engine outruns more of them. At four stars they block the road ahead with their cars: go round. At five a helicopter joins in, and while its light is on you, you are seen: get out from under it, and it has to search</dd>
+    <dt>Money</dt><dd>Jobs, cash machines, pockets, the cash courier ($ on the map: ram it open), cars sold to the chop shop, hidden packages, and the places you buy pay you while you play</dd>
+    <dt>Your car</dt><dd>You start in a four-cylinder hatchback. Leo’s garage (P on the map, or G on the story map) sells engines, other cars, tires, brakes and a stronger frame, more with every chapter. Jobs are driven in your own car, and the later ones need a V6, then a V8</dd>
+    <dt>Businesses</dt><dd>E at one you own: collect what it has taken, or pay for a manager, a safe or a man on the door, so it earns more, holds more, and is harder to shut. Once the story gets to Voss, his people shut one now and then: their cars stand outside it (! on the map), and it makes nothing until you ram them off</dd>
+    <dt>Your cars</dt><dd>E at home: keep a car you have taken, build a second one, and pay for room for up to five. Pick the one to use there, or have Leo bring any of them to you over the phone</dd>
+    <dt>A job of your own</dt><dd>After the big job with Vince, the phone has one to plan in each town: how in, with whom, in what, and how out. Each choice changes what comes out of it and how many stars it is worth. Pull up, wait while they are inside, and it pays once the police have lost you</dd>
+    <dt>Gates</dt><dd>The roads to Redmond and Bellevue are closed until the story opens them</dd>
+    <dt>Esc</dt><dd>Save and go to the home screen</dd>
+  </dl>
+  <dl id="helpD">
+    <dt>W / ↑</dt><dd>Accelerate</dd>
+    <dt>S / ↓</dt><dd>Brake, then reverse</dd>
+    <dt>A D / ← →</dt><dd>Steer</dd>
+    <dt>Space</dt><dd>Handbrake</dd>
+    <dt>E</dt><dd>Search restaurants and pick one to drive to</dd>
+    <dt>F</dt><dd>Full map (or click the round map)</dd>
+    <dt>C</dt><dd>Camera: chase, driver's seat, overhead</dd>
+    <dt>T</dt><dd>Time: sunset, night, day</dd>
+    <dt>B</dt><dd>Traffic: light, medium, rush hour</dd>
+    <dt>M</dt><dd>Half map: the map beside you while you drive (M again to put it away)</dd>
+    <dt>Z</dt><dd>Sound on or off</dd>
+    <dt>R</dt><dd>Back to the start on Market St, from any town</dd>
+    <dt>H</dt><dd>Hide this panel</dd>
+    <dt>N</dt><dd>Cops vs Robbers as the cop (Manhunt): ram the car that flashes its lights</dd>
+    <dt>P</dt><dd>Cops vs Robbers as the robber (Pursuit): stay ahead of the police</dd>
+    <dt>Gate</dt><dd id="helpG">Ring of light, east end of Central Way: to Redmond</dd>
+    <dt>Esc</dt><dd>Home screen and garage</dd>
+  </dl>
+  <p>Streets, lanes, crossings, signals, buildings, shop names and parking come from your OpenStreetMap export. Parked cars, traffic, people, most trees and most street lights are filler.</p>
+  <div class="src">Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL)</div>
+</div>
+<div id="rSetup" class="hide" role="dialog" aria-modal="true" aria-labelledby="rsT">
+  <div class="card">
+    <div class="top"><p class="kick">Cascade Skyway<span id="rsStep"></span></p><button id="rsBack" type="button">Cancel<kbd>Esc</kbd></button></div>
+    <h2 id="rsT">How many laps?</h2>
+    <div class="opts" id="rsOpts"></div>
+  </div>
+</div>
+<div id="pick" class="hide" role="dialog" aria-modal="true" aria-labelledby="pickT">
+  <div class="card">
+    <h2 id="pickT">Which restaurant do you want to eat at?</h2>
+    <p class="sub">Pick one and follow the blue arrows on the road.</p>
+    <div class="find">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+      <input id="pickQ" type="text" inputmode="search" enterkeyhint="go" placeholder="Search by name or food, like pizza" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Search restaurants">
+      <button id="pickC" type="button" aria-label="Clear search" hidden>×</button>
+    </div>
+    <div class="cols"><span id="pickN"></span><span>Drive from your car</span></div>
+    <div id="pickL"></div>
+    <div class="foot"><button id="pickX">Just drive around</button></div>
+  </div>
+</div>
+<div id="half" class="hide" aria-label="Map beside the road"><div class="top"><b id="halfT">Map</b><span>M to put it away · F for the whole town</span></div><canvas id="halfC"></canvas></div>
+<div id="map" class="hide" role="dialog" aria-modal="true" aria-label="Full map">
+  <div class="card">
+    <div class="top"><b id="mapT">Downtown Kirkland</b><span>The pink arrow is you. Click a dot to see what it is.</span><button id="mapX" type="button" aria-label="Close the map">×</button></div>
+    <canvas id="mapC"></canvas>
+    <div class="foot"><div id="mapI"></div><button id="mapGo" type="button" hidden>Drive here</button></div>
+  </div>
+</div>
+<canvas id="mini" width="368" height="368" title="Click for the full map"></canvas>
+<svg id="speedo" viewBox="0 0 200 200"></svg>
+<div id="toast"></div>
+<div id="race">
+  <div class="tl"><div><small id="rPosL">Position</small><b><span id="rPos">6</span><i id="rOf">/6</i></b></div><div><small>Lap</small><b><span id="rLap">1</span><i id="rLapN">/3</i></b></div></div>
+  <div class="tm"><b id="rTime">0:00.00</b><span id="rBest">Cascade Skyway</span></div>
+  <ol class="tw" id="rTower" aria-label="Running order"></ol>
+  <div class="tags" id="rTags" aria-hidden="true"></div>
+  <div class="lights" id="rLights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="msg" id="rMsg" role="status"></div>
+  <div class="end" id="rEnd" role="dialog" aria-modal="true" aria-labelledby="rEndT">
+    <div class="col">
+      <p class="kick" id="rEndK">Cascade Skyway</p>
+      <h2 id="rEndT">Finished</h2>
+      <p class="sum" id="rEndS"></p>
+      <ol id="rRows"></ol>
+      <div class="acts"><button id="rAgain" class="go" type="button">Race again<kbd>Enter</kbd></button><button id="rOpts" type="button">Change the race</button><button id="rHome" type="button">Home<kbd>Esc</kbd></button><button id="rWipe" class="wipe" type="button">Reset ghosts</button></div>
+    </div>
+  </div>
+</div>
+<script>
+//{{loaderror}}
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+//{{sky}}
+</script>
+<script>
+//{{game}}
+</script>
+</body>
+</html>

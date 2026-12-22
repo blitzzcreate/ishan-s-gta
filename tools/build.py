@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Puts the files in src/ together into one index.html. Needs only Python 3.
+
+    python3 tools/build.py              writes index.html
+    python3 tools/build.py other.html   writes somewhere else
+
+The lists below are the load order. It matters: every file shares one script scope, so
+code that runs as the page loads can only use what an earlier file has set up.
+"""
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SRC = ROOT / 'src'
+
+# Later rules win over earlier ones, so the order matters here too.
+CSS = ['10_hud', '20_home', '25_arrive', '30_city', '32_storymap', '34_talk', '36_people',
+       '38_shop', '40_games', '50_race', '60_motion', '70_garage']
+
+TOWNS = ['kirkland', 'redmond', 'bellevue']
+
+# Runs once.
+SHARED = ['10_core', '15_towninfo', '20_environment', '44_carbody', '46_police', '60_car']
+
+# Wrapped together in makeTownInner(), which runs once for each town.
+TOWN = ['22_towncore', '30_ground', '40_buildings', '50_props', '52_railway', '73_gate',
+        '55_towncoll', '56_wreck', '70_traffic', '72_townmap']
+
+# Runs once, after the towns' code.
+GAME = ['74_towns', '76_nav', '80_hud', '85_bigmap', '86_garage', '86_hunt', '86_chase',
+        '86_story', '86_mission', '86_city', '86_side', '86_heat', '86_race', '87_arrive',
+        '87_home', '88_warp', '90_main']
+
+# What the town files hand to the rest of the game. Each name here must be defined at the
+# top level of a TOWN file; outside those files it stands for the town in play.
+TOWN_EXPORTS = ['EDGE', 'GATES', 'MAPIMG', 'OGRID', 'PEDS', 'START', 'STOPS', 'TOWN_NAME',
+                'TRAF', 'TREES', 'WRECK', 'buildingAt', 'cullTown', 'groundS', 'ogAdd',
+                'ogDrop', 'onGround', 'onGroundS', 'onRoad', 'roadAtPoint', 'sigState',
+                'townStats', 'updateRail', 'updateSignals']
+
+
+def read(path):
+    return (SRC / path).read_text(encoding='utf-8').strip('\n')
+
+
+def js(names):
+    return '\n\n'.join(read(f'js/{n}.js') for n in names)
+
+
+def check_lists():
+    """A file that is in src/ but in no list would be left out without a word."""
+    for folder, ext, listed in (('js', 'js', ['00_loaderror'] + SHARED + TOWN + GAME),
+                                ('css', 'css', CSS), ('data', 'json', TOWNS)):
+        stray = {p.stem for p in (SRC / folder).glob(f'*.{ext}')} - set(listed)
+        if stray:
+            sys.exit(f'build: in src/{folder} but not listed in tools/build.py: {", ".join(sorted(stray))}')
+
+
+def town_data():
+    rows = []
+    for t in TOWNS:
+        text = read(f'data/{t}.json')
+        json.loads(text)      # stop here if a map file is broken, not in the browser
+        rows.append(f'{t}: {text}')
+    return 'const TOWN_DATA = {\n' + ',\n'.join(rows) + '\n};'
+
+
+def game():
+    names = ', '.join(TOWN_EXPORTS)
+    return '\n'.join([
+        town_data(),
+        '',
+        '// ----- the town in play: its data, its 3D group, and the things the rest of the game uses from it (see tools/build.py)',
+        f'let D = null, world = null, TOWN = null; let {names};',
+        f'function TOWN_APPLY(x) {{ ({{ {names} }} = x); }}',
+        "'use strict';",      # has no effect this far down: the game runs in sloppy mode, and always has
+        js(SHARED),
+        '',
+        'function makeTownInner(D, TOWN_ID, world) {',
+        js(TOWN),
+        '',
+        f'return {{ {names} }};',
+        '}',
+        js(GAME),
+    ]) + '\n'
+
+
+def build():
+    check_lists()
+    page = read('page.html') + '\n'
+    for mark, text in (('/*{{css}}*/', '\n'.join(read(f'css/{n}.css') for n in CSS)),
+                       ('//{{loaderror}}', read('js/00_loaderror.js')),
+                       ('//{{sky}}', read('vendor/sky.js') + '\n'),
+                       ('//{{game}}', game())):
+        if page.count(mark) != 1:
+            sys.exit(f'build: src/page.html should have {mark} in it exactly once')
+        page = page.replace(mark, text)
+    return page
+
+
+if __name__ == '__main__':
+    out = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'index.html'
+    page = build()
+    out.write_text(page, encoding='utf-8', newline='\n')
+    print(f'{out}: {len(page.encode("utf-8")) / 1e6:.2f} MB')

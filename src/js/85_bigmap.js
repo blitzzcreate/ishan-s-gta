@@ -1,0 +1,135 @@
+// =====================================================================================
+// Full map: click the little round map (or press F) to open the whole area, north up,
+// with street names, the car, traffic, the route and every place to eat.
+// =====================================================================================
+const BIGMAP = (() => {
+  const el = { box: $('map'), c: $('mapC'), x: $('mapX'), info: $('mapI'), go: $('mapGo'), t: $('mapT') }; let g = el.c.getContext('2d');
+  const M = 30; let x0, z1, mw, mh, ASPECT, LAB;   // the frame of the map and the street names on it: those of the town in play (retown)
+  const COLORS = { food: '#f76707', cafe: '#0ca678', bar: '#7048e8' }, KEYS = [['food', 'Restaurants'], ['cafe', 'Coffee and dessert'], ['bar', 'Bars and pubs']], FONT = 'px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+  let isOpen = false, W = 0, H = 0, dpr = 1, hover = null, sel = null, SP = [];   // SP: what can be picked on the map while it is open (the places to eat, or on the Eastside its own places)
+  const X = x => (x - x0) / mw * W, Y = z => (z1 - z) / mh * H;
+  // one name per street, set at the middle of the longest stretch that is on the map
+  function retown() {
+    x0 = D.bbox[0] - M; z1 = D.bbox[3] + M; mw = D.bbox[2] - D.bbox[0] + 2 * M; mh = D.bbox[3] - D.bbox[1] + 2 * M; ASPECT = mw / mh; hover = sel = null; el.t.textContent = 'Downtown ' + TOWN_INFO[TOWN.id].name;
+    if (TOWN.labels) { LAB = TOWN.labels; return; }
+    LAB = TOWN.labels = (() => {
+    const inside = p => p[0] > x0 + 6 && p[0] < x0 + mw - 6 && p[1] < z1 - 6 && p[1] > z1 - mh + 6, runs = [], near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1.5;
+    // a street is mapped in many short pieces: those that meet end to end and run on in the same direction are joined, and its name is set along the whole of it, once every few hundred metres
+    const byName = {}; for (const r of D.roads) if (r.name) (byName[r.name] || (byName[r.name] = [])).push(pairs(r.pts));
+    const dirOf = (a, c) => Math.atan2(c[0] - a[0], c[1] - a[1]), straight = (A, B) => { const d = Math.abs(dirOf(A[A.length - 2], A[A.length - 1]) - dirOf(B[0], B[1])) % 6.2832; return Math.min(d, 6.2832 - d) < 0.7; };
+    for (const name in byName) {
+      const L = byName[name];
+      for (let grown = true; grown;) {
+        grown = false;
+        join: for (let i = 0; i < L.length; i++) for (let j = 0; j < L.length; j++) {
+          if (i === j) continue; let A = L[i], B = L[j];
+          if (near(A[A.length - 1], B[B.length - 1])) B = B.slice().reverse(); else if (near(A[0], B[0])) A = A.slice().reverse(); else if (!near(A[A.length - 1], B[0])) continue;
+          if (!straight(A, B)) continue;
+          L[i] = A.concat(B.slice(1)); L.splice(j, 1); grown = true; break join;
+        }
+      }
+      for (const Q of L) {
+        const cum = cumLen(Q), len = cum[cum.length - 1]; let a = -1;
+        for (let s = 0; s <= len + 4; s += 4) {
+          const ok = s <= len && inside(pointAt(Q, cum, s)); if (ok && a < 0) a = s;
+          if (!ok && a >= 0) { const b = s - 4, n = Math.max(1, Math.round((b - a) / 300)), part = (b - a) / n; if (part >= 36) for (let k = 0; k < n; k++) { const m = pointAt(Q, cum, a + (k + 0.5) * part); runs.push({ name, x: m[0], z: m[1], h: m[2], len: part }); } a = -1; }
+        }
+      }
+    }
+    runs.sort((p, q) => q.len - p.len); const out = [];
+    for (const r of runs) if (!out.some(o => o.name === r.name && Math.hypot(o.x - r.x, o.z - r.z) < 150)) out.push(r);
+    return out;
+    })();
+  }
+  retown();
+  function fit() {              // as large as the window allows, keeping the map's proportions
+    const w = Math.max(240, Math.floor(Math.min(innerWidth - 30, (innerHeight - 140) * ASPECT))), h = Math.round(w / ASPECT); dpr = Math.min(window.devicePixelRatio || 1, 2); W = w; H = h;
+    el.c.style.width = w + 'px'; el.c.style.height = h + 'px'; el.c.width = Math.round(w * dpr); el.c.height = Math.round(h * dpr);
+  }
+  function pinAt(x, y) {
+    g.fillStyle = '#ff3d95'; g.strokeStyle = '#fff'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x - 3, y - 7, x - 9, y - 10, x - 9, y - 17); g.arc(x, y - 17, 9, Math.PI, 0); g.bezierCurveTo(x + 9, y - 10, x + 3, y - 7, x, y); g.closePath(); g.stroke(); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y - 17, 3.2, 0, 6.283); g.fill();
+  }
+  function bubble(pl, up) {     // name tag above a place, kept inside the map
+    g.font = '600 12.5' + FONT; const tw = g.measureText(pl.name).width, bw = tw + 18, bh = 24, bx = clamp(X(pl.x) - bw / 2, 4, W - bw - 4), by = Math.max(4, Y(pl.z) - up - bh), r = 7;
+    g.fillStyle = 'rgba(14,18,24,.93)'; g.beginPath(); g.moveTo(bx + r, by); g.arcTo(bx + bw, by, bx + bw, by + bh, r); g.arcTo(bx + bw, by + bh, bx, by + bh, r); g.arcTo(bx, by + bh, bx, by, r); g.arcTo(bx, by, bx + bw, by, r); g.closePath(); g.fill();
+    g.fillStyle = '#fff'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(pl.name, bx + 9, by + bh / 2 + 0.5);
+  }
+  function draw() {
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(MAPIMG.c, MAPIMG.X(x0), MAPIMG.Y(z1), mw * MAPIMG.s, mh * MAPIMG.s, 0, 0, W, H);
+    // street names, written along the streets
+    g.font = '600 ' + clamp(W / 92, 9.5, 13.5).toFixed(1) + FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = g.lineCap = 'round';
+    for (const l of LAB) { if (g.measureText(l.name).width > l.len / mw * W - 8) continue; let a = (l.h - 90) * D2R; if (Math.cos(a) < 0) a += Math.PI; g.save(); g.translate(X(l.x), Y(l.z)); g.rotate(a); g.strokeStyle = 'rgba(255,255,255,.92)'; g.lineWidth = 3.2; g.strokeText(l.name, 0, 0); g.fillStyle = '#46505c'; g.fillText(l.name, 0, 0); g.restore(); }
+    if (D.rail && D.rail.name) {     // the station, named beside its platform
+      const q = D.rail.platform; let sx = 0, sz = 0; for (let i = 0; i < q.length; i += 2) { sx += q[i]; sz += q[i + 1]; } const n = q.length / 2, name = D.rail.name + ' Station';
+      g.font = '700 ' + clamp(W / 96, 9.5, 12.5).toFixed(1) + FONT; const tw = g.measureText(name).width, px = clamp(X(sx / n), tw / 2 + 6, W - tw / 2 - 6), py = Y(sz / n) - 15; g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 3.4; g.strokeText(name, px, py); g.fillStyle = '#5b3fa8'; g.fillText(name, px, py);
+    }
+    // the route, traffic, places to eat, the destination and the car
+    if (NAV.trace(g, X, Y)) { g.strokeStyle = '#fff'; g.lineWidth = 7.5; g.stroke(); g.strokeStyle = '#1aa7f5'; g.lineWidth = 4.5; g.stroke(); }
+    for (const c of TRAF.cars) { g.fillStyle = c.ch ? '#ff3b2f' : '#3d4753'; g.beginPath(); g.arc(X(c.x), Y(c.z), c.ch ? 4.2 : 2.6, 0, 6.283); g.fill(); }   // (red: after you, in a pursuit)
+    WARP.map(g, X, Y, FONT); CITY.map(g, X, Y, FONT); const dest = NAV.dest();
+    for (const pl of NAV.places) { if (pl === dest || CITY.on()) continue; const big = pl === hover || pl === sel; g.beginPath(); g.arc(X(pl.x), Y(pl.z), big ? 6.5 : 4.3, 0, 6.283); g.fillStyle = COLORS[pl.k]; g.fill(); g.lineWidth = big ? 2.4 : 1.5; g.strokeStyle = '#fff'; g.stroke(); }
+    if (dest) pinAt(X(dest.x), Y(dest.z));
+    const cx = X(P.x), cy = Y(P.z), pulse = 0.5 + 0.5 * Math.sin(performance.now() / 320);
+    g.beginPath(); g.arc(cx, cy, 13 + pulse * 6, 0, 6.283); g.fillStyle = 'rgba(255,61,149,' + (0.24 - pulse * 0.12).toFixed(3) + ')'; g.fill();
+    g.save(); g.translate(cx, cy); g.rotate(P.h); g.fillStyle = '#ff3d95'; g.strokeStyle = '#fff'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(0, -11.5); g.lineTo(7.8, 8.5); g.lineTo(0, 4.2); g.lineTo(-7.8, 8.5); g.closePath(); g.stroke(); g.fill(); g.restore();
+    // north mark and scale
+    g.fillStyle = 'rgba(14,18,24,.82)'; g.beginPath(); g.arc(W - 24, 26, 15, 0, 6.283); g.fill(); g.fillStyle = '#fff'; g.font = '700 11' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', W - 24, 31); g.beginPath(); g.moveTo(W - 24, 13.5); g.lineTo(W - 19.5, 21.5); g.lineTo(W - 28.5, 21.5); g.closePath(); g.fill();
+    const bar = 152.4 / mw * W, bx = 14, by = H - 15; g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 5; g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + bar, by); g.stroke(); g.strokeStyle = '#2a323c'; g.lineWidth = 2; g.beginPath(); g.moveTo(bx, by - 4); g.lineTo(bx, by); g.lineTo(bx + bar, by); g.lineTo(bx + bar, by - 4); g.stroke();
+    g.font = '600 11' + FONT; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.strokeStyle = 'rgba(255,255,255,.92)'; g.lineWidth = 3; g.strokeText('500 ft', bx + bar + 7, by + 3.5); g.fillStyle = '#2a323c'; g.fillText('500 ft', bx + bar + 7, by + 3.5);
+    // name tags: the place under the pointer, the one picked on the map, or else the destination
+    if (hover && hover !== sel) bubble(hover, hover === dest ? 30 : 11);
+    if (sel) bubble(sel, sel === dest ? 30 : 11); else if (dest && hover !== dest) bubble(dest, 30);
+  }
+  function info() {             // the line under the map: a key to the dots, or the place just picked
+    el.info.textContent = ''; const d = NAV.dest();
+    const key = (colr, text) => { const s = document.createElement('span'), i = document.createElement('i'); s.className = 'key'; i.style.background = colr; s.appendChild(i); s.appendChild(document.createTextNode(text)); el.info.appendChild(s); };
+    if (sel) {
+      const b = document.createElement('b'); b.textContent = sel.name; el.info.appendChild(b);
+      el.info.appendChild(document.createTextNode('  ·  ' + sel.sub + '  ·  ' + (sel.far === null ? 'about ' + NAV.feet(sel.air) + ' away' : NAV.feet(sel.far) + ' drive from your car')));
+      el.go.hidden = false;
+    } else { for (const [c, t] of CITY.on() ? CITY.mapKeys() : KEYS.map(([k, t]) => [COLORS[k], t])) key(c, t); if (d) key('#ff3d95', 'Where you’re headed'); el.go.hidden = true; }
+  }
+  function open() {
+    if (isOpen || NAV.isOpen()) return; isOpen = true; for (const k in keys) keys[k] = false; keys.hand = true;
+    hover = sel = null; NAV.measure(); SP = CITY.on() ? CITY.spots() : NAV.places; fit(); info(); el.box.classList.remove('hide'); draw();
+  }
+  function close() { if (!isOpen) return; isOpen = false; keys.hand = MODE !== 'drive'; el.box.classList.add('hide'); const a = document.activeElement; if (a && a.blur) a.blur(); }
+  const at = e => { const r = el.c.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top; let best = null, bd = 15; for (const pl of SP) { const d = Math.hypot(X(pl.x) - px, Y(pl.z) - py); if (d < bd) { bd = d; best = pl; } } return best; };
+  el.c.addEventListener('pointermove', e => { hover = at(e); el.c.style.cursor = hover ? 'pointer' : 'default'; });
+  el.c.addEventListener('pointerleave', () => { hover = null; });
+  el.c.addEventListener('click', e => { sel = at(e); info(); draw(); });
+  el.go.addEventListener('click', () => { const p = sel; close(); audioKick(); if (p) { if (MODE !== 'drive') HOME.set('drive'); if (innerWidth < 1000) toggleHelp(false); NAV.go(p); } });
+  TOWN_HOOKS.push(() => { close(); retown(); });
+  el.x.addEventListener('click', close);
+  el.box.addEventListener('click', e => { if (e.target === el.box) close(); });
+  addEventListener('resize', () => { if (isOpen) { fit(); draw(); } });
+  $('mini').addEventListener('click', () => { if (MODE === 'race') return; audioKick(); open(); });   // on the circuit the little map is the whole map
+  // ---- the half map (M): the same map, drawn into a panel over the right half of the screen, close in round the car and following it, north up, while the
+  // car is driven as usual behind it. It is the full map's own drawing, pointed at a smaller piece of the town.
+  const hel = { box: $('half'), c: $('halfC'), t: $('halfT') }, hg = hel.c.getContext('2d'), SPAN = 430; let halfOn = false, hw = 1, hh = 1, hdpr = 1;
+  function halfFit() { const r = hel.c.getBoundingClientRect(); hdpr = Math.min(window.devicePixelRatio || 1, 2); hw = Math.max(1, Math.round(r.width)); hh = Math.max(1, Math.round(r.height)); hel.c.width = Math.round(hw * hdpr); hel.c.height = Math.round(hh * hdpr); }
+  function halfDraw() {
+    if (!halfOn || MODE !== 'drive') return;
+    const keep = [g, W, H, dpr, x0, z1, mw, mh, hover, sel], vw = SPAN, vh = SPAN * hh / hw, bx0 = x0, bx1 = x0 + mw, bz1 = z1, bz0 = z1 - mh;
+    const cx = vw >= mw ? (bx0 + bx1) / 2 : clamp(P.x, bx0 + vw / 2, bx1 - vw / 2), cz = vh >= mh ? (bz0 + bz1) / 2 : clamp(P.z, bz0 + vh / 2, bz1 - vh / 2);   // (the car in the middle, unless that would show past the edge of the map)
+    g = hg; W = hw; H = hh; dpr = hdpr; x0 = cx - vw / 2; z1 = cz + vh / 2; mw = vw; mh = vh; hover = sel = null;
+    try {
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#dde2d3'; g.fillRect(0, 0, W, H); draw();
+      const tg = (MISSION.on() && MISSION.peek()) || (HUNT.on() && HUNT.state().onMap && HUNT.peek()) || null;   // the car a mission or a Manhunt is about (when the little map would show it)
+      if (tg) { const x = clamp(X(tg.x), 12, W - 12), y = clamp(Y(tg.z), 12, H - 12); g.fillStyle = 'rgba(255,214,61,.35)'; g.beginPath(); g.arc(x, y, 15, 0, 6.283); g.fill(); g.fillStyle = '#ffd23d'; g.strokeStyle = '#15181d'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 8, 0, 6.283); g.fill(); g.stroke(); }
+    } finally { [g, W, H, dpr, x0, z1, mw, mh, hover, sel] = keep; }
+  }
+  function half(on) {
+    on = on === undefined ? !halfOn : !!on; if (on && MODE !== 'drive') return; if (on === halfOn) return; halfOn = on;
+    document.body.classList.toggle('half', on); hel.box.classList.toggle('hide', !on); hel.t.textContent = TOWN_INFO[TOWN.id].name;
+    if (on) { halfFit(); halfDraw(); } else halfView();
+  }
+  function halfView() {
+    if (camera.view && camera.view.enabled) camera.clearViewOffset();   // (the road view stays as it is: the map simply covers the right half of it)
+  }
+  TOWN_HOOKS.push(() => { hel.t.textContent = TOWN_INFO[TOWN.id].name; });
+  addEventListener('resize', () => { if (halfOn) { halfFit(); halfDraw(); } });
+  return { half, halfDraw, halfView, halfOn: () => halfOn, open, close, draw, isOpen: () => isOpen, select: n => { sel = NAV.places.find(p => p.name === n) || null; info(); draw(); return !!sel; }, labels: () => LAB.map(l => l.name) };
+})();

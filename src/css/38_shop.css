@@ -1,0 +1,56 @@
+  /* ---- Leo's garage (86_city.js): the car as it would be on the left, with what it can do; the shelves on the right */
+  #gShop{display:block;overflow:hidden;background:radial-gradient(120% 90% at 74% 0%,#1b1626 0%,#07090d 64%)}
+  #gShop .gs{box-sizing:border-box;height:100%;max-width:1420px;margin:0 auto;padding:clamp(10px,2.4vh,26px) clamp(14px,3vw,44px) clamp(8px,1.6vh,16px);display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(8px,1.6vh,16px)}
+  #gShop.show .gs>*{animation:rise .5s cubic-bezier(.2,.7,.2,1) backwards}#gShop.show .gs>.main{animation-delay:.07s}#gShop.show .gs>.acts{animation-delay:.14s}
+  #gShop header{display:flex;justify-content:space-between;align-items:flex-end;gap:20px}
+  #gShop h2{margin:2px 0 0;font-size:clamp(24px,3.3vw,40px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#gShop header>div:first-child{min-width:0}
+  #gShop .cash{text-align:right}#gShop .cash b{display:block;font-family:var(--display);font-weight:900;font-size:clamp(22px,2.6vw,31px);line-height:1;color:#7be0a2;font-variant-numeric:tabular-nums}
+  #gShop .cash small{display:block;margin-top:4px;font-size:11.5px;letter-spacing:1.5px;text-transform:uppercase;color:rgba(255,255,255,.6)}
+  #gShop .cash b.spent{animation:gsSpent .7s}
+  @keyframes gsSpent{30%{color:#fff;transform:scale(1.08)}}
+  #gShop .main{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(310px,.92fr);gap:clamp(10px,1.6vw,22px);min-height:0}
+  #gShop .stage{min-height:0;display:flex;flex-direction:column;border:1px solid rgba(255,255,255,.11);border-radius:16px;background:linear-gradient(180deg,#121823,#0a0d13 70%);padding:clamp(8px,1.6vh,16px) clamp(14px,1.6vw,22px) clamp(10px,1.8vh,16px);overflow:hidden}
+  #gShop .pic{flex:1 1 0;min-height:70px;display:flex;align-items:flex-end;justify-content:center}#gShop .pic svg{display:block;width:100%;height:100%;max-height:330px}
+  #gShop .what{margin:4px 0 10px;font-size:13.5px;color:rgba(255,255,255,.72);min-height:1.3em}
+  #gShop dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 13px;align-items:center}
+  #gShop dt{font-size:10.5px;letter-spacing:1.3px;text-transform:uppercase;color:rgba(255,255,255,.6)}
+  #gShop dd{margin:0}
+  #gShop dd.bar{position:relative;height:8px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}
+  #gShop dd.bar i,#gShop dd.bar u{position:absolute;top:0;bottom:0;left:0;transition:width .25s,left .25s}#gShop dd.bar i{background:#e8ecf2;border-radius:99px 0 0 99px}
+  #gShop dd.bar u{background:#7be0a2}#gShop dd.bar u.less{background:#ff7a7a}
+  #gShop dd.val{min-width:78px;text-align:right;font-size:13px;font-variant-numeric:tabular-nums;color:#fff}#gShop dd.val.up{color:#7be0a2}#gShop dd.val.down{color:#ff9a9a}
+  #gShop .quote{margin:11px 0 0;font-size:14.5px;line-height:1.42;min-height:3.9em;max-width:none}#gShop .quote cite{font-size:12px}
+  #gShop .list{min-height:0;display:flex;flex-direction:column;gap:9px}
+  #gShop .tabs{display:flex;gap:6px}
+  #gShop .tabs button{position:relative;flex:1;appearance:none;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.04);color:rgba(255,255,255,.78);font:inherit;font-weight:700;font-size:14px;padding:9px 4px;border-radius:10px;cursor:pointer}
+  #gShop .tabs button[aria-selected="true"]{background:#fff;color:#0b0e14;border-color:#fff}
+  #gShop .tabs button.new::after{content:"";position:absolute;top:5px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--pink)}
+  #gShop .rows{min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#2a2d33 transparent;display:flex;flex-direction:column;gap:7px;padding:1px 3px 1px 1px}
+  #gShop .row{flex:none;appearance:none;text-align:left;font:inherit;color:#fff;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 12px 8px 13px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.035);cursor:pointer}
+  #gShop .row:hover{border-color:rgba(255,255,255,.4)}
+  #gShop .row.sel{border-color:var(--pink);background:linear-gradient(90deg,rgba(255,61,149,.17),rgba(255,61,149,.04))}
+  #gShop .row:focus-visible{outline:none}
+  #gShop .row .ic{width:84px;line-height:0}#gShop .row .ic svg{display:block;width:100%;height:auto}#gShop .row .ic.t{width:auto;min-width:44px;font-family:var(--display);font-weight:900;font-size:21px;line-height:1;text-align:center;color:rgba(255,255,255,.85)}
+  #gShop .row b{display:block;font-size:15.5px;font-weight:800;line-height:1.2}
+  #gShop .row em{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:99px;background:var(--pink);color:#fff;font-style:normal;font-size:9.5px;font-weight:800;letter-spacing:1px;text-transform:uppercase;vertical-align:2px}
+  #gShop .row small{display:block;margin-top:2px;font-size:12.5px;line-height:1.3;color:rgba(255,255,255,.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #gShop .row .tag{font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;padding:5px 11px;border-radius:99px;background:rgba(255,255,255,.1)}
+  #gShop .row .tag.on{background:#2f6b45}#gShop .row .tag.own{background:rgba(255,255,255,.2)}#gShop .row .tag.buy{background:#7be0a2;color:#06220f}#gShop .row .tag.short{color:#ffb3b3}
+  #gShop .row .tag.lock,#gShop .row .tag.wait,#gShop .row .tag.nofit{background:none;border:1px dashed rgba(255,255,255,.32);color:rgba(255,255,255,.6);font-weight:600}
+  #gShop .row.lock>:not(.tag),#gShop .row.wait>:not(.tag),#gShop .row.nofit>:not(.tag){opacity:.5}
+  #gShop .rows.paint{display:block}
+  #gShop .rows p.note{margin:8px 3px 0;font-size:13px;line-height:1.45;color:rgba(255,255,255,.66)}
+  #gShop .rows.paint h4{margin:6px 2px 9px;font-size:10.5px;font-weight:700;letter-spacing:1.3px;text-transform:uppercase;color:rgba(255,255,255,.6)}
+  #gShop .sws{display:flex;flex-wrap:wrap;gap:11px;padding:2px 3px 12px}
+  #gShop .sw{appearance:none;position:relative;width:46px;height:46px;border-radius:50%;border:2px solid rgba(255,255,255,.28);cursor:pointer;padding:0}
+  #gShop .sw.sel{outline:2px solid var(--pink);outline-offset:3px}#gShop .sw.on::after{content:"";position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.55)}
+  #gShop .sw:focus-visible{outline:2px solid #fff;outline-offset:3px}
+  #gShop .fin{appearance:none;font:inherit;font-weight:700;font-size:14px;color:#fff;padding:8px 15px;border-radius:99px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.05);cursor:pointer}
+  #gShop .fin.sel{border-color:var(--pink);background:rgba(255,61,149,.16)}#gShop .fin.on{background:#2f6b45;border-color:#59b07a}#gShop .fin.on.sel{border-color:var(--pink)}
+  #gShop .rows.paint p{margin:12px 3px 0;font-size:13px;line-height:1.4;color:rgba(255,255,255,.66)}
+  #gShop .acts{position:static;margin:0;padding:0 0 2px;background:none;display:flex;align-items:center;gap:10px}
+  #gShop .acts button:disabled{opacity:.45;cursor:default}
+  #gShop .tip{margin:0 0 0 auto;font-size:12px;color:rgba(255,255,255,.45);white-space:nowrap}
+  @media (max-height:700px){#gShop .cash small{display:none}#gShop .quote{font-size:13.5px;min-height:3.2em;margin-top:8px}#gShop dl{gap:6px 12px}#gShop .acts button{padding:8px 14px;font-size:17px}#gShop .row{padding:6px 11px 6px 12px}#gShop .rows{gap:6px}}
+  @media (max-width:1000px){#gShop .tip{display:none}#gShop .row .ic{width:64px}#gShop .main{grid-template-columns:minmax(0,1fr) minmax(290px,1fr)}}
+  @media (prefers-reduced-motion:reduce){#gShop *{animation:none!important;transition:none!important}}

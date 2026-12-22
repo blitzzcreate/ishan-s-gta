@@ -1,0 +1,31 @@
+  /* ---- arriving: the camera flies in over the lake behind cinema bars, then the menu builds itself */
+  #fx{position:fixed;inset:0;pointer-events:none}
+  #fx .vig{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 46%,rgba(0,0,0,0) 52%,rgba(0,0,0,.42) 100%);opacity:.55;transition:opacity .8s}
+  body:not([data-mode="drive"]):not([data-mode="race"]) #fx .vig,body.raced #fx .vig{opacity:1}
+  #fx .bar{position:absolute;left:0;right:0;height:11vh;background:#000;transition:transform .8s cubic-bezier(.6,0,.2,1)}
+  #fx .bar.t{top:0;transform:translateY(-101%)}#fx .bar.b{bottom:0;transform:translateY(101%)}
+  body.intro #fx .bar{transform:none}
+  #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:25;transition:opacity .22s}
+  #fade.on{opacity:1;pointer-events:auto}
+  #skip{position:fixed;right:18px;bottom:calc(11vh + 14px);z-index:16;font-size:12px;letter-spacing:.4px;color:rgba(255,255,255,.6);opacity:0;transition:opacity .5s;pointer-events:none}
+  body.intro #skip{opacity:1;transition-delay:.9s}
+  #home::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,rgba(7,9,13,.92) 0,rgba(7,9,13,.76) 28%,rgba(7,9,13,.3) 56%,rgba(7,9,13,0) 78%);transition:opacity .9s}
+  body.intro #home::before{opacity:0}
+  body.intro #home .col,body.intro #hReset{display:none}
+  @keyframes rise{from{opacity:0;transform:translateX(-26px)}}
+  @keyframes swing1{0%{opacity:0;transform:translateY(-46px) rotate(-22deg)}45%{opacity:1;transform:rotate(5deg)}70%{transform:rotate(-5deg)}100%{transform:rotate(-2.5deg)}}
+  @keyframes swing2{0%{opacity:0;transform:translateY(-46px) rotate(20deg)}45%{opacity:1;transform:rotate(-5deg)}70%{transform:rotate(4deg)}100%{transform:rotate(1.6deg)}}
+  @keyframes pole{from{transform:scaleY(0)}}
+  @keyframes shine{from{background-position:100% 0}to{background-position:0 0}}
+  @keyframes beckon{0%,100%{box-shadow:0 0 0 0 rgba(255,61,149,0)}50%{box-shadow:0 0 0 7px rgba(255,61,149,.22),0 0 34px 2px rgba(255,61,149,.45)}}
+  #home .col>*{animation:rise .6s cubic-bezier(.2,.7,.2,1) backwards}
+  #home .col>.signs{animation:none}
+  #home .signs .pole{transform-origin:50% 100%;animation:pole .45s cubic-bezier(.2,.7,.2,1) backwards}
+  #home .b1{transform-origin:118px 0;animation:swing1 1s .12s cubic-bezier(.3,.6,.3,1) backwards}
+  #home .b2{transform-origin:26px 0;animation:swing2 1s .26s cubic-bezier(.3,.6,.3,1) backwards}
+  #home .col>h1{animation-delay:.3s}#home .col>.lede{animation-delay:.42s}#home .col>.chips{animation-delay:.98s}#home .col>.keys{animation-delay:1.06s}
+  #home .col>.menu{animation:none}
+  #home .menu button{animation:rise .55s cubic-bezier(.2,.7,.2,1) backwards}
+  #home .menu button:nth-child(1){animation-delay:.54s}#home .menu button:nth-child(2){animation-delay:.63s}#home .menu button:nth-child(3){animation-delay:.72s}#home .menu button:nth-child(4){animation-delay:.81s}#home .menu button:nth-child(5){animation-delay:.9s}#home .menu button:nth-child(6){animation-delay:.99s}
+  #home .menu button.go{animation:rise .55s .54s cubic-bezier(.2,.7,.2,1) backwards,beckon 2.6s 2s ease-in-out infinite}
+  @supports ((-webkit-background-clip:text) or (background-clip:text)){#home .col>h1{background:linear-gradient(100deg,#fff 0,#fff 40%,#ff9fcb 50%,#fff 60%,#fff 100%) 100% 0/260% 100% no-repeat;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:rise .6s .3s cubic-bezier(.2,.7,.2,1) backwards,shine 1.7s 1.1s ease-out backwards}}
