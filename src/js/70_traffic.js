@@ -63,7 +63,7 @@ const TRAF = (() => {
     if (flashing) flashing.car.flash = k;
     glare.forEach((s, i) => { s.material.opacity = k * (i < 2 ? 0.95 : 0.8); const d = (i < 2 ? 3.8 : 3.0) * (0.4 + 0.6 * k) * size; s.scale.set(d, d, 1); });
   }
-  const cars = [], lock = {}, hooks = { gone: null }; let nextId = 1, spawnT = 0, comeT = 0; const r = mulberry(4242);
+  const cars = [], lock = {}, hooks = { gone: null }; let nextId = 1, spawnT = 0, roadT = 0; const r = mulberry(4242);
   // how many lanes a car can still drive through from each lane before the road runs off the map (capped at 6), so the car being hunted can be kept in town
   const deep = new Map(), town = new Map(); for (const L of lanes) { deep.set(L, 0); town.set(L, L.next.filter(M => !M.link)); }      // (town: the lanes that follow it, but for a road out of town)
   for (let k = 0; k < 7; k++) for (const L of lanes) { let b = 0; for (const M of town.get(L)) b = Math.max(b, deep.get(M)); deep.set(L, town.get(L).length ? Math.min(6, 1 + b) : 0); }
@@ -72,14 +72,15 @@ const TRAF = (() => {
     return pool[Math.floor(r() * pool.length)];
   }
   function pickNext(L) { if (!L.next.length) return null; let tot = 0; const w = L.next.map(M => { const k = (M.major ? 3 : 1) * (M.e.name === L.e.name ? 2 : 1) * (M.shut ? 0 : M.next.length || N[M.to].exit ? 1 : 0); tot += k; return k; }); let x = r() * tot; for (let i = 0; i < w.length; i++) { x -= w[i]; if (x <= 0) return L.next[i]; } return L.next[0]; }
-  function spawn(L, s, v, look) {   // look: { ti, pi, seed }, the body, paint and driver of a car that has to be the same one as before (it came with the player's car from another town)
+  function spawn(L, s, v, look, more) {   // more: one of those there are on the roads between towns on top of the others (fill). look: { ti, pi, seed }, the body, paint and driver of a car that has to be the same one as before (it came with the player's car from another town)
     const ti = look ? look.ti : r() < 0.45 ? 0 : r() < 0.6 ? 1 : r() < 0.8 ? 2 : 3, pi = look ? look.pi : Math.floor(r() * CAR_COLORS.length), cg = carGeometry(CAR_TYPES[ti], 1), g = new THREE.Group(); g.rotation.order = 'YXZ';   /* (heading first, so that the car can also be tipped nose up or down: ride) */
     world.add(g);
     const c = { id: nextId++, lane: L, s, v, conn: null, cs: 0, next: null, wait: 0, cleared: false, g, hl: (cg.zF - cg.zR) / 2, pace: look ? 0.9 : 0.78 + r() * 0.2, x: 0, z: 0, h: 0, stuck: 0, lockN: -1, halt: 0, car: null,
       ti, pi, ch: 0, free: false, off: 0, offT: 0, side: 0, ox: 0, oz: 0, uT: 0, mT: 0, blk: 0, dg: 0, dgT: 0, fl: 0, pat: 0, thru: 0, lost: 0, jam: 0, ax: 0, az: 0, gMin: 1e9, home: null, cop: null, cph: 0, gy: 0, gp: 0, gvy: 0, gvp: 0, gF: -1, gR: -1, kn: 0, kvx: 0, kvz: 0, kw: 0, kt: 0, gr: 0, gvr: 0, rl: null, rv: 0, wT: 0, aim: null, hT: 0, hN: 0 };   // ch and the rest: for a car that is after the player's car (the pursuit, further down); kn and the rest: for one that has been in a crash (further down still)
     c.seed = look && look.seed || hashStr('t' + c.id); c.car = FLEET.add({ type: CAR_TYPES[ti], color: CAR_COLORS[pi], g, src: c, seed: c.seed }); L.cars.push(c); cars.push(c); place(c, true);
     // one car in every twenty on the streets is a police car on patrol (free driving only): it drives as any other, its light bar dark. It stays a police car
-    if (PATROL && !look) { let n = 0; for (const o of cars) if (o.patrol) n++; if (n < Math.round(cars.length / 20)) { c.patrol = true; c.cop = copDress(c.g, cg, c.g, c.car); } }
+    if (more) c.more = c.keep = true;
+    if (PATROL && !look && !more) { let n = 0; for (const o of cars) if (o.patrol) n++; if (n < Math.round((cars.length - extra()) / 20)) { c.patrol = true; c.cop = copDress(c.g, cg, c.g, c.car); } }
     return c;
   }
   // Where a car on its way is, d meters on (or back, d < 0) along the way it is going: its lane, the turn it is in or about to take, and the lane after that.
@@ -127,10 +128,31 @@ const TRAF = (() => {
   const away = cars.filter(c => c.lane.link).length;      // (how many of them are on the roads to other towns)
   const MEDIUM = (INFO.cars || clamp(cars.length - away, 20, 48)) + away, keepFor = f => TEST.cars !== undefined ? TEST.cars : Math.min(150, Math.round(MEDIUM * f)),   /* (never more than 150 cars in one town, for the sake of the frame rate) */ stat = { in: 0, out: 0, jam: 0 };   // stat: cars that have driven on, driven off, and been taken off after standing too long
   let KEEP = keepFor(1);          /* as cars drive off the map others drive on: at medium, about as many as the streets started with */
+  // The roads to the next towns have traffic of their own on top of all that (c.more): about SPACE meters from one car to the next each way, unevenly. Where there are too few out there one more is put in, always where the camera cannot see it, so that a road
+  // is full before the player comes to it and stays so. In town they drive like any other, and are taken away as soon as nobody can see them: the streets are no fuller for it. The police of a chase are not picked from among them (keep, comes)
+  const SPACE = f => f < 1 ? 160 : f > 1 ? 60 : 90, roads = lanes.filter(L => L.link);      // light, rush hour, medium
+  function extra() { let n = 0; if (LK.length) for (const c of cars) if (c.more) n++; return n; }      // how many of them there are
+  const hidden = (x, z, h) => Math.hypot(x - P.x, z - P.z) > 100 && [0, 14, -14].every(e => unseen(x + Math.sin(h * D2R) * e, z + Math.cos(h * D2R) * e, h));      // (100 m: nor to be seen on the little map; 14: nor a moment later)
+  function fill(L, at) {          // one more car on this lane, if there is a place for it -> whether there was. at: [x, z, r]: no nearer to this point than that, and no matter who sees it (a fresh start)
+    const G = SPACE(busy); if (L.shut || L.cars.length > L.len / G) return false;
+    for (let i = 0; i < 8; i++) {
+      const s = 1 + r2() * (L.s1 - (L.jam ? 200 : 9)), v = L.speed * 0.85, a = Math.max(0, s - 2 * G), b = Math.min(L.s1, s + 2 * G); if (L.cars.filter(c => c.s > a && c.s < b).length + 0.5 > (b - a) / G) continue;
+      if (L.cars.some(c => c.s > s ? c.s - s < Math.max(0.35 * G, 22 + (v * v - c.v * c.v) / 6) : s - c.s < Math.max(0.35 * G, 22 + (c.v * c.v - v * v) / 6))) continue;      // (room enough to the one in front to slow down for it, and to the one behind)
+      const p = pointAt(L.pts, L.cum, s); if (at ? Math.hypot(p[0] - at[0], p[1] - at[1]) < at[2] : !hidden(p[0], p[1], p[2])) continue; spawn(L, s, v, null, true); return true;
+    }
+    return false;
+  }
+  function stock(at) { if (KEEP) for (const L of roads) for (let i = 0; i < 40 && fill(L, at); i++); }
+  function clean() {              // one of them that is left over, once nobody can see it: in the streets of a town; standing in a line on the way into one, or about to, with two of them waiting there already; or one too many on a road (the traffic has been set to lighter)
+    for (const L of roads) L.jam = !L.out && L.next[0].cars.filter(c => c.v < 4).length > 1;
+    for (const c of cars) if (c.more && !c.ch && !c.free && !c.kn && c !== flashing) {
+      const L = c.lane; if (L.link && (c.conn || !(c.stuck > 3 || (L.jam && c.s > L.s1 - 200) || L.cars.length > 1.35 * L.len / SPACE(busy) + 2))) continue; if (hidden(c.x, c.z, c.h / D2R)) { remove(c); return; }
+    }
+  }
   function update(dt, t) {
     spawnT -= dt; frOk = false;
-    if (spawnT <= 0 && cars.length < KEEP && entries.length) { spawnT = (0.7 + r()) / Math.max(1, busy); const L = entries[Math.floor(r() * entries.length)]; if (!L.shut && !L.cars.some(c => c.s < 22) && !(LINKS.me && inPic(L))) { spawn(L, 1, L.speed * 0.8); stat.in++; } }      // (while the player is out on a road between towns, nobody starts at the far end of it, or at the edge of the town ahead, where that is in the picture and not a long way off)
-    if (LINKS.me && (comeT -= dt) < 0) { comeT = (6 + r2() * 8) / clamp(busy, 0.5, 2); const l = entries.filter(L => L.link === LINKS.me.q && !L.shut), L = l[Math.floor(r2() * l.length)]; if (L && KEEP && cars.length < KEEP + 5 && !L.cars.some(c => c.s < 60) && !inPic(L)) { spawn(L, 1, L.speed * 0.8); stat.in++; } }      // (and somebody comes along that road every little while, however full the streets are: for whoever stands there without a car)
+    if (spawnT <= 0 && cars.length - extra() < KEEP && entries.length) { spawnT = (0.7 + r()) / Math.max(1, busy); const L = entries[Math.floor(r() * entries.length)]; if (!L.shut && !L.cars.some(c => c.s < 22) && !(LINKS.me && inPic(L))) { spawn(L, 1, L.speed * 0.8); stat.in++; } }      // (while the player is out on a road between towns, nobody starts at the far end of it, or at the edge of the town ahead, where that is in the picture and not a long way off)
+    if (roads.length && KEEP && (roadT -= dt) < 0) { roadT = 0.12; for (const L of roads) fill(L); clean(); }
     if (shifting) shift(dt); if (idle || !PATROL) stripUnseen(dt);   // (and in a Manhunt or a Pursuit the police cars on patrol, once out of sight)
     for (const k in lock) if (lock[k] && t - lock[k].t > 14) lock[k] = null;
     if (CH.n) chaseTick(dt, t);
@@ -483,7 +505,7 @@ const TRAF = (() => {
     const f0 = Math.sin(c.h), f1 = Math.cos(c.h); for (const o of [-1.3, 0, 1.3]) DYN.push({ x: c.x + f0 * o, z: c.z + f1 * o, r: 1.0, v: c.v, car: c });
   }
   // ---- the towns change places while the player's car is on the road between them (88_roads.js): the cars on that road go over with it, each just as it is
-  const STATE = ['v', 'h', 'pace', 'off', 'offT', 'side', 'ox', 'oz', 'uT', 'mT', 'blk', 'dg', 'dgT', 'fl', 'pat', 'thru', 'lost', 'jam', 'gMin', 'gy', 'gp', 'gr', 'gvy', 'gvp', 'gvr', 'gF', 'gR', 'kn', 'kvx', 'kvz', 'kw', 'kt', 'rv', 'wT', 'hN', 'ac', 'halt', 'stuck', 'patrol'];
+  const STATE = ['v', 'h', 'pace', 'off', 'offT', 'side', 'ox', 'oz', 'uT', 'mT', 'blk', 'dg', 'dgT', 'fl', 'pat', 'thru', 'lost', 'jam', 'gMin', 'gy', 'gp', 'gr', 'gvy', 'gvp', 'gvr', 'gF', 'gR', 'kn', 'kvx', 'kvz', 'kw', 'kt', 'rv', 'wT', 'hN', 'ac', 'halt', 'stuck', 'patrol', 'more'];
   function leave(q, dx, dz) {     // the cars on this road out of town are taken off it -> all there is to know about each. dx, dz: from this town's meters to the other one's
     const out = [];
     for (const c of cars.slice()) {
@@ -496,7 +518,7 @@ const TRAF = (() => {
     frOk = false; for (const c of cars.slice()) if (c.lane.link === q || (LINKS.on([q], c.x, c.z, 4) && (c.free || seen(c.x, c.z, c.h / D2R)))) remove(c);
     for (const o of list) {
       const L = lanes.find(M => M.link === q && M.dir === o.dir); if (!L) continue; const c = o.car = spawn(L, clamp(o.s, 0, L.s1), o.st.v, o.look); if (o.ch) pursue(c); else if (o.cop) { c.cop = copDress(c.g, carGeometry(CAR_TYPES[c.ti], 1), c.g, c.car); idle = true; }
-      if (o.free) goFree(c); for (const k of STATE) c[k] = o.st[k]; c.cph = o.cph; if (o.free) { c.x = o.x; c.z = o.z; c.g.position.set(c.x, 0, c.z); c.g.rotation.y = c.h; ride(c, 0); if (!c.ch && !c.kn && !(c.home = homePoint(c))) remove(c); } else place(c, false, 0);
+      if (o.free) goFree(c); for (const k of STATE) c[k] = o.st[k]; if (c.more) c.keep = true; c.cph = o.cph; if (o.free) { c.x = o.x; c.z = o.z; c.g.position.set(c.x, 0, c.z); c.g.rotation.y = c.h; ride(c, 0); if (!c.ch && !c.kn && !(c.home = homePoint(c))) remove(c); } else place(c, false, 0);
     }
     all = cars; CH.fT = 0;
   }
@@ -513,7 +535,7 @@ const TRAF = (() => {
   }
   function shut(q, on) { for (const L of lanes) if (L.link === q || L.end === q) L.shut = !!on; }      // a road that is closed (88_roads.js): nobody drives out along it, and nobody comes in
   function reseed(x, z, rad = 70) {   // a fresh start: the streets are emptied and filled again, with nothing near this point
-    for (const c of cars.slice()) remove(c); for (const c of loose.slice()) park(c); WRECK.restoreAll(); for (const k in lock) lock[k] = null; CH.hold = false; CH.heat = 1; CH.cap = 0; seed(x, z, rad); spawnT = 1;   // (and whatever has been knocked down is standing again)
+    for (const c of cars.slice()) remove(c); for (const c of loose.slice()) park(c); WRECK.restoreAll(); for (const k in lock) lock[k] = null; CH.hold = false; CH.heat = 1; CH.cap = 0; seed(x, z, rad); stock([x, z, rad]); spawnT = 1;   // (and whatever has been knocked down is standing again)
   }
   // =====================================================================================
   // Crashes. A car that is run into (by the player's car, or by a car that a crash has sent sliding), or that runs into the player's car itself, leaves its
@@ -676,10 +698,10 @@ const TRAF = (() => {
   // camera cannot see (outside the picture, far off in it, or behind buildings), and the rest of the difference drives on or off at the edge of the map.
   // =====================================================================================
   const FR = new THREE.Frustum(), FM = new THREE.Matrix4(), FS = new THREE.Sphere(new THREE.Vector3(), 4), r2 = mulberry(977); let shifting = false, shiftT = 0, shiftFor = 0, spots = null, frOk = false;
-  function seen(x, z, h) {        // is a car at this point (heading h, in degrees) in the picture: in the camera's view, near enough to make out, and not wholly behind buildings?
+  function seen(x, z, h) {        // is a car at this point (heading h, in degrees) in the picture: in the camera's view, near enough to make out, and not wholly behind buildings? (Nor behind the woods beside the roads between towns: a car that far off is not even drawn then, 10_core.js: Squares.veil)
     if (!world.visible) return false;                                   // not the town in play (or the race is on)
     if (!frOk) { frOk = true; camera.updateMatrixWorld(); FR.setFromProjectionMatrix(FM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }   // the view, worked out once a step at most
-    const cx = -camera.position.x, cz = camera.position.z, d = Math.hypot(x - cx, z - cz); FS.center.set(-x, 0.8 + LINKS.y(x, z), z); if (!FR.intersectsSphere(FS) || d > 450) return false; if (camera.position.y > 14) return true;   // (from high up, buildings hide nothing)
+    const cx = -camera.position.x, cz = camera.position.z, d = Math.hypot(x - cx, z - cz); FS.center.set(-x, 0.8 + LINKS.y(x, z), z); if (!FR.intersectsSphere(FS) || d > 450) return false; if (LK.length && d > 163 && Squares.veil && Squares.veil.look(camera) && Squares.veil.hides(-x, z, 3, LINKS.y(x, z) + 4)) return false; if (camera.position.y > 14) return true;   // (from high up, buildings hide nothing)
     const f = fwd(h); for (const k of [-2.6, 0, 2.6]) {                 // in view: hidden only if a building stands between the camera and all of the car
       const tx = x + f[0] * k, tz = z + f[1] * k, dx = tx - cx, dz = tz - cz, len = Math.hypot(dx, dz); let cut = false;
       for (let s = 6; s < len - 5; s += 3) if (buildingAt(cx + dx * s / len, cz + dz * s / len)) { cut = true; break; } if (!cut) return true;
@@ -699,13 +721,13 @@ const TRAF = (() => {
   }
   function shift(dt) {            // one car more or one fewer, where it cannot be seen, until there are as many as there should be
     shiftFor -= dt; shiftT -= dt; if (shiftT > 0) return; shiftT = 0.12;
-    const more = cars.length < KEEP; if (cars.length === KEEP || shiftFor <= 0) { shifting = false; return; }
+    const n = cars.length - extra(), more = n < KEEP; if (n === KEEP || shiftFor <= 0) { shifting = false; return; }
     if (more) { if (!addUnseen(5) && !spots.length) shifting = false; }
     else { const i0 = Math.floor(r2() * cars.length); for (let k = 0; k < cars.length; k++) { const c = cars[(i0 + k) % cars.length]; if (c.ch || c.free || c === flashing || c.keep || !unseen(c.x, c.z, c.h / D2R)) continue; remove(c); break; } }
   }
   function setBusy(f, now) {      // now: all at once (nobody is looking: the game is starting, or this is not the town in play)
     if (f === busy) return; busy = f; KEEP = keepFor(f);
-    if (now || !world.visible) { reseed(world.visible ? P.x : START.x, world.visible ? P.z : START.z, 25); while (cars.length > KEEP) remove(cars[Math.floor(r2() * cars.length)]); shifting = false; }
+    if (now || !world.visible) { reseed(world.visible ? P.x : START.x, world.visible ? P.z : START.z, 25); for (let l; (l = roads.length ? cars.filter(c => !c.more) : cars).length > KEEP;) remove(l[Math.floor(r2() * l.length)]); shifting = false; }
     else { shifting = true; shiftT = 0; shiftFor = 45; }
   }
   function junctionFree(c, L) {
@@ -714,10 +736,11 @@ const TRAF = (() => {
     if (Math.hypot(P.x - N[n].x, P.z - N[n].z) < 16 && Math.abs(P.v) > 2) return false;
     return true;
   }
-  const comes = c => { const q = c.lane.link; if (!q || !c.lane.out || !q.L.MC) return true; const m = LINKS.me, o = m && m.q === q && LINKS.out(q, m.s), a = LINKS.on([q], c.x, c.z, 4); return !!m && m.q === q && !!a && LINKS.out(q, a.s) < o - 8; };   // can this car come after the player's car from where it is? Not one that is on its way to the next town along a road with a wall down the middle, unless the player's car is ahead of it there
+  const comes = c => { if (c.more) return false; const q = c.lane.link; if (!q || !c.lane.out || !q.L.MC) return true; const m = LINKS.me, o = m && m.q === q && LINKS.out(q, m.s), a = LINKS.on([q], c.x, c.z, 4); return !!m && m.q === q && !!a && LINKS.out(q, a.s) < o - 8; };   // can this car come after the player's car from where it is? Not one that is on its way to the next town along a road with a wall down the middle, unless the player's car is ahead of it there
+  stock([START.x, START.z, 25]);
   const keeps = c => !c.lane.link && deep.get(c.lane) >= 2;   // a car that can be kept in town from where it is now: its lane leads on, and the one after that does too
   return { update, cars, lanes, connector, flash, blink, hooks, keeps, comes, clear: (x, z, rad) => { for (const c of cars.slice()) if (Math.hypot(c.x - x, c.z - z) < rad) remove(c); for (const c of loose.slice()) if (Math.hypot(c.x - x, c.z - z) < rad + 6) park(c); }, flashing: () => flashing,
-    pursue, calm, thin, leave, enter, follow, come, shut, reseed, addUnseen, body, knock, take, takePk, blocks, keep: (c, on) => { c.keep = !!on; if (on && !c.conn && c.next && deep.get(c.next) < 3) c.next = staying(c.lane); },   /* keep: this car stays in town (a mission has the player following it) */ canGo: (c, dt) => { const q = bodyHit(c, c.x + c.kvx * dt, c.z + c.kvz * dt, c.h); return !q || q.kind === 'player'; },  wake, loose, park, unseen: c => unseen(c.x, c.z, c.h / D2R), seen, setBusy, busy: () => ({ f: busy, keep: KEEP, medium: MEDIUM, n: cars.length, shifting, stat }), chase: CH, ground: { gAt, cellOf, open: () => wide, tight: () => tight, size: [gw, gh], org: [GX, GZ], make: () => { if (!gridMade) makeGrid(); }, lane: () => T } };
+    pursue, calm, thin, leave, enter, follow, come, shut, reseed, addUnseen, body, knock, take, takePk, blocks, keep: (c, on) => { c.keep = !!on; if (on) c.more = false; if (on && !c.conn && c.next && deep.get(c.next) < 3) c.next = staying(c.lane); },   /* keep: this car stays in town (a mission has the player following it), and is one of the town's own from then on: those of the roads are taken away once nobody sees them (clean) */ canGo: (c, dt) => { const q = bodyHit(c, c.x + c.kvx * dt, c.z + c.kvz * dt, c.h); return !q || q.kind === 'player'; },  wake, loose, park, unseen: c => unseen(c.x, c.z, c.h / D2R), seen, setBusy, busy: () => ({ f: busy, keep: KEEP + extra(), medium: MEDIUM, n: cars.length, shifting, stat }), chase: CH, ground: { gAt, cellOf, open: () => wide, tight: () => tight, size: [gw, gh], org: [GX, GZ], make: () => { if (!gridMade) makeGrid(); }, lane: () => T } };
 })();
 
 const PEDS = (() => {
