@@ -3,7 +3,7 @@
 // camera circles the car.
 // =====================================================================================
 const STORE = (() => {          // kept in this browser only; everything still works if storage is unavailable
-  const KEY = 'kirkland-drive-1', d = { pick: 'market', car: 'sedan', color: 0xff5fa8, finish: 'gloss', plate: 'KRK 2026', name: '', kit: null, accent: 0xf3f3ee, traffic: 'medium', hunt: { most: 0, runs: 0, time: 0, miles: 0, far: 0 }, chase: { best: 0, most: 0, runs: 0, miles: 0, far: 0 }, missions: {}, city: { cash: 0, earned: 0, town: 'kirkland', pos: null, own: { home_kirkland: 1, c_hatch: 1, e_v4: 1 }, car: { body: 'hatch', eng: 'v4', color: 0xaeb4ba, finish: 'gloss' }, shop: -1, flags: {}, lien: 0, folk: 0, told: 0, sv: 0, tr: {}, ph: {}, side: {}, biz: {}, shut: {}, cars: [], room: 2, due: {}, packs: {}, tasks: {}, task: null, rep: 0, played: 0, seen: 0, st: { busted: 0, evaded: 0, cars: 0, sold: 0, atms: 0, pockets: 0, vans: 0, jobs: 0, top: 0 } }, race: { best: 0, n: 0, v: RACE.VERSION, laps: 3, lvl: 1, solo: false, ghosts: [], fin: {} } };   // fin: best finish at each level; solo: racing yourself; ghost: your best lap on tape
+  const KEY = 'kirkland-drive-1', d = { pick: 'market', car: 'sedan', color: 0xff5fa8, finish: 'gloss', plate: 'KRK 2026', name: '', kit: null, accent: 0xf3f3ee, me: null, looks: [null, null, null, null, null, null], foot: 0, traffic: 'medium', hunt: { most: 0, runs: 0, time: 0, miles: 0, far: 0 }, chase: { best: 0, most: 0, runs: 0, miles: 0, far: 0 }, missions: {}, city: { cash: 0, earned: 0, town: 'kirkland', pos: null, own: { home_kirkland: 1, c_hatch: 1, e_v4: 1 }, car: { body: 'hatch', eng: 'v4', color: 0xaeb4ba, finish: 'gloss' }, shop: -1, flags: {}, lien: 0, folk: 0, told: 0, sv: 0, tr: {}, ph: {}, side: {}, biz: {}, shut: {}, cars: [], room: 2, due: {}, packs: {}, tasks: {}, task: null, rep: 0, played: 0, seen: 0, st: { busted: 0, evaded: 0, cars: 0, sold: 0, atms: 0, pockets: 0, vans: 0, jobs: 0, top: 0 } }, race: { best: 0, n: 0, v: RACE.VERSION, laps: 3, lvl: 1, solo: false, ghosts: [], fin: {} } };   // fin: best finish at each level; solo: racing yourself; ghost: your best lap on tape
   const miles = (j, o) => { for (const k of ['miles', 'far']) if (typeof j[k] === 'number' && j[k] >= 0 && j[k] < 1e6) o[k] = j[k]; };   // miles driven in all the games of a kind, and the most in one
   function load() {
     try {
@@ -13,6 +13,9 @@ const STORE = (() => {          // kept in this browser only; everything still w
       // pick: the car from the lineup that is in use, or 'own' for the one built here (car, color, finish and plate above). A car built before there was a lineup is kept as that one.
       if (j.pick === 'own' || ROSTER.some(r => r.id === j.pick)) d.pick = j.pick; else if (d.car !== 'sedan' || d.color !== 0xff5fa8 || d.finish !== 'gloss' || d.plate !== 'KRK 2026' || d.name || d.kit) d.pick = 'own';
       if (typeof j.traffic === 'string' && Object.prototype.hasOwnProperty.call(TRAFFIC, j.traffic)) d.traffic = j.traffic;   // how busy the streets are: light, medium or rush
+      if (j.me && typeof j.me === 'object' && !Array.isArray(j.me)) { AVATAR.wear(j.me); d.me = AVATAR.me; }      // the player's character (49_avatar.js): only what is known there is kept
+      if (Array.isArray(j.looks)) d.looks = d.looks.map((_, i) => { const o = j.looks[i]; return o && typeof o === 'object' && !Array.isArray(o) ? AVATAR.clean(o) : null; });      // and the looks kept in the garage (86_closet.js)
+      if (Number.isInteger(j.foot) && j.foot >= 0 && j.foot < 100) d.foot = j.foot;      // how often the keys for walking have been shown (86_foot.js)
       const hu = j.hunt; if (hu && typeof hu === 'object') { if (Number.isInteger(hu.most) && hu.most >= 0 && hu.most <= HUNT.LEVELS.length) d.hunt.most = hu.most; if (Number.isInteger(hu.runs) && hu.runs >= 0 && hu.runs < 1e6) d.hunt.runs = hu.runs; if (Number.isInteger(hu.time) && hu.time > 0 && hu.time < 36000) d.hunt.time = hu.time; miles(hu, d.hunt); }   // Manhunt: the most cars caught in one hunt, hunts won outright, and the quickest of those in seconds
       const cs = j.chase; if (cs && typeof cs === 'object') { if (Number.isInteger(cs.best) && cs.best >= 0 && cs.best < 36000) d.chase.best = cs.best; if (Number.isInteger(cs.most) && cs.most >= 0 && cs.most < 1000) d.chase.most = cs.most; if (Number.isInteger(cs.runs) && cs.runs >= 0 && cs.runs < 1e6) d.chase.runs = cs.runs; miles(cs, d.chase); }   // Pursuit: the longest run in seconds, the most cars after you at once, and how many runs
       const ms = j.missions; if (ms && typeof ms === 'object') for (const m of MISSION.LIST) { const o = ms[m.id]; if (o && typeof o === 'object' && Number.isInteger(o.s) && o.s >= 1 && o.s <= 3 && typeof o.v === 'number' && o.v >= 0 && o.v < 36000) d.missions[m.id] = { s: o.s, v: o.v }; }   // missions: for each one finished, its stars and its best result
@@ -53,7 +56,7 @@ const STORE = (() => {          // kept in this browser only; everything still w
   }
   let wiped = false;
   function save() { if (wiped) return; try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { } }
-  function wipe() { wiped = true; try { localStorage.removeItem(KEY); } catch (e) { } location.reload(); }   // the whole game back to the very beginning: nothing kept, and the page starts over
+  function wipe() { wiped = true; try { localStorage.removeItem(KEY); indexedDB.deleteDatabase('kirkland-drive-pictures'); } catch (e) { } location.reload(); }   // the whole game back to the very beginning: nothing kept, and the page starts over
   return { d, load, save, wipe };
 })();
 
@@ -65,8 +68,8 @@ const HOME = (() => {
   }
   function refresh() {
     const d = NAV.dest(), going = d && !NAV.arrived();
-    driveD.textContent = going ? 'Carry on to ' + d.name : 'Explore the town. Press E to find a restaurant';
-    el.ride.textContent = GARAGE.rideText() + '. Pick from the lineup or build your own'; const rec = STORE.d.race;
+    el.drive.querySelector('.t').textContent = AFOOT ? 'Walk on' : 'Drive'; driveD.textContent = going ? 'Carry on to ' + d.name : AFOOT ? 'On foot. F at your car gets you back into it' : 'Explore the town, by car or on foot. Press E to find a restaurant';
+    el.ride.textContent = GARAGE.rideText() + '. Change your car or your character'; const rec = STORE.d.race;
     const top = [2, 1, 0].find(k => rec.fin[k]);     // the hardest level with a finish to its name
     el.race.textContent = rec.best ? 'Best lap ' + RACE.fmt(rec.best) + (top !== undefined ? '. ' + RACE.ORD(rec.fin[top]) + ' on ' + RACE.LEVELS[top].name : '') : RACE.NAME + ', against five rivals or your own ghosts';
     const hu = STORE.d.hunt, all = HUNT.LEVELS.length; el.hunt.textContent = 'Manhunt: ' + (hu.runs ? 'All ' + all + ' caught' + (hu.runs > 1 ? ' ' + hu.runs + ' times' : '') + (hu.time ? '. Quickest hunt ' + Math.floor(hu.time / 60) + ':' + String(hu.time % 60).padStart(2, '0') : '') : hu.most ? 'Your best: ' + hu.most + ' of ' + all + ' cars caught' : 'ram the car that flashes its lights');
@@ -92,7 +95,7 @@ const HOME = (() => {
     if (m === 'garage' || MODE === 'garage' || m === 'race' || MODE === 'race') FX.fade(go); else { FX.glide(); go(); }
   }
   function focus() { if (MODE === 'home') el.drive.focus({ preventScroll: true }); }
-  function drive() { audioKick(); set('drive'); }   // straight onto the streets: the restaurant search is there on E when it is wanted
+  function drive() { audioKick(); if (MODE === 'garage') FOOT.end(); set('drive'); }   // straight onto the streets: the restaurant search is there on E when it is wanted
   function garage() { audioKick(); set('garage'); }
   function race() { audioKick(); RACE.ask(() => set('race')); }   // laps and level first, then the track
   const cvr = $('hCvR'), sideEl = $('hSide');
@@ -108,17 +111,18 @@ const HOME = (() => {
     let r = R0, y = 1.32 + 0.30 * Math.sin(ang * 0.7); if (!world.visible) return [r, y]; const gx = Math.floor(P.x / 6), gz = Math.floor(P.z / 6), at = q => [P.x - Math.sin(ang) * q, P.z + Math.cos(ang) * q];
     for (let i = gx - 2; i <= gx + 2; i++) for (let k = gz - 2; k <= gz + 2; k++) { const l = OGRID.get(i + ',' + k); if (l) for (const o of l) {
       const dx = P.x - o.x, dz = o.z - P.z, d = Math.hypot(dx, dz); if (o.pk) { const [x, z] = at(r); y = Math.max(y, lerp(2.3, 1.0, clamp((Math.hypot(o.x - x, o.z - z) - 1.6) / 2.2, 0, 1))); continue; }
-      const c = d - Math.min(o.r, 0.5) - 1.0; if (c < 3.8 || c > R0) continue; let a = Math.atan2(dx, dz) - ang; a -= Math.round(a / 6.2831853) * 6.2831853; r = Math.min(r, lerp(c, R0, smooth01(0.16, 0.55, Math.abs(a)))); } }
-    while (r > 4.2 && buildingAt(...at(r + 0.7))) r -= 0.4; const [x, z] = at(r); for (const c of TRAF.cars) y = Math.max(y, lerp(2.3, 1.0, clamp((Math.hypot(c.x - x, c.z - z) - 2.6) / 3, 0, 1))); return [r, y];
+      const c = d - Math.min(o.r, 0.5) - (AFOOT ? 0.4 : 1.0); if (c < (AFOOT ? 1.5 : 3.8) || c > R0) continue; let a = Math.atan2(dx, dz) - ang; a -= Math.round(a / 6.2831853) * 6.2831853; r = Math.min(r, lerp(c, R0, smooth01(0.16, 0.55, Math.abs(a)))); } }
+    while (r > (AFOOT ? 1.8 : 4.2) && buildingAt(...at(r + 0.7))) r -= 0.4; const [x, z] = at(r); for (const c of TRAF.cars) y = Math.max(y, lerp(2.3, 1.0, clamp((Math.hypot(c.x - x, c.z - z) - 2.6) / 3, 0, 1))); return [r, y];
   }
   let vr = 0, vy = 0, sway = 0;      // (vr 0: go there at once)
   function view(dt) {           // a slow circle round the car, low and close, which is kept clear of the menu
-    GU.uSee.value.w = 0; const m = LINKS.me, tall = innerWidth <= 680 || innerWidth / innerHeight < 0.9, cx = -P.x, cz = P.z, [r, y] = room(hero.chase.d + (tall ? 2.6 : 0)), fresh = !vr; if (vr) { const k = Math.min(1, dt * 1.6); vr += (r - vr) * k; vy += (y - vy) * k; } else { vr = r; vy = y; }
+    if (!vr && !AFOOT && DRIVER.from() !== null) ang = DRIVER.from();      // (it begins where the player is seen best, who stands by the car: 61_driver.js)
+    GU.uSee.value.w = 0; const m = LINKS.me, tall = innerWidth <= 680 || innerWidth / innerHeight < 0.9, cx = -P.x, cz = P.z, R0 = AFOOT ? 3.7 : hero.chase.d, [r, y] = room(R0 + (tall ? 2.6 : 0)), fresh = !vr; if (vr) { const k = Math.min(1, dt * 1.6); vr += (r - vr) * k; vy += (y - vy) * k; } else { vr = r; vy = y; }
     if (m && LINKS.out(m.q, m.s) > 6) {      // left on a road out of town there is no room to go right round it: the camera stays on the open side, over the other lanes, and swings to and fro
       const h = m.q.L.h(m.s), side = m.d > 0 ? -1 : 1; if (fresh) sway = 0.6; sway += dt * 0.11; const to = Math.atan2(-side * Math.cos(h), -side * Math.sin(h)) + 1.15 * Math.sin(sway); let a = to - ang; a -= Math.round(a / 6.2831853) * 6.2831853; ang += fresh ? a : a * Math.min(1, dt * 1.6);
     } else ang += dt * 0.11;
-    const x = cx + Math.sin(ang) * vr, z = cz + Math.cos(ang) * vr, g = LINKS.ride(P.x, P.z); cpos.set(x, Math.max(g + vy + (tall ? 0.6 : 0), LINKS.ride(-x, z) + 0.8), z); ctgt.set(cx, g + 0.80, cz);
-    side.subVectors(ctgt, cpos).cross(up).normalize(); if (tall) ctgt.y -= 1.55; else ctgt.addScaledVector(side, -2.05 * vr / hero.chase.d * Math.min(1, innerWidth / innerHeight / 1.6));
+    const x = cx + Math.sin(ang) * vr, z = cz + Math.cos(ang) * vr, g = AFOOT ? FOOT.feet : LINKS.ride(P.x, P.z); cpos.set(x, Math.max(g + vy + (tall ? 0.6 : 0), LINKS.ride(-x, z) + 0.8), z); ctgt.set(cx, g + (AFOOT ? 0.98 : 0.80), cz);
+    side.subVectors(ctgt, cpos).cross(up).normalize(); if (tall) ctgt.y -= 1.55; else ctgt.addScaledVector(side, (AFOOT ? -1.05 : -2.05) * vr / R0 * Math.min(1, innerWidth / innerHeight / 1.6));
     camera.up.set(0, 1, 0); camera.position.copy(cpos); camera.lookAt(ctgt); camera.near = 0.2; camera.fov = tall ? 46 : 40; camera.updateProjectionMatrix();
   }
   function key(e) {             // keys on the home screen and in the garage
@@ -130,7 +134,8 @@ const HOME = (() => {
       else if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { const B = [...document.querySelectorAll('#home .menu button, #home .chips button')].filter(b => b.offsetParent), i = B.indexOf(document.activeElement); B[clamp(i + (e.code === 'ArrowDown' ? 1 : -1), 0, B.length - 1)].focus(); }
       else if (e.code === 'KeyG') garage(); else if (e.code === 'KeyR') race(); else if (e.code === 'KeyN') hunt(); else if (e.code === 'KeyP') chase(); else if (e.code === 'KeyF') map();
       else if (e.code === 'KeyT') { nextTod(); labels(); } else if (e.code === 'KeyB') nextTraffic(); else if (e.code === 'KeyZ') { toggleSound(); labels(); } else used = false;
-    } else {
+    } else if (CLOSET.on()) used = CLOSET.key(e);      // (the character's side of the garage)
+    else {
       const card = onBtn && t.closest('#gRoster') ? t.dataset.id : '';                    // a car in the lineup has the focus
       if (e.code === 'Escape') { if (field) t.blur(); else if (!GARAGE.back()) set('home'); }
       else if (field) { if (enter) t.blur(); else used = false; }
@@ -145,7 +150,7 @@ const HOME = (() => {
   el.time.addEventListener('click', () => { audioKick(); nextTod(); labels(); }); el.snd.addEventListener('click', () => { toggleSound(); labels(); }); $('hTraf').addEventListener('click', () => { audioKick(); nextTraffic(); });
   $('gBack').addEventListener('click', () => { if (!GARAGE.back()) set('home'); }); $('gDrive').addEventListener('click', drive); $('bHome').addEventListener('click', () => { if (MISSION.on()) MISSION.out(); else set('home'); });   // (on a job the button says Streets, and goes back to them)
   let saveT = 0; const saveSoon = () => { if (window.TEST) { STORE.save(); return; } clearTimeout(saveT); saveT = setTimeout(() => { saveT = 0; STORE.save(); }, 300); };   // a color scale being dragged changes the car every frame; writing it down can wait until the hand stops
-  GARAGE.onChange = () => { Object.assign(STORE.d, GARAGE.state()); saveSoon(); };
+  GARAGE.onChange = () => { Object.assign(STORE.d, GARAGE.state()); saveSoon(); }; AVATAR.hooks.push(c => { STORE.d.me = c; saveSoon(); });
   { const b = $('hReset'); let armT = 0;   // reset: a first click asks, a second within four seconds does it
     b.addEventListener('click', () => { if (armT) { clearTimeout(armT); STORE.wipe(); return; } b.classList.add('arm'); b.textContent = 'Erase everything? Click again'; armT = setTimeout(() => { armT = 0; b.classList.remove('arm'); b.textContent = 'Reset game'; }, 4000); }); }
   addEventListener('pagehide', () => { if (saveT) { clearTimeout(saveT); saveT = 0; STORE.save(); } });

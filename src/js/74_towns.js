@@ -25,7 +25,7 @@ function useTown(id, over) {
   const t = TOWNS[id] || makeTown(id), was = TOWN; if (was === t) return t;
   if (was) was.world.visible = false;
   TOWN = t; D = t.D; world = t.world; TOWN_APPLY(t.x); LINKS.use(id); world.visible = MODE !== 'race';
-  if (was && hero && hero.root.parent === was.world) world.add(hero.root);
+  if (was && hero && hero.root.parent === was.world && !(AFOOT && FOOT.stays())) world.add(hero.root);      // (the car goes along, but for one that was left standing by somebody who goes on foot, or by train)
   if (was) for (const f of TOWN_HOOKS) f(t, was, over);
   return t;
 }

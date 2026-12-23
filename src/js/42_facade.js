@@ -5,7 +5,7 @@
 // with furniture, curtains, blinds and people, dark by day and lit by night. FACADE.kinds names the sorts of bay there are.
 // =====================================================================================
 const ROOMS = (() => {              // pictures for the rooms: 16 back walls, and 16 things that stand halfway into the room (with holes round them)
-  const S = 256, c = mkCanvas(2048, 1024), g = c.getContext('2d'), r = mulberry(4242), f = Math.floor;
+  const S = 256, K = BAKE < 1 ? 1 : 2, c = mkCanvas(2048 * K, 1024 * K), g = c.getContext('2d'), r = mulberry(4242), f = Math.floor; g.scale(K, K);      // (drawn in 256ths of a cell; K: how much finer the sheet is)
   const R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); }, O = (x, y, a, b, col) => { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, a, b, 0, 0, 7); g.fill(); };
   const grad = (x, y, w, h, a, b, side) => { const q = side ? g.createLinearGradient(x, 0, x + w, 0) : g.createLinearGradient(0, y, 0, y + h); q.addColorStop(0, a); q.addColorStop(1, b); g.fillStyle = q; g.fillRect(x, y, w, h); };
   const hue = (h, s, l) => `hsl(${h},${s}%,${l}%)`, any = a => a[f(r() * a.length)];
@@ -58,7 +58,8 @@ const ROOMS = (() => {              // pictures for the rooms: 16 back walls, an
   cell(29, () => { R(60, 180, 140, 68, '#d6cdb8'); R(54, 172, 152, 10, '#5a4a38'); person(128, 236, 130, { arms: 1 }); R(60, 184, 140, 64, '#d6cdb8'); R(84, 150, 34, 22, '#1c2024'); });
   cell(30, () => { for (const x of [10, 136]) { R(x, 136, 110, 112, '#e6e6e0'); for (let i = 0; i < 4; i++) { shadow(x + 4, 140 + i * 27, 102, 22, 0.35); goods(x + 6, 142 + i * 27, 98, 20); } } });
   cell(31, () => { plant(40, 248, 1.6); plant(220, 248, 1.6); R(80, 206, 100, 40, '#5c5148'); R(74, 188, 112, 26, '#6a5e53'); });
-  const t = texFrom(c, { aniso: 4 }); return t;
+  // The people painted here are paper figures. In place of these pictures, 16 to 31, come photographs of real ones at real furniture, taken once for everybody (86_rooms.js says how): four to a row, 512 dots each
+  const t = texFrom(c, { aniso: 4 }); t.premultiplyAlpha = true; t.dots = S * K; SHOTS.get('rooms', im => { g.setTransform(1, 0, 0, 1, 0, 0); const D = t.dots; for (let i = 16; i < 32; i++) { const x = (i % 8) * D, y = f(i / 8) * D; g.clearRect(x, y, D, D); g.drawImage(im, (i % 4) * 512, f(i / 4 - 4) * 512, 512, 512, x, y, D, D); } t.needsUpdate = true; }); return t;
 })();
 
 const FACADE = (() => {
@@ -146,8 +147,9 @@ vec3 roomAt( vec2 q, vec2 par, float X, float ty, vec2 sz, vec2 wA, vec2 wB, flo
  float home = step( ty, 1.5 ), D = ty < 1.5 ? 3.6 + 1.6 * sd : ty < 2.5 ? 8.5 : ty < 3.5 ? 6.5 : ty < 4.5 ? 7.5 : 16.0, CW = ty < 1.5 ? sz.x : ty < 2.5 ? 5.2 : ty < 4.5 ? 4.6 : 5.4, H = ty > 4.5 ? sz.y : sz.y - ( ty > 1.5 ? 0.35 : 0.2 ), F = ty > 1.5 && ty < 4.5 ? 0.02 : 0.0;
  float tY = par.y > 0.0 ? ( H - q.y ) / par.y : par.y < 0.0 ? ( F - q.y ) / par.y : 1e3, tX = home > 0.5 ? ( par.x > 0.0 ? ( sz.x - q.x ) / par.x : par.x < 0.0 ? - q.x / par.x : 1e3 ) : 1e3, t = max( min( D, min( tX, tY ) ), 0.0 );
  vec3 h = vec3( q + par * t, t ); float XX = X + par.x * t, ci = home > 0.5 ? 0.0 : floor( XX / CW ), id = home > 0.5 ? sd : h1( ci + 3.0, fl * 255.0 + 7.0 ), fx = home > 0.5 ? h.x / sz.x : fract( XX / CW );
- float px = w * ( 1.0 + t * 0.35 ), lod = log2( max( px * 2.0 / ( CW / 256.0 ), 0.01 ) );                    // (how many dots of the picture one dot of the screen covers)
- float k0 = ty < 1.5 ? 0.0 : ty < 2.5 ? 5.0 : ty < 3.5 ? 8.0 : 15.0, kn = ty < 1.5 ? 5.0 : ty < 2.5 ? 3.0 : ty < 3.5 ? 7.0 : 1.0, ck = k0 + floor( fract( id * 7.31 ) * kn ); if ( ty > 3.5 && ty < 4.5 ) { float e = fract( id * 7.31 ); ck = e < 0.48 ? 15.0 : e < 0.68 ? 7.0 : e < 0.86 ? 6.0 : 13.0; }
+ float px = w * ( 1.0 + t * 0.35 ), lod = log2( max( px * 2.0 / ( CW / ${ROOMS.dots}.0 ), 0.01 ) );                    // (how many dots of the picture one dot of the screen covers)
+ float k0 = ty < 1.5 ? 0.0 : ty < 2.5 ? 5.0 : ty < 3.5 ? 8.0 : 15.0, kn = ty < 1.5 ? 5.0 : ty < 2.5 ? 3.0 : ty < 3.5 ? 7.0 : 1.0, ck = k0 + floor( fract( id * 7.31 ) * kn ); if ( ty > 2.5 && ty < 3.5 ) ck = 8.0 + mod( ci * 3.0 + floor( h1( 5.0, fl * 255.0 + 7.0 ) * 6.99 ), 7.0 );      // (shops: never the same twice next to one another)
+ if ( ty > 3.5 && ty < 4.5 ) { float e = fract( id * 7.31 ); ck = e < 0.48 ? 15.0 : e < 0.68 ? 7.0 : e < 0.86 ? 6.0 : 13.0; }
  vec3 c, warm = ty < 1.5 ? mix( vec3( 1.0, 0.66, 0.36 ), vec3( 1.0, 0.80, 0.58 ), fract( sd * 13.7 ) ) : ty < 2.5 ? mix( vec3( 1.0, 0.90, 0.76 ), vec3( 0.86, 0.94, 1.0 ), fract( id * 5.3 ) ) : ty < 3.5 ? mix( vec3( 1.0, 0.78, 0.54 ), vec3( 1.0, 0.92, 0.80 ), fract( id * 3.7 ) ) : vec3( 1.0, 0.80, 0.56 ); float gl = 0.0;
  vec3 paint = mix( vec3( 0.62, 0.55, 0.43 ), mix( vec3( 0.48, 0.55, 0.58 ), vec3( 0.66, 0.64, 0.60 ), fract( id * 17.0 ) ), fract( id * 29.0 ) ); if ( ty > 1.5 ) paint = vec3( 0.55, 0.55, 0.54 );
  if ( ty > 4.5 ) { c = vec3( 0.20, 0.20, 0.195 ); float col = step( 0.86, fract( XX / 7.5 ) ) * step( 4.0, t ); if ( t >= D ) c *= 0.5; if ( tY <= t && par.y > 0.0 ) { vec2 u = vec2( XX / 6.0, t / 5.0 ); gl = step( abs( fract( u.x ) - 0.5 ), 0.10 ) * step( abs( fract( u.y ) - 0.5 ), 0.03 ); } c = mix( c, vec3( 0.24 ), col ); }
@@ -156,9 +158,12 @@ vec3 roomAt( vec2 q, vec2 par, float X, float ty, vec2 sz, vec2 wA, vec2 wB, flo
  else if ( par.y > 0.0 ) { c = vec3( 0.72 ); if ( ty > 1.5 ) { vec2 u = ty < 2.5 ? vec2( XX / 2.4, t / 2.4 ) : vec2( XX / 1.7, t / 1.7 ); vec2 a = abs( fract( u ) - 0.5 ); gl = ty < 2.5 ? step( a.x, 0.26 ) * step( a.y, 0.10 ) : step( length( a ), 0.075 ); c *= ty < 2.5 ? 0.9 : 0.55; } else gl = step( length( vec2( h.x - sz.x * 0.5, t - D * 0.5 ) ), 0.20 ); }
  else { c = ty < 1.5 ? mix( vec3( 0.30, 0.19, 0.11 ), vec3( 0.42, 0.38, 0.33 ), step( 0.55, fract( id * 41.0 ) ) ) : ty < 2.5 ? vec3( 0.17, 0.18, 0.20 ) : mix( vec3( 0.32, 0.22, 0.14 ), vec3( 0.42, 0.41, 0.39 ), step( 0.5, fract( id * 19.0 ) ) ); }
  // what stands in the room
- float tm = D * ( ty < 1.5 ? 0.62 : ty < 2.5 ? 0.30 : 0.42 ); if ( ty < 4.5 && tm < t ) { vec2 mq = q + par * tm; float XM = X + par.x * tm, cm = home > 0.5 ? sd : h1( floor( XM / CW ) + 3.0, fl * 255.0 + 7.0 ), mx = home > 0.5 ? mq.x / sz.x : fract( XM / CW ), mk = 16.0 + k0 + floor( fract( cm * 11.9 ) * kn ), top = H; if ( ty > 2.5 && ty < 3.5 ) mk = ck + 16.0;
-  if ( ty > 3.5 ) { float e = fract( cm * 11.9 ); mk = e < 0.32 ? 31.0 : e < 0.50 ? 16.0 : e < 0.64 ? 18.0 : 23.0; top = e < 0.80 ? min( H, 3.2 ) : 0.0; }      // (a lobby: plants, a sofa, an armchair, somebody waiting, or nothing)
-  vec4 s = textureLod( tRoom, ( vec2( mod( mk, 8.0 ), 3.0 - floor( mk / 8.0 ) ) + clamp( vec2( mx, mq.y / max( top, 0.1 ) ), 0.004, 0.996 ) ) / vec2( 8.0, 4.0 ), max( lod, 0.0 ) ); if ( s.a > 0.5 && mq.y < top && mq.y > 0.0 ) { c = s.rgb / s.a; c *= 0.25 + 0.85 * c; t = tm; h = vec3( mq, tm ); gl = 0.0; } }
+ float tm = D * ( ty < 1.5 ? 0.62 : ty < 2.5 ? 0.30 : 0.42 ); if ( ty < 4.5 && tm < t ) { vec2 mq = q + par * tm; float XM = X + par.x * tm, cm = home > 0.5 ? sd : h1( floor( XM / CW ) + 3.0, fl * 255.0 + 7.0 ), xm = home > 0.5 ? mq.x - sz.x * 0.5 : ( fract( XM / CW ) - 0.5 ) * CW, mk = 16.0 + k0 + floor( fract( cm * 11.9 ) * kn ), no = 0.0; if ( ty > 2.5 && ty < 3.5 ) mk = 24.0 + mod( floor( XM / CW ) * 3.0 + floor( h1( 5.0, fl * 255.0 + 7.0 ) * 6.99 ), 7.0 );      // (in a shop it goes with the wall behind it)
+  if ( ty > 3.5 ) { float e = fract( cm * 11.9 ); mk = e < 0.32 ? 31.0 : e < 0.50 ? 16.0 : e < 0.64 ? 18.0 : 23.0; no = step( 0.80, e ); }      // (a lobby: plants, a sofa, an armchair, somebody waiting, or nothing)
+  // so wide and so high these pictures are (m: 86_rooms.js), turned round in half of the rooms; and what hangs in one hangs from the ceiling, however high that is
+  vec2 st = mk < 20.5 ? vec2( 3.2, 2.6 ) : mk < 23.5 ? vec2( 5.2, 3.0 ) : vec2( 4.6, 3.3 ), u = vec2( ( fract( cm * 23.7 ) > 0.5 ? - xm : xm ) / st.x + 0.5, min( mq.y / st.y, 0.996 ) ); float lm = log2( max( w * ( 1.0 + tm * 0.35 ) * 2.0 / ( st.x / ${ROOMS.dots}.0 ), 1.0 ) );
+  vec4 s = textureLod( tRoom, ( vec2( mod( mk, 8.0 ), 3.0 - floor( mk / 8.0 ) ) + clamp( u, 0.004, 0.996 ) ) / vec2( 8.0, 4.0 ), lm ); if ( par.y < 0.0 && tY <= t ) c *= 1.0 - 0.42 * exp( - abs( t - tm ) * 1.6 ) * ( 1.0 - no );      // (the floor is darker about it)
+  if ( no < 0.5 && s.a > 0.5 && u.x > 0.0 && u.x < 1.0 && mq.y < H && mq.y > 0.0 ) { c = s.rgb / s.a; c *= 0.25 + 0.85 * c; t = tm; h = vec3( mq, tm ); gl = 0.0; } }
  vec3 lp = vec3( sz.x * 0.5, H - 0.35, D * 0.5 ), dl = home > 0.5 ? h - lp : vec3( 0.0, h.y - H, 1.0 ); float fall = home > 0.5 ? 0.30 + 1.15 / ( 1.0 + dot( dl, dl ) * 0.30 ) : 0.62 + 0.40 * h.y / H;
  vec3 li = warm * lit * fall * 1.7, o = c * li + gl * warm * lit * ( ty > 4.5 ? 5.0 : 7.0 );
  float tv = home * step( 0.93, fract( sd * 91.7 ) ) * uOpen.w; o += c * vec3( 0.20, 0.34, 0.62 ) * tv * ( 0.55 + 0.45 * sin( uTime * 7.0 + sd * 90.0 ) * sin( uTime * 2.3 ) ) * ( 1.0 - lit );

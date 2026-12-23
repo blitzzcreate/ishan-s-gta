@@ -216,16 +216,17 @@ float mFold( vec3 p, float s ) {
   // ----------------------------------------------------------------------------- what they wear
   // o.v: 24 numbers for the graphics card: [right leg: hip, knee, ankle; right arm], [left leg, left arm], [right arm out, elbow, left arm out, elbow], [lean, twist, head turned, head down], [skin, top, trousers, hair], [shoes, second color, choices, figure]
   const KNOWN = {};               // (the people of the story, by their colors: 86_story.js)
-  function know(look, d) { KNOWN[look.slice(0, 5).join()] = d; }
-  const pickOf = (seed, k, list) => list[Math.floor(hashStr(k + seed) * list.length * 0.99999)];
+  function know(look, d) { KNOWN[look.slice(0, 5).join()] = d; LOOKS.push(look.slice()); } const LOOKS = [];
+  const luck = s => mulberry(Math.floor(hashStr(s) * 4294967296))();      // (hashStr by itself hardly differs between 'x12' and 'x13')
+  const pickOf = (seed, k, list) => list[Math.floor(luck(k + seed) * list.length * 0.99999)];
   function dress(look, seed) {    // -> { f: a woman, hair, up, low, car, face, hand, trim, build }
-    const s = String(seed), k = KNOWN[look.slice(0, 5).join()], long = !!look[5], f = k && k.f !== undefined ? k.f : hashStr('f' + s) < 0.5 ? 1 : 0, cold = hashStr('c' + s);
-    const d = { f, hair: f ? pickOf(s, 'h', ['bob', 'long', 'long', 'bun', 'pony', 'tied', 'long', 'beanie', 'bob']) : pickOf(s, 'h', ['short', 'short', 'short', 'crop', 'slick', 'curly', 'bald', 'cap', 'beanie']), up: long ? (cold < 0.24 ? 1 : cold < 0.50 ? 2 : cold < 0.74 ? 3 : cold < 0.86 ? 4 : 5) : 0, low: hashStr('l' + s) < (f ? 0.72 : long ? 1 : 0.62) ? 0 : f ? (hashStr('m' + s) < 0.75 ? 2 : 3) : 1,
-      car: hashStr('b' + s) < 0.22 ? 1 : f && hashStr('d' + s) < 0.38 ? 2 : 0, face: hashStr('g' + s) < 0.16 ? 2 : !f && hashStr('g' + s) < 0.40 ? 4 : hashStr('g' + s) < 0.48 ? 1 : 0, hand: hashStr('p' + s) < 0.14 ? 1 : hashStr('p' + s) < 0.24 ? 2 : 0, trim: pickOf(s, 't', [0xe6e2d8, 0x23262b, 0x9c1f24, 0x2f3b55, 0x4a4038, 0xc9a227, 0xf2f2f0, 0x2e6f7a, 0x6f7378]), build: 0.94 + 0.14 * hashStr('w' + s) };
-    return Object.assign(d, k || {});
+    const s = String(seed), k = KNOWN[look.slice(0, 5).join()], long = !!look[5], f = k && k.f !== undefined ? k.f : luck('f' + s) < 0.5 ? 1 : 0, cold = luck('c' + s);
+    const d = { f, hair: f ? pickOf(s, 'h', ['bob', 'long', 'long', 'bun', 'pony', 'tied', 'long', 'beanie', 'bob']) : pickOf(s, 'h', ['short', 'short', 'short', 'crop', 'slick', 'curly', 'bald', 'cap', 'beanie']), up: long ? (cold < 0.24 ? 1 : cold < 0.50 ? 2 : cold < 0.74 ? 3 : cold < 0.86 ? 4 : 5) : 0, low: luck('l' + s) < (f ? 0.72 : long ? 1 : 0.62) ? 0 : f ? (luck('m' + s) < 0.75 ? 2 : 3) : 1,
+      car: luck('b' + s) < 0.22 ? 1 : f && luck('d' + s) < 0.38 ? 2 : 0, face: luck('g' + s) < 0.16 ? 2 : !f && luck('g' + s) < 0.40 ? 4 : luck('g' + s) < 0.48 ? 1 : 0, hand: luck('p' + s) < 0.14 ? 1 : luck('p' + s) < 0.24 ? 2 : 0, trim: pickOf(s, 't', [0xe6e2d8, 0x23262b, 0x9c1f24, 0x2f3b55, 0x4a4038, 0xc9a227, 0xf2f2f0, 0x2e6f7a, 0x6f7378]), build: 0.94 + 0.14 * luck('w' + s) };
+    d.known = !!k; return Object.assign(d, k || {});
   }
   function wear(v, look, d, seed) {
-    v[16] = look[2]; v[17] = look[0]; v[18] = look[1]; v[19] = look[3]; v[20] = look[4]; v[21] = d.trim; v[22] = HAIRS[d.hair] + 16 * d.up + 128 * d.low + 512 * d.car + 2048 * d.face + 16384 * d.hand; v[23] = d.f + 0.02 + 0.96 * hashStr('e' + seed);
+    v[16] = look[2]; v[17] = look[0]; v[18] = look[1]; v[19] = look[3]; v[20] = look[4]; v[21] = d.trim; v[22] = HAIRS[d.hair] + 16 * d.up + 128 * d.low + 512 * d.car + 2048 * d.face + 16384 * d.hand; v[23] = d.f + 0.02 + 0.96 * hashStr('e' + seed); v.who = PEOPLE.on ? PEOPLE.who(look, d, seed) : null;      // (who: 49_people_cast.js)
   }
 
   // ----------------------------------------------------------------------------- how they hold themselves. Each gives back how far the soles are above where they would be standing straight
@@ -244,28 +245,41 @@ float mFold( vec3 p, float s ) {
     const br = Math.sin(t * 1.5 + s * 9) * 0.012; v[3] = 0.02 + br; v[7] = 0.02 + br; v[8] = 0.13; v[10] = 0.13; v[9] = 0.22; v[11] = 0.20; if (s < 0.30) { v[8] = v[10] = 0.24; v[3] = v[7] = -0.22; v[9] = v[11] = 0.95; } else if (s < 0.42) { v[10] = 0.75; v[7] = -0.35; v[11] = 1.75; }      // (hands in the pockets, a hand on the hip)
     v[12] = 0.015 + br * 0.8; v[13] = 0.05 * w; v[14] = Math.sin(t * 0.4 + seed) * 0.5; v[15] = 0.03; if (o) holding(v, o, true); if (wave) { v[8] = 2.72 + 0.10 * Math.sin(t * 9 + seed); v[9] = 0.35 + 0.35 * Math.sin(t * 9 + seed); v[3] = 0.15; v[15] = -0.06; } return -Math.min(a, b);
   }
-  function holding(v, o, calm) { if (!calm) return; if (o.hand === 1) { v[3] = 0.50 + v[3] * 0.15; v[8] = 0.02; v[9] = 1.55; v[15] = 0.34; v[14] *= 0.2; } else if (o.hand === 2) { v[3] = 0.16 + v[3] * 0.2; v[8] = 0.10; v[9] = 1.45; } if (o.car === 2) { v[7] = 0.05 + v[7] * 0.3; v[10] = 0.30; v[11] = 0.35; } }
+  function holding(v, o, calm) { if (!calm) return; if (o.hand === 1) { v[3] = 0.40 + v[3] * 0.12; v[8] = 0.05; v[9] = 1.78; v[15] = 0.36; v[14] *= 0.2; } else if (o.hand === 2) { v[3] = 0.14 + v[3] * 0.15; v[8] = 0.09; v[9] = 1.44; } if (o.car === 2) { v[7] = 0.05 + v[7] * 0.3; v[10] = 0.30; v[11] = 0.35; } }
   function limp(v, ax, fl, up, wv) {         // thrown through the air, or lying where they came down (70_traffic.js: fallen). ax: sideways; fl: how much they are still flung about; up: how much they are down
     for (const k of [0, 1]) { const i = k * 4, sd = k ? -1 : 1, s1 = Math.sin(wv + k * 2.1), s2 = Math.sin(wv * 0.83 + k * 1.3); v[i] = (ax ? 0.35 : 0.9) * s2 * fl + 0.25 * (k ? 0.6 : 0.2) * (1 - fl) * up; v[i + 1] = 0.25 + 0.55 * fl * (0.5 + 0.5 * s1) + 0.45 * (k ? 1 : 0.1) * (1 - fl) * up; v[i + 2] = -0.3; v[i + 3] = (1.1 + 1.0 * s1) * fl + 0.3 * (1 - fl) * up * sd; v[8 + k * 2] = (0.7 + 0.5 * s1) * fl + 0.95 * (1 - fl) * up; v[9 + k * 2] = 0.3 + 0.5 * (0.5 + 0.5 * s2); }
     v[12] = -0.12 * fl; v[13] = 0.15 * Math.sin(wv * 0.7) * fl; v[14] = 0.5 * (1 - fl) * up; v[15] = 0.1;
   }
+  // Whoever is close by and in the picture (o.near: Crowd.update) moves as the player's own figure does: feet that stay where they stand, weight that goes from one leg to the other (AVATAR.MOVE, 49_avatar_move.js). It is too much work for a whole town: the others keep to the numbers here
+  const STANCE = ['relaxed', 'relaxed', 'relaxed', 'pockets', 'pockets', 'crossed', 'hip', 'behind'], GAITS = ['easy', 'easy', 'easy', 'brisk', 'bouncy', 'swagger'], GAITF = ['easy', 'easy', 'brisk', 'graceful', 'graceful', 'bouncy'];
+  function lively(o, dt, t, w) {
+    const live = o.near && PEOPLE.on && AVATAR.MOVE; if (!live) { if (o.fig) o.fig.off = true; return false; } const e = o.m.elements, h = Math.atan2(e[8], e[10]), who = o.v.who, f = who && who.f; let F = o.fig;
+    if (!F || !F.own) F = o.fig = { v: new Float32Array(48), own: true, off: true, c: { gait: pickOf(w.seed, 'gait', f ? GAITF : GAITS), stance: pickOf(w.seed, 'stance', STANCE) } }; if (F.off) { F.off = false; F.go = undefined; F.ph = o.ph || 0; F.h = h; } F.tall = Math.hypot(e[4], e[5], e[6]) || 1; F.room = who && who.room || 0; F.wide = who && who.wide || 0; F.pouch = !!(who && who.pouch);
+    let turn = h - F.h; if (turn > Math.PI) turn -= TAU; if (turn < -Math.PI) turn += TAU; F.h = h; AVATAR.MOVE.step(F, dt, t, { on: w.on, v: w.v, run: w.run, back: w.back, wave: w.wave, seed: typeof w.seed === 'number' ? w.seed : Math.floor(luck(w.seed) * 1e4), turn: dt > 1e-4 ? clamp(turn / dt, -4, 4) : 0 }); o.ph = F.ph; o.go = undefined; if (who && who.smile) F.v[23] = who.smile;
+    if (w.fit && !(w.run && w.on) && !w.wave) { const v = F.v, a = v[14]; holding(v, w.fit, true); if (w.fit.hand) { v[14] = lerp(a, v[14], 0.6); v[18] = w.fit.hand === 1 ? 0.26 : 0.46; v[24] = w.fit.hand === 1 ? -1.25 : -0.12; v[26] = 0; v[28] = w.fit.hand === 1 ? 0.45 : 0.10; } if (w.fit.car === 2) { v[19] = 0.35; v[29] = 0; } } return true;
+  }
   const A1 = new Float32Array(24), A2 = new Float32Array(24);
-  function move(o, dt, t, w) {      // one of a Crowd, one step on. w: { on: moving, v: how fast, run, back, wave, seed, fit } -> how far up the figure is from where it would stand
+  function move(o, dt, t, w) { return lively(o, dt, t, w) ? 0 : simply(o, dt, t, w); }
+  function simply(o, dt, t, w) {      // one of a Crowd, one step on. w: { on: moving, v: how fast, run, back, wave, seed, fit } -> how far up the figure is from where it would stand
     if (o.go === undefined) { o.go = w.on ? 1 : 0; o.rn = w.run ? 1 : 0; o.v0 = w.v; } const e = Math.min(1, dt * 7); o.go += ((w.on ? 1 : 0) - o.go) * e; o.rn += ((w.run ? 1 : 0) - o.rn) * e; if (w.on) o.v0 += (w.v - o.v0) * e;
-    const V = o.v, go = o.go < 0.02 ? 0 : o.go > 0.98 ? 1 : o.go, rn = o.rn < 0.02 ? 0 : o.rn > 0.98 ? 1 : o.rn, amp = clamp(0.27 + 0.11 * o.v0, 0.2, 0.52), am2 = clamp(0.36 + 0.05 * o.v0, 0.42, 0.72); let y = 0;
-    if (w.on) o.ph = (o.ph || 0) + (w.back ? -1 : 1) * dt * lerp(Math.PI * w.v / (1.63 * Math.sin(amp)), Math.PI * (2.2 + 0.14 * w.v), rn);
+    const V = o.v, go = o.go < 0.02 ? 0 : o.go > 0.98 ? 1 : o.go, rn = o.rn < 0.02 ? 0 : o.rn > 0.98 ? 1 : o.rn, amp = clamp(0.27 + 0.11 * o.v0, 0.2, 0.52), room = o.v.who && o.v.who.room, am2 = Math.min(clamp(0.36 + 0.05 * o.v0, 0.42, 0.72), room ? room - 0.22 : 1); let y = 0;      // (in a skirt they run with shorter, quicker steps: AVATAR.MOVE.room)
+    if (w.on) o.ph = (o.ph || 0) + (w.back ? -1 : 1) * dt * lerp(Math.PI * w.v / (1.63 * Math.sin(amp)), Math.PI * (2.2 + 0.14 * w.v) * (room ? 1 + 0.36 * AVATAR.MOVE.tight(room) : 1), rn);
     if (go < 1) y = stand(V, w.seed, t, w.fit, w.wave && go < 0.5);
     if (go > 0) { let y1 = 0; const S = go < 1 ? A1 : V; if (rn < 1) y1 = stride(S, o.ph, amp, false, w.fit); if (rn > 0) { const R = rn < 1 ? A2 : S, y2 = stride(R, o.ph, am2, true, w.fit); if (rn < 1) { for (let i = 0; i < 16; i++) S[i] += (R[i] - S[i]) * rn; y1 += (y2 - y1) * rn; } else y1 = y2; } if (go < 1) { for (let i = 0; i < 16; i++) V[i] += (S[i] - V[i]) * go; y += (y1 - y) * go; } else y = y1; }
     return y;
   }
-  return { geo, mat, depth, move, dress, wear, know, stride, stand, limp, HAIRS };
+  // the same by the numbers alone, for those who only stand (v.of: whose they are)
+  const about = (v, seed, t, o, wave) => { const m = v.of; if (m && m.near) { const F = m.fig, dt = F && F.t ? clamp(t - F.t, 0, 0.1) : 0.016; if (lively(m, dt, t, { on: false, v: 0, wave: !!wave, seed, fit: o })) { m.fig.t = t; return 0; } } else if (m && m.fig) m.fig.off = true; return stand(v, seed, t, o, wave); };
+  const thrown = (v, ...a) => { if (v.of && v.of.fig) v.of.fig.off = true; limp(v, ...a); };
+  return { geo, mat, depth, move, dress, wear, know, stride, stand: about, limp: thrown, luck, knownLooks: () => LOOKS, HAIRS, kit: { Fig, sup, tab, bell, body, bodyAt, bodyFem, skull, headAt, headFem, leg, shin, arm, bare, HL, HB, HLG, HY, HZ } };      // (kit: the shapes of the body and the head at rest, which the player's own figure is made from as well: 49_avatar.js)
 })();
 
 // ----------------------------------------------------------------------------- everybody in one place
 const manSpot = (() => { const c = mkCanvas(64, 64), g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(0,0,0,0.85)'); gr.addColorStop(0.45, 'rgba(0,0,0,0.42)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, opacity: 0.55, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }); })();      // (the dark under their feet)
 class Crowd {
-  constructor(parent) { this.parent = parent; this.list = []; this.sets = {}; this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); this.inv = new THREE.Matrix4(); this.set('q0', MAN.geo(0), MAN.mat, true); this.set('d', carFlat, manSpot, false, { order: 2 }); }      // (one of each material from the start, so that their shaders are asked for together with all the others)
-  add() { const o = { on: false, m: new THREE.Matrix4(), v: new Float32Array(24), y: 0, flat: false }; this.list.push(o); return o; }      // m: where they stand and which way they face; v: 24 numbers (MAN); y: the ground under them; flat: lying down
+  constructor(parent) { this.parent = parent; this.list = []; this.sets = {}; this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); this.inv = new THREE.Matrix4(); if (PEOPLE.on) this.draw; else this.set('q0', MAN.geo(0), MAN.mat, true); this.set('d', carFlat, manSpot, false, { order: 2 }); }      // (one of each material from the start, so that their shaders are asked for together with all the others)
+  get draw() { return this.dr || (this.dr = new PDRAW.Draw(this.parent)); }
+  add() { const o = { on: false, m: new THREE.Matrix4(), v: new Float32Array(24), y: 0, flat: false, near: false }; o.v.of = o; this.list.push(o); return o; }      // m: where they stand and which way they face; v: 24 numbers (MAN); y: the ground under them; flat: lying down. If they are there: who: somebody of PEOPLE's; fig: { v: 48 numbers, hip }: a pose in all the numbers of 49_avatar.js (AVATAR.MOVE); inside: behind the glass of a car
   set(key, geo, mat, k, o = {}) { const s = this.sets[key] || (this.sets[key] = { geo, mat, k, o, n: 0, cap: 0, mesh: null }); if (!s.cap) this.grow(s, o.cap || 16); return s; }
   grow(s, cap) {
     const g = new THREE.BufferGeometry(), was = s.mesh; for (const k in s.geo.attributes) g.setAttribute(k, s.geo.attributes[k]); g.setIndex(s.geo.index); const m = new THREE.InstancedMesh(g, s.mat, cap); m.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16).setUsage(THREE.DynamicDrawUsage); let V = null;
@@ -274,6 +288,15 @@ class Crowd {
   }
   put(s, e, v) { if (s.n >= s.cap) this.grow(s, s.cap * 2); s.M.array.set(e, s.n * 16); if (v) s.V.array.set(v, s.n * 24); s.n++; }
   update(cam = camera) {
+    if (!PEOPLE.on) return this.simple(cam); cam.updateMatrixWorld(); this.fr.setFromProjectionMatrix(this.pm.multiplyMatrices(cam.projectionMatrix, this.inv.copy(cam.matrixWorld).invert())); const D = this.draw, pl = this.fr.planes, k = Math.tan(cam.fov * D2R / 2) / 0.60 * (POST.Q.level < 2 ? 1.6 : 1), px = this.parent.position.x, pz = this.parent.position.z, spots = this.set('d', carFlat, manSpot, false, { order: 2 }); let drawn = 0; spots.n = 0; D.begin();      // (px, pz: where the place they are in is: the roads out of town are moved about)
+    for (const o of this.list) {
+      if (!o.on) continue; const e = o.m.elements, x = px - e[12], y = o.y + 0.95, z = pz + e[14], d = Math.hypot(x - cam.position.x, y - cam.position.y, z - cam.position.z); if (d > 260 / Math.min(k, 1)) continue; let seen = true; for (let i = 0; i < 6; i++) { const p = pl[i]; if (x * p.normal.x + y * p.normal.y + z * p.normal.z + p.constant < -1.3) { seen = false; break; } }
+      const dark = d < 95 && (seen || d < 24) && !o.inside; o.near = (seen && d < 40 || d < 8) && !o.flat; if (!seen && !dark) continue; const w = o.who || o.v.who; if (!w || !PEOPLE.ready(w)) continue; const f = d * k; PEOPLE.close(w, seen ? f : 99); const q = f < (o.inside ? 3.4 : 4.5) ? 0 : f < 12 ? 1 : f < 32 ? 2 : f < 90 ? 3 : 4, i = D.row(e, o.fig && !o.fig.off ? o.fig.v : o.v, w, o.fig && !o.fig.off && o.fig.hip); if (dark) for (const R of w.lots) D.cast(R, Math.max(2, q), i); if (!seen) continue; drawn++; for (const R of w.lots) if (!(R.low && o.inside)) D.put(R, q, i);
+      if (d < 60 && !o.inside) { const s = o.flat ? 1.5 : 0.62; _cv.makeScale(s, 1, s).setPosition(e[12], o.y + 0.014, e[14]); this.put(spots, _cv.elements); }
+    }
+    D.end(); const s = spots; s.mesh.count = s.n; s.mesh.visible = s.n > 0; if (s.n) { s.M.updateRange.count = s.n * 16; s.M.needsUpdate = true; } this.drawn = drawn;
+  }
+  simple(cam) {      // the one figure for everybody, where there is no WebGL 2
     cam.updateMatrixWorld(); this.fr.setFromProjectionMatrix(this.pm.multiplyMatrices(cam.projectionMatrix, this.inv.copy(cam.matrixWorld).invert())); const pl = this.fr.planes, k = Math.tan(cam.fov * D2R / 2) / 0.60 * (POST.Q.level < 2 ? 1.6 : 1); for (const q in this.sets) this.sets[q].n = 0; let drawn = 0; const px = this.parent.position.x, pz = this.parent.position.z;      // (px, pz: where the place they are in is: the roads out of town are moved about)
     for (const o of this.list) {
       if (!o.on) continue; const e = o.m.elements, x = px - e[12], y = o.y + 0.95, z = pz + e[14], d = Math.hypot(x - cam.position.x, y - cam.position.y, z - cam.position.z); if (d > 260 / Math.min(k, 1)) continue; let seen = true; for (let i = 0; i < 6; i++) { const p = pl[i]; if (x * p.normal.x + y * p.normal.y + z * p.normal.z + p.constant < -1.3) { seen = false; break; } }

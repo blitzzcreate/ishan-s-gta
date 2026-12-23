@@ -35,3 +35,9 @@
   #lrt .how{position:absolute;left:50%;top:80px;transform:translateX(-50%);margin:0;font-size:13px;color:rgba(255,255,255,.85);text-shadow:0 1px 3px #000,0 0 10px rgba(0,0,0,.7);opacity:0;transition:opacity .6s;white-space:nowrap}
   @media (max-width:1180px){#lrt .foot{grid-template-columns:max-content minmax(0,1fr) max-content}}
   @media (max-width:620px){#lrt .foot{grid-template-columns:minmax(0,1fr) auto;gap:14px;padding:0 14px}#lrt .strip,#lrt button kbd{display:none}#lrt .line strong{font-size:14px}#lrt .line b{width:30px;height:30px;font-size:18px;line-height:31px}}
+
+  /* what the voice on a platform says (88_platform.js) */
+  #pa{position:fixed;left:50%;bottom:74px;transform:translateX(-50%);margin:0;max-width:min(80vw,56ch);font-size:17px;line-height:1.4;font-style:italic;text-align:center;text-wrap:balance;color:#fff;text-shadow:0 1px 3px #000,0 0 14px rgba(0,0,0,.8);opacity:0;transition:opacity .35s;pointer-events:none;z-index:4}
+  #pa.on{opacity:1}
+  body.city #pa{bottom:162px}
+  body:not([data-mode="drive"]) #pa,body.riding #pa,body.cine #pa,body.citied #pa{display:none}

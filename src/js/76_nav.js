@@ -132,6 +132,67 @@ const NAV = (() => {
     const e = last.R.end, cum = cumLen(pts); return { pts, cum, len: cum[cum.length - 1], turns, end: Object.assign({}, e, { x: e.x - last.dx, z: e.z - last.dz }), opp: legs[0].R.opp, marks: [], at, legs };
   }
 
+  // ----------------------------------------------------------------------------- on foot
+  // Along the sidewalks and over the crossings of the map, the same ones the town's people walk on, from where the player stands to the door. R.walk tells such a way from one for the car
+  const walking = () => AFOOT && !FOOT.riding();
+  function net(town) {         // the sidewalks that hang together (nearly all of them do)
+    if (town.net) return town.net; const { FE, FN, adj } = town.x.PEDS.ways(), of = {}, find = a => { while (of[a] !== undefined) a = of[a]; return a; }, len = {}; for (const e of FE) { const a = find(String(e.a)), b = find(String(e.b)); if (a !== b) of[a] = b; }
+    let top = '', n = 0; for (const e of FE) { const k = find(String(e.a)); len[k] = (len[k] || 0) + e.len; if (len[k] > n) { n = len[k]; top = k; } } return town.net = { E: FE.filter(e => find(String(e.a)) === top), FN, adj };
+  }
+  const cars1 = (x, z) => { const a = Math.floor(x / 6), b = Math.floor(z / 6); for (let i = a - 1; i <= a + 1; i++) for (let k = b - 1; k <= b + 1; k++) for (const o of OGRID.get(i + ',' + k) || []) if (o.pk && Math.hypot(o.x - x, o.z - z) < 1.3) return true; return false; };
+  const open1 = (x0, z0, x1, z1, cars) => { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.8); for (let i = 1; i < n; i++) { const x = lerp(x0, x1, i / n), z = lerp(z0, z1, i / n); if (!onGround(x, z) || (cars && cars1(x, z))) return false; } return true; };      // whether one can walk straight from the one point to the other (cars: and not through a parked car)
+  function joinAt(N, x, z) {   // the nearest point of a sidewalk that one can walk straight to -> { e, s, x, z, d }
+    const L = []; for (const e of N.E) { if (Math.abs(e.mid[0] - x) > e.len / 2 + 120 || Math.abs(e.mid[1] - z) > e.len / 2 + 120) continue; let b = null; for (let i = 0; i + 1 < e.pts.length; i++) { const p = e.pts[i], ex = e.pts[i + 1][0] - p[0], ez = e.pts[i + 1][1] - p[1], l2 = ex * ex + ez * ez || 1, u = clamp(((x - p[0]) * ex + (z - p[1]) * ez) / l2, 0, 1), px = p[0] + ex * u, pz = p[1] + ez * u, d = Math.hypot(px - x, pz - z) + (e.k ? 3 : 0); if (!b || d < b.d) b = { e, s: e.cum[i] + Math.sqrt(l2) * u, x: px, z: pz, d }; } if (b) L.push(b); }
+    L.sort((a, b) => a.d - b.d); const near = L.slice(0, 12); return near.find(q => open1(x, z, q.x, q.z, true)) || near.find(q => open1(x, z, q.x, q.z)) || L[0] || null;
+  }
+  function heapOf() {          // what is nearest comes out first
+    const H = []; return { get n() { return H.length; }, put(d, k) { let i = H.push([d, k]) - 1; while (i) { const j = (i - 1) >> 1; if (H[j][0] <= H[i][0]) break; [H[i], H[j]] = [H[j], H[i]]; i = j; } }, take() { const r = H[0], l = H.pop(); if (H.length) { H[0] = l; for (let i = 0; ;) { let j = i * 2 + 1; if (j >= H.length) break; if (j + 1 < H.length && H[j + 1][0] < H[j][0]) j++; if (H[i][0] <= H[j][0]) break; [H[i], H[j]] = [H[j], H[i]]; i = j; } } return r; } };
+  }
+  // The sidewalks of the map do not know what stands on them: cars parked right up to a shop, a tree, a bin. Where the way runs into something solid it is led round it, with a person's width to spare wherever there is that much. round: from a to b, looked for in steps of G meters (and at the middle of each, for the end of a thin wall)
+  // -> the points in between, or null; near: if b cannot be reached, as near to it as one gets
+  function round(a, b, more, G, near) {
+    const R = 17, key = (i, k) => i * 2000 + k, ok = new Map(), cost = new Map(), from = new Map(), H = heapOf(), at = (i, k) => [a[0] + i * G, a[1] + k * G], len = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / (len || 1), uz = (b[1] - a[1]) / (len || 1), left = p => Math.hypot(b[0] - p[0], b[1] - p[1]);
+    const free = (i, k) => { const q = key(i * 2, k * 2); let v = ok.get(q); if (v === undefined) { const p = at(i, k), t = (p[0] - a[0]) * ux + (p[1] - a[1]) * uz, o = Math.abs((p[0] - a[0]) * uz - (p[1] - a[1]) * ux); v = t < -R || t > len + R || o > R ? 0 : FOOT.roomAt(p[0], p[1], Math.hypot(p[0] - a[0], p[1] - a[1]) < 1.3 || left(p) < 1 ? 0 : more) ? onRoad(p[0], p[1]) ? 2 : 1 : 0; ok.set(q, v); } return v; };
+    cost.set(key(0, 0), 0); H.put(len, [0, 0]); let end = null, bd = 1e9, bi = null; for (let n = 0; H.n && n < 14000; n++) {
+      const [, [i, k]] = H.take(), c = cost.get(key(i, k)), d = left(at(i, k)); if (d < bd) { bd = d; bi = [i, k]; } if (d < 0.55) { end = [i, k]; break; }
+      for (let x = -1; x < 2; x++) for (let z = -1; z < 2; z++) { const v = (x || z) && free(i + x, k + z); if (!v || !free(i + x / 2, k + z / 2) || (x && z && !(free(i + x, k) && free(i, k + z)))) continue; const q = key(i + x, k + z), e = c + G * Math.hypot(x, z) * v; if (cost.has(q) && cost.get(q) <= e) continue; cost.set(q, e); from.set(q, [i, k]); H.put(e + left(at(i + x, k + z)), [i + x, k + z]); }
+    }
+    if (!end && near) end = bi; if (!end) return null; const L = []; for (let q = end; q; q = from.get(key(q[0], q[1]))) L.unshift(at(q[0], q[1])); if (bd < 0.55) L.push(b);
+    const line = (p, q) => { const n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.16), both = onRoad(p[0], p[1]) && onRoad(q[0], q[1]); for (let i = 1; i < n; i++) { const x = lerp(p[0], q[0], i / n), z = lerp(p[1], q[1], i / n); if (!FOOT.roomAt(x, z, more) || (!both && onRoad(x, z))) return false; } return true; };
+    const out = [L[0]]; for (let i = 0; i < L.length - 1;) { let j = Math.min(L.length - 1, i + 24); while (j > i + 1 && !line(L[i], L[j])) j--; out.push(L[j]); i = j; } return out;      // (the steps drawn straight again)
+  }
+  function skirt(pts) {
+    const cum = cumLen(pts), len = cum[cum.length - 1], at = s => { const p = pointAt(pts, cum, clamp(s, 0, len)); return [p[0], p[1]]; }, bad = (s, more) => { const p = at(s); return !FOOT.roomAt(p[0], p[1], more); }, out = []; let done = 0, i = 0; const upto = s => { while (i < pts.length && cum[i] < s - 0.05) { if (cum[i] >= done) out.push(pts[i]); i++; } };
+    for (let s = 0.4; s < len; s += 0.2) {
+      if (s < done || !bad(s, 0.10)) continue; let a = Math.max(done, s - 1.2), b = s; while (a > done && a > s - 9 && bad(a, 0.28)) a = Math.max(done, a - 0.6); let gap = 0; while (b < len && gap < 1.2) { b += 0.4; gap = bad(b, 0.28) ? 0 : gap + 0.4; if (b > s + 60) break; }
+      const last = b >= len, A = at(a), B = at(b), w = round(A, B, 0.28, 0.5, false) || round(A, B, 0.04, 0.25, last); if (!w) continue; upto(a); out.push(...w); done = b; if (last) return out;
+    }
+    upto(len + 1); return out;
+  }
+  function planWalk(pl) {
+    if ((pl.town || TOWN.id) !== TOWN.id || pl.x === undefined) return null; const N = net(TOWN), f = fwd(pl.h || 0); let gx = pl.x, gz = pl.z; for (const d of pl.train || pl.tgt === null && pl.quiet ? [0, 1, 2] : [1.6, 2.4, 3.4, 0]) if (FOOT.free(pl.x + f[0] * d, pl.z + f[1] * d, FOOT.street(pl.x + f[0] * d, pl.z + f[1] * d))) { gx = pl.x + f[0] * d; gz = pl.z + f[1] * d; break; }
+    const a = joinAt(N, P.x, P.z), b = joinAt(N, gx, gz), pts = [], turns = []; if (!a || !b) return null; if (!open1(b.x, b.z, gx, gz)) { gx = b.x; gz = b.z; } const add = q => { const l = pts[pts.length - 1]; if (!l || Math.hypot(q[0] - l[0], q[1] - l[1]) > 0.05) pts.push([q[0], q[1]]); }, over = [];
+    const part = (e, s0, s1) => { if (e.k) over.push(pts.length ? pts[pts.length - 1] : null); const L = [pointAt(e.pts, e.cum, Math.min(s0, s1))]; for (let i = 0; i < e.pts.length; i++) if (e.cum[i] > Math.min(s0, s1) + 0.05 && e.cum[i] < Math.max(s0, s1) - 0.05) L.push(e.pts[i]); L.push(pointAt(e.pts, e.cum, Math.max(s0, s1))); if (s1 < s0) L.reverse(); L.forEach(add); };
+    add([P.x, P.z]); const near = Math.hypot(gx - P.x, gz - P.z); if (near < 14 && open1(P.x, P.z, gx, gz)) { }      // (straight to it)
+    else if (a.e === b.e) part(a.e, a.s, b.s);
+    else {                       // the shortest way from the one to the other (a crossing counts for a little more than it is long)
+      const D0 = {}, from = {}, done = {}, H = heapOf(), put = (k, d, e, was) => { if (D0[k] <= d) return; D0[k] = d; from[k] = [e, was]; H.put(d, k); };
+      put(String(a.e.a), a.s, null, null); put(String(a.e.b), a.e.len - a.s, null, null); let best = 1e9, end = null; while (H.n) { const [d, k] = H.take(); if (done[k]) continue; done[k] = 1; if (d >= best) break; for (const [n, l] of [[String(b.e.a), b.s], [String(b.e.b), b.e.len - b.s]]) if (k === n && d + l < best) { best = d + l; end = k; } for (const e of N.adj[k] || []) { const o = String(e.a) === k ? String(e.b) : String(e.a); put(o, d + e.len + (e.k ? 9 : 0), e, k); } }
+      if (end === null) return null; const legs = []; for (let k = end; ;) { const [e, was] = from[k]; if (!e) { part(a.e, a.s, String(a.e.a) === k ? 0 : a.e.len); break; } legs.unshift([e, was]); k = was; } for (const [e, was] of legs) part(e, String(e.a) === was ? 0 : e.len, String(e.a) === was ? e.len : 0); part(b.e, String(b.e.a) === end ? 0 : b.e.len, b.s);
+    }
+    add([gx, gz]); if (pts.length < 2) pts.push([gx + 0.1, gz]); { const w = skirt(pts); pts.length = 0; for (const p of w) add(p); if (pts.length < 2) pts.push([pts[0][0] + 0.1, pts[0][1]]); [gx, gz] = pts[pts.length - 1]; } const cum = cumLen(pts), at = s => pointAt(pts, cum, clamp(s, 0, cum[cum.length - 1]));
+    for (let i = 1; i + 1 < pts.length; i++) { const s = cum[i], p = at(s - 4), q = at(s + 4), ang = ((hdgOf(pts[i], q) - hdgOf(p, pts[i]) + 540) % 360) - 180; if (Math.abs(ang) > 40 && !(turns.length && s - turns[turns.length - 1].s < 7)) turns.push({ s, ang, name: alongside(at(s + 14)), from: '' }); }
+    for (const o of over) if (o) { let i = -1, bd = 4; pts.forEach((p, k) => { const d = Math.hypot(p[0] - o[0], p[1] - o[1]); if (d < bd) { bd = d; i = k; } }); if (i >= 0) turns.push({ s: cum[i], ang: 0, cross: true, name: '', from: '' }); } turns.sort((m, n) => m.s - n.s);
+    return { pts, cum, len: cum[cum.length - 1], turns, end: { x: gx, z: gz, hd: pl.h || 0, right: true }, opp: false, marks: [], walk: true };
+  }
+  function alongside(q) {      // the street a piece of sidewalk runs along
+    let b = '', bd = 15; for (const L of lanes) { if (!L.e.name || q[0] < L.bb[0] - 16 || q[0] > L.bb[2] + 16 || q[1] < L.bb[1] - 16 || q[1] > L.bb[3] + 16) continue; const o = onLane(L, q[0], q[1]); if (o.d < bd && Math.min(angDiff(o.hd, q[2]), 180 - angDiff(o.hd, q[2])) < 28) { bd = o.d; b = L.e.name; } } return b;
+  }
+  function tellWalk(R, line) { // what comes next, for somebody on foot
+    let nt = null; for (const t of R.turns) if (t.s > prog - 1) { nt = t; break; } const rem = R.len - prog; if (!nt || nt.s - prog > 400) { banner('up', rem > 25 ? 'Keep going for ' + fmt(rem) : 'Just ahead', line); return; }
+    const say = nt.cross ? 'cross the street' : turnText(nt).replace(' onto ', ' along '), d = nt.s - prog; banner(nt.cross ? 'up' : nt.ang > 0 ? 'right' : 'left', d > 7 ? 'In ' + fmt(d) + ', ' + say : cap(say), line);
+  }
+
   // ----------------------------------------------------------------------------- things drawn in the world
   const BLUE = C(0x1fb4ff);
   const flat = { transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 };
@@ -154,13 +215,14 @@ const NAV = (() => {
   const upto = R => { const e = R.at && R.at.length ? R.at[0].s : 1e9; let n = R.marks.length; while (n && R.marks[n - 1] > e) n--; return R.n = n; };      // how many of the arrows there are to be seen: none in a town that is not there yet
   const up3 = new THREE.Vector3(0, 1, 0), tilt = new THREE.Vector3();
   function paint(R) {
-    const qb = new QB(); for (let s = 5; s < R.len - 2.5; s += 5.2) { const p = pointAt(R.pts, R.cum, s); qb.decal(p[0], p[1], p[2], 2.5, 3.5, [0, 0, 1, 1], 0.05); R.marks.push(s); }
-    if (R.marks.length) { const g = qb.geom(), v = g.attributes.position; if (LINKS.here.length) for (let i = 0; i < v.count; i++) v.setY(i, v.getY(i) + rise(R, v.getX(i), v.getZ(i), R.marks[Math.floor(i / 6)])); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(R.marks.length * 18).fill(1), 3)); mesh = new THREE.Mesh(g, arrowMat); mesh.renderOrder = 3; mesh.frustumCulled = false; world.add(mesh); }
+    const qb = new QB(); if (R.walk) for (let s = 2.2; s < R.len - 1; s += 2.6) { const p = pointAt(R.pts, R.cum, s); qb.decal(p[0], p[1], p[2], 1.15, 1.6, [0, 0, 1, 1], 0.05 + FOOT.street(p[0], p[1])); R.marks.push(s); }
+    else for (let s = 5; s < R.len - 2.5; s += 5.2) { const p = pointAt(R.pts, R.cum, s); qb.decal(p[0], p[1], p[2], 2.5, 3.5, [0, 0, 1, 1], 0.05); R.marks.push(s); }
+    if (R.marks.length) { const g = qb.geom(), v = g.attributes.position; if (LINKS.here.length && !R.walk) for (let i = 0; i < v.count; i++) v.setY(i, v.getY(i) + rise(R, v.getX(i), v.getZ(i), R.marks[Math.floor(i / 6)])); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(R.marks.length * 18).fill(1), 3)); mesh = new THREE.Mesh(g, arrowMat); mesh.renderOrder = 3; mesh.frustumCulled = false; world.add(mesh); }
     upto(R);
   }
 
   // ----------------------------------------------------------------------------- guidance
-  let floor = 0, dest = null, stop = null, route = null, state = 'idle', prog = 0, top = 0, seg = 0, offT = 0, planT = 0, tick = 0, isOpen = false, shown = {}, tag = '';      // dest: where the player is going; stop: where the arrows lead just now, which is the same place, or the station on the way to it
+  let foot = false, floor = 0, dest = null, stop = null, route = null, state = 'idle', prog = 0, top = 0, seg = 0, offT = 0, planT = 0, tick = 0, isOpen = false, shown = {}, tag = '';      // foot: the way there is one for somebody on foot; dest: where the player is going; stop: where the arrows lead just now, which is the same place, or the station on the way to it
   const turnText = t => { const a = Math.abs(t.ang), w = t.ang > 0 ? 'right' : 'left'; return (a > 135 ? 'make a U-turn' : a > 55 ? 'turn ' + w : 'bear ' + w) + (t.name && t.name !== t.from ? ' onto ' + t.name : ''); };
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
   function banner(icon, a, b, done) {
@@ -169,7 +231,7 @@ const NAV = (() => {
   }
   // by train: the sign at the curb of the station on this side of it (88_ride.js), wherever the way there begins
   function stopOn(pl) {
-    if (!pl.rail || pl.town === TOWN.id) return pl; const Q = roads(pl.town) || [], i = Q.findIndex(q => q.by); if (i < 0) return pl; const id = i ? Q[i - 1].to : TOWN.id, s = LRT.stops(id)[0]; return s ? { name: s.name, town: id, x: s.x, z: s.z, h: s.h, tgt: null, train: Q[i].to } : pl;
+    if (!pl.rail || pl.town === TOWN.id) return pl; const Q = roads(pl.town) || [], i = Q.findIndex(q => q.by); if (i < 0) return pl; const id = i ? Q[i - 1].to : TOWN.id, s = LRT.stops(id)[0], door = s && s.door && walking(); return s ? { name: s.name, town: id, x: door ? s.door[0] : s.x, z: door ? s.door[1] : s.z, h: s.h, tgt: null, train: Q[i].to } : pl;      // (on foot: to its door)
   }
   const here = () => !!dest && stop.town === TOWN.id && stop.x !== undefined && !stop.bare;
   const full = pl => pl.name + (pl.town !== TOWN.id && pl.x !== undefined && !pl.bare ? ', ' + TOWN_INFO[pl.town].name : '');
@@ -178,15 +240,15 @@ const NAV = (() => {
       const f = fwd(pl.h); floor = LINKS.y(pl.x, pl.z); pin.position.set(pl.x + f[0] * 1.3, floor + 5.6, pl.z + f[1] * 1.3); if (tag !== pl.name) setLabel(tag = pl.name); label.position.set(-pin.position.x, floor + 9.2, pin.position.z);
       if (route) { const e = route.end, y = LINKS.y(e.x, e.z); ring.position.set(e.x, y + 0.05, e.z); tilt.set(LINKS.y(e.x - 1, e.z) - LINKS.y(e.x + 1, e.z), 2, LINKS.y(e.x, e.z - 1) - LINKS.y(e.x, e.z + 1)).normalize(); ring.quaternion.setFromUnitVectors(up3, tilt); }
     }
-    pin.visible = on && !hushed && !stop.train; if (label) label.visible = pin.visible; ring.visible = pin.visible && !!route; if (mesh) mesh.visible = !hushed;
+    ring.scale.setScalar(1); pin.visible = on && !hushed && !stop.train; if (label) label.visible = pin.visible; ring.visible = pin.visible && !!route; if (mesh) mesh.visible = !hushed;
   }
   function go(pl, again) {
-    if (!pl.town) pl.town = TOWN.id; dest = pl; stop = stopOn(pl); clearRoute(); const R = plan(stop); planT = 1.5; prog = top = seg = 0; offT = 0; state = R ? 'go' : 'free';
+    if (!pl.town) pl.town = TOWN.id; dest = pl; stop = stopOn(pl); clearRoute(); const R = (foot = walking()) ? planWalk(stop) : plan(stop); planT = 1.5; prog = top = seg = 0; offT = 0; state = R ? 'go' : 'free';
     if (R) { route = R; paint(R); } if (!again) { tag = ''; chime([660, 880]); } place(); tick = 0;
   }
   function arrive() {
     if (stop.x === undefined) { clear(); return; }      // (it was only the town: here it is)
-    if (stop !== dest) { state = 'station'; planT = 1; clearRoute(); place(); banner('train', 'Take the 2 Line to ' + TOWN_INFO[stop.train].name, 'Stop at the blue sign and press E'); return; }
+    if (stop !== dest) { state = 'station'; planT = 1; clearRoute(); place(); banner('train', 'Take the 2 Line to ' + TOWN_INFO[stop.train].name, foot ? 'In here, and up to the platform' : 'Stop at the blue sign and press E'); return; }
     const f = [Math.sin(P.h), Math.cos(P.h)], dx = dest.x - P.x, dz = dest.z - P.z, walk = Math.hypot(dx, dz), side = f[0] * dz - f[1] * dx > 0 ? 'left' : 'right';
     state = 'arrived'; clearRoute(); if (dest.quiet) { el.nav.classList.remove('on', 'done'); shown = {}; return; }   // (a stop on a mission: the mission says what comes next)
     banner('pin', 'You’ve arrived at ' + dest.name, walk > 24 ? 'It’s about ' + fmt(walk) + ' away on foot. Look for the pink pin.' : 'It’s on your ' + side + '. Press E to pick another place.', true);
@@ -213,33 +275,33 @@ const NAV = (() => {
   function update(dt, t) {
     if (!dest || hushed) return;
     const by = 5.6 + Math.sin(t * 2.2) * 0.35; pin.position.y = by + floor; pin.rotation.y = t * 1.3; beam.scale.y = by; beam.position.y = -by / 2; if (label) label.position.y = by + floor + 3.7;
-    if (state === 'arrived') return;
-    planT -= dt; tick -= dt;
+    if (state === 'arrived') { if (walking() && !foot && !dest.quiet && Math.hypot(dest.x - P.x, dest.z - P.z) > 9) go(dest, true); return; }      // (parked, and out of the car: the rest of the way on foot)
+    planT -= dt; tick -= dt; if (walking() !== foot) { go(dest, true); return; }      // (out of the car, or in it again: another way there)
     if (state === 'station') { if (planT <= 0) { planT = 1; if (Math.hypot(stop.x - P.x, stop.z - P.z) > 70) go(dest, true); } return; }      // (driven off again: back to it)
     if (dest.x === undefined && dest.town === TOWN.id && !LINKS.me) { clear(); return; }      // (it was only the town: here it is)
     if (state === 'free') {    // no drivable route from here: point at the pin and keep trying
       const on = here(), d = on ? Math.hypot(stop.x - P.x, stop.z - P.z) : 0; if (on && d < 16) { arrive(); return; }
       if (planT <= 0) { go(dest, true); if (state !== 'free') return; planT = 2; }
-      if (tick <= 0) { tick = 0.25; const no = !on && stop.town !== TOWN.id && !roads(stop.town); banner('pin', on ? 'Head for the pink pin' : no ? 'The road to ' + TOWN_INFO[stop.town].name + ' is closed' : 'Make for the road out of town', full(stop) + (on ? ' · about ' + fmt(d) : '')); }
+      if (tick <= 0) { tick = 0.25; const no = !on && stop.town !== TOWN.id && !roads(stop.town); banner('pin', on ? 'Head for the pink pin' : foot ? 'Too far to walk. Take a car' : no ? 'The road to ' + TOWN_INFO[stop.town].name + ' is closed' : 'Make for the road out of town', full(stop) + (on ? ' · about ' + fmt(d) : '')); }
       return;
     }
     const R = route, q = project(); prog = q.s; seg = q.i; top = Math.max(top, prog);
-    offT = q.d > 14 && (top > 3 || q.d > 50) ? offT + dt : 0;   // not counted while still driving up to the first arrow
+    offT = q.d > (R.walk ? 8 : 14) && (top > 3 || q.d > (R.walk ? 20 : 50)) ? offT + dt : 0;   // not counted while still driving up to the first arrow
     if ((offT > 1.2 || top - prog > 25) && planT <= 0) { go(dest, true); return; }
-    if (R.len - prog < 7 || Math.hypot(P.x - R.end.x, P.z - R.end.z) < 8) { arrive(); return; }
+    if (R.walk ? Math.hypot(P.x - R.end.x, P.z - R.end.z) < 2.8 : R.len - prog < 7 || Math.hypot(P.x - R.end.x, P.z - R.end.z) < 8) { arrive(); return; }
     // arrows: hide the ones already passed, and run a pulse along the rest toward the destination
     if (mesh) {
-      let first = 0; while (first < R.n && R.marks[first] < prog + 3.5) first++;
+      let first = 0; while (first < R.n && R.marks[first] < prog + (R.walk ? 1.4 : 3.5)) first++;
       mesh.geometry.setDrawRange(first * 6, (R.n - first) * 6);
       const ca = mesh.geometry.attributes.color, arr = ca.array, last = Math.min(R.n, first + 60);
       for (let i = first; i < last; i++) { const b = 0.6 + 0.4 * Math.max(0, Math.sin(t * 5.5 - i * 0.75)); for (let k = i * 18; k < i * 18 + 18; k++) arr[k] = b; }
       ca.needsUpdate = true;
     }
-    ring.scale.setScalar(1 + 0.1 * Math.sin(t * 4));
+    ring.scale.setScalar((R.walk ? 0.5 : 1) * (1 + 0.1 * Math.sin(t * 4)));
     if (tick <= 0) {
       tick = 0.2; const rem = R.len - prog, line = full(stop) + ' · ' + fmt(rem), hd = P.h / D2R, ph = pointAt(R.pts, R.cum, prog)[2]; let nt = null;
       for (const tr of R.turns) if (tr.s > prog - 1 && Math.abs(tr.ang) >= 28) { nt = tr; break; }
-      if (R.opp && angDiff(hd, ph) > 100) banner('uturn', 'Turn around when it’s safe', line);
+      if (R.walk) tellWalk(R, line); else if (R.opp && angDiff(hd, ph) > 100) banner('uturn', 'Turn around when it’s safe', line);
       else if (nt) banner(Math.abs(nt.ang) > 135 ? 'uturn' : nt.ang > 0 ? 'right' : 'left', nt.s - prog > 14 ? 'In ' + fmt(nt.s - prog) + ', ' + turnText(nt) : cap(turnText(nt)), line);
       else banner('up', rem > 45 ? 'Keep going for ' + fmt(rem) : 'Just ahead on your ' + (R.end.right ? 'right' : 'left'), line);
     }
@@ -277,17 +339,18 @@ const NAV = (() => {
   let AWAY = []; function away() {
     const out = []; for (const id in TOWN_DATA) {
       const Q = id === TOWN.id ? null : roads(id); if (!Q) continue; const i = Q.findIndex(q => q.by), T = TOWN_INFO[id].name, put = (sub, rail) => out.push({ name: T, id: 'town/' + id + (rail ? '/rail' : ''), town: id, k: 'away', sub, rail, key: norm(T + ' ' + sub + ' downtown town' + (rail ? ' light rail link station' : ' road drive')), h: 0, tgt: null, far: null, air: 0 });
-      if (i >= 0) { const s = LRT.stops(i ? Q[i - 1].to : TOWN.id)[0]; if (s) put('The 2 Line from ' + s.name + (Q.length > i + 1 ? ', then ' + Q[i + 1].L.name : ''), true); } put(Q.map((q, n) => (n ? 'then ' : '') + q.L.name).join(', ').replace(/^/, 'By road: '), false);
+      if (i >= 0) { const s = LRT.stops(i ? Q[i - 1].to : TOWN.id)[0]; if (s) put('The 2 Line from ' + s.name + (Q.length > i + 1 ? ', then ' + Q[i + 1].L.name : ''), true); } if (!walking()) put(Q.map((q, n) => (n ? 'then ' : '') + q.L.name).join(', ').replace(/^/, 'By road: '), false);
     }
-    for (const p of out) { p.words = p.key.split(/\s+/); const R = plan(stopOn(p)); p.far = R ? R.len : null; } return out;
+    for (const p of out) { p.words = p.key.split(/\s+/); const s = stopOn(p), R = walking() ? planWalk(s) : plan(s); p.far = R ? R.len : null; } return out;
   }
   function measure() {          // driving distance from the car, as it stands now, to every place
+    if (walking()) { for (const pl of places) { pl.far = null; pl.air = 1.25 * Math.hypot(pl.x - P.x, pl.z - P.z); } return; }      // (on foot: about how far, as the crow flies and a bit)
     const S = starts(), sp = S.length ? spread(S) : null;
     for (const pl of places) { const bt = sp ? best(S, sp, pl) : null; pl.far = bt ? bt.rc.m : null; pl.air = Math.hypot(pl.x - P.x, pl.z - P.z); }
   }
   function open() {             // distances are measured afresh from wherever the car is right now
     if (isOpen) return; isOpen = true; for (const k in keys) keys[k] = false; keys.hand = true;
-    measure(); AWAY = away(); el.q.value = ''; render(); el.pick.classList.remove('hide');
+    measure(); AWAY = away(); el.q.value = ''; { const w = walking(); $('pickS').textContent = 'Pick one and follow the blue arrows on the ' + (w ? 'sidewalk.' : 'road.'); $('pickH').textContent = w ? 'On foot from here' : 'Drive from your car'; el.x.textContent = w ? 'Just walk around' : 'Just drive around'; } render(); el.pick.classList.remove('hide');
     el.q.focus({ preventScroll: true });
   }
   function close() { if (!isOpen) return; isOpen = false; keys.hand = MODE !== 'drive'; el.pick.classList.add('hide'); const a = document.activeElement; if (a && a.blur) a.blur(); }
@@ -321,5 +384,5 @@ const NAV = (() => {
     let x = W / 2 + dx * c + dy * s, y = cy - dx * s + dy * c; const ox = x - W / 2, oy = y - W / 2, r = Math.hypot(ox, oy), lim = W / 2 - 22; if (r > lim) { x = W / 2 + ox / r * lim; y = W / 2 + oy / r * lim; }
     g.fillStyle = '#ff3d95'; g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.arc(x, y, r > lim ? 9 : 12, 0, 6.283); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 3.5, 0, 6.283); g.fill();
   }
-  return { get places() { return places; }, lots, clear, spot, stop: () => stop, away, curb: pl => targets(pl)[0] || null, open, close, move, key, update, mini, miniPin, go, measure, trace, feet, fmt, hush, dest: () => dest, left: () => route ? route.len - prog : null, endSide: right => { if (route) route.end = Object.assign({}, route.end, { right: !!right }); }, arrived: () => state === 'arrived', find: t => { el.q.value = t; render(); return rows.map(b => b.textContent); }, at: s => route ? pointAt(route.pts, route.cum, s < 0 ? route.len + s : s) : null, isOpen: () => isOpen, goName: n => { const p = places.find(q => q.name === n); if (p) go(p); return !!p; }, state: () => ({ state, len: route ? route.len : 0, prog, turns: route ? route.turns.length : 0, marks: route ? route.marks.length : 0 }), plan, reachAll: () => { const S = starts(), sp = S.length ? spread(S) : null; return places.map(pl => { const bt = sp ? best(S, sp, pl) : null; return [pl.name, bt ? Math.round(bt.rc.m) : -1, Math.round(targets(pl)[0].d)]; }); } };
+  return { get places() { return places; }, lots, clear, spot, stop: () => stop, away, curb: pl => targets(pl)[0] || null, open, close, move, key, update, mini, miniPin, go, measure, trace, feet, fmt, hush, dest: () => dest, left: () => route ? route.len - prog : null, endSide: right => { if (route) route.end = Object.assign({}, route.end, { right: !!right }); }, arrived: () => state === 'arrived', find: t => { el.q.value = t; render(); return rows.map(b => b.textContent); }, at: s => route ? pointAt(route.pts, route.cum, s < 0 ? route.len + s : s) : null, isOpen: () => isOpen, walk: planWalk, goName: n => { const p = places.find(q => q.name === n); if (p) go(p); return !!p; }, state: () => ({ state, len: route ? route.len : 0, prog, turns: route ? route.turns.length : 0, marks: route ? route.marks.length : 0 }), plan, reachAll: () => { const S = starts(), sp = S.length ? spread(S) : null; return places.map(pl => { const bt = sp ? best(S, sp, pl) : null; return [pl.name, bt ? Math.round(bt.rc.m) : -1, Math.round(targets(pl)[0].d)]; }); } };
 })();

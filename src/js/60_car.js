@@ -62,7 +62,7 @@ const FINISHES = { gloss: { name: 'Gloss', metalness: 0.5, roughness: 0.28, clea
 const RIDE = { id: ROSTER[0].id, car: ROSTER[0].car, color: ROSTER[0].color, finish: ROSTER[0].finish, plate: ROSTER[0].plate, kit: {} };   // what the player is driving: the first car in the lineup until another is picked
 const P = { x: 0, z: 0, h: 0, v: 0, steer: 0, pitch: 0, roll: 0, accel: 0, spin: 0, bump: 0, odo: 0, sy: 0, svy: 0, sp: 0, svp: 0, sr: 0, svr: 0, gy: 0, ct: 0, cj: 0, cjv: 0, kl: 0, kw: 0, pin: 0, pinT: 0, pinS: 0, pinX: 0, pinZ: 0, pinB: false, pinK: 0, pinN: -1, stepN: 0, holdT: 0, holdX: 0, holdZ: 0, dr: 0, skid: 0, lock: false };   // dr: how far the nose is turned in from the way the car is going (a slide: rad, to the right); skid: how hard the tires are sliding (0 to 1); lock: the handbrake has the rear wheels locked   // kl, kw: sliding sideways and spinning after a crash   // put at the town's START once there is a town (74_towns.js)
 const keys = { up: false, down: false, left: false, right: false, hand: false, run: false };   // (run: Shift, for hurrying on foot)
-let AFOOT = false;   // out of the car and on foot (the Eastside, 86_city.js). P is then where the player stands and which way they face, and the car stays where it was left
+let AFOOT = false;   // out of the car and on foot (86_foot.js). P is then where the player stands and which way they face, and the car stays where it was left
 let PATROL = true;   // free driving: a police car now and then among the traffic (70_traffic.js spawn). Off while a Manhunt or a Pursuit is on
 const DYN = [];                                      // moving obstacles (traffic, people): {x,z,r}
 const plateText = t => String(t || '').toUpperCase().replace(/[^A-Z0-9 ]/g, '').replace(/\s+/g, ' ').trim().slice(0, 8);
@@ -76,7 +76,7 @@ let hero = null;
 function paintLike(m, R) {       // a paint material in a ride's color and finish
   const f = FINISHES[R.finish] || FINISHES.gloss; m.color.copy(C(R.color)); m.metalness = f.metalness; m.roughness = f.roughness; m.clearcoat = f.clearcoat; m.clearcoatRoughness = f.clearcoatRoughness;
 }
-const DRIVER = [0x20242b, 0xb9805c, 0x16110e, 0x1b2233];       // who drives it: jacket, skin, hair, trousers
+const carOpen = (geo, r) => geo.open || (geo.open = share(carCut(geo, r[0], r[1])));      // a car without the driver's seat, which is made again where the driver needs it (61_driver.js)
 function buildCar(R, show) {     // a whole car for a ride: the one being driven, or (show) one standing in the garage
   const cg = carGeometry(R.car, 2), s = cg.spec, S = cg.S, hw = s.W / 2, own = { geo: [], mat: [] }, K = R.kit || {}, oy = cg.oy, oz = cg.oz;   // (oy, oz: where this cabin sits compared with the sedan the interior was laid out for)
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
@@ -84,13 +84,11 @@ function buildCar(R, show) {     // a whole car for a ride: the one being driven
   const add = (g, m, cast = !!show, parent = body) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = true; parent.add(o); return o; };
   // one material does all of it but the glass: paint, trim, lamps, tires, seats (45_carparts.js). lamp: how bright its head, tail, brake and reversing lamps are
   const paintMat = keep(carMat({ hero: 1 })), lamp = paintMat.lamp.value; paintLike(paintMat, R); lamp.set(0.05, 0, 0, 0);
-  add(carLean(K.cop ? carWith(R.car, 2, true).geo : cg.all), paintMat); const glass = add(carLean(cg.glass), keep(carMat({ hero: 1, glass: 1 })), false); glass.renderOrder = 6;
+  const shell = K.cop ? carWith(R.car, 2, true).geo : cg.all; add(show ? carLean(shell) : carOpen(shell, cg.chair), paintMat); const seat = show ? null : add(carSeat(cg), paintMat, false); const glass = add(carLean(cg.glass), keep(carMat({ hero: 1, glass: 1 })), false); glass.renderOrder = 6;
   if (!show) { const sh = new THREE.Mesh(mine(share(carShade(carGeometry(R.car, 1).all, 0.018, true))), SHADE_ONLY); sh.castShadow = true; body.add(sh); }       // (on the street a simpler car throws its shadow, with nothing where the glass is, so that light falls on the seats)
   root.add(carAO(cg));
-  // the steering wheel, and whoever sits at it (not seen from where they sit themselves: headLight)
+  // the steering wheel (who sits at it: 61_driver.js)
   const swPivot = new THREE.Group(); swPivot.position.set(-0.37, 0.96 + oy, 0.47 + oz); swPivot.rotation.x = 0.44; body.add(swPivot); const sw = add(mine(carHub(carSteering())), paintMat, false, swPivot);
-  let driver = null; if (!show) { const pb = new PB('human'); carPerson(cg, pb, -0.37, true, DRIVER.map(col)); driver = add(mine(carHub(pb.geom())), paintMat, false); }
-  let arms = null; if (!show) { const A = carArms(DRIVER.map(col)), hand = A.hand.map(g => add(mine(g), paintMat, false, swPivot)), sleeve = [0, 1].map(() => add(A.sleeve, paintMat, false)); mine(A.sleeve); arms = { hand, sleeve, elbow: [-1, 1].map(m => new THREE.Vector3(-0.37 + m * 0.265, 0.735 + oy, 0.02 + oz)), on(yes) { for (const o of hand.concat(sleeve)) o.visible = yes; } }; arms.on(false); }      // (what the driver sees of themselves)
   // number plates, the instruments and the map beside them
   const pc = mkCanvas(256, 128), pg = pc.getContext('2d'); drawPlate(pg, R.plate); const plateTex = texFrom(pc), plq = new QB(), plateMat = keep(std({ map: plateTex, emissiveMap: plateTex, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.42 }));
   plq.sign(0, cg.plateR.y, cg.plateR.z, 180, 0.31, 0.155, [0, 0, 1, 1], 0.004); plq.sign(0, cg.plateF.y, cg.plateF.z, 0, 0.31, 0.155, [0, 0, 1, 1], 0.004); add(mine(plq.geom()), plateMat, false);
@@ -105,32 +103,26 @@ function buildCar(R, show) {     // a whole car for a ride: the one being driven
   if (K.roof !== undefined) { roofMat = keep(carMat({ hero: 1 })); paintLike(roofMat, { color: K.roof, finish: 'gloss' }); add(carLean(cg.roof), roofMat, false); }
   if (K.stripes !== undefined) { const st = new PB('body'); carStripes(cg, st); stripeMat = keep(carMat({ hero: 1 })); paintLike(stripeMat, { color: K.stripes, finish: 'gloss' }); stripeMat.metalness = 0.1; add(mine(carHub(st.geom())), stripeMat, false); }   // (a material of their own, so their color can change without a new car)
   const cop = K.cop ? copDress(body, cg, root) : null;   // the lamps of a police car's light bar (46_police.js), worked by whoever is using them
-  const me = { root, body, wheels, sw, swPivot, arms, beam, cop, driver, paintMat, roofMat, stripeMat, lamp, cgx, clusterTex, mapTex, plateTex, plateG: pg, plateText: R.plate, spec: s, cg, tune: tuneOf(R), own,
+  const me = { root, body, wheels, sw, swPivot, beam, cop, seat, seatKey: '', paintMat, roofMat, stripeMat, lamp, cgx, clusterTex, mapTex, plateTex, plateG: pg, plateText: R.plate, spec: s, cg, tune: tuneOf(R), own,
     hb: { w: hw - 0.07, l: (cg.zF - cg.zR) / 2 - 0.13 }, base: s.axF - s.axR, eye: { x: -0.37, y: 1.235 + oy, z: -0.16 + oz }, chase: { d: 7.4 + (cg.zF - cg.zR - 4.6) * 0.9, h: 2.75 + oy * 0.8 } };
   me.lights = n => { lamp.x = n > 0 ? 1 : 0.05; lamp.y = n > 0 ? 1 : 0; plateMat.emissiveIntensity = n > 0 ? 0.22 : 0; if (show) return; beam.visible = n > 0; beam.power = n >= 1 ? 1 : n > 0 ? 0.55 : 0; };
   if (show) me.lights(0); else { me.hook = t => { me.lights(MODE === 'garage' ? 1 : NIGHT.sleep ? 0 : t.night); mapMat.color.setScalar(lerp(0.60, 0.20, t.night)); }; NIGHT.hooks.push(me.hook); me.lights(TOD.night); mapMat.color.setScalar(lerp(0.60, 0.20, TOD.night)); }
   return me;
 }
-const _hq = new THREE.Vector3(), _hw = new THREE.Vector3(), _hz = new THREE.Vector3(0, 0, 1);
-function poseArms(h) {           // the hands go round with the wheel, as far as arms do, and after that let it slip through them; each sleeve runs from its wrist to where the elbow is
-  const A = h.arms, a = 0.62 * Math.tanh(h.sw.rotation.z / 0.62), b = a * 0.62, ox = 0.182 * (Math.cos(a) - Math.cos(b)), oy = 0.182 * (Math.sin(a) - Math.sin(b));      // (b: a hand itself turns less than it is carried round, for the sake of its wrist) h.swPivot.updateMatrix();
-  for (let i = 0; i < 2; i++) {
-    const m = i ? 1 : -1, H = A.hand[i], S = A.sleeve[i]; H.rotation.z = b; H.position.set(m * ox, m * oy, 0); H.updateMatrix(); _hw.set(m * (0.182 + 0.150 * 0.232), -0.072, -0.150 * 0.973).applyMatrix4(H.matrix).applyMatrix4(h.swPivot.matrix);      // (the wrist: 48_carfleet.js, carArms)
-    S.position.copy(_hw); _hq.copy(A.elbow[i]).sub(_hw); S.quaternion.setFromUnitVectors(_hz, _hq.normalize());
-  }
-}
+const _hq = new THREE.Vector3();
 function headLight() {           // before each picture: where the headlamps of the car in play are, which way they point and how bright they are
-  if (hero && hero.driver) { const inside = camMode === 1 && MODE !== 'home'; hero.driver.visible = !AFOOT && !inside; if (hero.arms) { hero.arms.on(inside && !AFOOT); if (inside) poseArms(hero); } if (inside && !AFOOT) hero.mapTex.needsUpdate = true; }      // (the map on the dash is the small one from the corner of the screen)
+  if (hero && hero.seat) { const inside = camMode === 1 && MODE !== 'home'; DRIVER.frame(hero, !AFOOT && (inside || FOOT.seated()), inside); if (inside && !AFOOT) hero.mapTex.needsUpdate = true; }      // (the map on the dash is the small one from the corner of the screen)
   const b = hero && hero.beam, on = b && b.visible && hero.root.visible && hero.root.parent; if (!on) { GU.uHeadP.value.w = 0; return; }
   hero.root.updateMatrixWorld(); b.getWorldPosition(_hq); GU.uHeadP.value.set(_hq.x, _hq.y, _hq.z, b.power); _hq.set(0, 0, 1).transformDirection(hero.root.matrixWorld); GU.uHeadD.value.set(_hq.x, _hq.y, _hq.z, 0);
 }
 function dropHero(h) {           // take a car out of the world and free what only it used
   if (h.root.parent) h.root.parent.remove(h.root); const i = NIGHT.hooks.indexOf(h.hook); if (i >= 0) NIGHT.hooks.splice(i, 1);
-  for (const g of h.own.geo) g.dispose(); for (const m of h.own.mat) { if (m.map) m.map.dispose(); m.dispose(); }
+  if (h.seatKey) h.seat.geometry.dispose(); for (const g of h.own.geo) g.dispose(); for (const m of h.own.mat) { if (m.map) m.map.dispose(); m.dispose(); }
 }
 const kitShape = k => { const o = Object.assign({}, k || {}); if (o.roof !== undefined) o.roof = 1; if (o.stripes !== undefined) o.stripes = 1; return JSON.stringify(o); };   // the extras without their colors: when only a color differs the car need not be rebuilt
 function tintKit(m, K) { if (m.roofMat && K.roof !== undefined) paintLike(m.roofMat, { color: K.roof, finish: 'gloss' }); if (m.stripeMat && K.stripes !== undefined) m.stripeMat.color.copy(C(K.stripes)); }
 function setRide(o) {            // change the car: its body or extras (a new car is built), or just its paint, finish or plate
+  if (AFOOT && FOOT.ME.hero === hero) { FOOT.swapped(() => setRide(o)); return; }
   if (o.engine !== undefined && !ENGINES[o.engine]) o.engine = null;   // (null: the one the body comes with)
   const swap = !hero || hero.dressed || (o.car && o.car !== RIDE.car) || (o.kit !== undefined && kitShape(o.kit) !== kitShape(RIDE.kit)); Object.assign(RIDE, o); if (!RIDE.kit) RIDE.kit = {}; RIDE.plate = plateText(RIDE.plate) || 'KRK 2026';
   if (swap) { const parent = hero ? hero.root.parent : world, old = hero, pos = old ? old.root.position.clone() : null, rot = old ? old.root.rotation.y : 0; hero = buildCar(RIDE); if (old) { hero.root.position.copy(pos); hero.root.rotation.y = rot; dropHero(old); } (parent || world).add(hero.root); HUD_CLUSTER = -1; }
@@ -139,7 +131,7 @@ function setRide(o) {            // change the car: its body or extras (a new ca
   }
 }
 function heroDress(R) {          // the car in play built to another spec for a while (the police car of a Manhunt), or, with nothing, back to the player's own. RIDE is not touched
-  if (!hero || (!R && !hero.dressed)) return; const old = hero, parent = old.root.parent, pos = old.root.position.clone(), rot = old.root.rotation.y;
+  if (!hero || (!R && !hero.dressed)) return; if (AFOOT && FOOT.ME.hero === hero) { FOOT.swapped(() => heroDress(R)); return; } const old = hero, parent = old.root.parent, pos = old.root.position.clone(), rot = old.root.rotation.y;
   hero = buildCar(R || RIDE); hero.dressed = !!R; hero.root.position.copy(pos); hero.root.rotation.y = rot; dropHero(old); (parent || world).add(hero.root); HUD_CLUSTER = -1;
 }
 function copRide() {             // the player's own car as a police car: the same body, wheels and plate in black, with the dress in place of whatever it carried on its roof
@@ -394,7 +386,7 @@ function curbs(c, dt) {
   c.gy = ty; for (const w of W) w.piv.position.y = wr + w.y - ty;
 }
 // At speed the car is moved in steps of no more than 0.3 m, so that it cannot step clean over a post in one go (a car at 100 mph covers 1.5 m in a 30th of a second)
-function updatePlayer(dt) { if (AFOOT) { CITY.walk(dt); return; } const n = Math.min(8, Math.max(1, Math.ceil(Math.hypot(P.v, P.kl) * dt / 0.3))); for (let i = 0; i < n; i++) stepPlayer(dt / n); }
+function updatePlayer(dt) { if (AFOOT) { FOOT.walk(dt); return; } const n = Math.min(8, Math.max(1, Math.ceil(Math.hypot(P.v, P.kl) * dt / 0.3))); for (let i = 0; i < n; i++) stepPlayer(dt / n); }
 function stepPlayer(dt) {
   P.stepN++;
   const c = P, R = RULES, v0 = c.v, tune = hero.tune, street = R === STREET, VMAX = (street ? tune.vmax : tune.rvmax || tune.vmax) * R.k, VREV = -7, up = keys.up && !R.hold, down = keys.down && !R.hold, hand = keys.hand || R.hold; let a = 0;
@@ -473,7 +465,7 @@ function stepPlayer(dt) {
 let camMode = TEST.cam || 0, camInit = false, camH = P.h; const camPos = new THREE.Vector3(), camT = new THREE.Vector3();
 const CAM_NAMES = ['Chase', 'Driver', 'Overhead'];
 function updateCamera(dt) {
-  const see = GU.uSee.value; see.w = 0; if (AFOOT) { CITY.cam(dt); see.set(-P.x, 1.1 + LINKS.y(P.x, P.z), P.z, 1); return; }
+  const see = GU.uSee.value; see.w = 0; if (AFOOT) { FOOT.cam(dt); return; }
   let dh = P.h - 0.6 * P.dr - camH; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI; camH += dh * (camInit ? Math.min(1, dt * 4.5) : 1);
   const sh = P.bump * 0.12 * Math.sin(performance.now() * 0.09), HT = RULES.height, gy = HT ? HT(P.x, P.z) : 0;   // gy: how high the road is under the car
   camera.up.set(0, 1, 0);

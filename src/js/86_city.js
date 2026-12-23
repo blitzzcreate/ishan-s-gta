@@ -39,7 +39,7 @@ const CITY = (() => {
     brakes: [['Sport brakes', 1200, 1, 'Stops in a sixth less road.', 'Going fast is the engine. Getting there is the brakes.'], ['Race brakes', 5000, 5, 'Stops in a quarter less road.', 'These stop the car before you’ve finished deciding to.']],
     frame: [['Braced frame', 2000, 1, 'A crash takes a quarter less off the car.', 'Steel where it counts. The car forgives you more.'], ['Roll cage', 7500, 6, 'A crash takes half as much off the car.', 'A cage. The way you drive, I wouldn’t call it an extra.']] };
   const RESPRAY = 250;
-  const LOOK_ME = [0xff5fa8, 0x23262b, 0xd9a47e, 0x2e2018, 0xe8e6e0, 1], LOOK_COP = [0x1b2740, 0x141a28, 0xd9a47e, 0x1b1512, 0x101114, 1];   // a pink hoodie for the player; dark blue for an officer
+  const LOOK_COP = [0x1b2740, 0x141a28, 0xd9a47e, 0x1b1512, 0x101114, 1];   // dark blue for an officer (the player: 49_avatar.js)
   const FACES = {}; for (const k in SAGA.CAST) FACES[k] = SAGA.CAST[k].look;   // whoever has a job, or something to say, stands on the street with it (86_story.js: the cast)
   { // what else they wear (49_people.js). f: a woman; up: 0 a T-shirt, 1 long sleeves, 2 a hoodie, 3 a jacket, 4 a coat, 6 a work vest; carry: 3 an officer's belt; face: 1 headphones, 2 dark glasses, 4 a beard; trim: a cap, or the shirt under a jacket
     const all = { low: 0, car: 0, face: 0, hand: 0, f: 0, build: 1 }, on = (look, o) => MAN.know(look, Object.assign({}, all, o)), A = { You: { up: 2 }, Teo: { up: 2 }, Leo: { up: 1, trim: 0x2f4a6b, face: 4, build: 1.06 }, Maya: { f: 1, up: 0, face: 1 }, Vince: { up: 3, trim: 0x17171a, build: 1.08 }, Diaz: { f: 1, up: 1, car: 3 }, Nora: { f: 1, up: 6, trim: 0xf4f4ee }, Dana: { f: 1, up: 3, trim: 0xe6e2d8 }, Marco: { up: 1, build: 0.97 }, Ines: { f: 1, up: 3, trim: 0xf2f2f0 }, Voss: { up: 4, trim: 0xf2f2f0 } };
@@ -60,7 +60,7 @@ const CITY = (() => {
 
   // ---- state
   let on = false, sub = 'off', clock = 0, stars = 0, lostT = 0, chaseT = 0, joinT = 0, pin = 0, near = 1e9, ramN = 0, msgT = 0, saveT = 0, heatK = -1, gps = -1, lookT = 0, cut = null, pend = [], came = 0, todo = null, seenT = 0, sightT = 0, inSight = false, ground = false, met = false, beatI = -2, callT = 0, roadT = 0, told = false, roadsOpen = null, jobAgain = false, wrapT = 0;   // inSight: one of them can see the player now; met: one has, since the stars came; seenT: for how long in all
-  const ME = { p: null, v: 0, hero: null, hb: null, tune: null, act: null, down: false, hold: 0 }, N = { car: null, act: null, hint: '' }, COPS = [], LATER = [], LAY = {}, GRP = {}, shown = {};
+  const ME = FOOT.ME, N = { car: null, act: null, hint: '' }, COPS = [], LATER = [], LAY = {}, GRP = {}, shown = {};
   let CAR = null, SPARE = null, CUR = { own: true, ride: null, cond: 1, hot: 0, cop: false, ti: 0 }, nocar = false, VAN = null;
   // CAR: where the car in use stands while the player is out of it; SPARE: the car before that, still standing where it was left; nocar: there is none (it has been sold)
 
@@ -196,77 +196,30 @@ const CITY = (() => {
   const unstand = (id, X) => { for (const k of ['job', 'again', 'meet']) { const q = LAY[id] && LAY[id][k]; if (q && q.p) { if (q.p.act === q.pa) X.PEDS.uncast(q.p); q.p = q.pa = null; } } };   // off the street again (X: the town's own things)
 
   // =====================================================================================
-  // On foot
+  // On foot: 86_foot.js, which free driving has as well. ME is who walks; what takes a moment and is done standing still (ME.act) is from here
   // =====================================================================================
-  function footFree(x, z) {        // can someone stand here: ground under them, and not inside a post, a tree trunk, a parked car or a car of the traffic
-    if (!onGroundS(x, z) || !onGroundS(x + 0.28, z) || !onGroundS(x - 0.28, z) || !onGroundS(x, z + 0.28) || !onGroundS(x, z - 0.28)) return false;
-    const gx = Math.floor(x / 6), gz = Math.floor(z / 6);
-    for (let i = gx - 1; i <= gx + 1; i++) for (let k = gz - 1; k <= gz + 1; k++) { const l = OGRID.get(i + ',' + k); if (!l) continue; for (const o of l) { if (o.brk && o.brk.out) continue; const rr = (o.pk || o.left ? o.r : Math.min(o.r, 0.45)) + 0.27, dx = o.x - x, dz = o.z - z; if (dx * dx + dz * dz < rr * rr) return false; } }
-    for (const o of DYN) { if (!o.car) continue; const dx = o.x - x, dz = o.z - z, rr = o.r + 0.22; if (dx * dx + dz * dz < rr * rr) return false; }
-    return true;
-  }
-  function beside(x, z, h, w) {    // somewhere to stand beside a car: by the driver's door, else by the other one, else behind it or in front
-    const s = Math.sin(h), c = Math.cos(h); for (const q of [[-(w + 0.75), 0.25], [w + 0.75, 0.25], [-(w + 0.75), -1.2], [w + 0.75, -1.2], [0, -3.3], [0, 3.3]]) { const px = x + c * q[0] + s * q[1], pz = z - s * q[0] + c * q[1]; if (footFree(px, pz)) return [px, pz]; }
-    return [x - c * (w + 0.75), z + s * (w + 0.75)];
-  }
-  function toFoot(x, z, h) {       // the player is out, standing here. To the traffic they are from now on the size and weight of a person
-    ME.hero = hero; ME.hb = hero.hb; ME.tune = hero.tune; hero.hb = { w: 0.28, l: 0.3 }; hero.tune = Object.assign({}, ME.tune, { kg: 85 });
-    AFOOT = true; Object.assign(P, { x, z, h, v: 0, steer: 0, kl: 0, kw: 0, dr: 0, skid: 0, lock: false, pitch: 0, roll: 0, bump: 0 }); ME.v = 0; ME.down = false; ME.act = null; STREET.hold = false;
-    ME.p = PEDS.cast({ x, z, h, look: LOOK_ME, sc: 1.03, sp: 0 }); if (ME.p) { ME.p.act.pup = true; ME.p.act.mv = 0; }
-    document.body.classList.add('afoot'); for (const k of ['up', 'down', 'left', 'right', 'hand', 'run']) keys[k] = false;
-  }
-  function offFoot() {             // and in a car again (or off the street altogether)
-    if (!AFOOT) return; if (ME.p) PEDS.uncast(ME.p); ME.p = null; AFOOT = false; ME.hero.hb = ME.hb; ME.hero.tune = ME.tune; ME.hero = null; ME.act = null; ME.down = false; document.body.classList.remove('afoot'); keys.run = false;
-  }
-  function walk(dt) { onFoot(dt); LINKS.track(P.x, P.z); }      // one step of the player on foot (60_car.js, updatePlayer), and whether they are on a road out of town
-  function onFoot(dt) {            // up and down walk, left and right turn, Shift runs
-    const p = ME.p;
-    if (p && p.kn && p.kn < 5) { P.x = p.x; P.z = p.z; P.v = P.kl = P.kw = 0; ME.v = 0; if (!ME.down) { ME.down = true; ME.act = null; felled(); } return; }   // knocked down: they go where the fall takes them, until they are up again
-    if (ME.down) { ME.down = false; if (p) P.h = p.h; }
-    if (P.kl || P.kw || Math.abs(P.v - ME.v) > 2.5) {      // a car has driven into what it takes for the player's car: that is the player, and down they go
-      const s = Math.sin(P.h), c = Math.cos(P.h), vx = s * P.v + c * P.kl, vz = c * P.v - s * P.kl; P.kl = P.kw = 0; P.v = ME.v;
-      if (p && Math.hypot(vx, vz) > 1.5 && PEDS.knock(p, vx, vz, P.x - vx * 0.15, P.z - vz * 0.15, Math.atan2(vx, vz))) return;
-    }
-    const busy = !!ME.act, turn = (keys.right ? 1 : 0) - (keys.left ? 1 : 0), go = busy ? 0 : keys.up ? 1 : keys.down ? -0.55 : 0, top = keys.run && go > 0 ? 6.4 : 2.9;
-    if (!busy) P.h += turn * 2.9 * dt; ME.v += clamp(go * top - ME.v, -24 * dt, 15 * dt);
-    const st = ME.v * dt, s = Math.sin(P.h), c = Math.cos(P.h), nx = P.x + s * st, nz = P.z + c * st, stuck = st !== 0 && !footFree(P.x, P.z);   // (stuck: put down somewhere there is no room; any step that is on the ground gets them out of it)
-    if (st !== 0 && WAYS.tooFar(nx, nz)) ME.v = 0;      // (it is a drive, not a walk: 88_roads.js)
-    else if (st !== 0) { if (footFree(nx, nz) || (stuck && onGroundS(nx, nz))) { P.x = nx; P.z = nz; } else if (footFree(nx, P.z)) { P.x = nx; ME.v *= 0.9; } else if (footFree(P.x, nz)) { P.z = nz; ME.v *= 0.9; } else ME.v = 0; }
-    P.v = ME.v; if (p) { p.x = P.x; p.z = P.z; p.h = P.h; p.sp = Math.abs(ME.v); p.act.mv = Math.abs(ME.v); }
-  }
-  function cam(dt) {               // the camera behind the player on foot (60_car.js, updateCamera): nearer and lower than behind a car
-    camH += wrap(P.h - camH) * (camInit ? Math.min(1, dt * 5) : 1);
-    const hx = Math.sin(camH), hz = Math.cos(camH); let d = 5.6; for (let k = 0; k < 5; k++) { if (!buildingAt(P.x - hx * d, P.z - hz * d)) break; d -= 0.95; }
-    const gy = LINKS.y(P.x, P.z);  // (on the road over the hill, as high as that is)
-    camT.set(-(P.x - hx * d), 2.75 + gy, P.z - hz * d); camPos.lerp(camT, camInit ? Math.min(1, dt * 6.5) : 1); camera.up.set(0, 1, 0); camera.position.copy(camPos); camera.lookAt(-(P.x + hx * 3.2), 1.45 + gy, P.z + hz * 3.2); camera.near = 0.2;
-    if (Math.abs(camera.fov - 56) > 0.05) { camera.fov += (56 - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } if (camera.near !== camera._n) { camera._n = camera.near; camera.updateProjectionMatrix(); } camInit = true;
-  }
+  const { beside, start: toFoot, stop: offFoot, park, unpark, rod: rodDist } = FOOT, footFree = (x, z) => FOOT.free(x, z, AFOOT ? FOOT.feet : FOOT.street(x, z));
 
   // =====================================================================================
   // Cars: the one in use, where it stands while the player is out of it, the one before it, and taking another
   // =====================================================================================
-  const ROW3 = [-1.25, 0, 1.25];
-  function park(x, z, h) {         // something solid where a car has been left: three round parts, as a parked car has, and a note for the traffic to stop for
-    const f0 = Math.sin(h), f1 = Math.cos(h), ob = ROW3.map(o => ({ x: x + f0 * o, z: z + f1 * o, r: 1.0, left: true })), b = { x, z }; for (const o of ob) ogAdd(o); TRAF.blocks.push(b); return { x, z, h, ob, b };
-  }
-  function unpark(c) { for (const o of c.ob) ogDrop(o); const i = TRAF.blocks.indexOf(c.b); if (i >= 0) TRAF.blocks.splice(i, 1); }
   const unhook = h => { const i = NIGHT.hooks.indexOf(h.hook); if (i >= 0) NIGHT.hooks.splice(i, 1); h.lights(0); }, rehook = h => { if (NIGHT.hooks.indexOf(h.hook) < 0) NIGHT.hooks.push(h.hook); h.lights(TOD.night); };
   function seat(x, z, h) { Object.assign(P, { x, z, h, v: 0, steer: 0, kl: 0, kw: 0, pin: 0, pinT: 0, pinS: 0, pinB: false, pinK: 0, holdT: 0, dr: 0, skid: 0 }); LINKS.track(x, z); WAYS.stand(hero.root, x, z, h); hero.root.visible = true; nocar = false; STREET.hold = CUR.cond <= 0; pin = 0; }
   function getOut() {              // F in a car
     if (Math.hypot(P.v, P.kl) > 2.2) { hint('Stop the car first'); return; }
-    const at = beside(P.x, P.z, P.h, hero.hb.w), x = P.x, z = P.z, h = P.h; CAR = park(x, z, h); hero.lights(0); toFoot(at[0], at[1], h); chime([392]);
+    const at = beside(P.x, P.z, P.h, hero.hb.w), x = P.x, z = P.z, h = P.h; FX.glide(0.8); CAR = park(x, z, h); toFoot(at[0], at[1], h); FOOT.from(x, z, h); FOOT.door(); FOOT.told();
   }
   function getIn() {               // F on foot, by the car that was left: back into it
-    const c = CAR; if (!c) return; unpark(c); CAR = null; offFoot(); seat(c.x, c.z, c.h); hero.lights(TOD.night); chime([523]);
+    const c = CAR; if (!c) return; FX.glide(0.8); FOOT.into(c); unpark(c); CAR = null; offFoot(); seat(c.x, c.z, c.h); hero.lights(TOD.night); camInit = false; FOOT.door();
     if (CUR.cond <= 0) hint('This one is finished. Find another car');
   }
   // By train to the other town (88_ride.js; in the other games too, where the player is always in the car). board: the player is on the train (and word of what they did, if it has not got to the police yet, is too late); P is where their car stands, or where they stood if they have none. alight: put down in the
   // town the train has come to, the car at the curb at x, z, h, and the player in it or beside it as they were
   let rode = null;
   function board() { const c = CAR; rode = { foot: AFOOT }; for (let i = LATER.length - 1; i >= 0; i--) if (LATER[i].crime) LATER.splice(i, 1); if (c) { unpark(c); CAR = null; P.x = c.x; P.z = c.z; P.h = c.h; } offFoot(); P.v = P.kl = P.kw = 0; hero.lights(0); }
-  function alight(x, z, h) {
-    const foot = !!rode && rode.foot; rode = null; if (nocar) { toFoot(x, z, h); camInit = false; return; }
-    seat(x, z, h); if (foot) { const w = hero.hb.w + 0.95, cx = x + Math.cos(h) * w, cz = z - Math.sin(h) * w, at = footFree(cx, cz) ? [cx, cz] : beside(x, z, h, hero.hb.w); CAR = park(x, z, h); hero.lights(0); toFoot(at[0], at[1], h); } else hero.lights(TOD.night); camInit = false;
+  function alight(x, z, h, o) {      // (o: where they are put down on foot, on a platform say: { x, z, h, up })
+    const foot = !!rode && rode.foot; rode = null; if (nocar) { if (o) toFoot(o.x, o.z, o.h, o.up); else toFoot(x, z, h); camInit = false; return; }
+    seat(x, z, h); if (foot) { const w = hero.hb.w + 0.95, cx = x + Math.cos(h) * w, cz = z - Math.sin(h) * w, at = footFree(cx, cz) ? [cx, cz] : beside(x, z, h, hero.hb.w); CAR = park(x, z, h); hero.lights(0); if (o) toFoot(o.x, o.z, o.h, o.up); else toFoot(at[0], at[1], h); } else hero.lights(TOD.night); camInit = false;
   }
   function dropSpare() { if (!SPARE) return; unpark(SPARE); dropHero(SPARE.car); if (SPARE.own) hint('Your own car is back at your place'); SPARE = null; }
   function shelve() {              // the car in use, standing where it was left, becomes the one before: it stays there, and another can be built in its place
@@ -299,7 +252,7 @@ const CITY = (() => {
     const was = AFOOT ? [P.x, P.z, P.h] : null; if (!was) return;
     if (nocar) { hero.dressed = true; heroDress(null); hero.root.visible = true; nocar = false; } else { if (SPARE) dropSpareQuiet(); unhook(hero); SPARE = Object.assign({ car: hero, own: false, ride: CUR.ride, cond: CUR.cond, cop: CUR.cop, ti: CUR.ti }, CAR); CAR = null; hero = buildCar(RIDE); hero.dressed = false; world.add(hero.root); HUD_CLUSTER = -1; }
     // (the player stays on foot: the figure's size was lent to the car that is now the spare, and the new one borrows it in turn)
-    if (ME.hero !== hero) { if (ME.hero) { ME.hero.hb = ME.hb; ME.hero.tune = ME.tune; } ME.hero = hero; ME.hb = hero.hb; ME.tune = hero.tune; hero.hb = { w: 0.28, l: 0.3 }; hero.tune = Object.assign({}, ME.tune, { kg: 85 }); }
+    if (ME.hero !== hero) FOOT.relend();
     CUR = { own: true, ride: null, cond: 1, hot: 0, cop: false, ti: 0 }; CAR = park(x, z, r); WAYS.stand(hero.root, x, z, r); hero.root.visible = true; hero.lights(0);
   }
   function curbBy(x, z) {          // a place on the street nearest a point, clear of the cars the player has left standing -> [x, z, heading]
@@ -310,7 +263,6 @@ const CITY = (() => {
     return at;
   }
   function dropSpareQuiet() { if (!SPARE) return; unpark(SPARE); dropHero(SPARE.car); SPARE = null; }
-  function rodDist(px, pz, x, z, h, half) { const s = Math.sin(h), c = Math.cos(h), t = clamp((px - x) * s + (pz - z) * c, -half, half); return Math.hypot(px - x - s * t, pz - z - c * t); }   // how far a point is from the middle line of a car
 
   // =====================================================================================
   // Messages and money
@@ -378,14 +330,14 @@ const CITY = (() => {
     document.body.classList.add('citied', 'cine'); say('Busted', 2.2, true); chime([330, 262, 196]); thump(12); todo = { t: 2.1, f: () => card('busted', { bail, lost, n, free, call }) };
   }
   function officers(dt) {          // out of their cars after a player on foot; back to them when there is nobody to run after
-    if (AFOOT && stars) for (const c of TRAF.cars) {
+    if (AFOOT && stars && !FOOT.above()) for (const c of TRAF.cars) {      // (somebody up on a platform is out of their reach, and out of their sight: FOOT.above)
       if (!c.ch || c.out || c.kn || Math.abs(c.x - P.x) > 22 || Math.abs(c.z - P.z) > 22) { c.outT = 0; continue; } if (c.v < 9 && Math.hypot(c.x - P.x, c.z - P.z) < 15) c.halt = Math.max(c.halt, 0.5);   // (close to someone on foot it pulls up, rather than trail along behind them)
       if (c.v > 0.8) { c.outT = 0; continue; } if (COPS.length >= Math.min(4, stars + 1) || (c.outT = (c.outT || 0) + dt) < 1.3) continue;   // (pulled up near the player for a moment: then the door opens)
       const lx = c.x - Math.cos(c.h) * 1.35, lz = c.z + Math.sin(c.h) * 1.35, p = PEDS.cast({ x: lx, z: lz, h: c.h, look: LOOK_COP, sc: 1.05, sp: 5.5 }); if (!p) break; p.act.gnd = true; c.out = true; COPS.push({ p, c, back: 0 });
     }
     for (let i = COPS.length - 1; i >= 0; i--) {
       const o = COPS[i], p = o.p, d = dist(p.x, p.z, P.x, P.z); if (o.from) { o.c = o.from.car || null; if (o.c) o.c.out = true; o.from = null; }      // (he has come over to this town with his car, which was put down here a moment after him)
-      if (AFOOT && stars && d < 70) { o.back = 0; p.sp = searching() ? 3.3 : 4.8 + 0.2 * stars; p.act.to = [P.x, P.z]; if (o.c && TRAF.cars.indexOf(o.c) >= 0) o.c.halt = Math.max(o.c.halt, 0.4);   /* (their car waits where they left it) */ if (d < 1.25 && !p.kn && !(window.TEST && TEST.chGod)) { busted(); return; } }
+      if (AFOOT && stars && d < 70 && !FOOT.above()) { o.back = 0; p.sp = searching() ? 3.3 : 4.8 + 0.2 * stars; p.act.to = [P.x, P.z]; if (o.c && TRAF.cars.indexOf(o.c) >= 0) o.c.halt = Math.max(o.c.halt, 0.4);   /* (their car waits where they left it) */ if (d < 1.25 && !p.kn && !(window.TEST && TEST.chGod)) { busted(); return; } }
       else { const c = o.c, live = c && TRAF.cars.indexOf(c) >= 0, tx = live ? c.x - Math.cos(c.h) * 1.35 : p.x, tz = live ? c.z + Math.sin(c.h) * 1.35 : p.z; o.back += dt; p.sp = 3.2; p.act.to = [tx, tz];
         if (!live || o.back > 9 || dist(p.x, p.z, tx, tz) < 0.9) { PEDS.uncast(p); if (live) c.out = false; COPS.splice(i, 1); } }
     }
@@ -395,6 +347,7 @@ const CITY = (() => {
   // police only look for them: they come on more slowly, and when it has lasted long enough they give up. (Before the first of them has found the player at
   // all they are on their way to a call, at full speed, and it takes longer to be forgotten.)
   function sighted() {
+    if (FOOT.above()) return false;
     const far = AFOOT ? 55 : LINKS.me ? 170 : 95, close = AFOOT ? 12 : 22,      // (on the road between two towns there is nothing to get out of sight behind)
        see = (x, z) => { const dx = P.x - x, dz = P.z - z, d = Math.hypot(dx, dz); if (d < close) return true; if (d > far) return false; for (let s = 4; s < d - 3; s += 3) if (buildingAt(x + dx * s / d, z + dz * s / d)) return false; return true; };
     for (const c of TRAF.cars) if (c.ch && Math.abs(c.x - P.x) < far && Math.abs(c.z - P.z) < far && see(c.x, c.z)) return true; for (const o of COPS) if (see(o.p.x, o.p.z)) return true; return false;
@@ -445,7 +398,7 @@ const CITY = (() => {
   // What is in reach, and doing it. F is for cars; E is for everything else
   // =====================================================================================
   function look() {
-    N.car = null; N.act = null; const L = LAY[TOWN.id]; if (!L || ME.down || ME.act) return; const x = P.x, z = P.z, at = (q, r) => !!q && Math.abs(q.x - x) < r && Math.abs(q.z - z) < r && Math.hypot(q.x - x, q.z - z) < r;
+    N.car = null; N.act = null; const L = LAY[TOWN.id]; if (!L || ME.down || ME.act || FOOT.above()) return; const x = P.x, z = P.z, at = (q, r) => !!q && Math.abs(q.x - x) < r && Math.abs(q.z - z) < r && Math.hypot(q.x - x, q.z - z) < r;
     if (AFOOT) {
       let bd = 2.45, pick = null;
       if (CAR && !nocar) { const d = rodDist(x, z, CAR.x, CAR.z, CAR.h, 1.5); if (d < bd) { bd = d; pick = { k: 'mine' }; } }
@@ -490,7 +443,7 @@ const CITY = (() => {
     if (ME.act) h = '<p>' + esc(ME.act.text) + '<span class="do"><i id="cyDo"></i></span></p>';
     else if (roam() && !ME.down) {
       if (N.car) h += '<p><kbd>F</kbd>' + esc(carWords(N.car)) + '</p>'; else if (!AFOOT && Math.hypot(P.v, P.kl) < 0.6 && (CUR.cond <= 0 || N.act)) h += '<p><kbd>F</kbd>Get out</p>';
-      if (N.act) { const w = words(N.act); h += '<p' + (w[1] ? '' : ' class="no"') + '>' + (w[1] ? '<kbd>E</kbd>' : '') + esc(w[0]) + '</p>'; }
+      if (N.act) { const w = words(N.act); h += '<p' + (w[1] ? '' : ' class="no"') + '>' + (w[1] ? '<kbd>E</kbd>' : '') + esc(w[0]) + '</p>'; } h += FOOT.asks();
     }
     if (h !== shown.ask) { el.ask.innerHTML = h; shown.ask = h; } if (ME.act) { const b = document.getElementById('cyDo'); if (b) b.style.width = Math.round(clamp(ME.act.t / ME.act.T, 0, 1) * 100) + '%'; }
   }
@@ -575,12 +528,12 @@ const CITY = (() => {
     const h = LAY[TOWN.id].home, hr = h.ch * D2R; TRAF.clear(h.cx, h.cz, 12); seat(h.cx, h.cz, hr); CAR = park(h.cx, h.cz, hr); hero.lights(0); toFoot(h.x, h.z, Math.atan2(h.cx - h.x, h.cz - h.z)); camInit = false; TRAF.chase.hold = false;
   }
   function begin() {               // onto the streets (the screen is black)
-    if (MODE !== 'drive') return; if (HUNT.on()) HUNT.quit(); if (CHASE.on()) CHASE.quit(); if (MISSION.on()) MISSION.quit(); PATROL = true;
+    if (MODE !== 'drive') return; FOOT.end('drop'); if (HUNT.on()) HUNT.quit(); if (CHASE.on()) CHASE.quit(); if (MISSION.on()) MISSION.quit(); PATROL = true;
     carry(); const s = S(); on = true; sub = 'roam'; fading = false; LV = null; lvT = 0; SIDE.plug(LEND); HEAVY.plug(LEND); leftBail = 0; beatI = -2; told = false; roadsOpen = null; roadT = 0; jobAgain = false; wrapT = 0; clock = 0; stars = 0; lostT = chaseT = joinT = pin = 0; gps = -1; cut = null; todo = null; LATER.length = 0; ME.act = null; VAN = null; vanT = 35; pend = [];
     const id = TOWN_DATA[s.town] && open(s.town) ? s.town : 'kirkland'; if (id !== TOWN.id) { moving = true; NAV.close(); BIGMAP.close(); useTown(id); moving = false; }
     build(); for (const k in LAY) for (const a of LAY[k].atms) a.t = 0; for (const k in GRP) show(false, k); show(true); dress();
     const h = LAY[id].home, at = s.pos && s.pos.length === 3 && onRoad(s.pos[0], s.pos[1]) ? s.pos : [h.cx, h.cz, h.ch];
-    CAR = null; SPARE = null; ME.hero = null; AFOOT = false; clearCars();
+    CAR = null; SPARE = null; clearCars();
     if (!GAR) GAR = Object.assign({}, RIDE, { engine: RIDE.engine || null, kit: Object.assign({}, RIDE.kit), ups: null }); setRide(myRide());   // (this game has a car of its own: the one the garage picked waits for the other games)
     seat(at[0], at[1], at[2] * D2R); TRAF.clear(P.x, P.z, 12); camInit = false; NAV.clear(); NAV.hush(false);
     if (LINKS.me && barred(LINKS.me.q)) WAYS.toTown(); WAYS.bars(true); document.body.classList.add('city'); $('bHome').firstChild.textContent = 'Save and leave'; for (const k in shown) delete shown[k]; hud(); homeText(); toggleHelp(false);   // (the keys are on H: the list is a long one)
@@ -1280,9 +1233,7 @@ const CITY = (() => {
   function refit() {               // what has just been bought or fitted, on the player's own car wherever it stands
     const R = myRide(); if (!on) return;
     if (sub === 'job' || (CUR.own && !nocar)) {   // it is the car in use: being driven, or standing where the player got out of it (in a job it always is)
-      const foot = AFOOT && ME.hero === hero; if (foot) { hero.hb = ME.hb; hero.tune = ME.tune; }   // (on foot the car has lent the figure its place in the sums: it has its own size back for the change, and lends it again)
-      setRide(R);
-      if (foot) { ME.hero = hero; ME.hb = hero.hb; ME.tune = hero.tune; hero.hb = { w: 0.28, l: 0.3 }; hero.tune = Object.assign({}, ME.tune, { kg: 85 }); hero.lights(0); }
+      setRide(R);                  // (on foot the car has lent the figure its place in the sums: 86_foot.js, swapped)
     } else {                       // the player is in some other car, or has none: the plans change, and so does the car itself if it is standing somewhere as the one before this
       Object.assign(RIDE, R);
       if (SPARE && SPARE.own) { const old = SPARE.car, c = buildCar(RIDE); c.root.position.copy(old.root.position); c.root.rotation.y = old.root.rotation.y; (old.root.parent || world).add(c.root); dropHero(old); unhook(c); SPARE.car = c; }
@@ -1333,6 +1284,6 @@ const CITY = (() => {
   // what 86_side.js (work on the side) is lent of all this
   const LEND = { S, money, pay, hint, say, later, trust, over, lvl, did, bump, crime, shed, open, drive, unlend, seat, park, ring, icon, panel: phOpen, looks: LOOKS, stars: () => stars, cur: () => CUR, own: () => CUR.own && !nocar, chapter: () => chapterNow(), layout: () => LAY[TOWN.id], group: () => GRP[TOWN.id].G, biz, reopen, fronts: () => fronts(), frontName: id => { const p = id.split('_'); return FRONTS[p[1]][+p[0].slice(1)][0]; }, voss: () => did('paytwo') && F().offers !== 'diaz' && F().offers !== 'vince' && F().xend !== 'diaz', asked: () => { const b = beat(), t = S().task; return b && b.t && t && t.id === b.t ? b.kind : ''; }, redress: () => dress(),
     noGps: () => { gps = -1; ahead = false; }, fade: f => { if (fading) return false; fadeTo(f); return true; } };   // (fade: through black, if the screen is not on its way there already -> whether it is now)
-  return { passed, barred, ready, board, alight, opensIn, wanted: () => on && stars > 0, working: () => on && SIDE.busy(), held: () => PH.open, mapOpen: () => SM.open || SH.open || TK.open || FK.open || SG.open || PH.open, covered: () => SM.open, mapKey: e => { if (PH.open) phKey(e); else if (TK.open) talkKey(e); else if (SG.open) sagaKey(e); else if (FK.open) folkKey(e); else if (SH.open) shKey(e); else smKey(e); }, crew, jobNote, jobLost, lacks: m => on ? lacks(m) : null, garage: cb => shopOpen('job', cb), enter, begin, leave, update, walk, cam, key, cardKey, mini, map, shutText, job: startJob, jobOver, jobPay, homeText, ranRed: () => { if (roam() && !stars && copNear(40)) crime(1, 'A patrol car saw you run the light'); }, cash: () => money(S().cash), on: () => on, roam, fading: () => fading, done: () => on && (!!cut || sub === 'busted' || sub === 'wrap'),
+  return { passed, barred, ready, board, alight, opensIn, wanted: () => on && stars > 0, working: () => on && SIDE.busy(), held: () => PH.open, mapOpen: () => SM.open || SH.open || TK.open || FK.open || SG.open || PH.open, covered: () => SM.open, mapKey: e => { if (PH.open) phKey(e); else if (TK.open) talkKey(e); else if (SG.open) sagaKey(e); else if (FK.open) folkKey(e); else if (SH.open) shKey(e); else smKey(e); }, crew, jobNote, jobLost, lacks: m => on ? lacks(m) : null, garage: cb => shopOpen('job', cb), enter, begin, leave, update, felled, car: () => CAR && !nocar ? { town: TOWN.id, x: CAR.x, z: CAR.z, h: CAR.h } : null, key, cardKey, mini, map, shutText, job: startJob, jobOver, jobPay, homeText, ranRed: () => { if (roam() && !stars && copNear(40)) crime(1, 'A patrol car saw you run the light'); }, cash: () => money(S().cash), on: () => on, roam, fading: () => fading, done: () => on && (!!cut || sub === 'busted' || sub === 'wrap'),
     spots, mapKeys, crime, pay, layout: () => LAY[TOWN.id], STORY, SHOP: { eng: SHOP_ENG, body: SHOP_BODY, part: SHOP_PART }, state: () => ({ on, sub, shop: SH.open ? SH.from + ':' + SH_TABS[SH.tab] + ':' + SH.sel : '', ride: S().car.body + '/' + S().car.eng + '/' + partLvl('tires') + partLvl('brakes') + partLvl('frame'), talk: TK.open ? TK.b.t + ':' + (TK.pick ? 'pick' : TK.tail ? 'tail' : 'say') + ':' + TK.i + '/' + TK.lines.length : '', folk: FK.open, saga: SG.open, side: SIDE.state(), heat: HEAVY.state(), phone: PH.open ? PH.rows.map(q => q.id + ':' + (q.fee || 0) + ':' + (q.no ? 'no' : 'ok')).join(' ') || 'none' : '', lv: Object.keys(SAGA.TRUST).map(w => w + lvl(w)).join(' '), meet: LAY[TOWN.id] && LAY[TOWN.id].meet ? [LAY[TOWN.id].meet.x, LAY[TOWN.id].meet.z] : null, map: SM.open ? SM.mode : '', res: RES ? RES.kind + ':' + RES.name : '', beat: beatAt(), ch: chapterNow(), task: S().task ? S().task.id + ':' + S().task.n : '', line: storyLine(), town: TOWN.id, afoot: AFOOT, stars, cash: S().cash, earned: S().earned, near: Math.round(near), lostT: +lostT.toFixed(1), pin: +pin.toFixed(2), police: TRAF.chase.n, cops: COPS.length, seen: inSight, met, seenT: +seenT.toFixed(1), car: nocar ? 'none' : CUR.own ? 'own' : CUR.cop ? 'police' : 'taken', cond: +CUR.cond.toFixed(2), parked: !!CAR, carAt: CAR ? [CAR.x, CAR.z, CAR.h] : null, spare: SPARE ? (SPARE.own ? 'own' : 'taken') : '', act: ME.act ? ME.act.text : '', down: ME.down, reach: N.car ? N.car.k : '', shown: Object.keys(GRP).filter(k => GRP[k].G.visible).join('+'), can: N.act ? N.act.k : '', cut: cut ? cut.kind : '', van: VAN ? (VAN.open ? 'open' : 'out') : '', bags: VAN ? VAN.bags.map(b => [b.x, b.z]) : [], x: +P.x.toFixed(1), z: +P.z.toFixed(1) }) };
 })();

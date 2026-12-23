@@ -112,6 +112,6 @@ const WAYS = (() => {
 
 function restartHome() {          // R: back to the start on Market St in Kirkland, from wherever the car is, the other towns included
   if (MISSION.on()) { MISSION.again(); return; }   // (on a mission R starts the mission again)
-  if (TOWN.id !== 'kirkland') { HUNT.quit(); NAV.close(); BIGMAP.close(); useTown('kirkland'); toast('Back on Market St', '#12798a', 2.2); }
+  FOOT.end('drop'); if (TOWN.id !== 'kirkland') { HUNT.quit(); NAV.close(); BIGMAP.close(); useTown('kirkland'); toast('Back on Market St', '#12798a', 2.2); }
   resetPlayer(); TRAF.clear(START.x, START.z, 24); WRECK.restoreAll();   // (and whatever has been knocked down is standing again)
 }

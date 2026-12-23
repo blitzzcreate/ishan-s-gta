@@ -5,27 +5,28 @@
 //   the country between the two (88_ride_land.js) · under cover again, where the one town is changed for the other · into the other town · its station, and the car on a quiet road beside it
 // What the inside of the train looks like is in 88_cabin.js. All that moves here is worked out from the time since the ride began, so that any moment of it can be
 // looked at by itself (LRT.to). The town goes on meanwhile: its traffic, its people. Its own train is lent for the ride and goes on by itself afterwards.
-//   LRT.offer()       what to say at a station: { text, no } (no: it says why there is no train), or null anywhere else
+//   LRT.offer()       what to say to somebody in a car at a station: { text, no } (no: it says why there is no train), or null anywhere else. LRT.why(): why there is none just now, or ''
+//   LRT.begin(town, foot)  off it goes. foot: { k, s, door }: the player walks in through a door of the train that stands at s on track k (88_platform.js); they step out onto the other platform then, and walk on from there
 //   LRT.key(e)        a key: true if it was one for the train
 //   LRT.on()          whether the player is on the way; LRT.step(dt, t) and LRT.frame(dt) then stand in for the street's own (90_main.js)
 //   LRT.rest(dt)      every frame, whatever is going on: what is left of the black after a ride; LRT.signs(dt) each frame of the street: the sign and the line on the screen
-//   LRT.stops(town)   for the maps: [{ name, sign, to, x, z, h, shut }]
+//   LRT.stops(town)   for the maps: [{ name, sign, to, x, z, h: where a car stops, door: [x, z] where one walks in, shut }]
 //   LRT.make()        one more thing that is wanted for the ride is made ready (behind the loading screen) -> whether there is more
 // =====================================================================================
 const LRT = (() => {
   const BLUE = '#0f74b8', win = (a, b, t) => smooth01(a, b, t);
-  // The two stations. at: where a car stands to take the train, car: where it waits after a ride, on a quiet road by the station that has no traffic (x, z, heading in degrees). Out of town and into it, along the tracks of RAIL (52_railway.js): k which track, way which way along it,
-  // from which way the train that is taken comes in, s where its middle stops if not in the middle of the platform, side: the platform is to the right (1) or left (-1) of it, lid how far along the track the covered stretch begins; pull and slow: m/s/s; top: m/s; rest: how far from its stop
+  // The two stations. door: where one walks in, mark: where the sign hangs that shows the way there (x, z, how high; if not over the door); at: where a car stands to take the train, car: where it waits after a ride, on a quiet road by the station that has no traffic (x, z, heading in degrees). Out of town and into it, along the tracks of RAIL (52_railway.js): k which track, way which way along it,
+  // from which way the train that is taken comes in, side: the platform is to the right (1) or left (-1) of it, lid how far along the track the covered stretch begins; pull and slow: m/s/s; top: m/s; rest: how far from its stop
   // the train is when the picture goes from the seat to the street. gaze: where the head turns by itself, [second, right, up] in degrees. wait and home: the pictures from outside (dark: from the last one it goes to the car through black, not in one move)
   const STOPS = {
     redmond: {
-      name: 'Downtown Redmond Station', sign: 'Downtown Redmond', to: 'bellevue', at: [459.7, -252.4, 290], car: [452, -199.8, 90],
-      out: { k: 1, way: 1, from: -1, lid: 288, pull: 1.5, top: 32, dest: 1, side: -1, gaze: [[0, -38, -3], [1.3, -38, -3], [3.7, 0, 0]] }, in: { k: 0, way: -1, lid: 292, top: 24, slow: 1.6, rest: 34, dest: 0, shift: 30 },
+      name: 'Downtown Redmond Station', sign: 'Downtown Redmond', to: 'bellevue', at: [459.7, -252.4, 290], car: [452, -199.8, 90], door: [467.7, -245.8], mark: [466.7, -248.9, 3.5],
+      out: { k: 1, way: 1, from: -1, lid: 288, pull: 1.5, top: 32, dest: 1, side: -1, gaze: [[0, -38, -3], [1.3, -38, -3], [3.7, 0, 0]] }, in: { k: 0, way: -1, lid: 292, top: 24, slow: 1.6, rest: 34, dest: 0 },
       wait: [[-34, -5.0, 2.05], [6, -1.6, 1.5], 46], home: [[438, 10.5, -187], [452, 4.2, -214], 56]
     },
     bellevue: {
-      name: 'Bellevue Downtown Station', sign: 'Bellevue Downtown', to: 'redmond', at: [530, 73.2, 92], car: [532, -7.0, 90],
-      out: { k: 0, way: 1, from: 1, lid: 346, pull: 1.5, top: 32, dest: 0, side: 1, shift: 22, gaze: [[0, -38, -3], [1.3, -38, -3], [3.7, 0, 0]] }, in: { k: 1, way: -1, lid: 345, top: 30, slow: 1.9, rest: 34, dest: 1, gaze: [[0.8, 0, 0], [2.6, -13, 1], [6.2, -13, 1], [9.0, 0, 0]] },
+      name: 'Bellevue Downtown Station', sign: 'Bellevue Downtown', to: 'redmond', at: [530, 73.2, 92], car: [532, -7.0, 90], door: [574.7, 65.2],
+      out: { k: 0, way: 1, from: 1, lid: 346, pull: 1.5, top: 32, dest: 0, side: 1, gaze: [[0, -38, -3], [1.3, -38, -3], [3.7, 0, 0]] }, in: { k: 1, way: -1, lid: 345, top: 30, slow: 1.9, rest: 34, dest: 1, gaze: [[0.8, 0, 0], [2.6, -13, 1], [6.2, -13, 1], [9.0, 0, 0]] },
       wait: [[36, 4.4, 2.05], [-8, 1.2, 1.7], 46], home: [[541, 5.2, -15.6], [522, 2.6, 16], 60], dark: true
     }
   };
@@ -72,7 +73,7 @@ const LRT = (() => {
   }
   function shine() { const e = 1.78 / renderer.toneMappingExposure; mats.lamp.color.setRGB(6.4 * e, 5.6 * e, 4.4 * e); mats.glow.color.setScalar(0.95 * e); }
   function ends() { const N = COUNTRY, at = s => N.at(s); return LIDS.land || (LIDS.land = [cover(N.G, at, -33, UNDER, 1, 6), cover(N.G, at, N.len - UNDER, N.len + 33, -1, N.len + 6)]); }      // (the seat comes into the country at 0 and leaves it at N.len, whichever way the train goes)
-  function lid(id, q) { const key = id + q.way; if (LIDS[key]) return LIDS[key]; const R = rail(id), a = q.lid; return LIDS[key] = cover(TOWNS[id].world, s => R.at(q.k, s, 1.2), a, a + 60, -1, a + UNDER + 6); }
+  function lid(id, q) { const key = id + q.k; if (LIDS[key]) return LIDS[key]; const R = rail(id), a = q.lid; return LIDS[key] = cover(TOWNS[id].world, s => R.at(q.k, s, 1.2), a, a + 60, -1, a + UNDER + 6); }
 
   // ----------------------------------------------------------------------------- how the train moves
   const DT = 1 / 60;
@@ -91,21 +92,48 @@ const LRT = (() => {
   function passing(N, mid, side, dest) { const m = meet(); m.g.visible = true; for (const q of m.L) { const s = mid + q.off, p = N.at(s); q.g.visible = s > 4 && s < N.len - 4; q.U.uDest.value = dest; q.g.position.set(p.x + Math.cos(p.h) * BESIDE * side, p.y, p.z - Math.sin(p.h) * BESIDE * side); q.g.rotation.y = p.h + (q.dir < 0 ? Math.PI : 0); } }
 
   // The ride from one town to the other, piece by piece: { T: how long, at(t, dt): how things stand t seconds into it, in(): what is done as it begins (black: after a dip to black) }
-  function plan(from) {
-    const A = STOPS[from], B = STOPS[A.to], o = A.out, i = B.in, Ra = rail(from), Rb = rail(A.to), C = cabin(), ahead = HALF + C.eye.z, a0 = Ra.stop(o.k) + (o.shift || 0), b0 = Rb.stop(i.k) + (i.shift || 0);
+  const outOf = (from, foot) => { const S = STOPS[from], o = S.out; return !foot || foot.k === o.k ? o : Object.assign({}, o, { k: foot.k, lid: S.in.lid, side: -o.side }); };      // (from a platform between two tracks a train may leave on either)
+  function plan(from, foot) {
+    const A = STOPS[from], B = STOPS[A.to], o = outOf(from, foot), i = B.in, Ra = rail(from), Rb = rail(A.to), C = cabin(), ahead = HALF + C.eye.z, a0 = foot ? foot.s : Ra.stop(o.k), b0 = Rb.stop(i.k), sit = foot ? 1.25 : 0;      // sit: on foot they are in their seat for a moment before the doors shut
     const La = off(o.lid + UNDER - a0 - ahead, o.pull, o.top), Lb = into((b0 - i.lid) * i.way + UNDER + ahead - i.rest, i.top, i.slow, i.rest), N = land(), list = [];
     const stopping = (t, T, slow) => 0.5 * slow * Math.pow(Math.max(0, T - t), 2);      // how far it still has to go, T seconds before it stands
-    list.push({ id: 'street', T: STREET, at: (t, dt) => { updateCamera(dt); } });
-    list.push({ id: 'wait', T: WAIT, black: true, in() { aside(); }, at(t) {
-      const T = HALT, s = a0 - o.from * stopping(t, T, 1.9); ride.v = 1.9 * Math.max(0, T - t); ride.a = t < T ? -1.9 : 0; ride.dark = 0; const open = win(T + 0.1, T + 0.95, t); Ra.lay(o.k, s, o.from, open, o.dest); out(from, o.k, a0, A.wait, t / WAIT);
+    if (foot) { const W = boarding(foot); list.push({ id: 'board', T: W.T, in() { }, at(t, dt) { if (!ride.gone) aside(); ride.v = ride.a = ride.dark = 0; Ra.lay(o.k, a0, o.from, 1, o.dest); W.at(t, dt); } }); }
+    else list.push({ id: 'street', T: STREET, at: (t, dt) => { updateCamera(dt); } });
+    if (!foot) list.push({ id: 'wait', T: WAIT, black: true, in() { aside(); waiting(from, o, a0); }, at(t, dt) {
+      const T = HALT, s = a0 - o.from * stopping(t, T, 1.9); ride.v = 1.9 * Math.max(0, T - t); ride.a = t < T ? -1.9 : 0; ride.dark = 0; const open = win(T + 0.1, T + 0.95, t); Ra.lay(o.k, s, o.from, open, o.dest); out(from, o.k, a0, A.wait, t / WAIT); if (ride.man) ride.man(t, dt);
     } });
-    list.push({ id: 'out', T: La.T, black: true, in() { lid(from, o).visible = true; aboard(TOWN.world, A.to); }, at(t, dt) { const q = read(La, t); C.doors(1 - win(-0.35, 0.55, t), o.side); town(Ra, o, a0 + o.way * q.d, q, dt, o.lid); seat(t, dt, o.gaze); } });
+    list.push({ id: 'out', T: La.T + sit, black: true, in() { FOOT.fig.show(false); lid(from, o).visible = true; aboard(TOWN.world, A.to); }, at(t, dt) { const u = t - sit, q = read(La, Math.max(0, u)); if (foot && u < 0) q.a = 0; if (sit && u > -0.45 && !ride.told.shut) { ride.told.shut = 1; if (heard()) doorsShut(); } C.doors(1 - win(-0.35, 0.55, u), o.side); town(Ra, o, a0 + o.way * q.d, q, dt, o.lid); seat(Math.max(0, u), dt, o.gaze); } });
     if (N) { const v0 = La.v[La.v.length - 1], v1 = Lb.v[0], T = N.len / ((v0 + v1) / 2), z = C.eye.z, run = t => v0 * t + (v1 - v0) * t * t / (2 * T), tp = PASS * T, side = from === 'bellevue' ? 1 : -1, tf = tp - 28.8 / (FAST + lerp(v0, v1, PASS)); list.push({ id: 'land', T, in() { for (const e of ends()) e.visible = true; lid(from, o).visible = false; rail(from).back(); world.visible = false; N.show(true); aboard(N.G, A.to); }, at(t, dt) {
       const s = run(t) - z, p = N.at(s), q = N.at(s + HALF * 2); ride.v = lerp(v0, v1, t / T); ride.a = (v1 - v0) / T; ride.bend = turn(p.h, q.h); ride.lean = ride.bend / HALF / 2 * ride.v * ride.v; ride.dark = Math.max(win(UNDER + 3, UNDER - 4, s + z), win(N.len - UNDER - 3, N.len - UNDER + 4, s + z)); ride.lamp = lampOn(6 - s + (s > N.len / 2 ? N.len : 0)); ride.gust = t > tf ? -side * Math.exp((tf - t) * 2.4) * Math.sin((t - tf) * 15) : 0; if (t > tf - 0.04 && !ride.told.met) { ride.told.met = 1; if (heard()) gust(); } put(p.x, p.y + FLOOR, p.z, p.h, 0); passing(N, run(tp) - FAST * (t - tp), side, 1 - o.dest); seat(t, dt); N.update(dt, ride.t);
     } }); }
     list.push({ id: 'in', T: Lb.T, in() { if (N) N.show(false); change(); lid(A.to, i).visible = true; aboard(TOWN.world, A.to); }, at(t, dt) { const q = read(Lb, t); town(Rb, i, i.lid - i.way * UNDER - i.way * ahead + i.way * q.d, q, dt, i.lid); seat(t, dt, i.gaze); } });
-    list.push({ id: 'home', T: HOME_, black: true, in() { lid(A.to, i).visible = false; C.G.visible = false; TRAF.clear(P.x, P.z, 9); /* (it is black) */ }, at(t) { const T = 1.5; ride.v = 1.7 * Math.max(0, T - t); ride.a = t < T ? -1.7 : 0; ride.dark = 0; Rb.lay(i.k, b0 - i.way * stopping(t, T, 1.7), i.way, win(T + 0.1, T + 0.95, t), i.dest); street(B.home, t / HOME_); } });
-    return { list, a0, b0 };
+    if (foot) { const W = landing(Rb, i, b0); ride_.spot = W.spot; list.push({ id: 'step', T: W.T, black: true, in() { lid(A.to, i).visible = false; C.G.visible = false; land1(); PLATFORM.room(W.room); }, at(t, dt) { const T = 1.5; ride.v = 1.7 * Math.max(0, T - t); ride.a = t < T ? -1.7 : 0; ride.dark = 0; Rb.lay(i.k, b0 - i.way * stopping(t, T, 1.7), i.way, win(T + 0.1, T + 0.95, t), i.dest); W.at(t, dt); if (t > T + 0.9 && !ride.told.serve) { ride.told.serve = 1; PLATFORM.serve(i.k, b0); } } }); }
+    else list.push({ id: 'home', T: HOME_, black: true, in() { lid(A.to, i).visible = false; C.G.visible = false; TRAF.clear(P.x, P.z, 9); /* (it is black) */ }, at(t) { const T = 1.5; ride.v = 1.7 * Math.max(0, T - t); ride.a = t < T ? -1.7 : 0; ride.dark = 0; Rb.lay(i.k, b0 - i.way * stopping(t, T, 1.7), i.way, win(T + 0.1, T + 0.95, t), i.dest); street(B.home, t / HOME_); } });
+    return { list, a0, b0, spot: ride_.spot };
+  }
+  const ride_ = { spot: null };      // (where somebody who comes on foot will stand: told by plan, before there is a ride)
+
+  // ----------------------------------------------------------------------------- the player's own figure in the film (FOOT.fig, dressed as they are): through the door of the train and out of it, or waiting for it on the platform
+  // along a line of points [x, y, z] so far, looking the way it goes
+  function stride(Q, d, h0, dt, v, t) {
+    const f = FOOT.fig; let i = 0, x = Q[0][0], y = Q[0][1], z = Q[0][2], h = h0; while (i + 1 < Q.length) { const a = Q[i], b = Q[i + 1], l = Math.hypot(b[0] - a[0], b[2] - a[2]); h = l > 0.02 ? Math.atan2(b[0] - a[0], b[2] - a[2]) : h; if (d <= l || i + 2 === Q.length) { const u = clamp(d / (l || 1), 0, 1); x = lerp(a[0], b[0], u); y = lerp(a[1], b[1], u); z = lerp(a[2], b[2], u); break; } d -= l; i++; }
+    man.h += turn(man.h, h) * Math.min(1, dt * 9); f.move(Math.max(dt, 1e-4), t, { on: v > 0.1, v: Math.max(v, 0.1), run: false, seed: 7 }); f.at(x, y, z, man.h); man.x = x; man.y = y; man.z = z;
+  }
+  const man = { x: 0, y: 0, z: 0, h: 0 }, look3 = (e, l, fov) => { camera.up.set(0, 1, 0); camera.position.set(-e[0], e[1], e[2]); camera.lookAt(-l[0], l[1], l[2]); lens(0.1, fov); }, len3 = Q => { let l = 0; for (let i = 0; i + 1 < Q.length; i++) l += Math.hypot(Q[i + 1][0] - Q[i][0], Q[i + 1][2] - Q[i][2]); return l; };
+  const show = () => { FOOT.dress(); world.add(FOOT.fig.root); FOOT.fig.show(true); FOOT.fig.go = undefined; };
+  function boarding(foot) {        // from where they stand to the sill and in; the camera, wherever it was, comes round behind them
+    const D = foot.door, s = Math.sin(D.h), c = Math.cos(D.h), y = FOOT.feet, Q = [[P.x, y, P.z], [D.x - s * 0.15, y, D.z - c * 0.15], [D.x + s * 1.25, y + 0.05, D.z + c * 1.25]], V1 = 1.9, L1 = len3(Q), T = clamp(L1 / V1 + 0.12, 0.7, 2.2), h0 = P.h, from = { p: [-camera.position.x, camera.position.y, camera.position.z], q: camera.quaternion.clone(), f: camera.fov }, e1 = [D.x - s * 3.3 + c * 1.3, y + 1.95, D.z - c * 3.3 - s * 1.3], qa = new THREE.Quaternion(); man.h = h0;
+    return { T, at(t, dt) { if (!man.on) { man.on = true; man.h = h0; show(); } const d = Math.max(0, L1 - V1 * (T - t)); stride(Q, clamp(d, 0, L1), h0, dt, V1, ride.t); const u = win(0, Math.max(0.9, T), t); look3([D.x, D.y, D.z].map((v, i) => e1[i]), [D.x + s * 0.6, y + 1.15, D.z + c * 0.6], lerp(from.f, 50, u)); qa.copy(camera.quaternion); camera.position.set(-lerp(from.p[0], e1[0], u), lerp(from.p[1], e1[1], u), lerp(from.p[2], e1[2], u)); camera.quaternion.copy(from.q).slerp(qa, u); } };
+  }
+  function landing(R, i, b0) {     // out of the door by their seat, a few steps onto the platform, and round to where the stairs are; the camera is there already, where it will be when they walk on
+    const D = R.doors(i.k, b0).reduce((a, b) => Math.abs(b.s - (b0 + i.way * 5.09)) < Math.abs(a.s - (b0 + i.way * 5.09)) ? b : a), s = Math.sin(D.h), c = Math.cos(D.h), e = PLATFORM.exit(i.k, D.s, R), q = R.at(i.k, D.s, 2), h = e > 0 ? q.h : q.h + Math.PI, f0 = Math.sin(h), f1 = Math.cos(h), y = q.y + 0.36, out = R.side ? 1.12 : 1.75, S = [D.x - s * out + f0 * 1.1, y, D.z - c * out + f1 * 1.1], Q = [[D.x + s * 1.2, y + 0.06, D.z + c * 1.2], [D.x - s * 0.45, y, D.z - c * 0.45], [D.x - s * (out - 0.15) + f0 * 0.35, y, D.z - c * (out - 0.15) + f1 * 0.35], S], V1 = 1.75, L1 = len3(Q), T0 = 2.05, T = T0 + L1 / V1 + 0.1;
+    const far = R.side ? 1.0 : 2.5, e0 = [D.x - s * far - f0 * 5.6, y + 1.9, D.z - c * far - f1 * 5.6], e1 = [S[0] - f0 * 4.6, y + 2.2, S[2] - f1 * 4.6];
+    return { T, spot: { x: S[0], z: S[2], h, up: y - CURB }, room: [e0, S, [D.x, y, D.z]], at(t, dt) { if (!man.off) { man.off = true; man.h = D.h + Math.PI; show(); } FOOT.fig.show(t > T0 - 0.05); stride(Q, clamp((t - T0) * V1, 0, L1), D.h + Math.PI, dt, t < T0 ? 0 : V1, ride.t); const u = win(0.6, T, t); look3([lerp(e0[0], e1[0], u), lerp(e0[1], e1[1], u), lerp(e0[2], e1[2], u)], [lerp(D.x + f0 * 1.5, S[0], u), y + lerp(1.35, 1.5, u), lerp(D.z + f1 * 1.5, S[2], u)], 52); } };
+  }
+  // for somebody who comes by car: on the platform while the train comes in, some way along it from the camera, and in at the nearest door as it opens
+  function waiting(from, o, a0) {
+    const R = rail(from), A = STOPS[from].wait[0], D = R.doors(o.k, a0).reduce((a, b) => Math.abs(b.s - (a0 + A[0] * 0.62)) < Math.abs(a.s - (a0 + A[0] * 0.62)) ? b : a), s = Math.sin(D.h), c = Math.cos(D.h), y = D.y - 0.02, Q = [[D.x - s * 1.5, y, D.z - c * 1.5], [D.x, y, D.z], [D.x + s * 1.2, y + 0.06, D.z + c * 1.2]]; man.h = D.h - 0.5; show();
+    ride.man = (t, dt) => { const d = Math.max(0, t - HALT - 0.75) * 1.5; stride(Q, d, D.h, dt, d > 0 ? 1.5 : 0, ride.t); };
   }
   const lampOn = d => ((d % LAMPS) + LAMPS) % LAMPS;      // how far ahead of the middle of its half the next lamp is
   const turn = (a, b) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
@@ -148,8 +176,8 @@ const LRT = (() => {
   const say = s => { if (s === said) return; said = s; ui.say.classList.toggle('on', !!s); if (s) ui.say.textContent = '\u201c' + s + '\u201d'; };
   const dip = v => { if (v === dips) return; dips = v; ui.dip.style.opacity = v; };
   function board(t) {              // the strip, and the voice
-    const L = ride.list, i = ride.i, id = L[i].id, u = t / L[i].T, back = ride.to === 'redmond', all = LINE.length - 1, on = id === 'out' ? 0.42 * u * u : id === 'land' ? lerp(0.42, all - 0.5, u) : id === 'in' ? lerp(ride.list.some(q => q.id === 'land') ? all - 0.5 : 0.42, all - 0.02, 1 - (1 - u) * (1 - u)) : id === 'home' ? all : 0, at = back ? all - on : on;
-    ui.dot.style.left = ui.run.style[back ? 'right' : 'left'] = ''; ui.dot.style.left = at / all * 100 + '%'; ui.run.style.left = (back ? at / all * 100 : 0) + '%'; ui.run.style.right = (back ? 0 : 100 - at / all * 100) + '%'; const n = Math.min(all, Math.floor(on + 0.02) + 1); if (n !== near) { near = n; const name = k => LINE[back ? all - k : k]; ui.st.forEach((e, k) => { const j = back ? all - k : k; e.className = 'st' + (j < n ? ' past' : j === n ? ' next' : ''); }); ui.next.textContent = id === 'home' ? STOPS[ride.to].name : 'Next station: ' + name(n); }
+    const L = ride.list, i = ride.i, id = L[i].id, u = t / L[i].T, back = ride.to === 'redmond', all = LINE.length - 1, on = id === 'out' ? 0.42 * u * u : id === 'land' ? lerp(0.42, all - 0.5, u) : id === 'in' ? lerp(ride.list.some(q => q.id === 'land') ? all - 0.5 : 0.42, all - 0.02, 1 - (1 - u) * (1 - u)) : id === 'home' || id === 'step' ? all : 0, at = back ? all - on : on;
+    ui.dot.style.left = ui.run.style[back ? 'right' : 'left'] = ''; ui.dot.style.left = at / all * 100 + '%'; ui.run.style.left = (back ? at / all * 100 : 0) + '%'; ui.run.style.right = (back ? 0 : 100 - at / all * 100) + '%'; const there = id === 'home' || id === 'step', n = Math.min(all, Math.floor(on + 0.02) + 1); if (n + (there ? 0.5 : 0) !== near) { near = n + (there ? 0.5 : 0); const name = k => LINE[back ? all - k : k]; ui.st.forEach((e, k) => { const j = back ? all - k : k; e.className = 'st' + (j < n ? ' past' : j === n ? ' next' : ''); }); ui.next.textContent = there ? STOPS[ride.to].name : 'Next station: ' + name(n); }
     const doors = 'Doors to my ' + (back ? 'left' : 'right'), end = back ? ' This is the last stop.' : ''; say(id === 'out' ? (t < 3.4 ? 'The doors are closing. Next station: ' + LINE[back ? all - 1 : 1] : '') : id === 'in' ? (t > 1.6 && t < 5.2 ? 'Next station: ' + STOPS[ride.to].sign + '.' + end : t > L[i].T - 4.4 ? 'Now entering ' + STOPS[ride.to].name + '. ' + doors : '') : '');
     ui.how.style.opacity = id === 'out' && t > 0.8 && t < 6.5 && !view.own ? 1 : 0;
   }
@@ -171,35 +199,41 @@ const LRT = (() => {
     const f = 48 + ride.v * 31; set(N.m1.o.frequency, f, 0.03); set(N.m1.b.frequency, 300 + f * 1.4); set(N.m1.v.gain, 0.028 * pull * win(0.05, 1.2, ride.v)); set(N.m2.o.frequency, f * 2.52, 0.03); set(N.m2.b.frequency, 2400); set(N.m2.v.gain, 0.016 * pull * win(0.05, 1.2, ride.v));
     N.dist += ride.v * dt; if (N.dist > N.next && ride.v > 1.5) { N.next = N.dist + 17.5; const g = (ins ? 0.10 : 0.12) * (0.35 + 0.65 * k), gap = Math.min(0.4, 1.9 / ride.v); for (const at of [0, gap]) { burst('bandpass', 190, 120, 1.1, g * 2.2, 0.07, at); burst('bandpass', 1250, 900, 1.4, g * 0.55, 0.035, at); } }
   }
+  const awake = () => { if (!AUD.on || !AUD.master) return false; if (!N || N.c !== AUD.ctx) try { voices(); } catch (e) { return false; } return true; };
+  const chimes = k => { if (ride || !awake()) return; N.g.gain.setTargetAtTime(0.9, AUD.ctx.currentTime, 0.02); if (k === 'bell') { bell(622, 0.10, 0); bell(622, 0.10, 0.34); } else if (k === 'open') { bell(784, 0.08, 0.7, 0.5); bell(988, 0.08, 0.9, 0.6); setTimeout(() => { if (!ride && AUD.on) doorsOpen(); }, 700); } else if (k === 'shut') doorsShut(); else if (k === 'lift') { bell(880, 0.10, 0.05, 0.9); burst('bandpass', 1300, 700, 0.8, 0.07, 0.6, 0.1); } };
+  let passing1 = false; function pass(v, d) {      // a train that goes by somebody on foot, v fast and d meters off
+    if (ride) return; const near = d < 130 && v > 0.2; if (!near) { if (passing1) { passing1 = false; hush(); } return; } if (!awake()) return; passing1 = true; const now = AUD.ctx.currentTime, k = clamp(v / 26, 0, 1.2), g = 1 / (1 + Math.pow(d / 16, 1.6)), set = (p, x, s = 0.1) => p.setTargetAtTime(x, now, s); set(N.g.gain, document.hidden ? 0 : 0.95); set(N.roll.b.frequency, 130 + 420 * k); set(N.roll.v.gain, 0.62 * Math.pow(k, 0.7) * g); set(N.air.b.frequency, 520 + 900 * k); set(N.air.v.gain, 0.10 * k * g); const f = 48 + v * 31; set(N.m1.o.frequency, f, 0.03); set(N.m1.b.frequency, 300 + f * 1.4); set(N.m1.v.gain, 0.020 * g * win(0.05, 1.5, v)); set(N.m2.o.frequency, f * 2.52, 0.03); set(N.m2.b.frequency, 2400); set(N.m2.v.gain, 0.010 * g * win(0.05, 1.5, v));
+  }
   const hush = () => { if (N) for (const v of [N.roll, N.air, N.cave, N.m1, N.m2]) v.v.gain.setTargetAtTime(0, AUD.ctx.currentTime, 0.18); };
   document.addEventListener('visibilitychange', () => { if (ride && N && document.hidden) N.g.gain.setTargetAtTime(0, AUD.ctx.currentTime, 0.05); });
 
   // ----------------------------------------------------------------------------- the ride
   function ready(from) { const to = STOPS[from].to; if (!TOWNS[to]) makeTown(to); cabin(); if (land()) laid(() => { if (bare(COUNTRY)) COUNTRY.make(); ends(); meet(); }); lid(from, STOPS[from].out); lid(to, STOPS[to].in); }
-  function begin(from = TOWN.id) {
-    if (ride || !STOPS[from]) return; ready(from); trips++; NAV.close(); BIGMAP.close(); BIGMAP.half(false); for (const k in keys) keys[k] = false; for (const k in held) held[k] = false; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); Object.assign(view, { yaw: 0, pitch: 0, y: 0, p: 0, gy: 0, gp: 0, own: 0, drag: null });
-    const p = plan(from); ride = { from, to: STOPS[from].to, t: 0, i: 0, list: p.list, b0: p.b0, v: 0, a: 0, lean: 0, dark: 0, cut: -1, hold: false, told: {} }; near = -1; said = ''; ui.to.textContent = '2 Line to ' + STOPS[ride.to].sign; document.body.classList.add('riding'); ui.ask.classList.remove('on'); shown = '';
+  function begin(from = TOWN.id, foot = null) {
+    if (ride || !STOPS[from]) return; ready(from); man.on = man.off = false; trips++; NAV.close(); BIGMAP.close(); BIGMAP.half(false); for (const k in keys) keys[k] = false; for (const k in held) held[k] = false; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); Object.assign(view, { yaw: 0, pitch: 0, y: 0, p: 0, gy: 0, gp: 0, own: 0, drag: null });
+    const p = plan(from, foot); ride = { from, to: STOPS[from].to, foot, spot: p.spot, t: 0, i: 0, list: p.list, b0: p.b0, v: 0, a: 0, lean: 0, dark: 0, cut: -1, hold: false, told: {} }; near = -1; said = ''; ui.to.textContent = '2 Line to ' + STOPS[ride.to].sign; document.body.classList.add('riding'); ui.ask.classList.remove('on'); shown = '';
   }
-  function aside() { if (ride.gone) return; ride.gone = true; CITY.board(); RAIL.lend(); }      // the player is off the street, and the town's own train off the line
+  function aside() { if (ride.gone) return; ride.gone = true; if (ride.foot) { FOOT.hold(true); FOOT.board(); FOOT.fig.show(true); } else CITY.board(); RAIL.lend(); }      // the player is off the street, and the town's own train off the line
   function change() {              // one town for the other, where neither can be seen. The car is put at the curb by the other station
-    if (TOWN.id === ride.to) return; aside(); rail(ride.from).back(); useTown(ride.to); const c = STOPS[ride.to].car; CITY.alight(c[0], c[1], c[2] * D2R); LINKS.track(P.x, P.z); TRAF.clear(P.x, P.z, 24); RAIL.lend();
+    if (TOWN.id === ride.to) return; aside(); rail(ride.from).back(); useTown(ride.to); if (ride.foot) { const q = ride.spot; P.x = q.x; P.z = q.z; P.h = q.h; LINKS.track(P.x, P.z); RAIL.lend(); return; } const c = STOPS[ride.to].car; CITY.alight(c[0], c[1], c[2] * D2R); LINKS.track(P.x, P.z); TRAF.clear(P.x, P.z, 24); RAIL.lend();
   }
+  function land1() { if (ride.down) return; ride.down = true; FOOT.alight(ride.spot); FOOT.hold(true); }      // on foot in the other town, on its platform (it is black; the film has the figure for a moment yet)
   function skip() { if (ride && ride.cut < 0) ride.cut = 0; }
   function end(cut) {              // the car at the curb, and the player in it (cut: the rest of the ride was skipped)
-    const r = ride, S = STOPS[r.to], N_ = land(); if (N_ && !bare(N_)) N_.show(false); change(); lid(r.from, STOPS[r.from].out).visible = lid(r.to, S.in).visible = false; cabin().G.visible = false; if (cut) TRAF.clear(P.x, P.z, 9);
-    RAIL.back(S.in.k, r.b0, S.in.way); ride = null; calm = 0.9; hush(); say(''); document.body.classList.remove('riding', 'held'); camera.up.set(0, 1, 0); if (cut || S.dark) veil = 1; else FX.glide(1.25); camInit = false; updateCamera(0.016); FX.cam(0.016); for (const k in keys) keys[k] = false;
+    const r = ride, S = STOPS[r.to], N_ = land(); if (N_ && !bare(N_)) N_.show(false); change(); lid(r.from, STOPS[r.from].out).visible = lid(r.to, S.in).visible = false; cabin().G.visible = false; if (r.foot) { land1(); FOOT.hold(false); if (cut) FOOT.put(r.spot.x, r.spot.z, r.spot.h, r.spot.up); FOOT.fig.show(true); } else { FOOT.fig.show(false); if (cut) TRAF.clear(P.x, P.z, 9); }
+    RAIL.back(S.in.k, r.b0, S.in.way); ride = null; calm = 0.9; hush(); say(''); document.body.classList.remove('riding', 'held'); camera.up.set(0, 1, 0); if (cut || (S.dark && !r.foot)) veil = 1; else FX.glide(r.foot ? 0.8 : 1.25); camInit = false; updateCamera(0.016); FX.cam(0.016); for (const k in keys) keys[k] = false;
     toast('Welcome to ' + townName(), '#12798a', 3.2); chime([523, 784, 1047]);
   }
   function play(dt) {              // how everything stands at this moment
     const r = ride, L = r.list; let i = 0, t = r.t; while (i < L.length && t >= L[i].T) t -= L[i++].T; if (i >= L.length) { end(false); return; }
     while (r.i < i) { r.i++; const p = L[r.i]; if (p.in) p.in(); } const S = L[i]; S.at(t, dt); board(t);
-    let b = 0; if (L[i + 1] && L[i + 1].black) b = Math.max(b, 1 - (S.T - t) / 0.22); if (S.black) b = Math.max(b, 1 - (t - 0.05) / 0.32); if (!L[i + 1] && STOPS[r.to].dark) b = Math.max(b, 1 - (S.T - t) / 0.2); if (r.cut >= 0) b = Math.max(b, r.cut / 0.2); dip(+clamp(b, 0, 1).toFixed(3));
-    if (S.id === 'wait' && t > 0.15 && !r.told.bell) { r.told.bell = 1; if (heard()) { bell(622, 0.12, 0); bell(622, 0.12, 0.34); } } if (S.id === 'wait' && t > HALT + 0.05 && !r.told.open) { r.told.open = 1; if (heard()) { bell(784, 0.09, 0, 0.5); bell(988, 0.09, 0.2, 0.6); doorsOpen(); } } if (S.id === 'out' && !r.told.shut) { r.told.shut = 1; if (heard()) doorsShut(); } if (S.id === 'home' && t > 1.55 && !r.told.home) { r.told.home = 1; if (heard()) doorsOpen(); }
+    let b = 0; if (L[i + 1] && L[i + 1].black) b = Math.max(b, 1 - (S.T - t) / 0.22); if (S.black) b = Math.max(b, 1 - (t - 0.05) / 0.32); if (!L[i + 1] && STOPS[r.to].dark && !r.foot) b = Math.max(b, 1 - (S.T - t) / 0.2); if (r.cut >= 0) b = Math.max(b, r.cut / 0.2); dip(+clamp(b, 0, 1).toFixed(3));
+    if (S.id === 'wait' && t > 0.15 && !r.told.bell) { r.told.bell = 1; if (heard()) { bell(622, 0.12, 0); bell(622, 0.12, 0.34); } } if (S.id === 'wait' && t > HALT + 0.05 && !r.told.open) { r.told.open = 1; if (heard()) { bell(784, 0.09, 0, 0.5); bell(988, 0.09, 0.2, 0.6); doorsOpen(); } } if (S.id === 'out' && !r.foot && !r.told.shut) { r.told.shut = 1; if (heard()) doorsShut(); } if ((S.id === 'home' || S.id === 'step') && t > 1.55 && !r.told.home) { r.told.home = 1; if (heard()) doorsOpen(); }
     sound(dt, S.id);
   }
   function frame(dt) { if (!ride) return; if (!ride.hold) ride.t += dt; if (ride.cut >= 0 && (ride.cut += dt) > 0.24) { end(true); return; } play(dt); }
   // the town the player is leaving, or coming to, goes on (none of them while the country is on the screen)
-  function step(dt, t) { if (!world.visible) return; updateSignals(t); DYN.length = 0; TRAF.update(dt, t); PEDS.update(dt, t); updateRail(dt, t); WRECK.update(dt); DEBRIS.update(dt); SKID.update(dt); SMOKE.update(dt); }
+  function step(dt, t) { if (!world.visible) return; updateSignals(t); DYN.length = 0; TRAF.update(dt, t); PEDS.update(dt, t); updateRail(dt, t); WRECK.update(dt); DEBRIS.update(dt); SKID.update(dt); SMOKE.update(dt); PLATFORM.step(dt, t); }
 
   // ----------------------------------------------------------------------------- at the station: a sign over the place to stop, and what E does there
   function face() {                // the front of a train on a round shield, as the marks of 75_marks.js are drawn
@@ -208,15 +242,17 @@ const LRT = (() => {
     g.shadowColor = 'rgba(0,0,0,0.4)'; g.shadowBlur = 5; g.shadowOffsetY = 3; g.fillStyle = '#ffffff'; box(92, 62, 72, 82, 22, 12); g.fill(); g.shadowColor = 'transparent'; g.fillStyle = BLUE; box(101, 78, 54, 32, 9, 4); g.fill(); g.fillRect(112, 67, 32, 5); for (const x of [105, 151]) { g.beginPath(); g.arc(x, 128, 6, 0, 6.283); g.fill(); } g.strokeStyle = '#ffffff'; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(104, 152); g.lineTo(92, 168); g.moveTo(152, 152); g.lineTo(164, 168); g.stroke(); g.lineWidth = 5; g.beginPath(); g.moveTo(102, 160); g.lineTo(154, 160); g.stroke(); return texFrom(c, { aniso: 4 });
   }
   const SIGNS = {}; let tex = null;
-  function sign(id) { if (SIGNS[id]) return SIGNS[id]; const S = STOPS[id], G = new THREE.Group(), s = MARKS.sprite(tex || (tex = face()), 2.0), b = MARKS.bay(2.3, 5.2, BLUE); s.position.y = 3.5; b.position.y = 0.035; b.rotation.y = S.at[2] * D2R; G.add(s); G.add(b); G.position.set(S.at[0], 0, S.at[1]); TOWNS[id].world.add(G); return SIGNS[id] = G; }
+  function sign(id) { if (SIGNS[id]) return SIGNS[id]; const S = STOPS[id], G = new THREE.Group(), s = MARKS.sprite(tex || (tex = face()), 2.0), b = MARKS.bay(2.3, 5.2, BLUE); s.position.y = 3.5; b.position.y = 0.035; b.rotation.y = S.at[2] * D2R; G.add(s); G.add(b); G.position.set(S.at[0], 0, S.at[1]); const d = MARKS.sprite(tex, 1.7); const m = S.mark || [...S.door, 5.4]; d.position.set(m[0] - S.at[0], m[2], m[1] - S.at[1]); G.add(d); G.car = s; G.door = d; d.visible = false; TOWNS[id].world.add(G); return SIGNS[id] = G; }
+  function why() {                 // why the player cannot take the train just now, or ''
+    const S = STOPS[TOWN.id]; if (!S) return ''; const to = TOWN_INFO[S.to].name; return TRAF.chase.n > 0 || CITY.wanted() ? 'No train with the police after you' : MISSION.on() ? 'No train during a job' : HUNT.on() ? 'No train during a Manhunt' : CHASE.on() ? 'No train during a Pursuit' : CITY.working() ? 'Finish the work in hand before you take the train' : CITY.barred({ to: S.to }) ? 'The 2 Line to ' + to + (noTown(S.to) ? ' is not running today' : ' is not running yet. The story opens it ' + CITY.opensIn(S.to)) : '';
+  }
   function offer() {
-    const S = STOPS[TOWN.id]; if (ride || !S || !RAIL || MODE !== 'drive' || Math.hypot(P.x - S.at[0], P.z - S.at[1]) > REACH || Math.hypot(P.v, P.kl) > 1.3 || CITY.fading() || CITY.done() || CITY.mapOpen() || CITY.held()) return null; const to = TOWN_INFO[S.to].name;
-    const no = TRAF.chase.n > 0 || CITY.wanted() ? 'No train with the police after you' : MISSION.on() ? 'No train during a job' : HUNT.on() ? 'No train during a Manhunt' : CHASE.on() ? 'No train during a Pursuit' : CITY.working() ? 'Finish the work in hand before you take the train' : CITY.barred({ to: S.to }) ? 'The 2 Line to ' + to + (noTown(S.to) ? ' is not running today' : ' is not running yet. The story opens it ' + CITY.opensIn(S.to)) : '';
-    return { text: no || 'Take the train to ' + to, no: !!no };
+    const S = STOPS[TOWN.id]; if (ride || AFOOT || !S || !RAIL || MODE !== 'drive' || Math.hypot(P.x - S.at[0], P.z - S.at[1]) > REACH || Math.hypot(P.v, P.kl) > 1.3 || CITY.fading() || CITY.done() || CITY.mapOpen() || CITY.held()) return null; const no = why();
+    return { text: no || 'Take the train to ' + TOWN_INFO[S.to].name, no: !!no };
   }
   function rest(dt) { if (ride) return; if (veil > 0) { veil = Math.max(0, veil - dt / 0.35); dip(+veil.toFixed(3)); } else if (dips > 0) dip(0); if (calm > 0) calm -= dt; }      // each frame without a ride, whatever else is going on: the last of a dip to black
   function signs(dt) {             // each frame of the street: the sign, and the line on the screen
-    if (STOPS[TOWN.id] && RAIL) sign(TOWN.id).visible = !MISSION.on() && !HUNT.on() && !CHASE.on();
+    if (STOPS[TOWN.id] && RAIL) { const g = sign(TOWN.id); g.visible = !MISSION.on() && !HUNT.on() && !CHASE.on(); g.car.visible = !AFOOT; g.door.visible = AFOOT && !FOOT.above() && Math.hypot(P.x - STOPS[TOWN.id].door[0], P.z - STOPS[TOWN.id].door[1]) > 6; }
     const o = offer(), s = o ? o.text : ''; if (s !== shown) { shown = s; ui.ask.classList.toggle('on', !!s); if (s) { ui.text.textContent = s; ui.ask.classList.toggle('no', o.no); } }
   }
   const OUT = { Space: 1, Enter: 1, NumpadEnter: 1, Escape: 1 };
@@ -226,11 +262,11 @@ const LRT = (() => {
     const c = e.code; if (e.ctrlKey || e.metaKey || e.altKey || /^F\d/.test(c)) return true; e.preventDefault(); if (e.repeat) return true;      // (what the browser itself does with a key stays as it is)
     if (OUT[c]) { last = c; skip(); } else if (LOOK[c]) held[LOOK[c]] = true; else if (c === 'KeyZ') toggleSound(); return true;
   }
-  const stops = id => { const S = STOPS[id]; return S && TOWN_DATA[id].rail ? [{ name: S.name, sign: S.sign, to: S.to, x: S.at[0], z: S.at[1], h: S.at[2], shut: CITY.barred({ to: S.to }) }] : []; };
+  const stops = id => { const S = STOPS[id]; return S && TOWN_DATA[id].rail ? [{ name: S.name, sign: S.sign, to: S.to, x: S.at[0], z: S.at[1], h: S.at[2], door: S.door, shut: CITY.barred({ to: S.to }) }] : []; };
   function make() {                // what the ride needs is made behind the loading screen, a piece at a time
-    if (typeof CABIN !== 'undefined' && !CABIN.made && !stand) { cabin(); return true; } if (land() && bare(COUNTRY)) { laid(() => COUNTRY.make()); return true; } if (land() && !LIDS.land) { laid(ends); return true; } if (land() && !met) { laid(meet); return true; } for (const id in STOPS) if (TOWNS[id]) { for (const q of [STOPS[id].out, STOPS[id].in]) if (!LIDS[id + q.way]) { lid(id, q); return true; } if (!SIGNS[id]) { sign(id); return true; } } return false;
+    if (typeof CABIN !== 'undefined' && !CABIN.made && !stand) { cabin(); return true; } if (land() && bare(COUNTRY)) { laid(() => COUNTRY.make()); return true; } if (land() && !LIDS.land) { laid(ends); return true; } if (land() && !met) { laid(meet); return true; } for (const id in STOPS) if (TOWNS[id]) { for (const q of [STOPS[id].out, STOPS[id].in]) if (!LIDS[id + q.k]) { lid(id, q); return true; } if (!SIGNS[id]) { sign(id); return true; } } return false;
   }
-  return { offer, key, on: () => !!ride, step, frame, rest, signs, stops, make, begin, skip, STOPS, lid,
+  return { offer, why, key, chimes, pass, on: () => !!ride, step, frame, rest, signs, stops, make, begin, skip, STOPS, lid,
     to(t, from) { if (ride && t < ride.list.slice(0, ride.i).reduce((s, q) => s + q.T, 0)) { from = ride.from; end(true); } if (from && TOWN.id !== from && !ride) useTown(from); if (!ride) begin(); ride.hold = true; ride.t = t; play(0); },      // (for looking at one moment of the ride, 90_main.js: test pages)
     state: () => ride ? { t: +ride.t.toFixed(2), at: ride.list[ride.i].id, v: +ride.v.toFixed(1), a: +ride.a.toFixed(2), lean: +(ride.lean || 0).toFixed(2), dark: +ride.dark.toFixed(2), town: TOWN.id, T: ride.list.map(q => q.id + ' ' + q.T.toFixed(1)).join(', '), all: +ride.list.reduce((s, q) => s + q.T, 0).toFixed(1) } : null };
 })();

@@ -13,7 +13,7 @@
 <div id="fx" aria-hidden="true"><i class="vig"></i><i class="bar t"></i><i class="bar b"></i></div>
 <div id="fade" aria-hidden="true"></div>
 <div id="skip" aria-hidden="true">Press any key to skip</div>
-<div id="load"><b>Downtown Kirkland</b><div class="steps" role="status"><span>Building the streets of Kirkland…</span></div><div class="bar"><i></i></div><small class="tip">W A S D or the arrow keys to drive. Press R on the menu to race.</small></div>
+<div id="load"><b>Downtown Kirkland</b><div class="steps" role="status"><span>Building the streets of Kirkland…</span></div><div class="bar"><i></i></div><small class="tip">W A S D or the arrow keys to drive. F gets you out of the car, to walk.</small></div>
 <div id="home" role="dialog" aria-modal="true" aria-labelledby="homeT">
   <button id="hReset" type="button" title="Start the whole game over: money, story, records and your car">Reset game</button>
   <div class="col">
@@ -21,7 +21,7 @@
     <h1 id="homeT">Downtown Kirkland</h1>
     <p class="lede">Pick a car, then follow the arrows to dinner, take it racing, hunt or be hunted after dark, play Grand Thief Auto VII, or <span id="homeG">drive over the hill to Redmond and take the train on to Bellevue</span>.</p>
     <nav class="menu" aria-label="Start">
-      <button id="hDrive" class="go" type="button"><span class="t">Drive</span><span class="d">Explore the town. Press E to find a restaurant</span><kbd>Enter</kbd></button>
+      <button id="hDrive" class="go" type="button"><span class="t">Drive</span><span class="d">Explore the town, by car or on foot. Press E to find a restaurant</span><kbd>Enter</kbd></button>
       <button id="hEast" type="button"><span class="t">Grand Thief Auto VII</span><span class="d" id="hEastD">Find your missing brother: one story across three towns</span><span class="pill" id="hEastK">$0</span></button>
       <button id="hRace" type="button"><span class="t">Race</span><span class="d" id="hRaceD">Cascade Skyway, against five rivals or your own ghosts</span><kbd>R</kbd></button>
       <button id="hCvR" type="button" aria-expanded="false" aria-controls="hSide"><span class="t">Cops vs Robbers</span><span class="d" id="hCvRD">After dark. Play as the cop or the robber</span></button>
@@ -29,17 +29,19 @@
         <button id="hHunt" type="button"><span class="t">Cop</span><span class="d" id="hHuntD">Manhunt: ram the car that flashes its lights</span><kbd>N</kbd></button>
         <button id="hChase" type="button"><span class="t">Robber</span><span class="d" id="hChaseD">Pursuit: the police come after you</span><kbd>P</kbd></button>
       </div>
-      <button id="hGarage" type="button"><span class="t">Garage</span><span class="d" id="hRide">Change your car and its color</span><kbd>G</kbd></button>
+      <button id="hGarage" type="button"><span class="t">Garage</span><span class="d" id="hRide">Change your car or your character</span><kbd>G</kbd></button>
     </nav>
     <div class="chips"><button id="hTime" type="button">Time: sunset</button><button id="hSound" type="button">Sound: on</button><button id="hTraf" type="button">Traffic: medium<kbd>B</kbd></button><button id="hMap" type="button">Full map<kbd>F</kbd></button></div>
-    <p class="keys">W A S D or the arrow keys to drive. Space is the handbrake. Esc brings you back to this screen.</p>
+    <p class="keys">W A S D or the arrow keys to drive. F gets you out of the car, and in again. Esc brings you back to this screen.</p>
   </div>
 </div>
 <div id="garage">
   <div class="panel">
     <button id="gBack" class="back" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg><span id="gBackT">Home</span></button>
+    <div class="sides" id="gSides" role="tablist" aria-label="Garage"><button id="gCarsB" type="button" role="tab" aria-selected="true">Cars</button><button id="gMeB" type="button" role="tab" aria-selected="false">Character</button></div>
     <h2 id="gTitle">Garage</h2>
     <p class="sub" id="gName"></p>
+    <div class="closet" id="gCloset"></div>
     <div class="list">
       <div id="gRoster" class="roster" role="radiogroup" aria-label="The lineup"></div>
     </div>
@@ -212,6 +214,7 @@
   <button id="bMenu" type="button" aria-expanded="false">Menu</button>
   <button id="bHome">Home<kbd>Esc</kbd></button>
   <button id="bEat">Restaurant<kbd>E</kbd></button>
+  <button id="bFoot">Get out<kbd>F</kbd></button>
   <button id="bHunt">Manhunt<kbd>N</kbd></button>
   <button id="bChase">Pursuit<kbd>P</kbd></button>
   <button id="bTrack">Back on track<kbd>R</kbd></button>
@@ -224,8 +227,9 @@
 </div>
 <div id="help">
   <dl id="helpC">
-    <dt>W A S D</dt><dd>Drive, or walk and turn on foot</dd>
+    <dt>W A S D</dt><dd>Drive. On foot, walk: W goes where the camera looks</dd>
     <dt>Shift</dt><dd>Run (on foot)</dd>
+    <dt>Mouse</dt><dd>On foot, drag to look around, the wheel for nearer or farther</dd>
     <dt>F</dt><dd>Get out of the car, or into one: yours, a parked one, or one stopped in traffic</dd>
     <dt>E</dt><dd>Do what the prompt says: talk to someone with a job, a cash machine, a pocket, a purchase</dd>
     <dt>G</dt><dd>Point the arrows at what the story wants next, then home, Leo’s garage, chop shop</dd>
@@ -233,7 +237,7 @@
     <dt>J</dt><dd>The story map: what is done and what is next. G there is Leo’s garage</dd>
     <dt>P</dt><dd>The phone: work to take on, and what the people you have met will do for a fee. The street waits while it is out</dd>
     <dt>Tab</dt><dd>Town map: click a place for arrows to it. M: the map beside you</dd>
-    <dt>C T B Z</dt><dd>Camera, time of day, traffic, sound</dd>
+    <dt>C T B Z</dt><dd>Camera (on foot: far, close, through your eyes), time of day, traffic, sound</dd>
     <dt>Story</dt><dd>The line under your money says what is next: a job or a word with whoever stands at a pink letter, a call, or something to do on the streets. After each one the story map comes up, with what you are after now at the top of it. S there is the story so far, in plain words; P there is People: who is who, how far each of them trusts you, and what some of them sell. How it ends is yours to choose, and a short last chapter follows that turns on the choice</dd>
     <dt>On the side</dt><dd>Over the phone: fares to drive for Maya, breakdowns to tow in for Leo, and later a valet stand in Bellevue. Each run in a row pays more. Rivals wait at an R on the map to race for money, against a see-through car that drives their run. Now and then something happens in the street: a getaway to ram, somebody who wants a lift, a stranger who wants to race</dd>
     <dt>Stars</dt><dd>Crimes that are seen bring the police. Put a building between you and them and stay out of sight until the stars go out, or drive in at Leo’s garage (P) unseen. A faster engine outruns more of them. At four stars they block the road ahead with their cars: go round. At five a helicopter joins in, and while its light is on you, you are seen: get out from under it, and it has to search</dd>
@@ -250,9 +254,11 @@
     <dt>S / ↓</dt><dd>Brake, then reverse</dd>
     <dt>A D / ← →</dt><dd>Steer</dd>
     <dt>Space</dt><dd>Handbrake</dd>
-    <dt>E</dt><dd>Search restaurants and pick one to drive to</dd>
-    <dt>F</dt><dd>Full map (or click the round map)</dd>
-    <dt>C</dt><dd>Camera: chase, driver's seat, overhead</dd>
+    <dt>F</dt><dd>Get out and walk. At your car: get in. Far from it: have it brought to you</dd>
+    <dt>On foot</dt><dd>W A S D walk, W where the camera looks. Drag the mouse to look around, the wheel for nearer or farther. Shift runs</dd>
+    <dt>E</dt><dd>Search restaurants and pick one to drive or walk to. At a station: the train</dd>
+    <dt>Tab</dt><dd>Full map (or click the round map)</dd>
+    <dt>C</dt><dd>Camera: chase, driver's seat, overhead. On foot: far, close, through your eyes</dd>
     <dt>T</dt><dd>Time: sunset, night, day</dd>
     <dt>B</dt><dd>Traffic: light, medium, rush hour</dd>
     <dt>M</dt><dd>Half map: the map beside you while you drive (M again to put it away)</dd>
@@ -277,18 +283,18 @@
 <div id="pick" class="hide" role="dialog" aria-modal="true" aria-labelledby="pickT">
   <div class="card">
     <h2 id="pickT">Which restaurant do you want to eat at?</h2>
-    <p class="sub">Pick one and follow the blue arrows on the road.</p>
+    <p class="sub" id="pickS">Pick one and follow the blue arrows on the road.</p>
     <div class="find">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
       <input id="pickQ" type="text" inputmode="search" enterkeyhint="go" placeholder="Search by name or food, like pizza" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Search restaurants">
       <button id="pickC" type="button" aria-label="Clear search" hidden>×</button>
     </div>
-    <div class="cols"><span id="pickN"></span><span>Drive from your car</span></div>
+    <div class="cols"><span id="pickN"></span><span id="pickH">Drive from your car</span></div>
     <div id="pickL"></div>
     <div class="foot"><button id="pickX">Just drive around</button></div>
   </div>
 </div>
-<div id="half" class="hide" aria-label="Map beside the road"><div class="top"><b id="halfT">Map</b><span>M to put it away · F for the whole town</span></div><canvas id="halfC"></canvas></div>
+<div id="half" class="hide" aria-label="Map beside the road"><div class="top"><b id="halfT">Map</b><span>M to put it away · Tab for the whole town</span></div><canvas id="halfC"></canvas></div>
 <div id="map" class="hide" role="dialog" aria-modal="true" aria-label="Full map">
   <div class="card">
     <div class="top"><b id="mapT">Downtown Kirkland</b><span>The pink arrow is you. Click a dot to see what it is.</span><button id="mapX" type="button" aria-label="Close the map">×</button></div>

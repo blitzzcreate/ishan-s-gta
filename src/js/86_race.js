@@ -20,7 +20,7 @@ const RACE = (() => {
   const LEVELS = [{ name: 'Easy', note: 'They brake early and leave you room', pace: 0.9, pack: 1, slack: 0.12, hurry: 0.02, react: 0.45 }, { name: 'Medium', note: 'A fair fight', pace: 1, pack: 1, slack: 0.07, hurry: 0.05, react: 0.1 }, { name: 'Difficult', note: 'Quick, and they do not wait for you', pace: 1.015, pack: 0.4, slack: 0.03, hurry: 0.06, react: 0.03 }];
   const wrapA = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
   const isle = (x, z, k) => Math.pow(Math.abs(x / (360 * k)), 4) + Math.pow(Math.abs((z + 150) / (115 * k)), 4) < 1;   // the stadium island the start straight sits on
-  const root = new THREE.Group(), RSQ = new Squares(60), RFLEET = new Fleet(root); root.scale.x = -1; root.visible = false; scene.add(root);   // mirrored like the town, so the cars look the same in both
+  const root = new THREE.Group(), RSQ = new Squares(60), RFLEET = new Fleet(root); RFLEET.race = true; root.scale.x = -1; root.visible = false; scene.add(root);   // mirrored like the town, so the cars look the same in both
 
   // ----------------------------------------------------------------------------- the line of the track
   // A closed curve through the points, re-sampled every two meters: position, heading, the unit vector to the right, how tightly it turns,
@@ -229,7 +229,7 @@ const RACE = (() => {
   }
   const timeLabels = () => { $('bTod').firstChild.textContent = $('hTime').textContent = 'Time: ' + todName; };
   function enter() {
-    if (!built) build(); if (window.TEST) { if (TEST.laps) laps = TEST.laps; if (TEST.lvl !== undefined) lvl = TEST.lvl; if (TEST.lv) Object.assign(LEVELS[lvl], TEST.lv); if (TEST.solo !== undefined) solo = !!TEST.solo; }
+    FOOT.end(); if (!built) build(); if (window.TEST) { if (TEST.laps) laps = TEST.laps; if (TEST.lvl !== undefined) lvl = TEST.lvl; if (TEST.lv) Object.assign(LEVELS[lvl], TEST.lv); if (TEST.solo !== undefined) solo = !!TEST.solo; }
     saved = { x: P.x, z: P.z, h: P.h }; todBefore = todName; todSet = RACETODS; setTOD(window.TEST && TEST.tod ? todName : 'sunset'); timeLabels();   // the race is run at sunset; T still changes it
     world.visible = false; root.visible = true; root.add(hero.root); hero.root.rotation.order = 'YXZ'; RULES = RR; speedoDial(120);
     heroGlow = new THREE.Mesh(underGeo, glowOf(RIDE.color)); heroGlow.position.set(0, 0.05, (hero.cg.zF + hero.cg.zR) / 2); heroGlow.renderOrder = 3; heroGlow.material.opacity = 0.85 * lightK; hero.root.add(heroGlow);

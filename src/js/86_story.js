@@ -13,60 +13,71 @@
 // (Everybody in it is made up, and so is Lakeline.)
 // =====================================================================================
 const SAGA = (() => {
-  // ---- the cast. look: [shirt, trousers, skin, hair, shoes, long sleeves], as they stand on the street; hair: how it is drawn in their picture. file: what is
+  // ---- the cast. look: [shirt, trousers, skin, hair, shoes, long sleeves], as they stand on the street; hair: how it is drawn where there are no photographs. me: who they are, told as a character of the kit (49_avatar.js), and pose: how their picture is taken (86_portrait.js). file: what is
   // known of them, a line more with each step named (null: from the start). perk: something of theirs that money buys, on the People page, once the step named is done.
   // (A choice with needs: [who, level] is not open until that much of their trust is had: TRUST, further down.)
   const CAST = {
-    You: { name: 'You', role: '', look: [0xff5fa8, 0x23262b, 0xd9a47e, 0x2e2018, 0xe8e6e0, 1], hair: 'short' },
-    Teo: { name: 'Teo', role: 'your brother', look: [0x6b7280, 0x23262b, 0xd9a47e, 0x2e2018, 0xe8e6e0, 1], hair: 'short', file: [
+    You: { name: 'You', role: '', look: [0xff5fa8, 0x23262b, 0xd9a47e, 0x2e2018, 0xe8e6e0, 1], hair: 'short',
+      pose: { back: 'street', turn: 0.40 } },
+    Teo: { name: 'Teo', role: 'your brother', look: [0x6b7280, 0x23262b, 0xd9a47e, 0x2e2018, 0xe8e6e0, 1], hair: 'short',
+      me: { age: 0.40, skin: 0xd9a47e, hair: 'messy', hairC: 0x2e2018, beard: 'stubble', shave: 0.75, baseB: 0.2, baseC: 0.7, form: 'oval', jaw: 0.25, browRidge: 0.15, noseLen: 0.15, tired: 0.45, eyeC: 0x4a2c14, top: 'hoodie', topC: 0x6b7280, legsC: 0x23262b, faceSeed: 11, smile: 0.05 }, pose: { back: 'tower', turn: 0.45 }, file: [
       [null, 'Your older brother, and the best driver on the Eastside until eight months ago, when he drove one job in Bellevue and did not come home. He left you a car and two words.'],
       ['voice', 'Alive two days after, by one voicemail. “Tell him not to trust the lights.”'],
       ['name', 'Has been parking cars at the bottom of Voss’s tower the whole time.'],
       ['book', 'He was talking to the police. He carried the ledger for eight months and never could decide what to do with it.'],
       ['xend', 'Photographed every page of it in a parking garage, a few a night between cars, and told nobody. Not even you.']] },
-    Leo: { name: 'Leo', role: 'mechanic', look: [0x3d5a80, 0x2b2f36, 0xd9a47e, 0x6b4a2c, 0x2a2a2e, 1], hair: 'cap', file: [
+    Leo: { name: 'Leo', role: 'mechanic', look: [0x3d5a80, 0x2b2f36, 0xd9a47e, 0x6b4a2c, 0x2a2a2e, 1], hair: 'cap',
+      me: { age: 0.62, build: 0.55, skin: 0xd9a47e, hair: 'short', hairC: 0x6b4a2c, beard: 'full', hat: 'cap', hatC: 0x2f4a6b, baseC: 0.95, form: 'square', faceFull: 0.35, noseW: 0.25, browRidge: 0.3, laugh: 0.5, rosy: 0.35, eyeC: 0x4a76a4, top: 'shirt', topC: 0x3d5a80, legsC: 0x2b2f36, faceSeed: 23, smile: 0.35 }, pose: { back: 'garage', turn: -0.40 }, file: [
       [null, 'Runs the garage in Kirkland. Kept your brother’s car on his lift for eight months without being asked to.'],
       ['showoff', 'Raced until a crash he does not talk about. He will put a clock on anything with six cylinders, and he can hear when you are holding back.'],
       ['laundry', 'His lease is held by Lakeline Holdings, the people who sold you the laundry. He has never missed a month and never met them.'],
       ['book', 'Had the ledger on his lift the whole time and never looked. He says that is what you get for trusting a car.']] },
-    Maya: { name: 'Maya', role: 'dispatch', look: [0xe0703a, 0x2f3b55, 0xb97f57, 0x1b1512, 0xe8e6e0, 0], hair: 'bun', file: [
+    Maya: { name: 'Maya', role: 'dispatch', look: [0xe0703a, 0x2f3b55, 0xb97f57, 0x1b1512, 0xe8e6e0, 0], hair: 'bun',
+      me: { frame: 1, age: 0.24, skin: 0xb97f57, hair: 'bun', hairC: 0x1b1512, baseA: 0.1, baseB: 0.2, baseC: 0.7, form: 'heart', eyeSize: 0.3, browUp: 0.12, upperLip: 0.25, lowerLip: 0.3, noseW: -0.1, eyeC: 0x2a170c, mascara: 0.4, lashes: 0.3, lipC: 0xa85c50, phones: 'over', top: 'tee', topC: 0xe0703a, legsC: 0x2f3b55, faceSeed: 31, smile: 0.45 }, pose: { back: 'kitchen', turn: 0.42 }, file: [
       ['order', 'Runs dispatch for a kitchen that cooks for half the restaurants in Kirkland. She and Teo grew up two doors apart.'],
       ['voice', 'Kept one voicemail for eight months and played it a hundred times. She says she does not know where he is, and she says it carefully.'],
       ['laundry', 'Keeps your books, and Vince’s, in two colors of ink.'],
       ['home', 'She knew he was alive. She used to say that not knowing where was the same as not knowing.']],
       perk: { id: 'books', after: 'laundry', price: 6000, name: 'Maya keeps your books', text: 'Your businesses pay a quarter more, and hold fifteen minutes of takings instead of ten.' } },
-    Vince: { name: 'Vince', role: 'crew boss', look: [0x2b2b30, 0x1c1c1e, 0xf0c9a8, 0x26262a, 0x101114, 1], hair: 'slick', file: [
+    Vince: { name: 'Vince', role: 'crew boss', look: [0x2b2b30, 0x1c1c1e, 0xf0c9a8, 0x26262a, 0x101114, 1], hair: 'slick',
+      me: { age: 0.60, build: 0.35, skin: 0xf0c9a8, hair: 'slick', hairC: 0x26262a, baseC: 0.92, form: 'long', faceFull: -0.3, cheekBones: 0.3, noseLen: 0.3, noseCurve: 0.35, noseOut: 0.3, eyeDeep: -0.4, eyeOpen: -0.3, browTilt: -0.3, upperLip: -0.35, jaw: 0.3, laugh: 0.35, shave: 0.6, eyeC: 0x74808a, top: 'tee', topC: 0x17171a, coat: 'leather', coatC: 0x2b2b30, legsC: 0x1c1c1e, faceSeed: 47, smile: -0.2 }, pose: { back: 'street', turn: -0.46, seed: 'V' }, file: [
       ['vince', 'Runs a crew, a chop shop and a set of rules: nobody sees a thing, nobody is hurt, everybody goes home. Says your brother owes him twelve thousand dollars.'],
       ['paytwo', 'Knew Teo was talking to the police, and used it. Says he did not sell him, and that if he had wanted to he would not have needed Bellevue.'],
       ['paythree', 'There was never a debt. What you paid him went to Voss, to keep him looking for a book and not for people.'],
       ['book', 'He is in the ledger on every page, paying.'],
       ['vcall', 'Runs the Eastside from the back office of a car wash, with the ledger in a safe that only the two of you can open.']],
       perk: { id: 'fence', after: 'wheels', price: 4000, name: 'Vince’s fence', text: 'Wallets, cash machines, courier bags and cars sold at the chop shop bring in 30% more.' } },
-    Diaz: { name: 'Sergeant Diaz', role: 'Kirkland police', look: [0x1b2740, 0x141a28, 0xb97f57, 0x1b1512, 0x101114, 1], hair: 'tied', file: [
+    Diaz: { name: 'Sergeant Diaz', role: 'Kirkland police', look: [0x1b2740, 0x141a28, 0xb97f57, 0x1b1512, 0x101114, 1], hair: 'tied',
+      me: { frame: 1, age: 0.50, skin: 0xb97f57, hair: 'tied', hairC: 0x1b1512, baseB: 0.35, baseC: 0.55, form: 'square', jaw: 0.15, cheekBones: 0.25, eyeOpen: -0.08, browTilt: -0.15, laugh: 0.15, eyeC: 0x2a170c, top: 'shirt', topC: 0x1b2740, legsC: 0x141a28, faceSeed: 59, smile: -0.05 }, pose: { back: 'police', turn: 0.38 }, file: [
       ['lights', 'Could have booked you for the Pickup, and put her lights on your car instead. Says your brother worked for her too.'],
       ['bail', 'Not welcome in Redmond’s building. She came anyway.'],
       ['book', 'Teo was bringing her the ledger the night he ran. Her own captain got there first.'],
       ['dcall', 'Has the captain’s desk until the city finds a captain, and half a department she would not trust with the time of day.']],
       perk: { id: 'radio', after: 'badge', price: 5000, name: 'A police radio', text: 'You hear where they are looking: once you are out of their sight, the stars go out a third sooner.' } },
-    Nora: { name: 'Nora', role: 'city contractor', look: [0xf2b705, 0x4a4038, 0x8d5a3b, 0x1b1512, 0x3a2a20, 1], hair: 'hat', file: [
+    Nora: { name: 'Nora', role: 'city contractor', look: [0xf2b705, 0x4a4038, 0x8d5a3b, 0x1b1512, 0x3a2a20, 1], hair: 'hat',
+      me: { frame: 1, age: 0.50, build: 0.25, skin: 0x8d5a3b, hair: 'tied', hairC: 0x1b1512, baseA: 0.9, baseC: 0.1, form: 'round', faceFull: 0.3, noseW: 0.25, upperLip: 0.35, lowerLip: 0.35, laugh: 0.25, eyeC: 0x2a170c, hat: 'hard', hatC: 0xf4f4ee, top: 'shirt', topC: 0x4a5a6b, coat: 'hivis', coatC: 0xf2b705, legsC: 0x4a4038, faceSeed: 67, smile: 0.15 }, pose: { back: 'roads', turn: -0.38 }, file: [
       ['clear', 'Signs the city’s street contracts. Her paving crew is always one minute behind you.'],
       ['road', 'Lakeline pays her every month the roads between the towns stay closed. She took your money to open one, and did not ask why either.'],
       ['book', 'In the ledger once a month, under “resurfacing”.']],
       perk: { id: 'pass', after: 'road', price: 5000, name: 'A roadworks pass', text: 'Her crews close the road behind you: leave town with the police after you, and only the nearest of them follows.' } },
-    Dana: { name: 'Dana', role: 'driver', look: [0x2f6f5e, 0x23262b, 0xd9a47e, 0x7a3b1e, 0xe8e6e0, 1], hair: 'pony', file: [
+    Dana: { name: 'Dana', role: 'driver', look: [0x2f6f5e, 0x23262b, 0xd9a47e, 0x7a3b1e, 0xe8e6e0, 1], hair: 'pony',
+      me: { frame: 1, age: 0.20, skin: 0xe3b48e, hair: 'pony', hairC: 0x7a3b1e, baseC: 0.92, form: 'diamond', freckles: 0.6, cheekBones: 0.3, chinH: 0.1, browTilt: 0.12, eyeC: 0x4a7350, mascara: 0.4, liner: 0.2, top: 'tee', topC: 0xe6e2d8, coat: 'bomber', coatC: 0x2f6f5e, legsC: 0x23262b, faceSeed: 71, smile: 0.05 }, pose: { back: 'street', turn: 0.44, seed: 'D' }, file: [
       ['loop', 'Leo’s best driver, by her count and his. She looked up to Teo, and holds it against you that you are not him.'],
       ['bail', 'Spent a night in a cell for the crew and said nothing.'],
       ['site', 'Took Lakeline’s street apart with you, and enjoyed it more than she will admit.']] },
-    Marco: { name: 'Marco', role: 'driver', look: [0xf2f2ee, 0x2b2f36, 0xc98f62, 0x1b1512, 0x1a1a1c, 1], hair: 'short', file: [
+    Marco: { name: 'Marco', role: 'driver', look: [0xf2f2ee, 0x2b2f36, 0xc98f62, 0x1b1512, 0x1a1a1c, 1], hair: 'short',
+      me: { age: 0.30, build: -0.15, skin: 0xc98f62, hair: 'quiff', hairC: 0x1b1512, baseB: 0.3, baseC: 0.65, form: 'square', jaw: 0.4, cleft: 0.5, corners: 0.2, shave: 0.5, eyeC: 0x4a2c14, top: 'shirt', topC: 0xf2f2ee, legsC: 0x2b2f36, faceSeed: 83, smile: 0.55 }, pose: { back: 'day', turn: -0.42 }, file: [
       ['crosstown', 'The fastest time across Redmond. Drives for whoever pays.'],
       ['slip', 'Sold the Big One to Voss’s people, lost to you, paid without counting it and left town.']] },
-    Ines: { name: 'Ines', role: 'hotel concierge', look: [0x7a2f4f, 0x23262b, 0xf4d6bd, 0x2e2018, 0x1a1a1c, 1], hair: 'long', file: [
+    Ines: { name: 'Ines', role: 'hotel concierge', look: [0x7a2f4f, 0x23262b, 0xf4d6bd, 0x2e2018, 0x1a1a1c, 1], hair: 'long',
+      me: { frame: 1, age: 0.32, skin: 0xf4d6bd, hair: 'straight', hairC: 0x2e2018, baseB: 0.12, baseC: 0.85, form: 'oval', faceW: -0.2, faceL: 0.2, noseLen: 0.15, noseW: -0.25, cheekBones: 0.35, browUp: 0.2, eyeC: 0x74808a, lipC: 0x7a2348, mascara: 0.5, liner: 0.2, top: 'blouse', topC: 0xf2f2f0, coat: 'blazer', coatC: 0x7a2f4f, legsC: 0x23262b, faceSeed: 97, smile: 0.1 }, pose: { back: 'lobby', turn: 0.40 }, file: [
       ['ines', 'The concierge in the tower Voss lives on top of. Everything quiet in that building goes through her desk.'],
       ['name', 'Hired a young man with a split lip eight months ago and put him thirty floors under the man who was looking for him. Sold you his name.'],
       ['offers', 'Carried Voss’s offer down in person. She would have carried yours up.'],
       ['xcall', 'Warned you that Voss was coming, from a telephone that was not on her desk.']],
       perk: { id: 'lawyer', after: 'fare', price: 8000, name: 'A lawyer on her list', text: 'Getting caught costs you no bail, and the car you were in does not go to the pound.' } },
-    Voss: { name: 'Calder Voss', role: 'Lakeline Holdings', look: [0x1f2937, 0x1f2937, 0xf0c9a8, 0xbfc5cc, 0x101114, 1], hair: 'short', file: [
+    Voss: { name: 'Calder Voss', role: 'Lakeline Holdings', look: [0x1f2937, 0x1f2937, 0xf0c9a8, 0xbfc5cc, 0x101114, 1], hair: 'short',
+      me: { age: 0.86, skin: 0xf0c9a8, hair: 'side', hairC: 0xbfc5cc, baseC: 0.95, form: 'long', faceFull: -0.3, cheeks: -0.4, cheekBones: 0.3, noseLen: 0.25, noseCurve: 0.3, upperLip: -0.4, lowerLip: -0.2, eyeDeep: -0.3, browTilt: -0.15, eyeC: 0x8fb0c8, top: 'shirt', topC: 0xf2f2f0, coat: 'blazer', coatC: 0x1f2937, neck: 'tie', neckC: 0x5e1a2a, legsC: 0x1f2937, faceSeed: 101, smile: -0.12 }, pose: { back: 'tower', turn: -0.44, seed: 'X' }, file: [
       ['paytwo', 'Does not keep cash. Keeps a book. Has had the roads between the towns under “resurfacing” since the night it was taken.'],
       ['ines', 'Lives on the top floor of a tower in Bellevue. Has never once looked at the face of the man who parks his car.'],
       ['offers', 'Offered sixty thousand dollars for his own handwriting.'],
@@ -507,15 +518,15 @@ const SAGA = (() => {
     e = Object.prototype.hasOwnProperty.call(AFTER, e) ? e : ''; if (e === tailed) return; tailed = e; STORY.length = N0; CHAPTERS.length = ARC.length = C0;
     if (e) { const A = AFTER[e]; STORY.push(...A.steps); CHAPTERS.push(A.name); ARC.push(A.arc); }
   }
-  // ---- their pictures: a head and shoulders in a circle, flat, from the colors they wear on the street
+  // ---- their pictures: photographs (86_portrait.js). Until one has been taken, and where there can be none, a head and shoulders stands in for it, drawn from the colors they wear on the street
   const hex = n => '#' + n.toString(16).padStart(6, '0');
   const HAIR = { short: '<path d="M30 39c-1-17 8-24 18-24s19 7 18 24c-3-9-9-12-18-12s-15 3-18 12z"/>', slick: '<path d="M31 37c0-15 8-20 17-20s17 5 17 20c-5-7-10-9-17-9s-12 2-17 9z"/>',
     long: '<path d="M30 39c-1-17 8-24 18-24s19 7 18 24c-3-9-9-12-18-12s-15 3-18 12z"/><path d="M30 37c-4 14-2 26 3 34h7V40zM66 37c4 14 2 26-3 34h-7V40z"/>', bun: '<path d="M30 39c-1-17 8-24 18-24s19 7 18 24c-3-9-9-12-18-12s-15 3-18 12z"/><circle cx="48" cy="13" r="7"/>',
     pony: '<path d="M30 39c-1-17 8-24 18-24s19 7 18 24c-3-9-9-12-18-12s-15 3-18 12z"/><path d="M63 27c11 4 14 19 9 33l-6-2c3-10 2-19-5-24z"/>', tied: '<path d="M30 39c-1-17 8-24 18-24s19 7 18 24c-3-9-9-12-18-12s-15 3-18 12z"/><path d="M40 16h16v6H40z"/>' };
   function face(who) {
-    const c = CAST[who] || CAST.You, L = c.look, skin = hex(L[2]), hair = hex(L[3]);
+    const c = CAST[who] || CAST.You, src = PORTRAIT.of(CAST[who] ? who : 'You'); if (src) return '<img src="' + src + '" alt="' + c.name + '">'; const L = c.look, skin = hex(L[2]), hair = hex(L[3]);
     const top = c.hair === 'hat' ? '<path d="M27 35c0-14 9-21 21-21s21 7 21 21z" fill="#f4f4ee"/><rect x="23" y="33" width="50" height="5" rx="2.5" fill="#dcdcd4"/>' : c.hair === 'cap' ? '<path d="M29 35c0-13 8-19 19-19s19 6 19 19z" fill="' + hex(L[0]) + '"/><rect x="45" y="31" width="30" height="5" rx="2.5" fill="' + hex(L[0]) + '"/>' : '<g fill="' + hair + '">' + (HAIR[c.hair] || HAIR.short) + '</g>';
-    return '<svg viewBox="0 0 96 96" role="img" aria-label="' + c.name + '"><defs><clipPath id="fc' + who + '"><circle cx="48" cy="48" r="48"/></clipPath></defs><g clip-path="url(#fc' + who + ')"><rect width="96" height="96" fill="#1a2130"/><path d="M10 100c0-24 17-33 38-33s38 9 38 33z" fill="' + hex(L[0]) + '"/><rect x="41" y="54" width="14" height="16" rx="5" fill="' + skin + '"/><rect x="41" y="60" width="14" height="6" fill="rgba(0,0,0,.16)"/><ellipse cx="48" cy="41" rx="17" ry="20" fill="' + skin + '"/>' + top + '<circle cx="41.5" cy="43" r="1.9" fill="#1b1512"/><circle cx="54.5" cy="43" r="1.9" fill="#1b1512"/></g></svg>';
+    return '<svg data-face="' + who + '" viewBox="0 0 96 96" preserveAspectRatio="xMidYMid slice" role="img" aria-label="' + c.name + '"><defs><clipPath id="fc' + who + '"><rect width="96" height="96"/></clipPath></defs><g clip-path="url(#fc' + who + ')"><rect width="96" height="96" fill="#1a2130"/><path d="M10 100c0-24 17-33 38-33s38 9 38 33z" fill="' + hex(L[0]) + '"/><rect x="41" y="54" width="14" height="16" rx="5" fill="' + skin + '"/><rect x="41" y="60" width="14" height="6" fill="rgba(0,0,0,.16)"/><ellipse cx="48" cy="41" rx="17" ry="20" fill="' + skin + '"/>' + top + '<circle cx="41.5" cy="43" r="1.9" fill="#1b1512"/><circle cx="54.5" cy="43" r="1.9" fill="#1b1512"/></g></svg>';
   }
   return { CAST, TRUST, SWAY, CHAPTERS, STORY, BEFORE, ARC, DONE, tail, face };
 })();

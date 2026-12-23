@@ -1,7 +1,8 @@
 // =====================================================================================
 // Garage: a small showroom drawn as its own scene. The lineup stands in a row along the
 // back wall: one car on each body, each with its own paint and extras, and one more the
-// player builds. The car that is picked rolls forward onto the turntable.
+// player builds. The car that is picked rolls forward onto the turntable. The other side of the
+// garage is the Character screen (86_closet.js): then the turntable is the player's own.
 // =====================================================================================
 const GARAGE = (() => {
   const gs = new THREE.Scene(), cam = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 120);
@@ -74,9 +75,10 @@ const GARAGE = (() => {
   // ----------------------------------------------------------------------------- the panel and the card by the car
   const el = { box: $('garage'), roster: $('gRoster'), own: $('gOwnName'), cars: $('gCars'), bars: $('gBars'), paints: $('gPaints'), fin: $('gFinish'), plate: $('gPlate'), name: $('gName'), title: $('gTitle'), back: $('gBackT'), kind: $('gcKind'), cname: $('gcName'), line: $('gcLine'), edit: $('gcEdit') };
   const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
-  // a color mixed on the scales has no name of its own, so it gets a plain one from where it sits: dark teal, pale pink, brown
-  const HUES = [[15, 'red'], [42, 'orange'], [68, 'yellow'], [95, 'lime'], [158, 'green'], [192, 'teal'], [255, 'blue'], [292, 'purple'], [338, 'pink'], [361, 'red']];
-  const colorWord = c => { const [h, s, l] = int2hsl(c); if (l <= 9) return 'black'; if (l >= 93) return 'white'; if (s <= 12) return l < 35 ? 'dark gray' : l > 68 ? 'light gray' : 'gray'; const n = HUES.find(q => h < q[0])[1]; if (n === 'orange' && l < 36) return 'brown'; if (n === 'red' && l > 70) return 'pink'; return (l < 33 ? 'dark ' : l > 71 ? 'pale ' : '') + n; };
+  // a color mixed on the scales has no name of its own, so it gets the one people would call it by: that of the nearest of these, measured as the eye does (Oklab), hue before lightness
+  const NAMES = 'black 121316,charcoal 2e3237,dark gray 4b4f54,gray 7f8488,light gray b9bcc0,silver c9ccd0,white f6f6f3,cream f3ead6,cream efdfba,beige dcccb0,stone b9b2a4,sand d8bf94,tan c49a6c,camel b8894f,khaki a29a70,brown 6b4527,dark brown 3f2818,light brown 96694a,chestnut 7a4428,rust 9c4a1f,terracotta c06a48,burnt orange c8621c,orange f0741a,orange e06a26,pale orange f7b27a,peach f8c3a2,coral f4705c,red d0202a,dark red 8c1822,burgundy 5e1a2a,pink f594ba,pale pink f7cdd8,dusty pink c98d97,hot pink ff5fa8,magenta d0209a,plum 5c2a4f,purple 6a32a8,dark purple 3b2060,lavender b9a2e0,navy 1f2c4d,dark blue 1c3672,royal blue 2448c0,blue 2f6fc0,light blue 86b4ea,sky blue 55b0f0,pale blue c6dcf0,blue 46658f,blue gray 64748a,teal 127c80,dark teal 0f4a50,turquoise 2cc2bd,mint a8e3c6,dark green 1f4a30,green 2f9a48,light green 8fd080,lime a4d62a,olive 5b5f33,olive 80802a,sage 98a78a,mustard c9a227,yellow f4cf2a,pale yellow f5eaa4,gold d2a63c'.split(',').map(s => [s.slice(0, -7), lab(parseInt(s.slice(-6), 16))]);
+  function lab(c) { const f = v => { v = (v & 255) / 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }, r = f(c >> 16), g = f(c >> 8), b = f(c), l = Math.cbrt(0.41222 * r + 0.53633 * g + 0.05145 * b), m = Math.cbrt(0.21190 * r + 0.68070 * g + 0.10740 * b), s = Math.cbrt(0.08830 * r + 0.28172 * g + 0.62998 * b); return [0.21045 * l + 0.79362 * m - 0.00407 * s, 1.97800 * l - 2.42859 * m + 0.45059 * s, 0.02590 * l + 0.78277 * m - 0.80868 * s]; }
+  const colorWord = c => { const [L, a, b] = lab(c), flat = Math.hypot(a, b) < 0.014; let best = '', d = 9; for (const [n, q] of NAMES) { if (flat && Math.hypot(q[1], q[2]) > 0.014) continue; const e = 0.45 * (L - q[0]) * (L - q[0]) + (a - q[1]) * (a - q[1]) + (b - q[2]) * (b - q[2]); if (e < d) { d = e; best = n; } } return best; };
   const paintName = c => { const p = PAINTS.find(q => q[1] === c); return p ? p[0].toLowerCase() : colorWord(c); };
   const ownText = () => CARS[OWN.car].name + ' with a ' + ENGINES[OWN.engine].name + ' in ' + paintName(OWN.color) + (OWN.finish !== 'gloss' ? ', ' + FINISHES[OWN.finish].name.toLowerCase() : '');
   const low = n => /^(SUV|4x4)/.test(n) ? n : n.charAt(0).toLowerCase() + n.slice(1);
@@ -145,40 +147,55 @@ const GARAGE = (() => {
   el.edit.addEventListener('click', () => show('own'));
 
   // ----------------------------------------------------------------------------- view
-  let spin = REST, drag = null, idle = 0, look = new THREE.Vector3();
+  let spin = REST, drag = null, idle = 0; const look = new THREE.Vector3(), eye = { pos: new THREE.Vector3(), look, fov: 40 };
   function layout() {          // keep the car clear of the panel: beside it on wide screens, above it on narrow ones
     const a = innerWidth / innerHeight, narrow = innerWidth <= 700; cam.aspect = a; cam.fov = a < 0.8 ? 54 : a < 1.25 ? 46 : 40;
     const dist = a < 0.8 ? 12.6 : a < 1.25 ? 10.8 : 10.2, half = Math.tan(cam.fov * D2R / 2) * dist;
     const dx = narrow ? 0 : -Math.min(372, innerWidth * 0.5) / innerWidth * half * a, dy = narrow ? -half * 0.5 : 0;
-    cam.position.set(dx, 2.5 + dy * 0.35, dist); look.set(dx, 1.25 + dy, 0); cam.lookAt(look); cam.updateProjectionMatrix();
+    eye.pos.set(dx, 2.5 + dy * 0.35, dist); eye.fov = cam.fov; look.set(dx, 1.25 + dy, 0); cam.position.copy(eye.pos); cam.lookAt(look); if (cam.view) cam.clearViewOffset(); cam.updateProjectionMatrix(); CLOSET.layout();
   }
   function enter() {
     inside = true; view = 'lineup'; for (let i = 0; i < N; i++) if (!slots[i].m) stand(i); if (!shown) { shown = true; for (let i = 0; i < N; i++) draw(i); }
-    rowPos = sel; spin = REST; idle = 0; slots.forEach((q, i) => { q.k = i === sel ? 1 : 0; q.yaw = REST; }); layout(); refresh(); update(0, 0);
+    rowPos = sel; spin = REST; idle = 0; slots.forEach((q, i) => { q.k = i === sel && !CLOSET.on() ? 1 : 0; q.yaw = REST; }); CLOSET.enter(); layout(); refresh(); update(0, 0);
   }
-  function exit() { inside = false; drag = null; }
+  function exit() { inside = false; drag = null; CLOSET.exit(); }
+  // The shaders under the lamps of this room, one after the other: got ready once the game has begun, while the player looks at the home screen or stands somewhere (90_main.js), a little at a time so that nobody notices. When
+  // the garage is opened, whatever is missing yet is made under the fade: the cars always are, the first time
+  const ahead = (() => {
+    const one = new THREE.Scene(), slow = !renderer.getContext().getExtension('KHR_parallel_shader_compile') && !TEST.ahead, kept = []; let L = null, now = null, rest = 1.5;
+    function list() {              // a mesh for each material there is in here (those of a car on a corner of a car, since none is built yet)
+      const g = new THREE.BufferGeometry(), px = new THREE.DataTexture(new Uint8Array(4), 1, 1), seen = new Set(), out = [], add = (geo, m) => { if (!m || seen.has(m)) return; seen.add(m); out.push(new THREE.Mesh(geo, m)); }; for (const n of ['position', 'normal', 'color', 'uv']) g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(9), 3));
+      for (const l of gs.children) if (l.isLight) { const c = l.clone(); one.add(c); } one.environment = gs.environment; CLOSET.mats(add); gs.traverse(o => { if (o.isMesh && !Array.isArray(o.material)) add(o.geometry, o.material); });
+      for (const m of [carMat({ hero: 1 }), carMat({ hero: 1, glass: 1 }), std({ map: px, emissiveMap: px, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.42 }), new THREE.MeshBasicMaterial({ map: px, toneMapped: false })]) { kept.push(m); add(g, m); } add(g, carAOMat); return out;      // (kept: a shader lives as long as something that uses it)
+    }
+    return dt => {                 // called once a frame, while there is time
+      if (slow || !POST.on || L && !L.length && !now) return; if (now) { if (now.ready()) { now.take(); one.remove(now.m); now = null; if (!L.length) PORTRAIT.of('You', true); } return; }      // (with the last of them there, the player's own picture for the talks can be taken in no time: 86_portrait.js)
+      if ((rest -= Math.min(dt, 0.05)) > 0) return; rest = 0.15;
+      if (!L) { L = list(); return; } const m = L.shift(); one.add(m); now = POST.ahead(one, cam); now.m = m;
+    };
+  })();
   function update(dt, t) {
     if (!drag) { idle += dt; if (idle > 1.2) spin += dt * 0.32; }
     rowPos += (sel - rowPos) * Math.min(1, dt * 6); if (calm || Math.abs(sel - rowPos) < 0.002) rowPos = sel;
-    let away = false, seen = 0; for (let i = 0; i < N; i++) if (i !== sel && slots[i].k > 0.15) away = true;   // the car that was out goes back before the next comes forward
+    const out = CLOSET.on() ? -1 : sel; let away = !CLOSET.clear(), seen = 0; for (let i = 0; i < N; i++) if (i !== sel && slots[i].k > 0.15) away = true;   // the car that was out goes back before the next comes forward (and nobody may be standing there)
     for (let i = 0; i < N; i++) {
       const q = slots[i]; if (!q.m) continue;
-      if (calm) q.k = i === sel ? 1 : 0; else if (i === sel) { if (!away) q.k = Math.min(1, q.k + dt * 2.6); } else q.k = Math.max(0, q.k - dt * 3.4);
+      if (calm) q.k = i === out ? 1 : 0; else if (i === out) { if (!away) q.k = Math.min(1, q.k + dt * 2.6); } else q.k = Math.max(0, q.k - dt * 3.4);
       const e = q.k * q.k * (3 - 2 * q.k), x = (i - rowPos) * GAP * (1 - e);
-      if (i === sel && q.k >= 1) q.yaw = spin; else q.yaw += wrap((i === sel ? spin : REST) - q.yaw) * Math.min(1, dt * 6);
+      if (i === out && q.k >= 1) q.yaw = spin; else q.yaw += wrap((i === out ? spin : REST) - q.yaw) * Math.min(1, dt * 6);
       q.hold.position.set(-x, -0.07 * (1 - e), ROWZ * (1 - e)); q.hold.rotation.y = -q.yaw; q.hold.visible = Math.abs(x) < 8.6;        // two each side of the turntable; beyond that the room's own clutter is in the way
       if (q.hold.visible && seen < 6) ROOM.car(seen++, x, ROWZ * (1 - e), q.yaw);
       const lit = i === sel && q.k > 0.6; if (lit !== q.lit) { q.lit = lit; q.m.lights(lit ? 1 : 0); }
     }
-    while (seen < 6) ROOM.car(seen++, 0, 99, 0); ROOM.pulse(t);
+    while (seen < 6) ROOM.car(seen++, 0, 99, 0); ROOM.pulse(t); CLOSET.update(dt, t);
   }
   const cv = renderer.domElement;
-  cv.addEventListener('pointerdown', e => { if (MODE !== 'garage') return; drag = { x: e.clientX, s: spin }; idle = 0; try { cv.setPointerCapture(e.pointerId); } catch (err) { } });
+  cv.addEventListener('pointerdown', e => { if (MODE !== 'garage' || CLOSET.on()) return; drag = { x: e.clientX, s: spin }; idle = 0; try { cv.setPointerCapture(e.pointerId); } catch (err) { } });
   cv.addEventListener('pointermove', e => { if (drag && MODE === 'garage') { spin = drag.s + (e.clientX - drag.x) * 0.0085; idle = 0; } });
   for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, () => { drag = null; });
   addEventListener('resize', () => { if (inside) layout(); });
   return {
-    scene: gs, camera: cam, look: ROOM.look, enter, exit, update, refresh, layout, rideText, choose, pick, show, icon, own: OWN, slots: SLOTS,   // (icon: the side view of a car, which Leo's garage draws its shelves with too: 86_city.js)
+    scene: gs, camera: cam, look: ROOM.look, room: ROOM, mount, eye, colorWord, enter, exit, ahead, update, refresh, layout, rideText, choose, pick, show, icon, own: OWN, slots: SLOTS,   // (icon: the side view of a car, which Leo's garage draws its shelves with too: 86_city.js)
     step: d => { if (view === 'own') { const K = Object.keys(CARS); choose({ car: K[(K.indexOf(OWN.car) + d + K.length) % K.length] }); } else { const on = el.roster.contains(document.activeElement); pick(sel + d); if (on) cards[sel].b.focus({ preventScroll: true }); } },   // the arrow keys: along the row, or through the bodies
     pickId: id => { const i = SLOTS.findIndex(R => R.id === id); if (i >= 0) pick(i); },
     back: () => { if (view !== 'own') return false; show('lineup'); return true; },                                                                              // out of the builder, back to the row

@@ -2,12 +2,15 @@
 // HUD: street name, speed limit, speedometer, minimap, hints; input; sound
 // =====================================================================================
 const miniG = $('mini').getContext('2d');
-function drawMini() {
-  const g = miniG, W = 368, k = 1.2, cy = W * 0.6;
+function drawMini() {              // up is ahead of the car; for somebody on foot, the way the camera looks (whatever is drawn on it goes by P.h, so that is lent to it)
+  if (!AFOOT) { miniMap(1.2, 0); return; } const h = P.h; P.h = FOOT.view.a; try { miniMap(1.7, h - P.h); } finally { P.h = h; }
+}
+function miniMap(k, turned) {      // turned: how far round from that they are facing
+  const g = miniG, W = 368, cy = W * 0.6;
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#dde2d3'; g.fillRect(0, 0, W, W);
   g.translate(W / 2, cy); g.rotate(-P.h); g.scale(k, k); g.translate(-MAPIMG.X(P.x), -MAPIMG.Y(P.z)); g.drawImage(MAPIMG.c, 0, 0); ROADMAP.mini(g); NAV.mini(g);
   g.fillStyle = '#3d4753'; for (const c of TRAF.cars) { g.beginPath(); g.arc(MAPIMG.X(c.x), MAPIMG.Y(c.z), 3.4, 0, 6.283); g.fill(); }
-  g.setTransform(1, 0, 0, 1, 0, 0); ROADMAP.pins(g, W, cy, k); NAV.miniPin(g, W, cy, k); HUNT.mini(g, W, cy, k); CHASE.mini(g, W, cy, k); MISSION.mini(g, W, cy, k); CITY.mini(g, W, cy, k); g.fillStyle = '#ff3d95'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(W / 2, cy - 17); g.lineTo(W / 2 + 11, cy + 12); g.lineTo(W / 2, cy + 6); g.lineTo(W / 2 - 11, cy + 12); g.closePath(); g.stroke(); g.fill();
+  g.setTransform(1, 0, 0, 1, 0, 0); ROADMAP.pins(g, W, cy, k); NAV.miniPin(g, W, cy, k); HUNT.mini(g, W, cy, k); CHASE.mini(g, W, cy, k); MISSION.mini(g, W, cy, k); CITY.mini(g, W, cy, k); FOOT.mini(g, W, cy, k); g.save(); g.translate(W / 2, cy); g.rotate(turned); g.translate(-W / 2, -cy); g.fillStyle = '#ff3d95'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(W / 2, cy - 17); g.lineTo(W / 2 + 11, cy + 12); g.lineTo(W / 2, cy + 6); g.lineTo(W / 2 - 11, cy + 12); g.closePath(); g.stroke(); g.fill(); g.restore();
   const nx = W / 2 - Math.sin(P.h) * 160, ny = W / 2 - Math.cos(P.h) * 160; g.fillStyle = 'rgba(14,18,24,.8)'; g.beginPath(); g.arc(nx, ny, 15, 0, 6.283); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 19px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', nx, ny + 1);
   // a small badge at the rim: clicking the little map opens the full one
   const ex = W / 2 + 113, ey = W / 2 + 113;
@@ -68,17 +71,20 @@ function updateDash(dt) {       // speedometer, gear, the dash inside the car, a
   if (camMode === 1) { const rev = Math.round(clamp(GB.rpm / (ENGINES[hero.tune.engine] || ENGINES.v6).red, 0, 1) * 20), now = [m, gear, rev, keys.hand, NIGHT.level > 0, h.max].join(); if (now !== h.last.cm || HUD_CLUSTER < 0) { h.last.cm = now; HUD_CLUSTER = m; drawCluster(hero.cgx, m, gear, rev, h.max); hero.clusterTex.needsUpdate = true; } }
   return mph;
 }
+function streetBy(x, z) {          // the street somebody on the sidewalk is walking along: the nearest that has a name
+  for (const r of [0, 4, 8, 12, 17]) for (let a = 0; a < (r ? 8 : 1); a++) { const q = roadAtPoint(x + Math.sin(a * 0.785) * r, z + Math.cos(a * 0.785) * r); if (q && q.r.name) return q.r.name; } return '';
+}
 function updateHUD(dt, t) {
   const mph = updateDash(dt), h = HUD;
   h.lookT -= dt;
   if (h.lookT <= 0) {
-    h.lookT = 0.2; const ra = roadAtPoint(P.x, P.z); h.road = ra;
-    const name = ra ? (ra.r.name || (ra.r.svc === 'parking_aisle' ? 'Parking lot' : ra.r.svc === 'alley' ? 'Alley' : ra.r.hw === 'service' ? 'Driveway' : 'Unnamed road')) : (onRoad(P.x, P.z) ? 'Parking' : '—');
+    h.lookT = AFOOT ? 0.5 : 0.2; const ra = roadAtPoint(P.x, P.z); h.road = ra; const by = AFOOT ? (PLATFORM.name && PLATFORM.name()) || streetBy(P.x, P.z) : '';
+    const name = by ? by : ra ? (ra.r.name || (ra.r.svc === 'parking_aisle' ? 'Parking lot' : ra.r.svc === 'alley' ? 'Alley' : ra.r.hw === 'service' ? 'Driveway' : 'Unnamed road')) : (onRoad(P.x, P.z) ? 'Parking' : '—');
     if (name !== h.last.name) { h.blade.textContent = name; h.last.name = name; }
     const lim = ra && ra.r.ms ? Math.round(ra.r.ms / 5) * 5 : 0; if (lim !== h.last.lim) { h.limit.className = lim ? '' : 'none'; if (lim) h.limB.textContent = lim; h.last.lim = lim; }
     h.limit.classList.toggle('over', !!lim && mph > lim + 4);
     // hints: next stop line or signal in my lane, wrong-way warning
-    let msg = ''; const hd = P.h / D2R;
+    let msg = ''; const hd = P.h / D2R; if (AFOOT) { if (h.last.msg) { h.note.style.opacity = 0; h.last.msg = ''; } return; }      // (none of that is for somebody walking)
     for (const s of STOPS) {
       const sf = fwd(s.h), sr = rightOf(s.h), dx = s.x - P.x, dz = s.z - P.z, ahead = dx * sf[0] + dz * sf[1], lat = -(dx * sr[0] + dz * sr[1]);
       if (ahead > -2 && ahead < 45 && lat > s.lat0 - 1 && lat < s.lat1 + 1 && angDiff(hd, s.h) < 50) { msg = s.sig >= 0 ? `Signal ahead: ${({ G: 'green', Y: 'yellow', R: 'red' })[sigState(s.sig, s.grp, t)]}` : `Stop sign in ${Math.max(0, Math.round((ahead - 2.2) * 3.281 / 5) * 5)} ft`; break; }
@@ -276,7 +282,8 @@ onCurb = (speed, up) => {         // a wheel against a curb: the knock of the bo
 // ----------------------------------------------------------------------------- input
 const KEYMAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'hand', ShiftLeft: 'run', ShiftRight: 'run' };   // (fire: a weapon, in Grand Thief Auto VII)
 const TODORDER = ['day', 'sunset', 'night'];
-function nextCam() { camMode = (camMode + 1) % 3; camInit = false; $('bCam').firstChild.textContent = 'Camera: ' + CAM_NAMES[camMode].toLowerCase(); }
+function camLabel() { $('bCam').firstChild.textContent = 'Camera: ' + (AFOOT ? FOOT.name() : CAM_NAMES[camMode].toLowerCase()); $('bFoot').firstChild.textContent = AFOOT ? 'Your car' : 'Get out'; }
+function nextCam() { if (AFOOT) FOOT.nextView(); else { camMode = (camMode + 1) % 3; camInit = false; } camLabel(); }
 function nextTod() { if (MISSION.on()) { toast('The time of day is part of the job', '#39424e', 2.2); return; } if (HUNT.on() || CHASE.on()) { toast((CHASE.on() ? 'Pursuit' : 'Manhunt') + ' is played at night', '#39424e', 2.2); return; } const n = TODORDER[(TODORDER.indexOf(todName) + 1) % 3]; setTOD(n); $('bTod').firstChild.textContent = 'Time: ' + n; }
 // Traffic: how busy the streets of both towns are. Medium is what they have always had; light is half that, rush hour four times (70_traffic.js: setBusy,
 // which also stops at 150 cars in a town).
@@ -296,7 +303,7 @@ addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (CITY.mapOpen()) { CITY.mapKey(e); return; }   // the story map, before the streets
   if (NAV.isOpen()) { NAV.key(e); return; }   // the restaurant list has the keyboard while it is open
-  if (BIGMAP.isOpen()) { if (e.code === 'Escape' || e.code === 'KeyF') { BIGMAP.close(); e.preventDefault(); } return; }
+  if (BIGMAP.isOpen()) { if (e.code === 'Escape' || e.code === 'KeyF' || e.code === 'Tab') { BIGMAP.close(); e.preventDefault(); } return; }
   if (RACE.asking()) { RACE.askKey(e); return; }  // the questions before a race
   if (MODE === 'race') { RACE.key(e); return; }    // the circuit has its own keys
   if (MODE !== 'drive') { HOME.key(e); return; }   // home screen and garage
@@ -306,16 +313,17 @@ addEventListener('keydown', e => {
   if (CITY.done()) { CITY.cardKey(e); return; }    // and a card of the Eastside (busted, the first word, the last)
   if (LRT.key(e)) return;   // on the train, or at a station with a train to take (88_ride.js)
   if (CITY.fading()) { e.preventDefault(); return; }   // (the screen is going black for something the Eastside has begun: no key starts anything else)
-  audioKick();
+  audioKick(); if (FOOT.key(e)) { e.preventDefault(); return; }      // out of the car and in again, and what can be done close by (86_foot.js)
   if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; e.preventDefault(); if (KEYMAP[e.code] === 'up' && !HUD.drove) { HUD.drove = true; setTimeout(() => toggleHelp(false), 2500); } return; }
   if (e.repeat) return;
   const game = HUNT.on() || CHASE.on() || MISSION.on(), busy = () => toast('Finish the job first, or press Esc to leave it', '#39424e', 2.4);
   if (CITY.roam() && CITY.key(e)) { e.preventDefault(); return; }   // the Eastside has keys of its own (F in and out of cars, E to do things, and so on)
-  if (e.code === 'KeyC') nextCam(); else if (e.code === 'KeyR') { if (CHASE.running()) toast('No going back to the start while they are after you', '#39424e', 2.4); else restartHome(); } else if (e.code === 'KeyT') nextTod(); else if (e.code === 'KeyB') nextTraffic(); else if (e.code === 'KeyZ') toggleSound(); else if (e.code === 'KeyM') BIGMAP.half(); else if (e.code === 'KeyH') { if (!game) toggleHelp(); } else if (e.code === 'KeyE') { if (!game) NAV.open(); } else if (e.code === 'KeyN') { if (MISSION.on()) busy(); else if (HUNT.on()) HUNT.quit(); else HUNT.start(); } else if (e.code === 'KeyP') { if (MISSION.on()) busy(); else if (CHASE.on()) CHASE.quit(); else CHASE.start(); } else if (e.code === 'KeyF') BIGMAP.open(); else if (e.code === 'Escape') { if (MISSION.on()) MISSION.out(); else HOME.set('home'); }   // (Esc on a job goes back to the streets)
+  if (e.code === 'KeyC') nextCam(); else if (e.code === 'KeyR') { if (CHASE.running()) toast('No going back to the start while they are after you', '#39424e', 2.4); else restartHome(); } else if (e.code === 'KeyT') nextTod(); else if (e.code === 'KeyB') nextTraffic(); else if (e.code === 'KeyZ') toggleSound(); else if (e.code === 'KeyM') BIGMAP.half(); else if (e.code === 'KeyH') { if (!game) toggleHelp(); } else if (e.code === 'KeyE') { e.preventDefault(); if (!game) NAV.open(); }      // (or the letter would be typed into the search field)
+   else if (e.code === 'KeyN') { if (MISSION.on()) busy(); else if (HUNT.on()) HUNT.quit(); else HUNT.start(); } else if (e.code === 'KeyP') { if (MISSION.on()) busy(); else if (CHASE.on()) CHASE.quit(); else CHASE.start(); } else if (e.code === 'Tab') { e.preventDefault(); BIGMAP.open(); } else if (e.code === 'Escape') { if (MISSION.on()) MISSION.out(); else HOME.set('home'); }   // (Esc on a job goes back to the streets)
 });
 addEventListener('keyup', e => { if (KEYMAP[e.code] && (MODE === 'drive' || MODE === 'race') && !NAV.isOpen() && !BIGMAP.isOpen()) keys[KEYMAP[e.code]] = false; if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.run = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
-$('bCam').onclick = nextCam; $('bTod').onclick = nextTod; $('bTraf').onclick = nextTraffic; $('bSnd').onclick = toggleSound; $('bHelp').onclick = () => toggleHelp(); $('bEat').onclick = () => { if (!HUNT.on() && !CHASE.on() && !MISSION.on()) NAV.open(); };
+$('bFoot').onclick = () => { if (MODE !== 'drive' || LRT.on() || CITY.fading() || CITY.done()) return; const e = { code: 'KeyF', repeat: false }; if (CITY.roam()) CITY.key(e); else FOOT.key(e); }; $('bCam').onclick = nextCam; $('bTod').onclick = nextTod; $('bTraf').onclick = nextTraffic; $('bSnd').onclick = toggleSound; $('bHelp').onclick = () => toggleHelp(); $('bEat').onclick = () => { if (!HUNT.on() && !CHASE.on() && !MISSION.on()) NAV.open(); };
 document.querySelectorAll('#btns button').forEach(b => b.addEventListener('click', () => { b.blur(); if (b.id !== 'bSnd') audioKick(); }));   // keep Space for the handbrake, not the last button
 // In a narrow window the row of buttons is folded into one Menu button (the style sheet decides when) and drops down from it.
 function menuShut() { $('btns').classList.remove('open'); $('bMenu').setAttribute('aria-expanded', 'false'); }

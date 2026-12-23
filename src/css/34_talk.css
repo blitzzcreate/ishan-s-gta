@@ -4,11 +4,12 @@
   #gTalk.over{background:linear-gradient(rgba(4,6,10,.86),rgba(4,6,10,.97))}
   #gTalk .tk{box-sizing:border-box;width:min(100%,980px);margin:auto auto 0;padding:0 clamp(16px,4vw,44px) clamp(14px,4vh,40px);display:flex;flex-direction:column;gap:12px}
   #gTalk .kick{color:rgba(255,255,255,.72)}#gTalk .kick b{color:var(--pink);font-weight:700}
-  #gTalk .box{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;min-height:132px;padding:16px 22px;border-radius:18px;border:1px solid rgba(255,255,255,.16);background:rgba(13,17,25,.92);box-shadow:0 18px 50px rgba(0,0,0,.5)}
-  #gTalk .pic{width:96px;height:96px;border-radius:50%;overflow:hidden;box-shadow:0 0 0 3px rgba(255,255,255,.14)}#gTalk .pic svg{display:block;width:100%;height:100%}
+  #gTalk .box{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;min-height:142px;padding:14px 24px 14px 14px;border-radius:20px;border:1px solid rgba(255,255,255,.16);background:rgba(13,17,25,.92);box-shadow:0 18px 50px rgba(0,0,0,.5)}
+  #gTalk .pic{width:130px;height:143px;border-radius:12px;overflow:hidden;background:#1a2130;box-shadow:0 0 0 1px rgba(255,255,255,.16),0 8px 22px rgba(0,0,0,.45)}#gTalk .pic svg,#gTalk .pic img{display:block;width:100%;height:100%;object-fit:cover}
   #gTalk .who{margin:0 0 6px;display:flex;align-items:baseline;gap:10px}#gTalk .who b{font-family:var(--display);font-weight:900;font-size:22px;line-height:1}#gTalk .who small{font-size:11.5px;letter-spacing:1.4px;text-transform:uppercase;color:rgba(255,255,255,.55)}
   #gTalk .say{margin:0;font-size:clamp(17px,2vw,20px);line-height:1.5;color:#fff;max-width:64ch;text-wrap:pretty}
-  #gTalk .box.you{border-color:rgba(255,95,168,.5)}#gTalk .box.you .who b{color:#ff8fc0}
+  /* the player answers from the other side */
+  #gTalk .box.you{border-color:rgba(255,95,168,.5);grid-template-columns:minmax(0,1fr) auto;padding:14px 14px 14px 24px}#gTalk .box.you .who b{color:#ff8fc0}#gTalk .box.you .pic{order:2;box-shadow:0 0 0 1px rgba(255,95,168,.55),0 8px 22px rgba(0,0,0,.45)}
   #gTalk .box.seen{grid-template-columns:minmax(0,1fr);background:rgba(8,11,17,.8);border-style:dashed;text-align:center}#gTalk .box.seen .pic,#gTalk .box.seen .who{display:none}#gTalk .box.seen .say{margin:0 auto;font-style:italic;color:rgba(255,255,255,.86)}
   #gTalk .box.in{animation:tkIn .28s cubic-bezier(.2,.7,.2,1)}@keyframes tkIn{from{opacity:.25;transform:translateY(7px)}}
   #gTalk .opts{display:flex;flex-direction:column;gap:8px}#gTalk .opts:empty{display:none}
@@ -20,5 +21,5 @@
   #gTalk .acts{position:static;margin:0;padding:0;background:none;display:flex;align-items:center;gap:10px}
   #gTalk .cash{margin:0 0 0 auto;font-family:var(--display);font-weight:900;font-size:22px;color:#7be0a2;font-variant-numeric:tabular-nums}#gTalk .cash:empty{display:none}
   #gTalk .tip{margin:0 0 0 14px;font-size:12px;color:rgba(255,255,255,.5);white-space:nowrap}#gTalk .cash:empty+.tip{margin-left:auto}
-  @media (max-width:760px){#gTalk .pic{width:66px;height:66px}#gTalk .box{gap:12px;padding:13px 15px}#gTalk .tip{display:none}}
+  @media (max-width:760px){#gTalk .pic{width:72px;height:79px}#gTalk .box{gap:12px;padding:13px 15px}#gTalk .tip{display:none}}
   @media (prefers-reduced-motion:reduce){#gTalk .box.in{animation:none}}

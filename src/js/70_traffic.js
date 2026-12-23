@@ -95,7 +95,7 @@ const TRAF = (() => {
     const p = along(c, 0), a = along(c, -1.4), b = along(c, 1.4), q = along(c, -2.6), e = along(c, 2.6);
     c.x = (a[0] + 2 * p[0] + b[0]) / 4; c.z = (a[1] + 2 * p[1] + b[1]) / 4;
     let th = Math.hypot(e[0] - q[0], e[1] - q[1]) > 0.5 ? Math.atan2(e[0] - q[0], e[1] - q[1]) : p[2] * D2R, dh = th - c.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
-    c.h = snap ? th : c.h + dh * (1 - Math.exp(-dt * 9));
+    if (c.yw) dh += c.yw; c.h = snap ? th : c.h + dh * (1 - Math.exp(-dt * 9));      // (yw: how far its nose is turned out of the lane while it goes round something: goRound)
     if (c.off || c.ox || c.oz) { const hr = c.h; c.x += Math.cos(hr) * c.off + c.ox; c.z += -Math.sin(hr) * c.off + c.oz; }   // pulled out to pass, or still sliding across to its lane (the pursuit)
     c.g.position.set(c.x, 0, c.z); c.g.rotation.y = c.h; if (c.gp || c.gy || c.gr) { c.gy = c.gp = c.gvy = c.gvp = c.gr = c.gvr = 0; c.g.rotation.x = c.g.rotation.z = 0; } c.gF = -1;   // (on a lane it is on the street, level)
     if (LK.length) { c.g.rotation.x = c.g.rotation.z = 0; raise(c); }
@@ -149,8 +149,49 @@ const TRAF = (() => {
       const L = c.lane; if (L.link && (c.conn || !(c.stuck > 3 || (L.jam && c.s > L.s1 - 200) || L.cars.length > 1.35 * L.len / SPACE(busy) + 2))) continue; if (hidden(c.x, c.z, c.h / D2R)) { remove(c); return; }
     }
   }
+  // The player on foot (86_foot.js), as a driver sees them: somebody in the road, or about to be where the car is going, or stepping onto a crossing
+  const WALKER = { on: false, x: 0, z: 0, vx: 0, vz: 0, road: false, way: null, t: 0, idle: 0 };      // idle: how long they have been standing there (a car that has waited a while for somebody who does not go drives on: wGo); way: the crossing they are on, or at the end of and facing over: { a, b: its ends, u: how far along it they are, sig }
+  function lookOut(dt) {           // once a step
+    const W = WALKER; W.on = AFOOT && !TEST.nogate && !FOOT.above() && !FOOT.riding(); if (!W.on) return; W.x = P.x; W.z = P.z; const v = FOOT.ME.real; W.vx = Math.sin(P.h) * v; W.vz = Math.cos(P.h) * v; W.road = onRoad(P.x, P.z); if ((W.t -= dt) <= 0) { W.t = 0.15; W.way = PEDS.crossing(P.x, P.z, P.h, v); } W.idle = W.way && v < 0.3 ? W.idle + dt : 0;
+  }
+  // how far ahead of its middle, along the way it is going, the driver of c wants to stand for them (1e9: they are in nobody's way)
+  function giveWay(c, sees) {
+    const W = WALKER; if (Math.abs(W.x - c.x) > 48 || Math.abs(W.z - c.z) > 48) return 1e9; if (!W.idle) c.wGo = false; const w = W.way && !W.way.sig && !c.wGo && W.idle < 9 ? W.way : null; if (!w && !W.road) return 1e9;
+    let stop = 1e9, best = 1e9, q = null, d0 = 0, x0 = c.x, z0 = c.z, over = -1, u = 0; const wx = w ? w.b[0] - w.a[0] : 0, wz = w ? w.b[1] - w.a[1] : 0;
+    for (let d = 1.5; d < sees + 6; d += 2.2) {      // along its lane, round the bends of it: where it passes them, and where it goes over their crossing
+      const p = along(c, d), m = Math.hypot(W.x - p[0], W.z - p[1]); if (m < best) { best = m; q = p; d0 = d; }
+      if (w && over < 0) { const ex = p[0] - x0, ez = p[1] - z0, n = ex * wz - ez * wx; if (Math.abs(n) > 1e-4) { const ax = w.a[0] - x0, az = w.a[1] - z0, k = (ax * wz - az * wx) / n, v = (ax * ez - az * ex) / n; if (k >= 0 && k <= 1 && v > -0.05 && v < 1.05) { over = d - (d > 1.6 ? 2.2 : 1.5) * (1 - k); u = v; } } } x0 = p[0]; z0 = p[1];
+    }
+    if (W.road && q) {            // in its way, or there by the time it is
+      const h = q[2] * D2R, s = Math.sin(h), k = Math.cos(h), ex = W.x - q[0], ez = W.z - q[1], fd = d0 + ex * s + ez * k, lat = ex * k - ez * s - (c.by && fd > 4 ? c.offT : c.off), lv = W.vx * k - W.vz * s, at = lat + lv * Math.min(2.4, fd / Math.max(c.v, 2.5)); if (fd > 0 && fd < sees && (Math.abs(lat) < 1.75 || Math.abs(at) < 1.5 || lat * at < 0)) stop = fd - 1.9;
+    }
+    if (over > c.hl + 0.5) {      // on a crossing with no signals, or about to go over it (not if they only stand there): it stops short of the lines, if it still can. gone: how far they still have to go to get to where it crosses their way: less than nothing, they are past
+      const gone = (u - w.u) * Math.hypot(wx, wz) * w.dir, room = over - 1.7 - c.hl; if (gone > -1.9 && (gone < 7.5 || gone / 1.6 < over / Math.max(c.v, 3) + 1.5) && room > 0 && c.v * c.v / (2 * room) < (W.road ? 6 : 3.4)) stop = Math.min(stop, over - 1.7);
+    } return stop;
+  }
+  // A car the player has got out of and left standing in the lane (blocks): the traffic behind it waits until there is room, then pulls out and goes round it. off: how far a car has moved over to the right of its line (to the left: less than nothing).
+  // Where it stands is reckoned by the lane at that place, not from the coming car straight ahead: streets bend
+  const WHERE = new WeakMap(); function whereOn(o, L) {      // -> how far along the lane it stands (s), how far to the right of its line (l), and the lane's own point and heading there; null: nowhere near it
+    let m = WHERE.get(o); if (!m) WHERE.set(o, m = new Map()); let w = m.get(L); if (w === undefined) { const [s, d] = project(L, o.x, o.z); w = null; if (d < 5) { const p = pointAt(L.pts, L.cum, s), h = p[2] * D2R, f0 = Math.sin(h), f1 = Math.cos(h); w = { s, l: (o.x - p[0]) * f1 - (o.z - p[1]) * f0, x: p[0], z: p[1], f0, f1 }; } m.set(L, w); } return w;
+  }
+  function ahead(c, L, o) {        // how far on along its way it stands, and how far to the right of that -> AH.d, AH.l: whether it is on the way at all
+    let w = whereOn(o, L); if (w && w.s > c.s - 9) { AH.d = w.s - c.s; AH.l = w.l; return true; } if (!c.next) return false; w = whereOn(o, c.next); if (!w || w.s < c.next.s0 - 2) return false; AH.d = (c.conn ? c.conn.len - c.cs : L.s1 - c.s + connector(L, c.next).len) + w.s - c.next.s0; AH.l = w.l; return true;
+  }
+  const AH = { d: 0, l: 0 }; function goRound(c, L, dt) {
+    let b = c.by && blocks.includes(c.by) ? c.by : null; if (c.by && !(b && !c.conn && ahead(c, L, b) && AH.d > -(c.hl + 3.4) && AH.d < 60)) { c.by = null; c.offT = 0; b = null; }
+    if (!b && !c.conn) for (const o of blocks) { const w = o.car && whereOn(o, L); if (!w || w.s - c.s < 4 || w.s - c.s > 34 || Math.abs(w.l) > 2.4 || w.s > L.s1 + 2) continue; const to = w.l - 2.45; if (roomFor(c, L, w, o, w.s - c.s, to)) { c.by = o; c.offT = to; break; } }
+    if (c.by || Math.abs(c.off) > 0.01) { const r = Math.min(2, (c.v < 3 ? 0.85 : 0.42) * c.v), was = c.off; c.off += clamp(c.offT - c.off, -r * dt, r * dt); c.yw = c.v > 0.3 ? Math.atan2((c.off - was) / dt, Math.max(c.v, 1.5)) : 0; } else if (c.off) c.off = c.yw = 0; return c.by;
+  }
+  function roomFor(c, L, w, o, d, to) {      // is the street wide enough beside it, and nobody coming. (All of it by the lane where the car stands: w)
+    for (const q of [-7, -3, 0, 3, 7]) { if (w.s + q < c.s + c.hl) continue; const p = pointAt(L.pts, L.cum, clamp(w.s + q, 0, L.len)), h = p[2] * D2R, k = to - 1.05; if (!onRoad(p[0] + Math.cos(h) * k, p[1] - Math.sin(h) * k)) return false; }
+    const at = (x, z) => { AH.d = (x - w.x) * w.f0 + (z - w.z) * w.f1; AH.l = (x - w.x) * w.f1 - (z - w.z) * w.f0; }; for (const q of blocks) if (q !== o) { at(q.x, q.z); if (AH.d > -d && AH.d < 9 && Math.abs(AH.l - to) < 2.3) return false; }
+    if (WALKER.on) { at(WALKER.x, WALKER.z); if (AH.d > -d && AH.d < 10 && Math.abs(AH.l - to) < 1.8) return false; }
+    const T = (d + 15) / clamp(0.6 * c.v, 3, 4.5); for (const q of cars) { if (q === c || (q.lane === L && q.s < c.s && !q.conn)) continue; at(q.x, q.z); const v = q.v * (Math.sin(q.h) * w.f0 + Math.cos(q.h) * w.f1);
+      if (L.opp && (q.lane === L.opp || q.next === L.opp) && AH.d > -4 && Math.hypot(q.x - o.x, q.z - o.z) < 20 + T * Math.max(q.v, q.lane === L.opp ? 0 : 5)) return false;
+      if (Math.abs(AH.l - to) > 2.3 || AH.d < -d - 7) continue; if (AH.d < -d ? v > c.v : AH.d < 11 - Math.min(0, v) * T) return false; } return true;
+  }
   function update(dt, t) {
-    spawnT -= dt; frOk = false;
+    spawnT -= dt; frOk = false; lookOut(dt); const high = AFOOT && (WALKER.on || FOOT.above() || FOOT.riding()), pass = blocks.length > 0 && !TEST.nogate;      // (high: the player is on foot, so there is no car where they are: what the drivers do about them is in giveWay)
     if (spawnT <= 0 && cars.length - extra() < KEEP && entries.length) { spawnT = (0.7 + r()) / Math.max(1, busy); const L = entries[Math.floor(r() * entries.length)]; if (!L.shut && !L.cars.some(c => c.s < 22) && !(LINKS.me && inPic(L))) { spawn(L, 1, L.speed * 0.8); stat.in++; } }      // (while the player is out on a road between towns, nobody starts at the far end of it, or at the edge of the town ahead, where that is in the picture and not a long way off)
     if (roads.length && KEEP && (roadT -= dt) < 0) { roadT = 0.12; for (const L of roads) fill(L); clean(); }
     if (shifting) shift(dt); if (idle || !PATROL) stripUnseen(dt);   // (and in a Manhunt or a Pursuit the police cars on patrol, once out of sight)
@@ -190,10 +231,19 @@ const TRAF = (() => {
       // anything else in the way: the player's car, people crossing, cars from other lanes
       const f = [Math.sin(c.h), Math.cos(c.h)], look = c.v * 1.6 + 7;
       const probe = (ox, oz, rad, ov) => { const dx = ox - c.x, dz = oz - c.z, fd = dx * f[0] + dz * f[1]; if (fd <= 0 || fd > look + rad) return; const lat = Math.abs(dx * f[1] - dz * f[0]); if (lat < 1.25 + rad * 0.7) obstacle(fd - c.hl - rad - 0.8, c.v - ov); };
-      probe(P.x, P.z, 1.9, Math.max(0, P.v * (Math.sin(P.h) * f[0] + Math.cos(P.h) * f[1])));
+      if (!high) probe(P.x, P.z, 1.9, Math.max(0, P.v * (Math.sin(P.h) * f[0] + Math.cos(P.h) * f[1])));
       for (const p of PEDS.list) if (p.road) probe(p.x, p.z, 0.6, 0);
       for (const o of loose) probe(o.x, o.z, 1.6, 0);   // (a parked car that has been shoved into the road)
-      for (const o of blocks) probe(o.x, o.z, 1.6, 0);  // (and a car the player has got out of and left standing: 86_city.js)
+      const by = pass || (c.off && !TEST.nogate) ? goRound(c, L, dt) : null; for (const o of blocks) {      // (and a car the player has got out of and left standing: 86_foot.js)
+        if (!pass || !o.car) { probe(o.x, o.z, 1.6, 0); continue; } if (!ahead(c, L, o) || AH.d < 0) continue; const gap = AH.d - c.hl, left = Math.abs(c.offT - c.off);
+        if (o !== by) { if (Math.abs(AH.l - c.off) < 2.35) obstacle(gap - 3.4); } else { if (left > 0.25) { v0 = Math.min(v0, 3.5 + 0.2 * Math.max(0, gap)); if (left / (c.v < 3 ? 0.85 : 0.42) > gap - 2.1) obstacle(gap - 2.4); } else v0 = Math.min(v0, 7); obstacle(1e8, 0); }
+      }
+      if (pass && L.opp && !c.conn) for (const o of L.opp.cars) {      // one that comes the other way round such a car has the street to itself until it is back in its own lane; and it does not begin while somebody is coming
+        if (o !== c && (o.by || o.off < -0.5)) { const d = Math.min(o.by && ahead(c, L, o.by) ? AH.d - 11 : 1e9, (o.x - c.x) * f[0] + (o.z - c.z) * f[1] - o.hl - 3 + Math.min(0, o.off) * Math.max(o.v, 3) / 2); if (d > -3 && d < look + 14) obstacle(Math.max(0.3, d - c.hl), c.v); }
+        else if (by && ahead(c, L, by) && AH.d > 4.5) { const d = (o.x - c.x) * f[0] + (o.z - c.z) * f[1]; if (d > 0 && d < 24 && Math.abs((o.x - c.x) * f[1] - (o.z - c.z) * f[0] + c.off - c.offT) < 1.9) obstacle(d - c.hl - o.hl - 1.5, c.v + o.v); }
+      }
+      if (pass && !by && AFOOT) { const shut = c.v < 0.3 && blocks.some(o => o.car && ahead(c, L, o) && AH.d > 0 && AH.d < 9 && Math.abs(AH.l) < 2.4); c.wB = shut ? (c.wB || 0) + dt : 0; if (c.wB > 5) FOOT.honk(c); }      // (somebody has left a car right there, and there is no way round it)
+      if (WALKER.on) { const s = giveWay(c, look + 4); if (s < 1e9) { obstacle(s - c.hl); c.wP = c.v < 0.4 ? (c.wP || 0) + dt : 0; if (c.wP > 3.5 && WALKER.road) FOOT.honk(c); if (c.wP > 3 && WALKER.idle > 2.5) c.wGo = true; } else c.wP = 0; } else if (c.wP) c.wP = 0;
       for (const o of cars) if (o !== c && Math.abs(o.x - c.x) < 30 && Math.abs(o.z - c.z) < 30 && (o.free || (o.lane !== L && (o.conn || (c.conn && o.v > 0.5))))) probe(o.x, o.z, 1.6, 0);   // (free: a car in a pursuit that has left the lanes. A car in a junction does not stop for one standing in its own lane at the edge of it: that one is waiting for it, and in busy traffic the two would wait for each other)
       { const want = clamp(acc, -8, 2.4); c.ac = c.ac || 0; c.ac = want < -3.5 && want < c.ac ? want : c.ac + clamp(want - c.ac, -14 * dt, 3.5 * dt); if (c.v <= 0 && c.ac < 0) c.ac = Math.max(c.ac, -0.5); }   // the driver eases onto the pedals and off them again (a sudden need to stop is met at once)
       c.v = Math.max(0, c.v + c.ac * dt); if (c.halt > 0) { c.halt -= dt; c.v = 0; c.ac = 0; }   // a car that has just been run into stays where it stopped for a while
@@ -210,7 +260,7 @@ const TRAF = (() => {
         }
       }
       if (c.stuck > 40 && c !== flashing && !c.keep && (c.stuck > 100 || (Math.floor(c.stuck * 2) !== Math.floor((c.stuck - dt) * 2) && !seen(c.x, c.z, c.h / D2R)))) { remove(c); stat.jam++; continue; }   // a car that has stood for most of a minute is taken off the street, once the camera is not on it
-      if (c.off || c.ox || c.oz) settle(c, dt);
+      if (c.ox || c.oz || (c.off && TEST.nogate)) settle(c, dt);
       place(c, false, dt);
       for (const o of [-1.3, 0, 1.3]) DYN.push({ x: c.x + f[0] * o, z: c.z + f[1] * o, r: 1.0, v: c.v, car: c });
     }
@@ -336,6 +386,7 @@ const TRAF = (() => {
   // ---- how they look: police cars (46_police.js). A car that joins the pursuit is painted black, gets white doors and a light bar, and flashes red and blue
   let idle = false, stripT = 0, stripI = 0;   // idle: some cars are still in police dress after a pursuit has been called off (lights out); they change back once nobody can see them
   function pursue(c) {            // this car turns on the player's car
+    if (c.by || c.yw) { c.by = null; c.yw = 0; }
     if (c.ch || cars.indexOf(c) < 0) return; if (!gridMade) makeGrid(); if (c === flashing) flash(null);
     c.ch = 1; CH.n++; c.fl = ((c.id * 37) % 11) / 11 * 0.45; c.stuck = 0; c.wait = 0; c.mT = 1; c.uT = 0; c.pat = 0; c.thru = 0; c.lost = 0; c.jam = 0; c.home = null; if (c.lockN >= 0 && lock[c.lockN] && lock[c.lockN].id === c.id) lock[c.lockN] = null; c.lockN = -1;
     c.cph = (c.id * 0.37) % 1; if (!c.cop) c.cop = copDress(c.g, carGeometry(CAR_TYPES[c.ti], 1), c.g, c.car);
@@ -535,7 +586,7 @@ const TRAF = (() => {
   }
   function shut(q, on) { for (const L of lanes) if (L.link === q || L.end === q) L.shut = !!on; }      // a road that is closed (88_roads.js): nobody drives out along it, and nobody comes in
   function reseed(x, z, rad = 70) {   // a fresh start: the streets are emptied and filled again, with nothing near this point
-    for (const c of cars.slice()) remove(c); for (const c of loose.slice()) park(c); WRECK.restoreAll(); for (const k in lock) lock[k] = null; CH.hold = false; CH.heat = 1; CH.cap = 0; seed(x, z, rad); stock([x, z, rad]); spawnT = 1;   // (and whatever has been knocked down is standing again)
+    for (const c of cars.slice()) remove(c); for (const c of loose.slice()) park(c); WRECK.restoreAll(); for (const k in lock) lock[k] = null; CH.hold = false; CH.heat = 1; CH.cap = 0; seed(x, z, rad); while (cars.length > 150) remove(cars[Math.floor(r2() * cars.length)]);   /* (never more than 150, as keepFor has it: in rush hour Bellevue alone would be given 400) */ stock([x, z, rad]); spawnT = 1;   // (and whatever has been knocked down is standing again)
   }
   // =====================================================================================
   // Crashes. A car that is run into (by the player's car, or by a car that a crash has sent sliding), or that runs into the player's car itself, leaves its
@@ -565,7 +616,7 @@ const TRAF = (() => {
   // ---- what a sliding car runs into
   const TQ = { ax: 0, az: 0, bx: 0, bz: 0, d: 0 }, BH = { kind: '', px: 0, pz: 0, nx: 0, nz: 0, o: null }, PT6 = [[1, 1], [-1, 1], [1, -1], [-1, -1], [0, 1.05], [0, -1.05]], ROW = [-1.3, 0, 1.3];
   function touch(x, z, h) {       // would a car with its middle here be touching the player's car? -> TQ: the middles of the part of it (a) and of the part of the player's car (b) that meet; or null
-    const dx = P.x - x, dz = P.z - z; if (dx > 6.5 || dx < -6.5 || dz > 6.5 || dz < -6.5 || !world.visible) return null;
+    const dx = P.x - x, dz = P.z - z; if (dx > 6.5 || dx < -6.5 || dz > 6.5 || dz < -6.5 || !world.visible || (AFOOT && FOOT.above())) return null;
     const f0 = Math.sin(h), f1 = Math.cos(h), p0 = Math.sin(P.h), p1 = Math.cos(P.h), pl = hero.hb.l * 0.62; let bd = 1.0 + hero.hb.w + 0.06, hit = null;
     for (const o of ROW) { const ax = x + f0 * o, az = z + f1 * o, t = clamp((ax - P.x) * p0 + (az - P.z) * p1, -pl, pl), bx = P.x + p0 * t, bz = P.z + p1 * t, d = Math.hypot(ax - bx, az - bz); if (d < bd) { bd = d; TQ.ax = ax; TQ.az = az; TQ.bx = bx; TQ.bz = bz; TQ.d = d; hit = TQ; } }   // (the player's car is a rod along its middle with a skin: carBlocked, 60_car.js)
     return hit;
@@ -589,7 +640,7 @@ const TRAF = (() => {
   function ram(c, q) {            // a car of the traffic drives into the player's car (q: how they touch, from touch) -> true if it was a crash and both are thrown, false if it was no more than a touch
     const e = q.d || 1, ux = (q.ax - q.bx) / e, uz = (q.az - q.bz) / e, pr = hero.hb.w + 0.06, A = body(c), B = heroBody();
     const j = crashSolve(A, B, q.bx + ux * pr, q.bz + uz * pr, ux, uz, 0.45, 0.8, 0, true); if (!(j > 0)) return false;
-    const k = heroTake(B); knock(c, A); if (onCrash) onCrash('car', Math.max(k, j / A.m), 0, q.bx + ux * pr, q.bz + uz * pr, (A.vx + B.vx) / 2, (A.vz + B.vz) / 2); if (onRammed) onRammed(c); return true;
+    const k = heroTake(B); knock(c, A); if (onCrash) onCrash(AFOOT ? 'ped' : 'car', Math.max(k, j / A.m), 0, q.bx + ux * pr, q.bz + uz * pr, (A.vx + B.vx) / 2, (A.vz + B.vz) / 2); if (onRammed) onRammed(c); return true;
   }
   function meet(c, x, z, dt) {    // a car of the traffic, about to be at x, z, finds the player's car in its way -> 2: a crash, and both are thrown (ram); 1: no more than a touch, the two closing at a crawl or not at all: it keeps to the speed the player's car has along its way, so that it comes no nearer (for a police car that is as good as a catch); 0: not touching after all
     const q = touch(x, z, c.h); if (!q) return 0; if (ram(c, q)) return 2;
@@ -607,7 +658,7 @@ const TRAF = (() => {
     else {
       const A = body(c), vx0 = A.vx, vz0 = A.vz; A.x = nx; A.z = nz; let j = 0, o = q.o, kind = q.kind, B = null, apart = false;
       if (kind === 'parked') { const cs = -((A.vx + A.w * (q.pz - nz)) * q.nx + (A.vz - A.w * (q.px - nx)) * q.nz); o = cs > 1.6 ? wake(o.pk) : null; kind = o ? 'car' : 'post'; }   // a parked car, hit hard enough, is shoved along too
-      if (kind === 'player') { B = heroBody(); j = crashSolve(A, B, q.px, q.pz, q.nx, q.nz, 0.45, 0.8, 0, true); if (j > 0) { const k = heroTake(B); if (onCrash) onCrash('car', Math.max(k, j / A.m), 0, q.px, q.pz, (A.vx + B.vx) / 2, (A.vz + B.vz) / 2); if (onRammed) onRammed(c); } }
+      if (kind === 'player') { B = heroBody(); j = crashSolve(A, B, q.px, q.pz, q.nx, q.nz, 0.45, 0.8, 0, true); if (j > 0) { const k = heroTake(B); if (onCrash) onCrash(AFOOT ? 'ped' : 'car', Math.max(k, j / A.m), 0, q.px, q.pz, (A.vx + B.vx) / 2, (A.vz + B.vz) / 2); if (onRammed) onRammed(c); } }
       else if (kind === 'car') { B = body(o); j = crashSolve(A, B, q.px, q.pz, q.nx, q.nz, 0.45, 1.2, 0, true); if (j > 0) { knock(o, B); if (onCrash) onCrash('car', j / Math.min(A.m, B.m), nearP(c), q.px, q.pz, (A.vx + B.vx) / 2, (A.vz + B.vz) / 2); } }
       if (B && !(j > 0)) { if (crashSolve.vn >= 0 || (kind === 'player' && vx0 * q.nx + vz0 * q.nz >= 0)) apart = true; else {   // (a car being pushed by the player's car is going away from it already: it goes on)
          B.m = 1e9; B.I = 1e12; j = crashSolve(A, B, q.px, q.pz, q.nx, q.nz, 0.25, 0); } }   // parting already; or too gentle a touch to send the other one anywhere, and this one gives way
@@ -733,7 +784,7 @@ const TRAF = (() => {
   function junctionFree(c, L) {
     const n = L.to; if (lock[n] && lock[n].id !== c.id) return false;
     for (const K of (inbound[n] || [])) { if (K === L || K.stop !== null) continue; for (const o of K.cars) if (!o.conn && o.v > 1.2 && K.s1 - o.s < Math.max(13, o.v * 3.4)) return false; }
-    if (Math.hypot(P.x - N[n].x, P.z - N[n].z) < 16 && Math.abs(P.v) > 2) return false;
+    if (Math.hypot(P.x - N[n].x, P.z - N[n].z) < 16 && Math.abs(P.v) > 2 && !WALKER.on) return false;
     return true;
   }
   const comes = c => { if (c.more) return false; const q = c.lane.link; if (!q || !c.lane.out || !q.L.MC) return true; const m = LINKS.me, o = m && m.q === q && LINKS.out(q, m.s), a = LINKS.on([q], c.x, c.z, 4); return !!m && m.q === q && !!a && LINKS.out(q, a.s) < o - 8; };   // can this car come after the player's car from where it is? Not one that is on its way to the next town along a road with a wall down the middle, unless the player's car is ahead of it there
@@ -751,7 +802,7 @@ const PEDS = (() => {
   const walkable = FE.filter(e => !e.k && e.len > 6 && inside(e.mid));
   const COUNT = TEST.peds !== undefined ? TEST.peds : INFO.peds || 44, ACT = 12, r = mulberry(909), list = [];      // ACT: people a mission puts on the street (cast, further down), who are the last of the list
   const SH = [0x2a4b7c, 0x9c1f24, 0x2f4a3a, 0xe6e2d8, 0x1d1d1f, 0xc9a227, 0x6f7378, 0x7a3b69, 0x2e6f7a, 0xd8703a, 0xf2f2f0], PA = [0x23262b, 0x2f3b55, 0x4a4038, 0x6b6f76, 0x1c1c1e, 0x8a7a62], SK = [0xf0c9a8, 0xd9a47e, 0xb97f57, 0x8d5a3b, 0x6b432b, 0xf4d6bd];
-  if (!walkable.length) return { list, update() { }, knock() { return false; }, ACT: 0, cast() { return null; }, uncast() { }, actors() { return []; }, curbside() { return null; } };
+  if (!walkable.length) return { list, update() { }, knock() { return false; }, ACT: 0, cast() { return null; }, uncast() { }, actors() { return []; }, curbside() { return null; }, crossing() { return null; }, ways: () => ({ FE: [], FN: {}, adj: {} }) };
   const HA = [0x1b1512, 0x2e2018, 0x4a3323, 0x6b4a2c, 0x9a7b4f, 0xc8b28a, 0x8b8b88, 0x26262a], SHOE = [0x1a1a1c, 0x3a2a20, 0xe8e6e0, 0x2a2f3a, 0x5a5a5e];
   // each has a figure in the crowd (49_people.js), dressed by the colors they are given: [shirt, trousers, skin, hair, shoes, long sleeves]
   function figure(p, L, seed) { p.man = p.man || CROWD.add(); p.fit = MAN.dress(L, seed); MAN.wear(p.man.v, L, p.fit, seed); p.man.on = true; p.man.go = undefined; }
@@ -773,8 +824,19 @@ const PEDS = (() => {
     if (e.sig) return sigGreenLeft(e.sig[0], e.sig[1], t) > e.len / p.sp * 0.7;
     if (p.wait > 7) return true;
     for (const o of DYN) if (!o.ped && (o.v === undefined || o.v > 1.5) && Math.hypot(o.x - e.mid[0], o.z - e.mid[1]) < 11) return false;
-    if (Math.abs(P.v) > 1.5 && Math.hypot(P.x - e.mid[0], P.z - e.mid[1]) < 13) return false;
+    if (Math.abs(P.v) > 1.5 && (!AFOOT || TEST.nogate) && Math.hypot(P.x - e.mid[0], P.z - e.mid[1]) < 13) return false;
     return true;
+  }
+  // the crossing somebody at x, z is on, or stands at the end of and looks over (or walks toward) -> { a, b: its ends, u: how far along it they are, dir: which way they are going over it, sig } or null
+  const OVER = FE.filter(e => e.k); function crossing(x, z, h, v) {
+    for (const e of OVER) { if (Math.abs(e.mid[0] - x) > e.len / 2 + 3 || Math.abs(e.mid[1] - z) > e.len / 2 + 3) continue; const a = e.pts[0], b = e.pts[e.pts.length - 1], ex = b[0] - a[0], ez = b[1] - a[1], l2 = ex * ex + ez * ez || 1, len = Math.sqrt(l2), u = ((x - a[0]) * ex + (z - a[1]) * ez) / l2, off = Math.abs((x - a[0]) * ez - (z - a[1]) * ex) / len; if (off > 2.1 || u * len < -1.6 || (u - 1) * len > 1.6) continue;
+      const to = (Math.sin(h) * ex + Math.cos(h) * ez) / len, mid = onRoad(x, z), dir = to >= 0 ? 1 : -1; if (!mid && (Math.abs(to) < 0.5 || (dir > 0 ? u > 0.6 : u < 0.4))) continue; return { a, b, u, dir, sig: e.sig }; } return null;
+  }
+  // The player comes along the sidewalk on foot: whoever is in their way steps aside, to the side they are on already, and back again once they are by. ox, oz: how far from their own path they are just now
+  function aside(p, dt) {
+    const near = AFOOT && !FOOT.above() && Math.abs(p.x - P.x) < 3 && Math.abs(p.z - P.z) < 3; if (!near && !p.ox && !p.oz) return; let wx = 0, wz = 0, k = 0.9;
+    if (near) { const v = FOOT.ME.real, s = Math.sin(P.h), c = Math.cos(P.h), dx = p.x + (p.ox || 0) - P.x, dz = p.z + (p.oz || 0) - P.z, d = Math.hypot(dx, dz) || 0.01, fd = (p.x - P.x) * s + (p.z - P.z) * c, lat = (p.x - P.x) * c - (p.z - P.z) * s; if (v > 0.4 && fd > -0.4 && Math.abs(lat) < 0.85) { const m = (lat >= 0 ? 1 : -1) * (0.85 - Math.abs(lat)); wx = c * m; wz = -s * m; k = 1.8; if (!onGround(p.x + wx, p.z + wz)) { wx *= -1; wz *= -1; } } if (d < 0.6) { const q = 0.6 - d; p.ox = (p.ox || 0) + dx / d * q; p.oz = (p.oz || 0) + dz / d * q; } }
+    const ex = wx - (p.ox || 0), ez = wz - (p.oz || 0), e = Math.hypot(ex, ez), st = Math.min(e, k * dt); if (e < 0.01 && !wx && !wz) { p.ox = p.oz = 0; return; } p.ox = (p.ox || 0) + (e ? ex / e * st : 0); p.oz = (p.oz || 0) + (e ? ez / e * st : 0); if (onGround(p.x + p.ox, p.z + p.oz)) { p.x += p.ox; p.z += p.oz; } else p.ox = p.oz = 0;
   }
   // =====================================================================================
   // Knocked down. Someone a car runs into at more than a walking pace is thrown: off their feet and through the air the way the car was going (and off to the
@@ -846,7 +908,7 @@ const PEDS = (() => {
           if (d <= stp + 0.08) { p.x = a.to[0]; p.z = a.to[1]; a.to = null; if (a.then) { const f = a.then; a.then = null; f(p); } }
           else { const sx = dx / d * stp, sz = dz / d * stp; if (!a.gnd || onGround(p.x + sx, p.z + sz)) { p.x += sx; p.z += sz; } else if (onGround(p.x + sx, p.z)) p.x += sx; else if (onGround(p.x, p.z + sz)) p.z += sz;   /* (gnd: one who keeps out of walls, sliding along them: someone running after the player) */ let dh = Math.atan2(dx, dz) - p.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI; p.h += dh * Math.min(1, dt * 9); moving = true; }
         } else { let dh = a.face - p.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI; p.h += dh * Math.min(1, dt * 5); }
-        if (!a.on) { p.man.on = false; continue; } p.road = onRoad(p.x, p.z);
+        if (!a.on) { p.man.on = false; continue; } p.road = onRoad(p.x, p.z) && !(a.pup && FOOT.above());
       } else if (p.kn === 5) {      // on their feet again: straight to the sidewalk, and on along it
         const K = p.k, dx = K.tx - p.x, dz = K.tz - p.z, d = Math.hypot(dx, dz), st = p.sp * dt;
         if (d <= st + 0.05) { p.kn = 0; p.e = K.te; p.s = K.ts; p.x = K.tx; p.z = K.tz; }
@@ -868,12 +930,12 @@ const PEDS = (() => {
       }
       if (p.act) { }
       else if (p.kn === 5) p.road = onRoad(p.x, p.z);
-      else { const q = pointAt(p.e.pts, p.e.cum, clamp(p.s, 0, p.e.len)); p.x = q[0]; p.z = q[1]; const th = (p.dir > 0 ? q[2] : q[2] + 180) * D2R; let dh = th - p.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI; p.h += dh * Math.min(1, dt * 6); p.road = !!p.e.k && onRoad(p.x, p.z); }
-      const m = p.man, base = (p.road ? 0 : CURB) + (p.act ? LINKS.y(p.x, p.z) : 0), up = base - m.y, b = p.fit.build * p.sc, hy = p.sc * (p.fit.f ? 0.955 : 1); m.y = Math.abs(up) > 0.3 ? base : m.y + clamp(up, -1.4 * dt, 1.4 * dt); m.on = true; m.flat = false;      // (up a curb, and down it)
+      else { const q = pointAt(p.e.pts, p.e.cum, clamp(p.s, 0, p.e.len)); p.x = q[0]; p.z = q[1]; const th = (p.dir > 0 ? q[2] : q[2] + 180) * D2R; let dh = th - p.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI; p.h += dh * Math.min(1, dt * 6); p.road = !!p.e.k && onRoad(p.x, p.z); if (!TEST.nogate) aside(p, dt); }
+      const m = p.man, base = (p.road ? 0 : CURB) + (p.act ? LINKS.y(p.x, p.z) : 0), up = base - m.y, b = p.fit.build * p.sc, hy = p.sc * (p.fit.f ? 0.955 : 1); m.y = Math.abs(up) > 0.3 ? base : m.y + clamp(up, -1.4 * dt, 1.4 * dt); m.on = !(p.act && p.act.pup); m.flat = false;      // (up a curb, and down it. The player on foot is drawn as a figure of their own: 86_foot.js)
       const dy = MAN.move(m, dt, t, { on: moving, v: p.sp, run: !!p.act && moving && p.sp > 2.2, back: !!p.act && p.act.pup && P.v < 0, wave: !!p.act && p.act.wave && !moving, seed: i, fit: p.fit });      // (someone waiting to be picked up has an arm in the air)
       m.m.copy(mtx(p.x, m.y + dy * hy, p.z, p.h, b, hy, b));
-      if (p.road || (Math.abs(p.x - P.x) < 45 && Math.abs(p.z - P.z) < 45)) DYN.push({ x: p.x, z: p.z, r: 0.45, ped: true, p });   // in the way of the player's car, wherever it drives (and on the road, of everyone's)
+      if ((p.road || (Math.abs(p.x - P.x) < 45 && Math.abs(p.z - P.z) < 45)) && !(p.act && p.act.pup && FOOT.above())) DYN.push({ x: p.x, z: p.z, r: 0.45, ped: true, p });   // in the way of the player's car, wherever it drives (and on the road, of everyone's)
     }
   }
-  return { list, update, knock, ACT, cast, uncast, curbside, actors: () => list.slice(COUNT) };
+  return { list, update, knock, ACT, cast, uncast, curbside, crossing, ways: () => ({ FE, FN, adj }), actors: () => list.slice(COUNT) };
 })();

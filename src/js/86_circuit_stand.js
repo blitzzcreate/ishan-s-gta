@@ -8,7 +8,7 @@
 // runs along the stand now and then, some of them clap or throw up their arms, and every head follows the player's car.
 //   SPECT.block(list, parent)    list: [{ x, y, z, h, k (size), top, leg, skin, hair, seed, fan (0..1: over 0.86 they stand), f (1 long hair, 2 a cap; +4: on the other side of the road; +8: looks at nothing), along (where, along the stand) }]
 const SPECT = (() => {
-  const TOP = 1, SKIN = 0, LEG = 2, HAIR = 3, SHOE = 4, U = { uLook: { value: 0 }, uWaveT: { value: 0 }, uCheer: { value: 0.35 } };
+  const TOP = 1, SKIN = 0, LEG = 2, HAIR = 3, SHOE = 4, U = { uLook: { value: 0 }, uWaveT: { value: 0 }, uCheer: { value: 0.35 }, uNear: { value: new THREE.Vector4(0, 0, 0, -1) } };
   function build(q) {
     const p = [], n = [], st = [], s = [], ix = [], ns = (a, b, c) => [a, b, c][q];
     // a tube through the points A (sitting) and B (standing); R: [half wide, half deep] at each; w: [arm: -1 left, 1 right; head; group: 1 long hair, 2 a cap]
@@ -42,12 +42,13 @@ const SPECT = (() => {
   mat.onBeforeCompile = sh => {
     withGU(sh); Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-attribute vec3 aStand; attribute vec4 aS, iC, iD; varying vec4 vS; varying vec3 vCl, vSp; uniform float uTime, uLook, uWaveT, uCheer;
+attribute vec3 aStand; attribute vec4 aS, iC, iD; varying vec4 vS; varying vec3 vCl, vSp; uniform float uTime, uLook, uWaveT, uCheer; uniform vec4 uNear;
 vec3 pHex( float h ) { vec3 c = vec3( floor( h / 65536.0 ), mod( floor( h / 256.0 ), 256.0 ), mod( h, 256.0 ) ) / 255.0; return pow( c, vec3( 2.2 ) ); }
 void pose( inout vec3 p, inout vec3 n ) {
  float sd = iD.x, fan = iD.y, long1 = mod( iD.z, 4.0 ), way = floor( iD.z / 4.0 ), along = iD.w, g = aS.w; vS = vec4( aS.x, sd, 0.0, 0.0 ); vSp = p;
  vCl = aS.x < 0.5 ? pHex( iC.z ) : aS.x < 1.5 ? pHex( iC.x ) : aS.x < 2.5 ? pHex( iC.y ) : aS.x < 3.5 ? pHex( iC.w ) : vec3( 0.05, 0.05, 0.06 );
  if ( g > 0.5 && ( g < 1.5 ? long1 != 1.0 : long1 != 2.0 ) ) { p = vec3( 0.0, 0.5, 0.0 ); return; }
+ if ( distance( instanceMatrix[ 3 ].xyz, uNear.xyz ) < uNear.w ) { p = vec3( 0.0, 0.5, 0.0 ); return; }      // (a real person is in this seat now: people, below)
  // the wave: it sets out from one end every so often
  float w = uWaveT * 21.0 - along, wv = smoothstep( 0.0, 5.0, w ) * smoothstep( 15.0, 8.0, w ), stand = step( 0.86, fan ), ex = step( 1.0 - uCheer * 0.55, fract( fan * 7.31 ) ), t = uTime * ( 0.8 + 0.5 * fract( sd * 5.1 ) ) + sd * 40.0;
  float up = max( wv, stand ), jump = max( wv * 0.8, ex * stand ) * abs( sin( t * 3.4 ) ) * 0.05; p = mix( p, aStand, up );
@@ -66,15 +67,40 @@ void pose( inout vec3 p, inout vec3 n ) {
   };
   mat.customProgramCacheKey = () => 'spectators';
   const GEO = {}, geo = q => GEO[q] || (GEO[q] = build(q));
+  // ---- Whoever is near enough to be looked at is a real person (PEOPLE, 49_people_cast.js), dressed in what has been made for the town already, in the same seat and the same colors. They sit, clap, cheer, get up for the wave and turn after the cars by the same numbers as the figures above
+  const ALL = [], NEAR = [], SM = smooth01, fract = x => x - Math.floor(x), _p = new THREE.Matrix4(), _q = new THREE.Matrix4(), _d = new THREE.Vector3(); let troupe = null, cast = null, T = 0, turn = 0;
+  function somebody(o) {
+    if (!cast) { cast = { 0: [], 1: [], 2: [] }; for (const w of PEOPLE.extras(p => !/dress|midi|pleated|mini|workvest|longcoat|hat . hard|thing . [46]/.test(p))) { const p = w.parts.join('/'); cast[/hat/.test(p) ? 2 : w.f ? 1 : 0].push([w, C(w.skin).g]); } for (const k in cast) if (!cast[k].length) cast[k] = cast[0].concat(cast[1], cast[2]); }
+    const kind = o.f % 4, g = C(o.skin).g, L = cast[kind].slice().sort((a, b) => Math.abs(a[1] - g) - Math.abs(b[1] - g)), w = L[Math.floor(o.seed * Math.min(L.length, 7) * 0.999)][0], hair = kind === 2 ? [0x1c1511, 0x4a3324, 0x9a9a98, 0x2d2018][Math.floor(o.fan * 3.99)] : o.hair;
+    return { F: { v: new Float32Array(48), hip: new THREE.Matrix4(), c: { smile: 0.4 }, tall: 1 }, m: new THREE.Matrix4(), at: -1, w: PEOPLE.twin(w, null, Object.assign({ top: o.top, legs: o.leg, hair, beard: hair, tips: C(hair).multiplyScalar(1.22).convertLinearToSRGB().getHex() }, kind === 2 ? { trim: o.hair } : {})) };
+  }
+  function hold(o, t) {
+    const n = o.who, F = n.F, v = F.v, sd = o.seed, way = Math.floor(o.f / 4), at = U.uWaveT.value * 21 - o.along, wave = SM(0, 5, at) * (1 - SM(8, 15, at)), on = o.fan > 0.86 ? 1 : 0, ex = fract(o.fan * 7.31) > 1 - U.uCheer.value * 0.55 ? 1 : 0, s = t * (0.8 + 0.5 * fract(sd * 5.1)) + sd * 40, up = Math.max(wave, on), clap = !ex && fract(sd * 13.7) < 0.4 * U.uCheer.value + 0.12;
+    if (up < 1) AVATAR.MOVE.sit(F, 'bench', t, { seed: 3 + Math.floor(sd * 9000), high: 0.42 }); else { v.fill(0); F.hip.identity(); AVATAR.face.live(F, 0.033, t); }
+    if (up > 0) { const k = 1 - up, E = F.hip.elements; for (let i = 0; i < 48; i++) if (i < 22 || i > 23 && i < 30 || i > 31) v[i] *= k; for (let i = 0; i < 16; i++) E[i] = E[i] * k + (i % 5 ? 0 : up); v[8] += 0.09 * up; v[10] += 0.09 * up; v[9] += 0.18 * up; v[11] += 0.18 * up; v[18] += 0.25 * up; v[19] += 0.25 * up; v[13] += 0.05 * Math.sin(s * 0.5) * up; }
+    const h = Math.max(Math.min(1, wave * 1.3), ex); if (h > 0) for (const m of [0, 1]) { const a = 3 + m * 4, b = 8 + m * 2; v[a] = lerp(v[a], 2.55 + 0.30 * Math.sin(s * 6 + m * 2), h); v[b] = lerp(v[b], 0.28, h); v[b + 1] = lerp(v[b + 1], 0.45 + 0.2 * Math.sin(s * 5 + m), h); v[24 + m] = lerp(v[24 + m], 0.2, h); v[26 + m] *= 1 - h; v[28 + m] *= 1 - h; v[18 + m] = lerp(v[18 + m], fract(sd * 31.7) < 0.5 ? 0.92 : 0.10, h); }
+    else if (clap) { const c = 0.5 + 0.5 * Math.sin(s * 13); for (const m of [0, 1]) { const a = 3 + m * 4, b = 8 + m * 2; v[a] = 0.62; v[b] = -0.02 + 0.10 * c; v[b + 1] = 1.72; v[24 + m] = 0.1; v[26 + m] = 0; v[28 + m] = 0.40 - 0.16 * c; v[18 + m] = 0.06; } }
+    if (way < 2) v[14] = (way ? 1 : -1) * clamp(Math.atan2(U.uLook.value - o.along, 15), -1.15, 1.15) * (0.55 + 0.45 * fract(sd * 3.3)) + (fract(sd * 9.7) - 0.5) * 0.4; v[23] = 0.30 + 0.5 * Math.max(h, on);
+    const y = o.y + 0.42 * (1 - up) + Math.max(wave * 0.8, ex * on) * Math.abs(Math.sin(s * 3.4)) * 0.05; n.m.copy(_p.makeTranslation(o.x + Math.sin(o.h) * 0.035 * (1 - up), y, o.z + Math.cos(o.h) * 0.035 * (1 - up))).multiply(_q.makeRotationY(o.h)).multiply(_q.makeScale(o.k, o.k, o.k));
+  }
+  function people(cam, dt) {
+    const Q = POST.Q.level, most = PEOPLE.on ? [0, 0, 70, 110, 150][Q] : 0, f = Math.tan(cam.fov * D2R / 2) / 0.60, x = -cam.position.x, y = cam.position.y, z = cam.position.z; let R = 26 / f; NEAR.length = 0; T += dt; turn++;
+    if (most) for (const b of ALL) if (Math.hypot(b.x - x, b.y - y, b.z - z) - b.R < R) for (const o of b.list) { const d = o.d = Math.hypot(o.x - x, o.y - y, o.z - z); if (d < R) NEAR.push(o); }
+    if (NEAR.length > most) { NEAR.sort((a, b) => a.d - b.d); R = NEAR[most].d; NEAR.length = most; } U.uNear.value.set(x, y, z, most ? R : -1); if (!NEAR.length && !troupe) return;
+    if (!troupe) troupe = new PDRAW.Draw(ALL[0].parent, { cast: false, max: 160 }); cam.getWorldDirection(_d); troupe.begin();
+    for (let i = 0; i < NEAR.length; i++) { const o = NEAR[i]; if (o.d > 3 && (x - o.x) * _d.x + (o.y - y) * _d.y + (o.z - z) * _d.z < o.d * 0.25) continue; const n = o.who || (o.who = somebody(o)); if (n.at < 0 || turn - n.at > 1) { hold(o, T); n.at = turn; }      // (every other picture: there are many of them)
+      const q = o.d * f < 11 ? 1 : 2, r = troupe.row(n.m.elements, n.F.v, n.w, n.F.hip); for (const L of n.w.lots) troupe.put(L, q, r); }
+    troupe.end();
+  }
   // one part of the stand: a mesh for each of four distances, of which one is shown
   function block(list, parent) {
     const N = list.length, M = new THREE.InstancedBufferAttribute(new Float32Array(N * 16), 16), iC = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4), iD = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4), box = new THREE.Box3(), v = new THREE.Vector3();
     list.forEach((o, i) => { mtx(o.x, o.y, o.z, o.h, o.k, o.k, o.k).toArray(M.array, i * 16); iC.array.set([o.top, o.leg, o.skin, o.hair], i * 4); iD.array.set([o.seed, o.fan, o.f, o.along], i * 4); box.expandByPoint(v.set(o.x, o.y, o.z)); }); box.expandByScalar(1.2); const sp = box.getBoundingSphere(new THREE.Sphere());
     const lod = [2, 1, 0, -1].map(q => { const g = new THREE.BufferGeometry(), b = geo(q); for (const k in b.attributes) g.setAttribute(k, b.attributes[k]); g.setIndex(b.index); g.setAttribute('iC', iC); g.setAttribute('iD', iD); g.boundingSphere = sp; g.boundingBox = box; const m = new THREE.InstancedMesh(g, mat, N); m.instanceMatrix = M; m.receiveShadow = true; m.visible = false; parent.add(m); return m; });
-    return { lod, x: sp.center.x, y: sp.center.y, z: sp.center.z, r: (box.max.x - box.min.x) / 2 };
+    const b = { lod, list, parent, x: sp.center.x, y: sp.center.y, z: sp.center.z, r: (box.max.x - box.min.x) / 2, R: sp.radius }; ALL.push(b); return b;
   }
   const show = (blocks, cam) => { const f = Math.tan(cam.fov * D2R / 2) / 0.60, K = [0.35, 0.5, 0.7, 0.9, 1][POST.Q.level]; for (const b of blocks) { const d = Math.max(0, Math.hypot(-b.x - cam.position.x, b.y - cam.position.y, b.z - cam.position.z) - b.r * 0.6) * f / K, q = d < 20 ? 0 : d < 44 ? 1 : d < 88 ? 2 : 3; b.lod.forEach((m, k) => { m.visible = k === q; }); } };
-  return { block, show, geo, mat, U };
+  return { block, show, people, near: NEAR, geo, mat, U };
 })();
 
 // ----------------------------------------------------------------------------- flags that move in the wind: list of [x, y (its upper corner at the pole), z, heading, width, height, color]
@@ -122,7 +148,7 @@ function circuitStands(K) {
     }
     // an empty seat: tipped up
     const sb = new PB('gloss'), w = C(0xffffff); sb.rbox(0, 0.62, -0.13, 0.44, 0.40, 0.045, 0, w, 0.02, -0.16); sb.rbox(0, 0.555, -0.045, 0.42, 0.32, 0.05, 0, w, 0.02, -0.42); sb.box(0, 0.30, -0.10, 0.05, 0.30, 0.05, 0, C(0x4a4e55)); const sm = new THREE.InstancedMesh(sb.geom(), K.solid, empt.length); sm.castShadow = false; sm.receiveShadow = true; root.add(sm); K.RSQ.add([sm], empt, sm, 95);
-    K.stand = blocks; K.ticks.push((cam, look, dt) => { SPECT.U.uLook.value = look; SPECT.show(blocks, cam); });
+    K.stand = blocks; K.ticks.push((cam, look, dt) => { SPECT.U.uLook.value = look; SPECT.show(blocks, cam); SPECT.people(cam, dt); });
   }
   // ---- behind the last row: boxes with a glass front; the back of the stand
   const W = new FACADE.Walls(60), kd = FACADE.names, wt = C(0xd9dce0); K.walls = W;

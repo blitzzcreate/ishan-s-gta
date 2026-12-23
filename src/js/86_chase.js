@@ -31,7 +31,7 @@ const CHASE = (() => {
   function odoStart() { od0 = P.odo; odEnd = -1; banked = false; }
   let brakeT = 0;
   function start() {
-    if (MODE !== 'drive' || LRT.on()) return; if (HUNT.on()) HUNT.quit(); if (MISSION.on()) MISSION.quit(); PATROL = false;
+    if (MODE !== 'drive' || LRT.on()) return; FOOT.end(); if (HUNT.on()) HUNT.quit(); if (MISSION.on()) MISSION.quit(); PATROL = false;
     if (state !== 'off') quit(true); else todBefore = todName;         // a second run straight after the first still remembers what time of day it was before
     if (todName !== 'night') setTOD('night'); labels(); NAV.hush(true);   // always at night; the time of day comes back afterwards
     document.body.classList.add('chase'); document.body.classList.remove('chased'); el.end.classList.remove('show'); el.btn.firstChild.textContent = 'End pursuit'; keys.hand = false; TRAF.ground.make();

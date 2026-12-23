@@ -171,13 +171,69 @@ vec3 roofIn( vec3 p, vec3 V, vec2 wave, float blur ) {
   const rim = new THREE.DirectionalLight(0xc4d4ff, 0.42); rim.position.set(-6, 5, -7); gs.add(rim);
   const sign = new THREE.PointLight(PINK.clone(), 1.5, 8, 1.6); sign.position.set(0, 3.5, ZB + 1.3); gs.add(sign);
   const under = new THREE.PointLight(0xffffff, 0.55, 5.2, 1.4); under.position.set(0, 0.16, 1.9); gs.add(under);
+  // How the five lamps are set, by what stands in the middle. Paint wants a hard lamp from high up, and takes the ring's color from below. A face is lit as a photographer would: a warm lamp from one side
+  // and above, only a little on the other side so that it keeps its shape, a cool one from behind on hair and shoulders, next to nothing from below, and none of the room's pink. i: how bright, p: where, c: what color, a: how wide, to: what it is aimed at, r: how soft its shadows are
+  const L5 = [hemi, key, rim, sign, under], set = (i, p, c, o) => Object.assign({ i, p: new THREE.Vector3(...p), c: C(c) }, o), CARS = L5.map(l => ({ i: l.intensity, p: l.position.clone(), c: l.color.clone() })), aim = (a, x, y, z, r) => ({ a, to: new THREE.Vector3(x, y, z), r });
+  Object.assign(CARS[1], aim(key.angle, 0, 0.4, -0.4, 5)); const STAGE = CARS.map((q, i) => Object.assign({}, q, { i: [0.42, 2.5, 0.7, 0, 0][i] }));
+  const ME = [set(0.09, [0, 1, 0], 0xf1f0f4), set(2.20, [-3.0, 3.2, 2.9], 0xffeedd, aim(0.30, 0, 1.0, 0, 5)), set(2.3, [3.2, 2.6, -2.2], 0xe4ecff), set(0.25, [2.8, 1.7, 3.3], 0xdfe8ff), set(0.03, [0, 0.5, 2.6], 0xffe9da)];
+  const BOOTH = [set(0.30, [0, 1, 0], 0xf4f3f6), set(2.05, [-2.6, 3.2, 3.6], 0xfff3e6, aim(0.30, 0, 1.0, 0, 5)), set(1.7, [3.2, 2.8, -2.6], 0xe6edff), set(0.42, [2.9, 1.8, 3.3], 0xeaf0ff), set(0.06, [0, 0.5, 2.6], 0xfff0e4)];
+  let mix = [CARS, CARS, 0]; function light(A, B, k) {
+    mix = [A, B, k]; L5.forEach((l, i) => { const a = A[i], b = B[i]; l.intensity = lerp(a.i, b.i, k); l.position.lerpVectors(a.p, b.p, k); l.color.copy(a.c).lerp(b.c, k); });
+    const a = A[1], b = B[1]; key.angle = lerp(a.a, b.a, k); key.target.position.lerpVectors(a.to, b.to, k); key.shadow.radius = lerp(a.r, b.r, k); key.shadow.camera.near = 2;
+  }
+  // ----------------------------------------------------------------------------- what is rolled in when the turntable is somebody's dressing room (86_closet.js): a rail of clothes with shoes under it, and a tall
+  // mirror with lamps round it, which shows them from behind. Both are made when they are first wanted, and stand nowhere at other times
+  const DIM = C(0x15171d); let props = null; function corner() {
+    if (props) return props; const q = mulberry(411), R = new PB('paint'), M = new PB('paint'), lamps = new PB(), mat = solidMat({ envMapIntensity: 0.8 }), group = () => { const g = new THREE.Group(); g.visible = false; gs.add(g); return g; }, rail = group(), mirror = group();
+    const wheel = (S, x, z) => { S.as('rubber').pipe([[x - 0.012, 0.034, z], [x + 0.012, 0.034, z]], 0.033, black, 14); S.as('chrome', 0.3).cyl(x, 0.064, z, 0.009, 0.03, alu); S.rbox(x, 0.066, z, 0.034, 0.012, 0.05, 0, alu, 0.004); };
+    // the rail: two uprights on feet, a bar, a shelf
+    R.as('pmetal', 0.4); for (const s of [-1, 1]) { R.pipe([[s * 0.66, 0.09, -0.23], [s * 0.66, 0.09, 0.23]], 0.013, black, 10); R.pipe([[s * 0.66, 0.09, 0], [s * 0.66, 1.60, 0], [s * 0.65, 1.625, 0], [s * 0.62, 1.635, 0]], 0.013, black, 10); for (const z of [-0.21, 0.21]) wheel(R, s * 0.66, z); R.as('pmetal', 0.4); }
+    R.as('chrome', 0.18).pipe([[-0.62, 1.635, 0], [0.62, 1.635, 0]], 0.0125, alu, 12); R.as('wood', 0.5).rbox(0, 0.15, 0, 1.30, 0.022, 0.40, 0, col(0xb98a56), 0.006);
+    // something on a hanger, its shoulders across the rail. hem: how far down it goes; arm: how far down its sleeves do (0: none); wide: at the hem
+    const hang = (x, c, hem, arm, wide, kind = 'cloth') => {
+      const g = new PB(kind), k = hexC(c), cut = []; g.as('steel', 0.3).pipe([[0, 1.632, 0.016], [0, 1.650, 0.010], [0, 1.652, -0.006], [0, 1.640, -0.016], [0, 1.610, -0.006], [0, 1.560, 0]], 0.0026, alu, 5); g.as(kind);
+      for (let i = 0; i <= 6; i++) { const t = i / 6; cut.push([(q() - 0.5) * 0.008, lerp(hem, 1.46, t), 0, lerp(0.034, 0.040, t) * (0.78 + 0.5 * q()), lerp(wide, 0.205, Math.pow(t, 0.7)), 0.25]); } cut.push([0, 1.505, 0, 0.032, 0.182, 0.1], [0, 1.535, 0, 0.026, 0.118, 0], [0, 1.556, 0, 0.022, 0.058, 0], [0, 1.572, 0, 0.024, 0.054, 0]); g.loft(cut, k, 18);
+      if (arm) for (const s of [-1, 1]) g.loft([[0.004, arm, s * 0.236, 0.027, 0.036], [-0.004, lerp(arm, 1.44, 0.33), s * 0.240, 0.032, 0.041], [0.005, lerp(arm, 1.44, 0.66), s * 0.232, 0.033, 0.046], [0, 1.44, s * 0.206, 0.034, 0.046], [0, 1.495, s * 0.176, 0.030, 0.032], [0, 1.512, s * 0.165, 0, 0]], k, 12);
+      R.join(g, mtx(x, 0, 0, (q() - 0.5) * 0.24));
+    };
+    [[0x23262b, 0.74, 0.93, 0.25], [0x2f4f7f, 1.00, 0.95, 0.21], [0xe9e4d8, 0.94, 0.94, 0.22], [0xff5fa8, 0.98, 0.93, 0.22], [0x5b5f33, 0.86, 0.92, 0.23], [0xc9a227, 1.02, 1.28, 0.21], [0xf2f2f0, 1.00, 1.27, 0.21], [0x5e1a2a, 0.62, 0, 0.27], [0x1f2f55, 0.97, 0.94, 0.22], [0x8f9aa3, 0.99, 0.93, 0.22], [0xb06a32, 0.90, 0.93, 0.23], [0x121316, 0.95, 0.92, 0.23], [0x2f6b43, 1.00, 1.26, 0.21], [0xb08a5a, 0.60, 0.92, 0.27]].forEach((c, i) => hang(-0.545 + i * 0.084 + (q() - 0.5) * 0.02, ...c));
+    [[-0.50, 0xf2f2f0, 0xdedcd6], [-0.25, 0x23262b, 0xe9e7e1], [0.00, 0x8a4b22, 0x2a1d14], [0.25, 0xff5fa8, 0xf3f1ec], [0.50, 0x1f2f55, 0xe9e7e1]].forEach(([x, c, sole]) => { for (const s of [-1, 1]) {
+      const g = new PB('paint'); g.as('rubber').loft([[0, 0.162, 0, 0.040, 0.138, 0.35], [0, 0.188, 0, 0.042, 0.140, 0.35], [0, 0.189, 0, 0, 0]], hexC(sole), 16); g.as('gloss', 0.55).loft([[0, 0.186, -0.002, 0.039, 0.134, 0.3], [0, 0.206, -0.012, 0.038, 0.120, 0.2], [0, 0.228, -0.034, 0.035, 0.092, 0.1], [0, 0.250, -0.058, 0.031, 0.062, 0], [0, 0.262, -0.064, 0.026, 0.050, 0], [0, 0.246, -0.064, 0, 0]], hexC(c), 16); R.join(g, mtx(x + s * 0.052, 0, 0.02, s * 0.05)); } });
+    // the mirror: a black frame on a foot, six lamps down each side
+    M.as('gloss', 0.25); for (const s of [-1, 1]) M.rbox(s * 0.348, 1.04, 0, 0.096, 1.86, 0.045, 0, black, 0.012); for (const s of [-1, 1]) M.rbox(0, 1.04 + s * 0.900, 0, 0.62, 0.060, 0.045, 0, black, 0.012); M.as('matte').box(0, 1.04, -0.016, 0.64, 1.80, 0.012, 0, black);
+    for (const s of [-1, 1]) { M.as('pmetal', 0.4).pipe([[s * 0.32, 0.09, -0.27], [s * 0.32, 0.09, 0.25]], 0.013, black, 10); M.pipe([[s * 0.32, 0.09, -0.24], [s * 0.32, 0.60, -0.03]], 0.010, black, 8); for (const z of [-0.25, 0.23]) wheel(M, s * 0.32, z); for (let i = 0; i < 6; i++) { const y = 0.33 + i * 0.284; M.as('chrome', 0.25).cyl(s * 0.348, y - 0.02, 0.026, 0.019, 0.04, alu); lamps.sph(s * 0.348, y, 0.050, 0.026, new THREE.Color(5.2, 3.5, 1.9)); } }
+    R.mesh(mat, { parent: rail }); M.mesh(mat, { parent: mirror }); lamps.mesh(basic(), { parent: mirror, cast: false, receive: false });
+    // what is seen in it: the turntable and whoever stands there, drawn from behind the glass as if through a window the size of it
+    const GW = 0.60, GH = 1.74, U = { tM: { value: null } }, glass = new THREE.Mesh(new THREE.PlaneGeometry(GW, GH), new THREE.ShaderMaterial({ uniforms: U, toneMapped: false, vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
+      fragmentShader: `uniform sampler2D tM; varying vec2 vU; void main() { vec2 e = min( vU, 1.0 - vU ) * vec2( ${GW.toFixed(2)}, ${GH.toFixed(2)} ); float b = 1.0 - smoothstep( 0.018, 0.022, min( e.x, e.y ) ); gl_FragColor = vec4( texture2D( tM, vec2( 1.0 - vU.x, vU.y ) + b * 0.012 ).rgb * vec3( 0.90, 0.94, 0.93 ) + b * vec3( 0.030, 0.033, 0.036 ), 1.0 ); }` })); glass.position.set(0, 1.04, 0.0085); mirror.add(glass);
+    let rt = null; const back = new THREE.PerspectiveCamera(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), P = new THREE.Vector3(), E = new THREE.Vector3(); back.matrixAutoUpdate = false;
+    return props = {
+      // u: how far they have come in (0 to 1); half: how far to each side of the middle the picture goes there (m); far: how far off the camera is
+      place(u, half, far) {
+        rail.visible = mirror.visible = u > 0.001; if (!rail.visible) return; const a = Math.min(1.34, half * 1.28 - 0.52), b = Math.min(1.26, half * 1.24 - 0.42), zb = -1.16, w = 1 - u, d1 = Math.hypot(b, far - zb), d2 = Math.hypot(b, zb), nx = -b / d1 - b / d2, nz = (far - zb) / d1 - zb / d2;      // (the mirror stands so that whoever is in the middle is seen in it from where the camera is)
+        rail.position.set(-a - 6.5 * w, 0.07, -1.30 - 0.6 * w); rail.rotation.y = 0.62 + 0.5 * w; mirror.position.set(b + 6.5 * w, 0.07, zb - 0.4 * w); mirror.rotation.y = Math.atan2(nx, nz) - 0.6 * w;
+      },
+      // who: the group they stand in. Nothing is drawn while the glass is out of the picture
+      show(cam, who, h) {
+        if (!mirror.visible || !POST.on) return; mirror.updateMatrixWorld(true); glass.matrixWorld.extractBasis(X, Y, Z); P.setFromMatrixPosition(glass.matrixWorld); E.setFromMatrixPosition(cam.matrixWorld).sub(P); const d = E.dot(Z); if (d < 0.1) return; const v = P.clone().project(cam); if (Math.abs(v.x) > 1.35 || Math.abs(v.y) > 2.4) return;
+        const H1 = Math.min(1400, Math.round(h)), W1 = Math.round(H1 * GW / GH); if (!rt || rt.height !== H1) { this.drop(); rt = POST.canvas(W1, H1); U.tM.value = rt.texture; }
+        const x = -E.dot(X), y = -E.dot(Y); E.addScaledVector(Z, -2 * d).add(P); X.negate(); back.matrix.makeBasis(X, Y, Z.clone().negate()).setPosition(E); back.matrixWorldNeedsUpdate = true; back.near = d; back.far = 40; back.projectionMatrix.makePerspective(-x - GW / 2, -x + GW / 2, y + GH / 2, y - GH / 2, d, 40); back.projectionMatrixInverse.copy(back.projectionMatrix).invert();
+        const seen = gs.children.map(o => o.visible), bg = gs.background, rt0 = renderer.getRenderTarget(), au = renderer.shadowMap.autoUpdate; gs.children.forEach(o => { if (!o.isLight) o.visible = o === who || o === floor || o === disc || o === ring || o === rail; }); gs.background = DIM; renderer.shadowMap.autoUpdate = false;
+        try { renderer.setRenderTarget(rt); renderer.render(gs, back); } finally { renderer.setRenderTarget(rt0); renderer.shadowMap.autoUpdate = au; gs.background = bg; gs.children.forEach((o, i) => { o.visible = seen[i]; }); }
+      },
+      drop() { if (rt) { if (rt.depthTexture) rt.depthTexture.dispose(); rt.dispose(); rt = null; U.tM.value = null; } }
+    };
+  }
   return {
     look: { floor: 0.12, top: 4.4, grade: { con: 1.18, sat: 1.20, bloom: 0.085, vig: 0.26, ao: 1.15, shaft: 0, tint: new THREE.Color(1, 1, 1), lift: new THREE.Color(0, 0, 0) } },
-    studio(stage, fn) {         // everything put away but the lamps, for a picture of the car on the stage alone (the same lamps, so that the same shaders do)
-      const seen = gs.children.map(o => o.visible), L = [hemi, key, rim, sign, under], was = L.map(l => l.intensity); gs.children.forEach(o => { if (!o.isLight) o.visible = o === stage; }); [0.42, 2.5, 0.7, 0, 0].forEach((v, i) => { L[i].intensity = v; });
-      try { return fn(); } finally { gs.children.forEach((o, i) => { o.visible = seen[i]; }); L.forEach((l, i) => { l.intensity = was[i]; }); }
+    // everything put away but the lamps, for a picture of what is on the stage alone (the same lamps, so that the same shaders do). who: a person stands there and not a car
+    studio(stage, fn, who) {
+      const seen = gs.children.map(o => o.visible), was = mix; gs.children.forEach(o => { if (!o.isLight) o.visible = o === stage; }); light(who ? BOOTH : STAGE, STAGE, 0);
+      try { return fn(); } finally { gs.children.forEach((o, i) => { o.visible = seen[i]; }); light(...was); }
     },
-    tint(c) { ringMat.color.copy(c).multiplyScalar(2.2); U.uRing.value.copy(c); under.color.copy(c); },       // the ring round the turntable takes the car's color
+    corner,
+    mood(k) { light(CARS, ME, k); },            // the lamps go over from a car (0) to a person (1)
+    tint(c) { ringMat.color.copy(c).multiplyScalar(2.2); U.uRing.value.copy(c); CARS[4].c.copy(c); light(...mix); },       // the ring round the turntable takes the car's color
     car(i, x, z, yaw) { U.uCars.value[i].set(x, z, Math.sin(yaw), Math.cos(yaw)); }, pulse(t) { const k = 1 + 0.05 * Math.sin(t * 2); ringMat.color.multiplyScalar(k / (ring.userData.k || 1)); ring.userData.k = k; }
   };
 }

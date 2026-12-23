@@ -54,6 +54,7 @@ const TAKEN = (() => {
 const SQ = Object.assign(new Squares(48, world), { town: true });        // this town's trees and street furniture, in blocks by map square
 const FLEET = new Fleet(world);    // and its cars, all but the player's (48_carfleet.js)
 const CROWD = new Crowd(world);    // and its people (49_people.js)
+FLEET.crowd = CROWD;               // (some of them sit in the cars)
 function cullTown(cam) { SQ.hide = null; SQ.update(cam || camera); FLEET.update(cam || camera); CROWD.update(cam || camera); MEADOW.update(cam || camera); OUTER.update(cam || camera); LMAP.use(); }   // before this town is drawn (from the game's camera, or from another)
 function cullFar(cam, hide = null) { SQ.hide = hide; SQ.update(cam); OUTER.update(cam); for (const q of [...FLEET.sets.values(), ...Object.values(CROWD.sets)]) q.mesh.visible = false; }      // the same for a town that is only looked at from the road that leads to it (88_skyline.js): without its people and cars, and without what hide names (10_core.js: Squares)
 const townStats = () => ({ inst: SQ.drawn + ' of ' + SQ.all, squares: [...SQ.sq.values()].filter(q => q.on).length + ' of ' + SQ.sq.size });

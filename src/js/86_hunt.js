@@ -37,7 +37,7 @@ const HUNT = (() => {
     round++; last = target; TRAF.flash(target); state = 'hunt'; t = LV.secs; beep = 0; way = LV.where ? COMPASS[Math.round(Math.atan2(target.x - P.x, target.z - P.z) / (Math.PI / 4) + 8) % 8] : '';   /* east is +x and north is +z */ chime([988, 1319]); say('Car ' + (level + 1), 1.4);
   }
   function start() {
-    if (MODE !== 'drive' || LRT.on()) return; if (WAYS.astray()) { FX.fade(() => { if (MODE === 'drive') { WAYS.toTown(); start(); } }); return; }      // (out on the road to the next town: it begins where the streets do)
+    if (MODE !== 'drive' || LRT.on()) return; FOOT.end(); if (WAYS.astray()) { FX.fade(() => { if (MODE === 'drive') { WAYS.toTown(); start(); } }); return; }      // (out on the road to the next town: it begins where the streets do)
     if (CHASE.on()) CHASE.quit(); if (MISSION.on()) MISSION.quit(); PATROL = false;   /* one game at a time */ if (state !== 'off') quit(true); else todBefore = todName;   // a second hunt straight after the first still remembers what time of day it was before
     if (todName !== 'night') setTOD('night'); labels(); NAV.hush(true); TRAF.hooks.gone = gone;                        // the hunt is always at night; the time of day comes back afterwards
     document.body.classList.add('hunt'); document.body.classList.remove('hunted'); el.end.classList.remove('show'); el.btn.firstChild.textContent = 'End hunt'; keys.hand = false;

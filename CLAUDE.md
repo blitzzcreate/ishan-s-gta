@@ -8,7 +8,7 @@ A three.js driving game that ships as a single `index.html`. The source is in `s
 python3 tools/build.py
 ```
 
-This writes `index.html` in the project root (about 8 MB, most of it map data). Don't edit that file by hand, because the next build overwrites it. Pass a path to write somewhere else: `python3 tools/build.py /tmp/test.html`.
+This writes `index.html` in the project root (about 12 MB, most of it map data). Don't edit that file by hand, because the next build overwrites it. Pass a path to write somewhere else: `python3 tools/build.py /tmp/test.html`.
 
 ## Run
 
@@ -28,11 +28,12 @@ There is no watch mode and no test suite. After a change, build, reload, and che
 - `src/css/`: styles, joined in the order listed in `build.py`.
 - `src/js/`: the game, one file per part (`60_car`, `70_traffic`, `86_city` and so on). Each opens with a comment saying what it does.
 - `src/js/00_loaderror.js`: a script of its own that runs before three.js, so it can say when the game failed to start.
-- `src/data/`: map data, one JSON file per town. They are huge single lines, so don't print them or read them whole.
+- `src/data/`: map data, one JSON file per town. They are huge single lines, so don't print them or read them whole. The rest is for people: their body (`human.bin`), their skin (`skin_*.webp`), and photographs of them (`shot_*`).
+- `tools/people/`: the scripts that made the body and the skin, with a README. The build doesn't need them.
 
 ## Where the look comes from
 
-There are no image or model files. Every shape, texture and sky is made by code while the page loads.
+Apart from the people, there are no image or model files. Every other shape, texture and sky is made by code while the page loads.
 
 - `12_render`: how a picture is drawn: the light, the effects after it, and the film curve. `POST` holds five quality levels, `PACE` picks one to suit the computer and changes it while playing, and `AHEAD` gets shaders ready behind the loading screen.
 - `14_surfaces`, `16_decals`, `18_solid`: ground textures, road markings and covers, and the one material for solid things (`KIND` says what each part is made of).
@@ -40,9 +41,67 @@ There are no image or model files. Every shape, texture and sky is made by code 
 - `40_buildings`, `42_facade`, `26_trim`, `51_roofs`: walls, windows with rooms behind them, cornices and awnings, canopies and walkways.
 - `43_flora`, `32_meadow`, `34_outskirts`: trees, grass and flower beds, and the land beyond the map.
 - `44_carbody` to `48_carfleet`: car bodies, parts and paint, police cars, extras, and how traffic is drawn.
-- `49_people`, `49_furniture`, `51_train`, `86_heli`: people, street furniture and boats, the train, the helicopter.
+- `49_furniture`, `51_train`, `86_heli`: street furniture and boats, the train, the helicopter. People have a section of their own below.
 - `75_marks`, `78_effects`: markers in the street, smoke, skid marks and debris.
 - `85_showroom` is the garage; `86_circuit`, `86_circuit_stand` and `86_circuit_land` are the race circuit.
+
+## People
+
+Everybody is built on one real human body: the player's character, the people in the streets, and those in cars and trains. The body and its skin come from MakeHuman, which is free for any use (CC0). Hair, clothes, eyes and movement are code.
+
+What somebody looks like is a flat list of values: how tall, which nose, which jacket in what color. For the player it's `STORE.d.me`. The files below add to that list (`AVATAR.field`, `AVATAR.item`, `AVATAR.part`), and the Character screen in the garage is made from it. So a new slider or a new jacket shows up there by itself.
+
+The body:
+
+- `49_human` (`HUMAN`): the body as a mesh, the axes it can be changed along (`HUMAN.AXES`), and how it hangs on the joints.
+- `49_avatar` (`AVATAR`): what a character is, the kit its pieces are made with (`K`), and the figure (`AVATAR.Figure`). The graphics card bends it. The 48 numbers of a pose are listed above `BEND`.
+- `49_avatar_flesh`: puts in the skin that shows (`K.flesh`), and cuts clothes out of the body's own surface (`K.wrap`, `K.hem`). The trunk itself is never drawn. It's a tailor's dummy.
+- `49_avatar_body`, `49_avatar_move`: the scales of the body, and how it stands, walks, runs, sits and gestures. A foot on the ground stays where it is and the leg follows, so nothing slides at any speed.
+
+Head and hair:
+
+- `49_avatar_skin`, `49_avatar_face`: the skin of each face is painted when it's needed. The fine grain comes from the skin pictures in `src/data/`. Color, freckles, lips and make-up are worked out for any skin. The second file has the scales of the face, the eyes, the faces to start from, and `AVATAR.randomFace`.
+- `49_avatar_hair` (`HAIR`), `49_avatar_styles`, `49_avatar_brows`, `49_avatar_head`: hair is made of thin ribbons with single hairs drawn on them. A new hairstyle is a line in the second file. The last one has hats, glasses and earrings.
+
+Clothes:
+
+- `49_avatar_cloth` (`CLOTH`), `49_avatar_wear` (`TAILOR`): what cloth looks like, and how a garment is cut, hung and sewn.
+- `49_avatar_tops`, `49_avatar_coats`, `49_avatar_legs`, `49_avatar_shoes`, `49_avatar_extras`, `49_avatar_looks`: the pieces, and whole outfits. A new top is mostly a line of numbers.
+
+Everybody else:
+
+- `49_people`, `49_people_cast` (`PEOPLE`), `49_people_draw` (`PDRAW`): the people in the streets. The first says what they wear and how they move, the second who they are, the third draws them. They are put together from pieces of the same wardrobe, each in five levels of detail, with everybody's own colors and shape. To let strangers wear a new garment, name it in `outfit` or `coat` in `who()`.
+- `49_people_atelier` (`ATELIER`): those pieces are made in a worker (two of them from four cores up) while the towns are being built. It runs the page's own text from `const HUMAN` to `const ATELIER`, so these files have to stay together in the build list and may not touch the page as they are read. If they need another helper from outside, hand it over in `open()`. Otherwise the worker fails, the page makes everything itself, and loading takes several seconds longer. On a test page the console says so (`tailor: ...`).
+- `61_driver` (`DRIVER`), `49_avatar_work`: who sits at the wheel, and what the game puts on somebody that the garage doesn't offer, such as the racing helmet.
+- `86_portrait` (`PORTRAIT`), `86_rooms` (`INDOORS`): photographs of people. The first takes those for the talks and the phone, the second those for the rooms behind the windows and for the train at the platform.
+- `86_closet` (`CLOSET`): the Character screen.
+
+When you change people:
+
+- Skin and clothes have to hang on the joints in the same way, or one comes through the other. Take the weights from the points that `K.wrap` gives back.
+- Pieces are kept from one dressing to the next. The kit notes which values a piece reads, so a piece may depend on nothing else. What you keep yourself with `K.keep(key, f)` needs everything it depends on in its key.
+- Lengths in these files are the figure's own: 1.7575 m tall, soles at 0. How tall somebody is comes in at the very end.
+- When somebody changes something, everyone in `AVATAR.hooks` is told, many times a second while a scale is dragged. A hook should only take note of it.
+- The photographs look the same for everybody, so they come with the page instead of being taken at every start. Take them again when clothes, hair, faces or the people of the story have changed. Open the page with `window.TEST = { bake: 1, skin: 1, quality: 4, town: 'redmond' }`, wait until it is up, run this in the console, put the three files it saves into `src/data/`, and build:
+
+  ```js
+  const save = (n, u) => { const a = document.createElement('a'); a.download = n; a.href = u; a.click(); };
+  save('shot_rooms.webp', await INDOORS.shoot());
+  const [faces, who] = PORTRAIT.row();
+  save('shot_faces.webp', faces);
+  save('shot_faces.txt', URL.createObjectURL(new Blob([who + '\n'])));
+  ```
+- On a test page, `TEST.skin` paints skins in full (it does them at half size), `TEST.plainfolk` draws the simple people that browsers without WebGL 2 get, and `TEST.notailor` leaves the worker out.
+
+## On foot
+
+The player can get out of the car with F and walk, in free driving and in the story. `86_foot` (`FOOT`) does that, and `AFOOT` says whether they are out.
+
+- `P` is then where the player stands, so the traffic, the police, the maps and the camera follow without knowing the difference. The car (`hero`) stays where it was left. Change it only with `setRide` or `heroDress`.
+- Floors above the street, such as stairs and platforms, are told with `FOOT.floor`, and what can't be walked through with `FOOT.wall`. Something to do close by goes through `FOOT.offer`, which shows it and does it on its key.
+- Another game that needs the player in the car calls `FOOT.end()` first. Whatever takes the player to another town while the car stays behind has to ask `FOOT.stays()`.
+- How drivers treat somebody on foot is in `70_traffic`: `giveWay` and `goRound`. `TEST.nogate` leaves that out.
+- `52_railway` builds the stations as places to walk through (`RAIL.foot`). Anything you add there that a person could bump into needs a `block(...)` or `wall(...)` beside its shape. `88_platform` (`PLATFORM`) brings them to life: when the next train comes, what the boards say, who gets on and off.
 
 ## Between the towns
 
@@ -61,7 +120,7 @@ Nobody may see the exchange. On the hill road neither town is in sight at that p
 
 The train:
 
-- `88_ride` (`LRT`): the 2 Line between Redmond and Bellevue. Stop at the blue sign by a station and press E. The ride takes a bit over half a minute and can be skipped, and the towns are exchanged inside a covered stretch. All of it is worked out from the seconds since it began, so on a test page `LRT.to(12, 'redmond')` holds it at second 12.
+- `88_ride` (`LRT`): the 2 Line between Redmond and Bellevue. By car, stop at the blue sign by a station and press E; the car comes along. On foot, go up to the platform and get on the train there. The ride takes a bit over half a minute and can be skipped, and the towns are exchanged inside a covered stretch. All of it is worked out from the seconds since it began, so on a test page `LRT.to(12, 'redmond')` holds it at second 12.
 - `88_cabin` (`CABIN`), `88_ride_land` (`COUNTRY`): the inside of the car, and the country between the stations.
 - `52_railway` (`RAIL`), `51_train`: the tracks and stations in the towns, and the trains on them.
 

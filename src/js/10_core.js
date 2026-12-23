@@ -62,6 +62,9 @@ function texFrom(c, o = {}) {
   if (o.repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
 }
+// Photographs that come with the page (src/data/shot_*.webp, put in by tools/build.py), because they are the same for everybody. SHOTS.get(name, f): f(image) as soon as it can be drawn, which is at once if it
+// can be by now; never, if it cannot be shown
+const SHOTS = (() => { const P = {}; return { get(k, f) { let q = P[k]; if (!q) { q = P[k] = { im: new Image(), on: false, L: [] }; q.im.onload = () => { q.on = true; for (const g of q.L.splice(0)) g(q.im); }; if (SHOT_DATA[k]) q.im.src = SHOT_DATA[k]; } if (q.on) f(q.im); else q.L.push(f); } }; })();
 // (the surfaces themselves, asphalt and brick and the rest, are made in 14_surfaces.js)
 
 // ----------------------------------------------------------------------------- materials

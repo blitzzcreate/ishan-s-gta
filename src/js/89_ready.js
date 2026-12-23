@@ -61,11 +61,13 @@ const READY = (() => {
   // ---- all there is to do on a player's page. draw: one picture of the street, for finding out how much this machine can draw
   function plan(draw) {
     const T = id => TOWN_INFO[id].name, here = TOWN.id, others = Object.keys(TOWN_DATA).filter(id => !TOWNS[id]), towns = others.concat(here), Q = towns.slice(), Q2 = towns.slice(), TRAIN = [() => typeof CABIN !== 'undefined' && CABIN.G, () => typeof COUNTRY !== 'undefined' && COUNTRY.G]; let made = null, apart = [], ms = 0, last = 0, n = 0;
-    for (const id of others) add('Building the streets of ' + T(id) + '…', 1500, () => buildTown(id));
+    CARFOLK.ready(); for (const id of others) add('Building the streets of ' + T(id) + '…', 1500, () => buildTown(id));
     add('Paving the roads between them…', 700, () => { let more = true; try { more = ROADSIDE.build(); } catch (e) { console.error(e); } if (!more) ROADSIDE.show(here); return !more; });      // (a part that fails is left out)
     add('Putting the 2 Line on its rails…', 600, () => !LRT.make());
     for (const id of towns) add('Opening the shops…', 50, () => { if (TOWNS[id]) CITY.ready(id); return true; });      // (the places the story has in each town)
-    add('Drawing the map…', 200, () => { if (Q2.length) { const t = TOWNS[Q2.pop()]; if (t) { BIGMAP.labelsOf(t); NAV.lots(t); } return false; } return !ROADMAP.make(); }); before = jobs.length;
+    add('Opening the shops…', 60, () => { FOOT.dress(); return true; });      // (the player's own figure, for when they get out of the car)
+    add('Drawing the map…', 200, () => { if (Q2.length) { const t = TOWNS[Q2.pop()]; if (t) { BIGMAP.labelsOf(t); NAV.lots(t); } return false; } return !ROADMAP.make(); });
+    add('Filling the sidewalks…', 200, () => PEOPLE.work(true)); before = jobs.length;      // (everybody there is by now: their faces, clothes and hair, as far as they have been made: 49_people_atelier.js)
     add('Switching on the lights…', 1000, () => {      // (what the ride brings along is in the scene only while it is on: it is put there for this)
       if (!made) { apart = TRAIN.map(f => f()).filter(G => G && !G.parent); for (const G of apart) scene.add(G); made = POST.ahead(scene, camera); }
       if (!made.ready()) return 'wait'; AHEAD.due(scene); for (const G of apart) scene.remove(G); return true;
@@ -75,6 +77,7 @@ const READY = (() => {
     for (const L of LINKS.all) add('Putting up the signs…', 300, show(() => ROADSIDE.at(L.id).G));
     for (const f of TRAIN) add('Putting the 2 Line on its rails…', 200, show(f));
     add('Parking the cars…', 300, () => { if (cars.length) cars.pop()(); return !cars.length; }); add('Parking the cars…', 200, () => { const t = TOWNS[Q.pop()]; if (t) t.x.TRAF.ground.make(); return !Q.length; });      // (the open ground of each town: cars that leave the lanes need it)
+    add('Filling the sidewalks…', 200, () => PEOPLE.work());      // (and the rest of them)
     add('Warming up the engine…', 300, () => !late(0) || 'wait');
     if (!window.TEST) add('Warming up the engine…', 400, now => { if (last) PACE.idle((now - last) / 1000); last = now; return ++n > 25 || 'wait'; });
   }

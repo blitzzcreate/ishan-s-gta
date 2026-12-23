@@ -7,6 +7,7 @@
 The lists below are the load order. It matters: every file shares one script scope, so
 code that runs as the page loads can only use what an earlier file has set up.
 """
+import base64
 import json
 import sys
 from pathlib import Path
@@ -16,13 +17,15 @@ SRC = ROOT / 'src'
 
 # Later rules win over earlier ones, so the order matters here too.
 CSS = ['10_hud', '20_home', '25_arrive', '30_city', '32_storymap', '34_talk', '36_people',
-       '38_shop', '40_games', '50_race', '55_ride', '60_motion', '70_garage']
+       '38_shop', '40_games', '50_race', '55_ride', '60_motion', '70_garage', '72_closet', '74_foot']
 
 TOWNS = ['kirkland', 'redmond', 'bellevue']
 
 # Runs once.
 SHARED = ['10_core', '12_render', '14_surfaces', '16_decals', '18_solid', '15_towninfo', '15_links', '20_environment', '42_facade', '43_flora', '44_carbody', '45_carparts', '46_police',
-          '47_carkit', '48_carfleet', '49_people', '51_train', '60_car']
+          '47_carkit', '48_carfleet', '49_human', '49_people', '49_avatar', '49_avatar_skin', '49_avatar_flesh', '49_avatar_cloth', '49_avatar_move', '49_avatar_body', '49_avatar_face', '49_avatar_head', '49_avatar_hair', '49_avatar_styles', '49_avatar_brows', '49_avatar_wear', '49_avatar_tops', '49_avatar_coats', '49_avatar_legs', '49_avatar_shoes', '49_avatar_extras', '49_avatar_looks', '49_avatar_work',
+          '49_people_draw', '49_people_cast', '49_people_atelier',
+          '51_train', '60_car', '61_driver']
 
 # Wrapped together in makeTownInner(), which runs once for each town. It stops after each file (a `yield` goes between
 # them), so that the loading screen stays alive while the towns are built: see 74_towns.js.
@@ -30,9 +33,9 @@ TOWN = ['22_towncore', '24_light', '26_trim', '29_ends', '30_ground', '40_buildi
         '55_towncoll', '56_wreck', '70_traffic', '72_townmap']
 
 # Runs once, after the towns' code.
-GAME = ['74_towns', '75_marks', '76_nav', '78_effects', '80_hud', '85_bigmap', '85_showroom', '86_garage', '86_hunt', '86_chase',
-        '86_story', '86_mission', '86_city', '86_side', '86_heli', '86_heat', '86_circuit', '86_circuit_stand', '86_circuit_land', '86_race', '87_arrive',
-        '87_home', '88_roadkit', '88_roadside', '88_roadway', '88_ends', '88_side_hill', '88_side_sr520', '88_side_405', '88_skyline', '88_roads', '88_roadmap', '88_cabin', '88_ride_land', '88_ride', '89_ready', '90_main']
+GAME = ['74_towns', '75_marks', '76_nav', '78_effects', '80_hud', '85_bigmap', '85_showroom', '86_garage', '86_closet', '86_foot', '86_hunt', '86_chase',
+        '86_story', '86_portrait', '86_rooms', '86_mission', '86_city', '86_side', '86_heli', '86_heat', '86_circuit', '86_circuit_stand', '86_circuit_land', '86_race', '87_arrive',
+        '87_home', '88_roadkit', '88_roadside', '88_roadway', '88_ends', '88_side_hill', '88_side_sr520', '88_side_405', '88_skyline', '88_roads', '88_roadmap', '88_cabin', '88_ride_land', '88_platform', '88_ride', '89_ready', '90_main']
 
 # What the town files hand to the rest of the game. Each name here must be defined at the
 # top level of a TOWN file; outside those files it stands for the town in play.
@@ -68,10 +71,19 @@ def town_data():
     return 'const TOWN_DATA = {\n' + ',\n'.join(rows) + '\n};'
 
 
+def people_data():
+    """The human body (src/data/human.bin), the skins (skin_*.webp) and the photographs that come with the page (shot_*.webp: SHOTS in 10_core.js), written into the page as text: see 49_human.js."""
+    b64 = lambda p: base64.b64encode(p.read_bytes()).decode()
+    pictures = lambda kind: ',\n'.join(f"{p.stem[5:]}: 'data:image/webp;base64,{b64(p)}'" for p in sorted((SRC / 'data').glob(kind + '_*.webp')))
+    faces = SRC / 'data' / 'shot_faces.txt'
+    return "const HUMAN_DATA = '" + b64(SRC / 'data' / 'human.bin') + "';\nconst SKIN_DATA = {\n" + pictures('skin') + '\n};\nconst SHOT_DATA = {\n' + pictures('shot') + '\n}, SHOT_FACES = ' + (faces.read_text().strip() if faces.exists() else '[]') + ';'
+
+
 def game():
     names = ', '.join(TOWN_EXPORTS)
     return '\n'.join([
         town_data(),
+        people_data(),
         '',
         '// ----- the town in play: its data, its 3D group, and the things the rest of the game uses from it (see tools/build.py)',
         f'let D = null, world = null, TOWN = null; let {names};',

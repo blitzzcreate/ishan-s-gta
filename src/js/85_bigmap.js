@@ -1,5 +1,5 @@
 // =====================================================================================
-// Full map: click the little round map (or press F) to open the whole area, north up,
+// Full map: click the little round map (or press Tab; F on the home screen) to open the whole area, north up,
 // with street names, the car, traffic, the route and every place to eat. With the car
 // on a road to the next town, the whole of that road is on it as well.
 // =====================================================================================
@@ -81,7 +81,7 @@ const BIGMAP = (() => {
     if (NAV.trace(g, X, Y)) { g.strokeStyle = '#fff'; g.lineWidth = 7.5; g.stroke(); g.strokeStyle = '#1aa7f5'; g.lineWidth = 4.5; g.stroke(); }
     const bb = D.bbox, shown = c => c.x > bb[0] - 50 && c.x < bb[2] + 50 && c.z > bb[1] - 50 && c.z < bb[3] + 50 || LINKS.on(LINKS.here, c.x, c.z);      // (not those that are only on their way, out past the streets there are on the map)
     for (const c of TRAF.cars) { if (!shown(c)) continue; g.fillStyle = c.ch ? '#ff3b2f' : '#3d4753'; g.beginPath(); g.arc(X(c.x), Y(c.z), c.ch ? 4.2 : 2.6, 0, 6.283); g.fill(); }   // (red: after you, in a pursuit)
-    CITY.map(g, X, Y, FONT); const dest = NAV.dest(), to = NAV.spot();
+    CITY.map(g, X, Y, FONT); FOOT.map(g, X, Y); const dest = NAV.dest(), to = NAV.spot();
     for (const pl of NAV.places) { if (pl === dest || CITY.on()) continue; const big = pl === hover || pl === sel; g.beginPath(); g.arc(X(pl.x), Y(pl.z), big ? 6.5 : 4.3, 0, 6.283); g.fillStyle = COLORS[pl.k]; g.fill(); g.lineWidth = big ? 2.4 : 1.5; g.strokeStyle = '#fff'; g.stroke(); }
     if (to) pinAt(X(to.x), Y(to.z));
     const cx = X(P.x), cy = Y(P.z), pulse = 0.5 + 0.5 * Math.sin(performance.now() / 320);
@@ -100,8 +100,8 @@ const BIGMAP = (() => {
     const key = (colr, text) => { const s = document.createElement('span'), i = document.createElement('i'); s.className = 'key'; i.style.background = colr; s.appendChild(i); s.appendChild(document.createTextNode(text)); el.info.appendChild(s); };
     if (sel) {
       const b = document.createElement('b'); b.textContent = sel.name; el.info.appendChild(b);
-      el.info.appendChild(document.createTextNode('  ·  ' + sel.sub + '  ·  ' + (sel.far === null ? sel.k === 'away' ? 'closed' : 'about ' + NAV.feet(sel.air) + ' away' : NAV.feet(sel.far) + (sel.rail ? ' to the station' : ' drive from your car'))));
-      el.go.hidden = false;
+      el.info.appendChild(document.createTextNode('  ·  ' + sel.sub + '  ·  ' + (sel.far === null ? sel.k === 'away' ? 'closed' : 'about ' + NAV.feet(sel.air) + ' away' : NAV.feet(sel.far) + (sel.rail ? ' to the station' : ' drive from your car'))));      // (on foot it is about how far, as the crow flies: 76_nav.js, measure)
+      el.go.hidden = false; el.go.textContent = AFOOT ? 'Walk here' : 'Drive here';
     } else { for (const [c, t] of CITY.on() ? CITY.mapKeys() : KEYS.map(([k, t]) => [COLORS[k], t])) key(c, t); if (d) key('#ff3d95', 'Where you’re headed'); el.go.hidden = true; }
   }
   function open() {

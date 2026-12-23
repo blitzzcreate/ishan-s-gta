@@ -284,7 +284,7 @@ const MISSION = (() => {
   // ---- starting and stopping
   function again() { if (cur) { const i = ci; FX.fade(() => { if (MODE === 'drive') begin(i); }); } }
   function begin(i, card) {
-    if (MODE !== 'drive' || LRT.on() || !LIST[i]) return; if (HUNT.on()) HUNT.quit(); if (CHASE.on()) CHASE.quit();
+    if (MODE !== 'drive' || LRT.on() || !LIST[i]) return; FOOT.end(); if (HUNT.on()) HUNT.quit(); if (CHASE.on()) CHASE.quit();
     if (state !== 'off') leave(true); else { todBefore = todName; trafBefore = trafName; }   // (a second go straight after the first still remembers what time of day it was before, and how busy)
     cur = LIST[i]; ci = i; starting = true; if (TOWN.id !== cur.town) { NAV.close(); BIGMAP.close(); useTown(cur.town); } starting = false;   // (a town nobody has been to yet is built here, behind the black)
     if (cur.tod && todName !== cur.tod) setTOD(cur.tod); if ((cur.traf || trafBefore) !== trafName) setTraffic(cur.traf || trafBefore, true); labels(); heroDress(rideOf(cur));

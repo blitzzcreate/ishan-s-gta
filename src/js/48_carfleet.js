@@ -10,46 +10,31 @@ function carJoin(...L) {         // geometries put together into one
   for (const [k, w, T] of [['position', 3, Float32Array], ['normal', 3, Float32Array], ['color', 3, Float32Array], ['hub', 3, Float32Array], ['mt', 4, Uint8Array]]) { const a = new T(n * w); let o = 0; for (const q of L) { const b = q.attributes[k]; if (b) a.set(b.array, o); o += q.attributes.position.count * w; } g.setAttribute(k, new THREE.BufferAttribute(a, w)); }
   return g;
 }
+function carCut(geo, a, b) {      // a geometry with some of its corners left out, from a up to b
+  const g = new THREE.BufferGeometry(); for (const k in geo.attributes) { const A = geo.attributes[k], s = A.itemSize, n = A.array.length - (b - a) * s, q = new A.array.constructor(n); q.set(A.array.subarray(0, a * s)); q.set(A.array.subarray(b * s), a * s); g.setAttribute(k, new THREE.BufferAttribute(q, s, A.normalized)); } return g;
+}
+const carSeat = cg => cg.chairGeo || (cg.chairGeo = (() => { const pb = new PB('cloth'); carChair((k, r) => pb.as(k, r), 0.45 + cg.oy, -0.05 + cg.oz, 0.24, -1); return share(carHub(pb.geom())); })());      // the driver's seat, where it is when nobody has moved it
 const carLean = geo => geo.lean || (geo.lean = share(geo));      // (for drawing: corners that come up more than once kept only once. What works on a car's shape goes by the long form)
 const carHub = geo => { geo.setAttribute('hub', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 3), 3)); return geo; };      // (nothing of it turns with a wheel)
-// Somebody in a front seat. In the traffic the shader gives each their own clothes, skin and hair (45_carparts.js); it folds the one beside the driver away in most cars, and both in a
-// car with nobody in it. hue: the colors of the one who drives the player's car, which are told here
-function carPerson(cg, pb, x, wheel, hue) {
-  const S = cg.S, oy = cg.oy, oz = cg.oz, k = wheel ? 0 : 3, fine = cg.q > 1, zh = -0.245 + oz, top = S.roof(Math.abs(x), zh) - 0.055, dy = oy + Math.min(0, top - (1.385 + oy)), on = (a, r) => { pb.as('human', r); pb.ax = a + k; return pb; }, c = a => hue ? hue[a - 1] : _WHITE, n = (a, b) => fine ? b : a;
+// Somebody in a front seat, as a simple shape of the car's own: on the roads where there is no Crowd to take real people from (Fleet.folk, below). The shader gives each their own clothes, skin
+// and hair (45_carparts.js); it folds the one beside the driver away in most cars, and both in a car with nobody in it
+// race: with a helmet in the color of the car, as the player's own for the race (49_avatar_work.js)
+function carPerson(cg, pb, x, wheel, race) {
+  const S = cg.S, oy = cg.oy, oz = cg.oz, k = wheel ? 0 : 3, fine = cg.q > 1, zh = -0.245 + oz, top = S.roof(Math.abs(x), zh) - 0.055, dy = oy + Math.min(0, top - (1.385 + oy)), on = (a, r) => { pb.as('human', r); pb.ax = a + k; return pb; }, c = () => _WHITE, n = (a, b) => fine ? b : a;
   on(1, 0.9).loft([[x, 0.60 + dy, -0.13 + oz, 0.155, 0.115, 0.25], [x, 0.74 + dy, -0.165 + oz, 0.158, 0.112, 0.25], [x, 0.90 + dy, -0.205 + oz, 0.180, 0.112, 0.25], [x, 1.01 + dy, -0.232 + oz, 0.200, 0.098, 0.2], [x, 1.065 + dy, -0.243 + oz, 0.172, 0.078, 0.1], [x, 1.095 + dy, -0.247 + oz, 0.085, 0.060], [x, 1.10 + dy, -0.247 + oz, 0, 0]], c(1), n(10, 22));
   for (const m of [-1, 1]) on(1, 0.9).pipe([[x + m * 0.085, 0.60 + dy, -0.08 + oz], [x + m * 0.10, 0.63 + dy, 0.18 + oz], [x + m * 0.11, 0.60 + dy, 0.36 + oz]], [0.082, 0.078, 0.066], c(4) || c(1), n(6, 12));
-  on(2, 0.55).loft([[x, 1.07 + dy, -0.247 + oz, 0.052, 0.054], [x, 1.135 + dy, -0.236 + oz, 0.047, 0.056], [x, 1.165 + dy, -0.215 + oz, 0.046, 0.072, 0.1], [x, 1.19 + dy, -0.212 + oz, 0.058, 0.082, 0.1], [x, 1.215 + dy, -0.214 + oz, 0.066, 0.086, 0.1], [x, 1.27 + dy, -0.219 + oz, 0.073, 0.092], [x, 1.325 + dy, -0.226 + oz, 0.066, 0.084], [x, 1.366 + dy, -0.232 + oz, 0.038, 0.050], [x, 1.374 + dy, -0.234 + oz, 0, 0]], c(2), n(9, 20));
-  on(3, 0.7).loft([[x, 1.185 + dy, -0.262 + oz, 0.060, 0.062], [x, 1.25 + dy, -0.262 + oz, 0.079, 0.072], [x, 1.305 + dy, -0.248 + oz, 0.081, 0.086], [x, 1.345 + dy, -0.236 + oz, 0.071, 0.092], [x, 1.380 + dy, -0.236 + oz, 0.040, 0.056], [x, 1.388 + dy, -0.238 + oz, 0, 0]], c(3), n(8, 18));
+  if (race) {
+    const Y = 1.262 + dy, Z = -0.222 + oz; pb.ax = 0; pb.as('body').loft([[-0.118, 0.092, 0.105, 0.012], [-0.100, 0.108, 0.125, 0.018], [-0.060, 0.115, 0.134, 0.013], [-0.012, 0.119, 0.136, 0.006], [0.040, 0.116, 0.130, 0], [0.085, 0.100, 0.110, 0], [0.118, 0.070, 0.077, 0], [0.136, 0.035, 0.040, 0], [0.142, 0, 0, 0]].map(([h, a, b, f]) => [x, Y + h, Z + f, a, b, 0.15]), _WHITE, 18);
+    pb.as('gloss', 0.08); pb.add(G.sph, mtx(x, Y + 0.012, Z + 0.024, 0, 0.114, 0.040, 0.128), col(0x050608)); pb.as('matte', 0.6); pb.add(G.sph, mtx(x, Y - 0.115, Z + 0.004, 0, 0.082, 0.020, 0.094), col(0x0a0a0b));
+  }
+  if (!race) on(2, 0.55).loft([[x, 1.07 + dy, -0.247 + oz, 0.052, 0.054], [x, 1.135 + dy, -0.236 + oz, 0.047, 0.056], [x, 1.165 + dy, -0.215 + oz, 0.046, 0.072, 0.1], [x, 1.19 + dy, -0.212 + oz, 0.058, 0.082, 0.1], [x, 1.215 + dy, -0.214 + oz, 0.066, 0.086, 0.1], [x, 1.27 + dy, -0.219 + oz, 0.073, 0.092], [x, 1.325 + dy, -0.226 + oz, 0.066, 0.084], [x, 1.366 + dy, -0.232 + oz, 0.038, 0.050], [x, 1.374 + dy, -0.234 + oz, 0, 0]], c(2), n(9, 20));
+  if (!race) on(3, 0.7).loft([[x, 1.185 + dy, -0.262 + oz, 0.060, 0.062], [x, 1.25 + dy, -0.262 + oz, 0.079, 0.072], [x, 1.305 + dy, -0.248 + oz, 0.081, 0.086], [x, 1.345 + dy, -0.236 + oz, 0.071, 0.092], [x, 1.380 + dy, -0.236 + oz, 0.040, 0.056], [x, 1.388 + dy, -0.238 + oz, 0, 0]], c(3), n(8, 18));
   if (fine) { on(2, 0.5).pipe([[x, 1.262 + dy, -0.129 + oz], [x, 1.232 + dy, -0.113 + oz], [x, 1.218 + dy, -0.128 + oz]], [0.007, 0.012, 0.009], c(2), 8); for (const m of [-1, 1]) pb.add(G.sph, mtx(x + m * 0.074, 1.25 + dy, -0.232 + oz, 0, 0.009, 0.028, 0.018), c(2)); }      // nose, ears
   for (const m of [-1, 1]) {
     const a = [x + m * 0.185, 1.025 + dy, -0.225 + oz], b = wheel ? [x + m * 0.255, 0.86 + dy, 0.03 + oz] : [x + m * 0.225, 0.80 + dy, -0.10 + oz], h = wheel ? [x + m * 0.158, 1.00 + oy, 0.425 + oz] : [x + m * 0.075, 0.71 + dy, 0.12 + oz], d = V3.unit(V3.sub(h, b));
     on(1, 0.9).pipe([a, [(a[0] * 0.55 + b[0] * 0.45), (a[1] * 0.55 + b[1] * 0.45), (a[2] * 0.55 + b[2] * 0.45) - 0.012], b, V3.mad(b, d, 0.12), V3.mad(h, d, -0.055)], [0.058, 0.052, 0.046, 0.042, 0.034], c(1), n(6, 14)); on(2, 0.6).pipe([V3.mad(h, d, -0.07), V3.mad(h, d, -0.02), V3.mad(h, d, 0.028)], [0.026, 0.037, 0.028], c(2), n(6, 12));
   }
   pb.ax = 0;
-}
-// The driver's own arms, for the view from their seat: two hands closed round the rim of the wheel and the sleeves they come out of. A hand is made at three o'clock on the wheel, round
-// the wheel's middle (its face toward -z), the other is its mirror image; a sleeve runs along +z from the wrist, 0.3 m of it. hue: as above. -> { hand: [left, right], sleeve }
-function carArms(hue) {
-  const R = 0.182, at = (m, deg, r, t) => { const a = deg * D2R; return [m * (R + r * Math.sin(a)), t, -r * Math.cos(a)]; }, skin = hue[1], nail = skin.clone().lerp(C(0xf2d6c4), 0.45), out = { hand: [], sleeve: null };       // (deg: round the rim, 0 on the driver's side of it, 90 outside; r: from the middle of the rim; t: along it, up)
-  for (const m of [-1, 1]) {
-    const pb = new PB('human'); pb.as('human', 0.55); pb.ax = 2;
-    // the back of the hand, from the wrist to the knuckles: cuts across it, each as wide as the rim is long there
-    const cut = (deg, r, t, w, h, tilt) => { const c = at(m, deg, r, t), a = deg * D2R, o = [m * Math.sin(a), 0, -Math.cos(a)], L = []; for (let j = 0; j < 14; j++) { const q = j / 14 * 6.2831853, x = Math.cos(q), y = Math.sin(q), u = w * Math.sign(x) * Math.pow(Math.abs(x), 0.8), v = h * Math.sign(y) * Math.pow(Math.abs(y), 0.85); L.push([c[0] + o[0] * v + m * Math.cos(a) * u * tilt, c[1] + u, c[2] + o[2] * v + Math.sin(a) * u * tilt]); } return L; };
-    const rows = [cut(13, 0.139, -0.069, 0.003, 0.003, -0.5), cut(13.5, 0.136, -0.067, 0.018, 0.014, -0.5), cut(14, 0.128, -0.062, 0.027, 0.021, -0.5), cut(17, 0.108, -0.050, 0.029, 0.020, -0.45), cut(23, 0.086, -0.033, 0.035, 0.0195, -0.35), cut(34, 0.064, -0.016, 0.040, 0.0185, -0.2), cut(50, 0.050, -0.003, 0.0405, 0.0145, -0.08), cut(66, 0.0435, 0.001, 0.0395, 0.0110, 0), cut(80, 0.0395, 0.001, 0.0370, 0.0060, 0)];
-    pb.sheet(rows, skin, i => at(m, [14, 14, 14, 17, 23, 34, 50, 66, 80][i], [0.128, 0.128, 0.128, 0.108, 0.086, 0.064, 0.050, 0.0435, 0.0395][i], [-0.062, -0.062, -0.062, -0.050, -0.033, -0.016, -0.003, 0.001, 0.001][i]), true);
-    // four fingers over the far side of the rim and back to this one, from the first to the last
-    [[0.0305, 0.0090, 1], [0.0100, 0.0094, 1.03], [-0.0105, 0.0088, 1], [-0.0295, 0.0076, 0.92]].forEach(([t, w, k]) => {
-      pb.pipe([[56, 0.0445, 0.8], [74, 0.0440, 0.95], [100, 0.0395, 1.04], [122, 0.0340, 0.98], [146, 0.0292, 1.02], [172, 0.0262, 0.94], [200, 0.0256, 0.96], [226 * k, 0.0258, 0.98], [250 * k, 0.0262, 0.90], [268 * k, 0.0262, 0.72], [276 * k, 0.0260, 0.36], [279 * k, 0.0258, 0.02]].map(q => at(m, q[0], q[1], t * (q[0] < 80 ? 0.94 : 1))), [0.8, 0.95, 1.04, 0.98, 1.02, 0.94, 0.96, 0.98, 0.90, 0.72, 0.36, 0.02].map(q => q * w), skin, 10);
-      const c = at(m, 72, 0.0475, t); pb.add(G.sph, mtx(c[0], c[1], c[2], 0, w * 1.05, w * 1.0, w * 1.05), skin);
-    });
-    // the thumb, laid along the near side of the rim, pointing up it
-    pb.pipe([at(m, 24, 0.080, -0.034), at(m, 14, 0.060, -0.018), at(m, 2, 0.044, -0.001), at(m, -8, 0.0335, 0.016), at(m, -13, 0.0295, 0.033), at(m, -14, 0.0278, 0.048), at(m, -13, 0.0268, 0.060), at(m, -12, 0.0262, 0.067), at(m, -12, 0.0258, 0.0695)], [0.0120, 0.0165, 0.0155, 0.0125, 0.0108, 0.0112, 0.0092, 0.0050, 0.0003], skin, 12);
-    { const c = at(m, -14, 0.0372, 0.0545); pb.as('human', 0.28); pb.add(G.sph, mtx(c[0], c[1], c[2], 0, 0.0066, 0.0088, 0.0022), nail); pb.as('human', 0.55); }
-    pb.ax = 0; out.hand.push(carHub(pb.geom()));
-  }
-  const pb = new PB('human'), cloth = hue[0]; pb.as('human', 0.5); pb.ax = 2; pb.pipe([[0, 0, -0.0245], [0, 0, -0.022], [0, 0, -0.014], [0, 0, -0.002], [0, 0, 0.012], [0, 0, 0.03], [0, 0, 0.06]], [0.0004, 0.0125, 0.0215, 0.0255, 0.0250, 0.0255, 0.028], skin, 16); pb.as('human', 0.92); pb.ax = 1;
-  pb.pipe([[0, 0, 0.0385], [0, 0, 0.034], [0, 0, 0.036], [0, 0, 0.056], [0, 0, 0.0585], [0, 0, 0.0605], [0, 0.0010, 0.082], [0, 0, 0.100], [0, -0.0015, 0.118], [0, 0, 0.150], [0, 0.0015, 0.172], [0, 0, 0.215], [0, -0.001, 0.26], [0, 0, 0.32], [0, 0, 0.40]], [0.0285, 0.0320, 0.0345, 0.0355, 0.0340, 0.0360, 0.0400, 0.0385, 0.0415, 0.0410, 0.0435, 0.0450, 0.0480, 0.0500, 0.0520], cloth, 20); pb.ax = 0;
-  out.sleeve = carHub(pb.geom()); return out;
 }
 // The same body painted as a police car: white doors with the word on them, white pillars and roof. Only which corners belong to them is marked here; the shader does the painting
 // (45_carparts.js), from where on the doors a corner is: across the sheet, up it, and how far it is (m) from the doors' rear edge. side, top: which corners those are (44_carbody.js)
@@ -77,9 +62,9 @@ function copShape(cg, pb) {
   return { x: lx, y: base + 0.052, z: zb, w: lw };
 }
 const CARX = {};
-function carWith(type, q, cop) {       // a body as the traffic has it: somebody in it, or in police dress as well -> { geo, bar }
-  const key = type + q + (cop ? 'c' : ''); if (CARX[key]) return CARX[key]; const cg = carGeometry(type, q), pb = new PB('body'); let bar = null;
-  if (q === 1) { carPerson(cg, pb, -0.37, true); carPerson(cg, pb, 0.37, false); } if (cop) bar = copShape(cg, pb); const all = cop ? copPaint(cg) : cg.all;
+function carWith(type, q, cop, how = '') { // a body as the traffic has it: somebody in it (how: 'b' nobody, 'r' one with a helmet on), or in police dress as well -> { geo, bar }
+  const key = type + q + (cop ? 'c' : '') + how; if (CARX[key]) return CARX[key]; const cg = carGeometry(type, q), pb = new PB('body'); let bar = null;
+  if (q === 1 && how === 'r') carPerson(cg, pb, -0.37, true, true); else if (q === 1 && !how) { carPerson(cg, pb, -0.37, true); carPerson(cg, pb, 0.37, false); } if (cop) bar = copShape(cg, pb); const all = cop ? copPaint(cg) : cg.all;
   return CARX[key] = { geo: pb.p.length ? carJoin(all, carHub(pb.geom())) : all, bar, cg };
 }
 // The stand-in that throws a car's shadow: its shape drawn in by a hair, so that the car does not lie in the shade of its own stand-in. glass: leave the panes out, for the light to come in by
@@ -130,7 +115,7 @@ const _view4 = new THREE.Vector4(), carGlintSize = R => { carGlintMat.uniforms.u
 const FLEETS = { near: 42, mid: 130, far: 600, lights: 160, shade: 110 };       // how far off (m) each fineness is used, and how far off headlamps light the road and cars are shaded underneath
 const carTint = (c, hex) => { c.color = hex; c.hue.copy(C(hex)).multiplyScalar(0.88 + 0.24 * c.seed); };      // no two cars of one color are quite alike
 class Fleet {
-  constructor(parent) { this.parent = parent; this.list = []; this.sets = new Map(); this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); this.inv = new THREE.Matrix4(); this.t = 0; this.drawn = 0; this.body({ type: 'sedan' }, 0); this.set('ao', carFlat, carAOMat, { cap: 64, order: 2 }); this.set('beam', carFlat, carBeamMat, { cap: 32, order: 4, tint: true }); }      // (one of each material from the start, so that their shaders are asked for together with all the others)
+  constructor(parent) { this.parent = parent; this.crowd = null; this.race = false; this.folk = []; this.sat = 0; this.list = []; this.sets = new Map(); this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); this.inv = new THREE.Matrix4(); this.t = 0; this.drawn = 0; this.body({ type: 'sedan' }, 0); this.set('ao', carFlat, carAOMat, { cap: 64, order: 2 }); this.set('beam', carFlat, carBeamMat, { cap: 32, order: 4, tint: true }); }      // (one of each material from the start, so that their shaders are asked for together with all the others)
   // o: { type, color (hex), g: the group that is moved about, or m: a matrix it stands at; cop: in police dress; src: what has its speed (v); empty: nobody in it }
   add(o) {
     const c = Object.assign({ g: null, m: null, cop: false, src: null, empty: false, off: false, flash: -1, spin: 0, steer: 0, brake: false, px: null, pz: 0, ph: 0, v: 0, a: 0 }, o); c.S = carShape(CAR_SPEC[c.type]); c.base = c.S.s.axF - c.S.s.axR; const e = c.m ? c.m.elements : null;
@@ -147,7 +132,19 @@ class Fleet {
     if (s.o.state) { s.K = dyn(cap, 4); g.setAttribute('aState', s.K); } if (s.o.state || s.o.tint) s.C = m.instanceColor = dyn(cap, 3);
     m.frustumCulled = false; m.castShadow = !!s.o.cast; m.receiveShadow = !!s.o.state; m.renderOrder = s.o.order || 0; if (s.o.before) m.onBeforeRender = s.o.before; if (was) { for (const k of ['M', 'K', 'C']) if (s[k] && s.old[k]) s[k].array.set(s.old[k].array); this.parent.remove(was); was.dispose(); } s.old = { M: s.M, K: s.K, C: s.C }; s.cap = cap; s.mesh = m; this.parent.add(m);
   }
-  body(c, q) { const key = c.type + q + (c.cop ? 'c' : ''); return this.sets.get(key) || this.set(key, carWith(c.type, q, c.cop).geo, carPaintMat, { state: true, cap: q > 0 ? 16 : 32 }); }
+  body(c, q) { const how = q !== 1 ? '' : this.race ? 'r' : this.people() ? 'b' : '', key = c.type + q + (c.cop ? 'c' : '') + how; return this.sets.get(key) || this.set(key, carWith(c.type, q, c.cop, how).geo, carPaintMat, { state: true, cap: q > 0 ? 16 : 32 }); }
+  // Whoever sits in the cars that are near enough to see it: people of the Crowd of the place (crowd: 49_people.js), as many as are wanted just now, sat down in the seats of these cars before each picture
+  people() { return !!this.crowd && !this.race && typeof PEOPLE !== 'undefined' && PEOPLE.on; }
+  // who it is: the same person for as long as the car is near; and when one comes near, somebody whose face is in none of the cars round about, nor beside them. c.crew: [at the wheel, beside them, when each was last seen, where that was]
+  crew(c, e, i, s) {
+    const C2 = c.crew || (c.crew = [null, null, -9, -9, 0, 0]), t = this.tick; C2[4] = e[12]; C2[5] = e[14]; if (C2[i] && C2[2 + i] >= t - 1) { C2[2 + i] = t; return C2[i]; }
+    const seen = new Set(), L = CARFOLK.list(c.cop); if (C2[1 - i] && C2[3 - i] >= t - 1) seen.add(C2[1 - i].parts[0]); for (const o of this.list) { if (o === c || !o.crew || o.off) continue; if (Math.hypot(o.crew[4] - e[12], o.crew[5] - e[14]) < 70) for (const k of [0, 1]) if (o.crew[k] && o.crew[2 + k] > t - 900) seen.add(o.crew[k].parts[0]); }
+    let w = C2[i] && L.includes(C2[i]) && !seen.has(C2[i].parts[0]) ? C2[i] : null; const n0 = Math.floor(s * L.length * 0.9999); for (let k = 0; k < L.length && !w; k++) { const q = L[(n0 + k * 7) % L.length]; if (!seen.has(q.parts[0])) w = q; } C2[i] = w || L[n0]; C2[2 + i] = t; return C2[i];
+  }
+  sit(c, e, side) {                // side: -1 at the wheel, 1 beside it
+    const s = side < 0 ? c.seed : c.seed * 5.31 + 0.4, o = this.folk[this.sat] || (this.folk[this.sat] = Object.assign(this.crowd.add(), { inside: true, fig: { v: new Float32Array(48), hip: null } })), who = this.crew(c, e, side < 0 ? 0 : 1, s - Math.floor(s)), P = CARFOLK.pose(c, who, side); this.sat++;
+    o.on = true; o.who = who; o.y = e[13]; o.m.fromArray(e).multiply(P.m); o.fig.v.set(P.v); o.fig.hip = P.hip; o.fig.v[14] = side < 0 ? clamp(c.steer * 1.2, -0.5, 0.5) + (c.v < 0.3 ? P.look(this.t + s * 60) : 0) : P.look(this.t + s * 60);
+  }
   put(s, e, c) { if (s.n >= s.cap) this.grow(s, s.cap * 2); s.M.array.set(e, s.n * 16); if (c && s.K) { const i = s.n * 4, k = s.K.array; k[i] = c.spin; k[i + 1] = c.steer; k[i + 2] = c.lamp; k[i + 3] = 1 + c.seed + (c.brake ? 1 : 0); s.C.array[s.n * 3] = c.hue.r; s.C.array[s.n * 3 + 1] = c.hue.g; s.C.array[s.n * 3 + 2] = c.hue.b; } return s.n++; }
   move(c, x, z, h, dt) {          // its wheels, its steering and its brake lights, from how it has moved
     if (c.px === null || dt <= 0) { if (c.px === null) { c.px = x; c.pz = z; c.ph = h; } return; }
@@ -157,23 +154,39 @@ class Fleet {
   }
   update(cam = camera) {
     const now = GU.uTime.value, dt = clamp(now - this.t, 0, 0.1), n = NIGHT.level, glow = n >= 1 ? 1 : n > 0 ? 0.62 : 0.05, W = this.parent; this.t = now; cam.updateMatrixWorld(); this.fr.setFromProjectionMatrix(this.pm.multiplyMatrices(cam.projectionMatrix, this.inv.copy(cam.matrixWorld).invert()));
-    const pl = this.fr.planes, ox = W.position.x, oz = W.position.z, cx = cam.position.x, cy = cam.position.y, cz = cam.position.z, k = Math.tan(cam.fov * D2R / 2) / 0.60 * (POST.Q.level < 2 ? 1.6 : 1), at = _cv; for (const s of this.sets.values()) s.n = 0; let drawn = 0;
+    const pl = this.fr.planes, ox = W.position.x, oz = W.position.z, cx = cam.position.x, cy = cam.position.y, cz = cam.position.z, k = Math.tan(cam.fov * D2R / 2) / 0.60 * (POST.Q.level < 2 ? 1.6 : 1), at = _cv, folk = this.people(); for (const s of this.sets.values()) s.n = 0; let drawn = 0; this.sat = 0; this.tick = (this.tick || 0) + 1;
     const ao = this.set('ao', carFlat, carAOMat, { cap: 64, order: 2 }), bm = n > 0 ? this.set('beam', carFlat, carBeamMat, { cap: 32, order: 4, tint: true }) : null, gl = n > 0 && this.glare, V = Squares.veil, veil = V && V.look(cam) ? V.hides : null;      // (veil: 10_core.js)
     for (const c of this.list) {
       if (c.off) continue; const g = c.g; let e, x, z, y = 0; if (g) { if (!g.visible) continue; g.updateMatrix(); e = g.matrix.elements; x = e[12]; y = e[13]; z = e[14]; this.move(c, x, z, g.rotation.y, dt); } else { e = c.m.elements; x = c.x; y = e[13]; z = c.z; }
       const X = ox - x, Z = oz + z, dx = X - cx, dz = Z - cz, d = Math.hypot(dx, dz, y + 0.8 - cy);      // (ox, oz: the group they are in may have been moved, as that of a road between two towns is)
       if (d > FLEETS.far / Math.min(k, 1) || veil && d > 160 && veil(X, Z, 3, y + 2.5)) continue; let seen = true; if (d > 6) for (let i = 0; i < 6; i++) { const p = pl[i]; if (X * p.normal.x + (y + 0.8) * p.normal.y + Z * p.normal.z + p.constant < -3.1) { seen = false; break; } }
       if (d < 132 && (seen || d < 46)) this.put(this.sets.get('s' + c.type) || this.set('s' + c.type, carShade(carGeometry(c.type, -1).all), SHADE_ONLY, { cap: 48, cast: true }), e); if (!seen) continue; drawn++;
-      c.lamp = c.empty ? -1 : c.flash >= 0 ? 0.25 + 1.6 * c.flash : glow; const was = c.brake; if (c.flash > 0.4) c.brake = true; const far = d * k, q = far < FLEETS.near ? 1 : far < FLEETS.mid ? 0 : -1; this.put(this.body(c, q), e, c); c.brake = was;
+      c.lamp = c.empty ? -1 : c.flash >= 0 ? 0.25 + 1.6 * c.flash : glow; const was = c.brake; if (c.flash > 0.4) c.brake = true; const far = d * k, q = far < FLEETS.near ? 1 : far < FLEETS.mid ? 0 : -1; this.put(this.body(c, q), e, c); c.brake = was; if (folk && q === 1 && !c.empty) { this.sit(c, e, -1); if (c.seed >= 0.62) this.sit(c, e, 1); }
       if (d < FLEETS.shade) { const a = carAOSize(c.S, c.S.s.W); at.makeScale(a[0], 1, a[1]).setPosition(0, 0.012, a[2]); at.multiplyMatrices(_cw.fromArray(e), at); this.put(ao, at.elements); }
       if (!c.empty && bm && d < FLEETS.lights) { const s = bm, f = c.flash >= 0 ? 0.2 + 2 * c.flash : 1; at.makeScale(8, 1, 20).setPosition(0, 0.03, c.S.zF + 9.9); at.multiplyMatrices(_cw.fromArray(e), at); const i = this.put(s, at.elements) * 3; s.C.array[i] = s.C.array[i + 1] = s.C.array[i + 2] = f; }
       if (gl && !c.empty) { const S = c.S, y = S.lampY || (S.lampY = carLampY(S.s)); at.makeScale(S.s.W * 0.36, (y[0] + y[1]) / 2, (S.zF - S.zR) / 2).setPosition(0, 0, (S.zF + S.zR) / 2); at.elements[9] = (y[0] - y[1]) / 2; at.multiplyMatrices(_cw.fromArray(e), at); this.put(gl, at.elements); }
     }
+    for (let i = this.sat; i < this.folk.length; i++) this.folk[i].on = false;
     for (const s of this.sets.values()) { const m = s.mesh; m.count = s.n; m.visible = s.n > 0; if (!s.n) continue; for (const [a, w] of [[s.M, 16], [s.K, 4], [s.C, 3]]) if (a) { a.updateRange.count = s.n * w; a.needsUpdate = true; } }
     this.drawn = drawn;
   }
 }
 const _cv = new THREE.Matrix4(), _cw = new THREE.Matrix4();
+// Who they are and how they sit. There are a few of them, and which one is in a car is told by the car's own number; so the same car always has the same people in it
+const CARFOLK = (() => {
+  const N = 60, SKINS = [0xd9a47e, 0xb97f57, 0xf0c9a8, 0x8d5a3b, 0xe3b48e, 0x5c3926], list = [], cops = [], POSE = new Map();
+  const who = (s, cop) => { const L = cop ? cops : list, i = Math.floor(s * (cop ? 4 : N) * 0.9999); return L[i] || (L[i] = cop ? PEOPLE.who([0x1b2740, 0x141a28, SKINS[i], [0x1b1512, 0x2e2018, 0x4a3323, 0x1b1512][i], 0x101114, 1], { f: i & 1, hair: ['short', 'tied', 'crop', 'bun'][i], up: 1, low: 0, car: 0, face: i === 2 ? 2 : 0, hand: 0, trim: 0x1b2740, build: 1 }, 'cop' + i) : null); };
+  // The others are people out of the streets' own cast (so no new pieces have to be made for them), in colors of their own, and with no bag: nobody drives with one on their back. As many different faces as there are, turn about
+  let all = null, force = null; function everybody(cop) {
+    if (cop) return force || (force = [0, 1, 2, 3].map(i => who((i + 0.5) / 4, true))); if (all) return all; const by = new Map(), q = mulberry(8086), one = L => L[Math.floor(q() * L.length)]; for (const w of PEOPLE.extras(p => !/hat \w hard|workvest/.test(p))) { const h = w.parts[0]; if (!by.has(h)) by.set(h, []); by.get(h).push(w); }
+    all = []; for (let k = 0; all.length < N && k < 9; k++) for (const L of by.values()) { const w = one(L); if (all.length < N) all.push(PEOPLE.twin(w, p => /^thing \w ([46]|5 3)/.test(p), { top: one(PEOPLE.ANY.top), legs: one(PEOPLE.ANY.legs) })); } return all;
+  }
+  function pose(c, w, side) {      // -> { m: where the seat is, in the car; v, hip: how they sit on it (AVATAR.MOVE); look: where they turn their head now and then }
+    const key = c.type + side + w.key; let P = POSE.get(key); if (P) return P; const cg = carGeometry(c.type, 1), o = DRIVER.place(cg, 1, [[0, 1.80, -0.01], [0, 1.785, 0.055], [0, 1.785, -0.075]], 0.176), F = { v: new Float32Array(48), hip: null, c: { stance: 'relaxed' }, S: undefined }; F.v[16] = w.joint || 0.176; AVATAR.MOVE.sit(F, side < 0 ? 'wheel' : 'train', 0, side < 0 ? Object.assign({ look: 0 }, DRIVER.reach(cg, o)) : { lean: 0.24, look: 0, high: 0.30 }); for (const i of [18, 19]) F.v[i] = side < 0 ? 0.62 : 0.3;
+    P = { m: new THREE.Matrix4().makeTranslation(0.37 * side, o.y - 0.112 * o.s, side < 0 ? o.z : -0.06 + cg.oz).multiply(new THREE.Matrix4().makeScale(o.s, o.s, o.s)), v: F.v.slice(), hip: F.hip ? F.hip.clone() : null, look: t => 0.55 * (smooth01(0.80, 0.95, Math.sin(t * 0.37)) - smooth01(0.80, 0.95, Math.sin(t * 0.29 + 2))) }; POSE.set(key, P); return P;
+  }
+  return { who, pose, list: everybody, ready() { if (PEOPLE.on) everybody(true); } };      // (ready: so that the officers' pieces are made with all the others: 89_ready.js)
+})();
 
 // ----------------------------------------------------------------------------- a car one can see through, for a run that has been driven before
 const _hide = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true });       // (draws nothing but how far off things are, so that only the nearest skin of the car is seen, and not its insides)

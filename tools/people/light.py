@@ -1,0 +1,9 @@
+# how open each point of the skin lies (1: nothing in the way of the light), and how thin the body is behind it (1: as an ear; 0: more than two centimeters), both as bytes
+import subprocess, os, tempfile
+here=os.path.dirname(os.path.abspath('light.py'))+'/'; tmp=tempfile.mkdtemp()+'/'; sk=np.where(np.isin(kf,['body','hand','foot','head','socket','mouth']))[0]; tq=fq[sk]; tris=np.concatenate([tq[:,[0,1,2]],tq[:,[0,2,3]]]); lq=np.array([np.bincount(a,minlength=5).argmax() for a in limb[tq]])
+c0=np.where(lq==3,1,np.where(lq==4,2,np.where(lq==1,3,np.where(lq==2,4,0)))); tc=np.concatenate([c0,c0]); nn_=np.zeros((nv,3)); cr=np.cross(D0[tris[:,1]]-D0[tris[:,0]],D0[tris[:,2]]-D0[tris[:,0]])      # (an arm that hangs beside the trunk does not shade it)
+for k in range(3): np.add.at(nn_,tris[:,k],cr)
+nn_/=-np.maximum(np.linalg.norm(nn_,axis=1,keepdims=True),1e-12); vs=np.unique(tris); vc=np.zeros(nv,int); vc[tris.ravel()]=np.repeat(tc,3)
+subprocess.check_call(['gcc','-O3','-ffast-math','-fopenmp',here+'light.c','-o',tmp+'light','-lm']); a_,b_,c_=D0[tris[:,0]],D0[tris[:,1]],D0[tris[:,2]]
+with open(tmp+'in','wb') as f: f.write(np.array([len(tris),len(vs)],np.int32).tobytes()); f.write(np.concatenate([a_,b_-a_,c_-a_],1).astype(np.float32).tobytes()); f.write(tc.astype(np.int32).tobytes()); f.write(np.concatenate([D0[vs],nn_[vs]],1).astype(np.float32).tobytes()); f.write(vc[vs].astype(np.int32).tobytes())
+subprocess.check_call([tmp+'light',tmp+'in',tmp+'out']); o_=np.fromfile(tmp+'out',np.float32).reshape(-1,2); ao=np.ones(nv); th=np.ones(nv)*0.03; ao[vs]=o_[:,0]; th[vs]=o_[:,1]; put('ao',np.round(np.clip(ao[K],0,1)*255),'u8'); put('thin',np.round(np.clip(1-(th[K]-0.004)/0.017,0,1)*255),'u8'); print('open',np.round(np.percentile(ao[vs],[1,10,50,90]),2),'thick mm',np.round(np.percentile(th[vs],[1,10,50,90])*1000,1))

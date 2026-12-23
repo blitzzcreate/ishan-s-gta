@@ -365,6 +365,30 @@ void main() {
  c += ( ign( gl_FragCoord.xy + fract( uT ) * 61.0 ) - 0.5 ) / 255.0;
  gl_FragColor = vec4( c, dot( c, vec3( 0.299, 0.587, 0.114 ) ) );
 }`, Object.assign(dU(), { tC: { value: null }, tAO: { value: null }, tS: { value: null }, tB: { value: null }, tH: { value: null }, uE: { value: new THREE.Vector2() }, uVI: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Vector3() }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uLift: { value: grade.lift }, uShC: { value: new THREE.Vector3() }, uCool: { value: new THREE.Vector3(1, 1, 1) }, uWarm: { value: new THREE.Vector3(1, 1, 1) }, uBloom: { value: 0.07 }, uCon: { value: 1 }, uSat: { value: 1 }, uVig: { value: 0.2 }, uAO: { value: 1 }, uUseAO: { value: 0 }, uUseS: { value: 0 }, uUseH: { value: 0 }, uT: { value: 0 }, uA: { value: 1.7 }, uBN: { value: 1 }, uDark: { value: 0 } }));
+  // ---- a lens that is wide open, for a portrait: what lies behind the one it is sharp on goes soft, and its lights spread out into discs. It is done with the finished picture: what is far enough behind is gathered at half size (with nothing of whoever stands in front in it), spread out, and put back
+  const LENS = DEPTH + `
+uniform sampler2D tA; uniform vec2 uF;                       // uF: from how far away on it is not sharp any more (m), how wide the lens is open (m, for a picture that shows one meter at one meter)
+float wide( vec2 uv ) { return uF.y * max( 1.0 / uF.x - 1.0 / linZ( textureLod( tD, uv, 0.0 ).r ), 0.0 ); }      // how far a point there is spread out, for a picture that is one high
+vec3 open( vec3 c ) { c *= c; return c / ( 1.06 - max( c.r, max( c.g, c.b ) ) ); }      // (back to something like light, where a lamp is many times brighter than a wall)
+vec3 shut( vec3 c ) { return sqrt( c * 1.06 / ( 1.0 + max( c.r, max( c.g, c.b ) ) ) ); }
+`;
+  const lU = o => Object.assign(dU(), { tA: { value: null }, uF: { value: new THREE.Vector2() } }, o);
+  const mBack = FSQ.mat(LENS + 'uniform vec2 uE; void main() { vec4 s = vec4( 0.0 ); for ( int i = 0; i < 4; i ++ ) { vec2 p = vU + ( vec2( float( i / 2 ), mod( float( i ), 2.0 ) ) - 0.5 ) * uE; if ( wide( p ) > 0.0 ) s += vec4( open( texture2D( tA, p ).rgb ), 1.0 ); } gl_FragColor = s * 0.25; }', lU({ uE: { value: new THREE.Vector2() } }));
+  const mLens = FSQ.mat(LENS + `
+uniform vec2 uE;
+void main() {
+ float R = wide( vU ); for ( int i = 0; i < 8; i ++ ) { float a = float( i ) * 0.7854; R = max( R, wide( vU + vec2( cos( a ), sin( a ) ) * uE * 3.0 ) ); }      // (right at the outline of whoever stands in front: what is behind goes on under it)
+ if ( R * 0.5 < uE.y * 0.4 ) { gl_FragColor = vec4( 0.0 ); return; } R = min( R, 0.16 ) * 0.5; vec4 s = vec4( 0.0 ); float l = max( log2( R / uE.y * 0.36 ), 0.0 );
+ for ( int i = 0; i < 56; i ++ ) { float r = sqrt( ( float( i ) + 0.5 ) / 56.0 ) * R, a = float( i ) * 2.39996; s += textureLod( tA, vU + vec2( cos( a ) * uE.x / uE.y, sin( a ) ) * r, l ); }
+ s.a = max( s.a, 1e-3 ); gl_FragColor = vec4( s.rgb / s.a, 1.0 ) * step( 0.02, s.a );
+}`, lU({ uE: { value: new THREE.Vector2() } }));
+  const mSoft = FSQ.mat(LENS + 'uniform sampler2D tB; uniform float uH, uA, uDim; void main() { vec4 a = texture2D( tB, vU ); float d = wide( vU ) * uH, k = smoothstep( 0.8, 3.0, d ); if ( k > 0.0 ) { vec4 b = texture2D( tA, vU ) * 2.0; for ( int i = 0; i < 4; i ++ ) b += texture2D( tA, vU + ( vec2( float( i / 2 ), mod( float( i ), 2.0 ) ) - 0.5 ) * 6.0 / vec2( uH * uA, uH ) ); b /= max( b.a, 1e-3 ); a.rgb = mix( a.rgb, shut( b.rgb ) * mix( 1.0, uDim, smoothstep( 2.0, 7.0, d ) * ( 1.0 - smoothstep( 0.5, 2.4, max( b.r, max( b.g, b.b ) ) ) ) ), k ); } gl_FragColor = vec4( a.rgb, dot( a.rgb, vec3( 0.299, 0.587, 0.114 ) ) ); }', lU({ tB: { value: null }, uH: { value: 720 }, uA: { value: 1.7 }, uDim: { value: 1 } }));
+  function lens(cam, depth, f) {   // T.ldr with the background out of focus -> the target that has it
+    if (!T.far) { T.far = rt(W / 2, H / 2, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); T.far2 = rt(W / 2, H / 2); T.ldr2 = rt(W, H, { type: THREE.UnsignedByteType }); }
+    const s = f[1] * cam.projectionMatrix.elements[5] * 0.5; for (const m of [mBack, mLens, mSoft]) { same(m, cam, depth); m.uniforms.uF.value.set(f[0], s); }
+    mBack.uniforms.tA.value = T.ldr.texture; mBack.uniforms.uE.value.set(1 / W, 1 / H); FSQ.draw(mBack, T.far); mLens.uniforms.tA.value = T.far.texture; mLens.uniforms.uE.value.set(1 / T.far.width, 1 / T.far.height); FSQ.draw(mLens, T.far2);
+    mSoft.uniforms.tA.value = T.far2.texture; mSoft.uniforms.tB.value = T.ldr.texture; mSoft.uniforms.uH.value = H; mSoft.uniforms.uA.value = W / H; mSoft.uniforms.uDim.value = f[2] === undefined ? 1 : f[2]; FSQ.draw(mSoft, T.ldr2); return T.ldr2;
+  }
   // ---- and to the screen: edges that are still stepped are smoothed along their own direction (after Timothy Lottes's FXAA)
   const mScreen = FSQ.mat(`
 uniform sampler2D tA; uniform vec2 uE;
@@ -379,7 +403,7 @@ void main() {
 
   const _v = new THREE.Vector3(), _d = new THREE.Vector3(), sunAt = new THREE.Vector3(); let clock = 0;
   const same = (m, cam, depth) => { const u = m.uniforms; u.tD.value = depth; if (u.uPI) { u.uPI.value.copy(cam.projectionMatrixInverse); u.uNF.value.set(cam.near, cam.far); } };
-  // o.sun: direction to a low sun whose light makes shafts (scene space); o.floor: how rough the mirroring ground is; o.top: what stands higher than this is not mirrored here (the ground's own shader does it); o.grade: another set of picture settings than the street's; o.gain: more light in the whole picture
+  // o.focus: [from how far away on things are out of focus, how wide the lens is open (both in m), how bright what is far behind stays], or nothing; o.sun: direction to a low sun whose light makes shafts (scene space); o.floor: how rough the mirroring ground is; o.top: what stands higher than this is not mirrored here (the ground's own shader does it); o.grade: another set of picture settings than the street's; o.gain: more light in the whole picture
   function render(sc, cam, o = {}) {
     renderer.info.reset(); GU.uExpo.value = renderer.toneMappingExposure; clock += 0.37;
     if (!on) { renderer.setRenderTarget(null); renderer.render(sc, cam); return; }
@@ -407,21 +431,43 @@ void main() {
     }
     same(mFinal, cam, depth); U.tC.value = T.main.texture; U.uVI.value.copy(cam.matrixWorld); U.uCam.value.setFromMatrixPosition(cam.matrixWorld); U.uUseAO.value = Q.ao ? 1 : 0; U.uUseS.value = Q.ssr ? 1 : 0; U.uUseH.value = sh > 0 ? 1 : 0; if (sh > 0) { U.tH.value = T.sh.texture; U.uShC.value.setScalar(g.shaft * sh); }
     U.uCon.value = g.con; U.uSat.value = g.sat; U.uVig.value = g.vig; U.uTint.value.set(...(g.tint.isColor ? [g.tint.r, g.tint.g, g.tint.b] : [g.tint.x, g.tint.y, g.tint.z])).multiplyScalar(o.gain || 1); U.uLift.value = g.lift; const sp = g.split || [[1, 1, 1], [1, 1, 1]]; U.uCool.value.set(...sp[0]); U.uWarm.value.set(...sp[1]); U.uDark.value = g.dark || 0; U.uAO.value = g.ao * (o.ao === undefined ? 1 : o.ao); U.uT.value = clock; U.uA.value = W / H; FSQ.draw(mFinal, T.ldr);
-    mScreen.uniforms.tA.value = T.ldr.texture; mScreen.uniforms.uE.value.set(1 / W, 1 / H); FSQ.draw(mScreen, null); renderer.setRenderTarget(null);      // (what is drawn after this without a target of its own goes to the screen)
+    let last = T.ldr; if (o.focus && o.focus[1] > 0 && Q.ao) last = lens(cam, depth, o.focus); else if (T.far) for (const n of ['far', 'far2', 'ldr2']) { T[n].dispose(); delete T[n]; }
+    mScreen.uniforms.tA.value = last.texture; mScreen.uniforms.uE.value.set(1 / W, 1 / H); FSQ.draw(mScreen, null); renderer.setRenderTarget(null);      // (what is drawn after this without a target of its own goes to the screen)
   }
   // the programs for a scene, asked for before it is first drawn (AHEAD); with those of the passes over the picture the first time
   let passes = null;
-  function ahead(sc, cam) { if (!on) return { ready: () => true, take() { } }; targets(); if (!passes) passes = FSQ.ask([mAO, mBlur, mSSR, mSmear, mDown, mUp, mSky, mShaft, mFinal, mScreen], T.ldr); const o = AHEAD.ask(sc, cam, T.main); return { ready: () => passes.ready() && o.ready(), take: () => { passes.take(); o.take(); } }; }
+  function ahead(sc, cam) { if (!on) return { ready: () => true, take() { } }; targets(); if (!passes) passes = FSQ.ask([mAO, mBlur, mSSR, mSmear, mDown, mUp, mSky, mShaft, mFinal, mBack, mLens, mSoft, mScreen], T.ldr); const o = AHEAD.ask(sc, cam, T.main); return { ready: () => passes.ready() && o.ready(), take: () => { passes.take(); o.take(); } }; }
   // a small picture of something with nothing behind it, for a menu: a canvas with the background left clear
   let mSnap = null;
-  function snap(sc, cam, w, h, g = grade) {
+  function snapTo(sc, cam, A, B, g) {      // drawn into A, and from there brought down to screen colors in B
     if (!mSnap) mSnap = FSQ.mat(FILM + 'uniform sampler2D tA; void main() { vec4 c = texture2D( tA, vU ); float a = clamp( c.a, 0.0, 1.0 ); gl_FragColor = vec4( screen( max( c.rgb / max( a, 0.002 ), 0.0 ) ), a ); }', { tA: { value: null }, uCon: { value: 1 }, uSat: { value: 1 } });
-    const ms = on && SAMPLES > 1, o = { type: on ? THREE.HalfFloatType : THREE.UnsignedByteType, format: THREE.RGBAFormat, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, stencilBuffer: false, depthBuffer: true }, A = ms ? new THREE.WebGLMultisampleRenderTarget(w, h, o) : new THREE.WebGLRenderTarget(w, h, o), B = rt(w, h, { type: THREE.UnsignedByteType }); if (ms) A.samples = SAMPLES;
-    AHEAD.due(sc); const rt0 = renderer.getRenderTarget(), a0 = renderer.getClearAlpha(), c0 = renderer.getClearColor(new THREE.Color()), cut = GU.uCut.value, bg = sc.background, px = new Uint8Array(w * h * 4);
-    GU.uCut.value = ms ? 0.02 : 0.45; GU.uExpo.value = renderer.toneMappingExposure; sc.background = null; renderer.setClearColor(0x000000, 0); renderer.setRenderTarget(A); renderer.render(sc, cam);
-    mSnap.uniforms.tA.value = A.texture; mSnap.uniforms.uCon.value = g.con; mSnap.uniforms.uSat.value = g.sat; FSQ.draw(mSnap, B); renderer.readRenderTargetPixels(B, 0, 0, w, h, px);
-    sc.background = bg; renderer.setClearColor(c0, a0); renderer.setRenderTarget(rt0); GU.uCut.value = cut; A.dispose(); B.dispose();
-    const c = mkCanvas(w, h), x = c.getContext('2d'), im = x.createImageData(w, h); for (let y = 0; y < h; y++) im.data.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); x.putImageData(im, 0, 0); return c;
+    AHEAD.due(sc); const rt0 = renderer.getRenderTarget(), a0 = renderer.getClearAlpha(), c0 = renderer.getClearColor(new THREE.Color()), cut = GU.uCut.value, bg = sc.background;
+    GU.uCut.value = A.samples ? 0.02 : 0.45; GU.uExpo.value = renderer.toneMappingExposure; sc.background = null; renderer.setClearColor(0x000000, 0); renderer.setRenderTarget(A); renderer.render(sc, cam);
+    mSnap.uniforms.tA.value = A.texture; mSnap.uniforms.uCon.value = g.con; mSnap.uniforms.uSat.value = g.sat; FSQ.draw(mSnap, B);
+    sc.background = bg; renderer.setClearColor(c0, a0); renderer.setRenderTarget(rt0); GU.uCut.value = cut;
+  }
+  function snapRT(w, h) {
+    const ms = on && SAMPLES > 1, o = { type: on ? THREE.HalfFloatType : THREE.UnsignedByteType, format: THREE.RGBAFormat, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, stencilBuffer: false, depthBuffer: true }, A = ms ? new THREE.WebGLMultisampleRenderTarget(w, h, o) : new THREE.WebGLRenderTarget(w, h, o); A.samples = ms ? SAMPLES : 0;
+    if (on) { const d = A.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); d.minFilter = d.magFilter = THREE.NearestFilter; A.addEventListener('dispose', () => d.dispose()); }      // (or its depth has 16 bits only, and thin layers of cloth show through one another)
+    return [A, rt(w, h, { type: THREE.UnsignedByteType })];
+  }
+  function sheet(px, w, h) { const c = mkCanvas(w, h), x = c.getContext('2d'), im = x.createImageData(w, h); for (let y = 0; y < h; y++) im.data.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); x.putImageData(im, 0, 0); return c; }
+  function snap(sc, cam, w, h, g = grade) { const [A, B] = snapRT(w, h), px = new Uint8Array(w * h * 4); snapTo(sc, cam, A, B, g); renderer.readRenderTargetPixels(B, 0, 0, w, h, px); A.dispose(); B.dispose(); return sheet(px, w, h); }
+  // the same for a lot of them, one after the other, without the page ever waiting for the graphics card. take(...) draws one, got() gives it back once it has arrived (a canvas; null until then)
+  function booth() {
+    let S = null, sync = null, buf = null, px = null; const drop = () => { if (S) { S[0].dispose(); S[1].dispose(); S = null; } if (sync) { gl.deleteSync(sync); sync = null; } if (buf) { gl.deleteBuffer(buf); buf = null; } };
+    return {
+      busy: () => !!sync,
+      take(sc, cam, w, h, g = grade) {
+        if (!S || S[0].width !== w || S[0].height !== h) { drop(); S = snapRT(w, h); px = new Uint8Array(w * h * 4); buf = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.bufferData(gl.PIXEL_PACK_BUFFER, px.length, gl.STREAM_READ); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); }
+        snapTo(sc, cam, S[0], S[1], g); const rt0 = renderer.getRenderTarget(); renderer.setRenderTarget(S[1]); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); renderer.setRenderTarget(rt0); sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+      },
+      got() {
+        if (!sync || gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED) return null; gl.deleteSync(sync); sync = null;
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); return sheet(px, S[0].width, S[0].height);
+      },
+      drop
+    };
   }
   function set(level) {            // 4: everything; each step down leaves out what costs the most for what it shows
     Q.level = level = clamp(level, 0, 4); const L = [{ scale: 0.6, msaa: 0, ao: false, ssr: false, shafts: false }, { scale: 0.7, msaa: 0, ao: true, ssr: false, shafts: false }, { scale: 0.8, msaa: 2, ao: true, ssr: false, shafts: true }, { scale: 0.85, msaa: 4, ao: true, ssr: true, shafts: true }, { scale: 1, msaa: 4, ao: true, ssr: true, shafts: true }][level];
@@ -429,7 +475,7 @@ void main() {
   }
   set(Q.level); renderer.info.autoReset = false;
   if (on) renderer.toneMapping = THREE.CustomToneMapping;
-  return { on, Q, grade, render, ahead, snap, set, canvas, tune: o => { Object.assign(Q, o); dirty = true; }, state: () => ({ on, w: W, h: H, level: Q.level, msaa: Q.msaa }) };
+  return { on, Q, grade, render, ahead, snap, booth, set, canvas, tune: o => { Object.assign(Q, o); dirty = true; }, state: () => ({ on, w: W, h: H, level: Q.level, msaa: Q.msaa }) };
 })();
 
 // -------------------------------------------------------------------------------------
