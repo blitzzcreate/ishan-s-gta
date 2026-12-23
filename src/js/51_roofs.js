@@ -36,7 +36,7 @@ const RW = (() => {
 
   // everything above and the railway, in the town
   function done() {
-    C.join(M, new THREE.Matrix4()); C.mesh(solidMat(), { sq: SQ, cell: 128 }); F.mesh(solidMat(), { sq: SQ, far: 190, small: true }); S.mesh(solidMat({ see: true }), { sq: SQ, far: 420, cast: false }); L.mesh(glowMat, { sq: SQ, cell: 192, cast: false }); Q.mesh(wireMat(), { sq: SQ, cell: 192, cast: false, order: 1 });
+    C.join(M, new THREE.Matrix4()); C.mesh(solidMat(), { sq: SQ, cell: 128, far: 700 }); F.mesh(solidMat(), { sq: SQ, far: 190, small: true }); S.mesh(solidMat({ see: true }), { sq: SQ, far: 420, cast: false }); L.mesh(glowMat, { sq: SQ, cell: 192, cast: false }); Q.mesh(wireMat(), { sq: SQ, cell: 192, cast: false, order: 1 });
     const t = texFrom(sheet, { aniso: 8 }), m = std({ map: t, roughness: 0.35, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.2 }); W.mesh(m, { sq: SQ, far: 420, cast: false }); NIGHT.hooks.push(q => { m.emissiveIntensity = q.night >= 1 ? 0.80 : q.night > 0 ? 0.5 : 0.22; }); litWave(m);
   }
   return { C, M, F, S, L, Q, W, art, words, font, spot, bx, rb, ccw, off, mid, flat, sweep, folk, live, done };

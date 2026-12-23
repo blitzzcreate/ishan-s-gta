@@ -2,26 +2,51 @@
 // Ground: road surface, curbs, sidewalks, land cover, shoreline, markings, decals
 // =====================================================================================
 const DS = THREE.DoubleSide;
+// ---- ground that is not the town's. HOLES: pieces of land, each a convex outline [[x, z], ...], that something else covers from edge to edge: the freeway's cut (15_links.js: KEEP), and what lies where the
+// roads out of town begin (29_ends.js). Whatever is drawn flat on the ground is cut out there, exactly along the outline, so that nothing lies double and nothing of the town's hangs over it. cutOut(geometry) does that for one mesh
+const HOLES = LINKS.keep(TOWN_ID).filter(b => b[4]).map(b => [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]]).concat(ENDS.holes), GROUND0 = world.children.length;
+function cutOut(g, holes = HOLES) {
+  if (!holes.length || !g || !g.attributes.position) return;
+  const box = holes.map(H => { const X = H.map(p => p[0]), Z = H.map(p => p[1]); return [Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z), H.reduce((s, p, i) => { const q = H[(i + 1) % H.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) > 0 ? 1 : -1]; });
+  const names = Object.keys(g.attributes), P = g.attributes.position, n0 = P.count, ix = g.index ? g.index.array : null, nt = (ix ? ix.length : n0) / 3, keep = [], more = {}; let n1 = n0; for (const k of names) more[k] = [];
+  // a piece of a triangle: corners [x, z, and how much of each of the triangle's own three corners is in it]. One side of the line from a to b (side > 0: the outer side of a hole) is cut off it
+  const half = (Q, a, b, sd, side) => { const out = [], D = Q.map(p => ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) * -sd * side); Q.forEach((p, i) => { const j = (i + 1) % Q.length, d = D[i], e = D[j]; if (d >= 0) out.push(p); if ((d > 0 && e < 0) || (d < 0 && e > 0)) { const t = d / (d - e), q = Q[j]; out.push(p.map((v, m) => v + (q[m] - v) * t)); } }); return out; };
+  const size = Q => { let s = 0; for (let i = 2; i < Q.length; i++) { const [a, b, c] = [Q[0], Q[i - 1], Q[i]]; s += Math.abs((b[2] - a[2]) * (c[3] - a[3]) - (c[2] - a[2]) * (b[3] - a[3])); } return s; };      // (as a share of the triangle: so it holds for upright ones too)
+  for (let t = 0; t < nt; t++) {
+    const I = [0, 1, 2].map(k => ix ? ix[t * 3 + k] : t * 3 + k), x = I.map(i => P.getX(i)), z = I.map(i => P.getZ(i)), x0 = Math.min(...x), x1 = Math.max(...x), z0 = Math.min(...z), z1 = Math.max(...z); let Q = null;
+    holes.forEach((H, h) => {
+      const b = box[h]; if (x1 <= b[0] || x0 >= b[2] || z1 <= b[1] || z0 >= b[3]) return; const was = Q || [[[x[0], z[0], 1, 0, 0], [x[1], z[1], 0, 1, 0], [x[2], z[2], 0, 0, 1]]], now = []; let any = false;
+      for (const q of was) { let rest = q; const out = []; for (let i = 0; i < H.length && rest.length > 2; i++) { const a = H[i], c = H[(i + 1) % H.length], o = half(rest, a, c, b[4], 1); if (o.length > 2 && size(o) > 1e-7) out.push(o); rest = half(rest, a, c, b[4], -1); } if (rest.length > 2 && size(rest) > 1e-7) { any = true; now.push(...out); } else now.push(q); }
+      if (any) Q = now;
+    });
+    if (!Q) { keep.push(I[0], I[1], I[2]); continue; }
+    for (const q of Q) { for (const c of q) for (const k of names) { const A = g.attributes[k]; for (let m = 0; m < A.itemSize; m++) more[k].push(A.array[I[0] * A.itemSize + m] * c[2] + A.array[I[1] * A.itemSize + m] * c[3] + A.array[I[2] * A.itemSize + m] * c[4]); } for (let i = 2; i < q.length; i++) keep.push(n1, n1 + i - 1, n1 + i); n1 += q.length; }
+  }
+  if (n1 === n0 && keep.length === nt * 3) return; for (const k of names) { const A = g.attributes[k], T = new A.array.constructor(A.array.length + more[k].length); T.set(A.array); T.set(more[k], A.array.length); g.setAttribute(k, new THREE.BufferAttribute(T, A.itemSize, A.normalized)); }
+  g.setIndex(n1 > 65535 ? new THREE.Uint32BufferAttribute(keep, 1) : new THREE.Uint16BufferAttribute(keep, 1)); g.boundingSphere = g.boundingBox = null;
+}
 // The land beyond the mapped streets, out to where the haze takes it: woods, and suburbs whose streets and roofs are drawn by the shader (nobody gets there, but it is seen from the air and down long streets)
+// (the line between two towns wanders a little; by the southern one's meters, so that it is the same line for both)
+const FAR_PLACE = 'if ( uSide.w != 0.0 ) { float lx = vGP.x + ( uSide.w < 0.0 ? uSide.x : 0.0 ); if ( ( vGP.z - uSide.z + 9.0 * sin( lx * 0.047 ) + 6.0 * sin( lx * 0.113 + 1.7 ) + 2.5 * sin( lx * 0.31 ) ) * uSide.w > 0.0 ) { gq.xz += uSide.xy; gu += vec2( - uSide.x, uSide.y ) / 2.6; } }';
 const FAR_GLSL = `
 {
- vec2 p = vGP.xz, e = abs( p - uBox.xy ) - uBox.zw; float out1 = max( e.x, e.y ), px = max( length( dFdx( p ) ), length( dFdy( p ) ) ); vec4 n0 = texture2D( tNoise, p * 0.00046 + 0.21 ), n1 = texture2D( tNoise, p * 0.0031 + 0.6 ), cr = texture2D( tNoise, p * 0.0066 ), cs = texture2D( tNoise, ( p + uSunV.xz * 2.6 ) * 0.0066 );
+ vec2 p = gq.xz; vec4 hb = gq.z == vGP.z ? uHomes : uHomes2; float px = max( length( dFdx( vGP.xz ) ), length( dFdy( vGP.xz ) ) ); vec4 n0 = texture2D( tNoise, p * 0.00046 + 0.21 ), n1 = texture2D( tNoise, p * 0.0031 + 0.6 ), cr = texture2D( tNoise, p * 0.0066 ), cs = texture2D( tNoise, ( p + uSunV.xz * 2.6 ) * 0.0066 );
  float wood = smoothstep( 0.49, 0.55, n0.r * 0.7 + n1.r * 0.3 ), crown = smoothstep( 0.62, 0.30, cr.b ), lit = clamp( 0.62 + ( cs.b - cr.b ) * 1.5, 0.25, 1.3 );
  vec3 leaf = mix( vec3( 0.020, 0.037, 0.014 ), vec3( 0.046, 0.064, 0.020 ), n1.g ) * lit, yard = diffuseColor.rgb * mix( 0.8, 1.1, n1.r );
  // suburbs: blocks of 96 by 64 m, two rows of houses in each
  vec2 q = p + ( n0.gb - 0.5 ) * 70.0, b = vec2( 96.0, 64.0 ), bi = floor( q / b ), r = q - bi * b; float road = max( step( r.x, 7.0 ), step( r.y, 7.0 ) );
  vec2 hc = ( r - vec2( 7.0 ) ) / vec2( 14.83, 28.5 ), hi = floor( hc ), hf = ( fract( hc ) - 0.5 ) * vec2( 14.83, 28.5 ); vec2 hk = bi * vec2( 6.0, 2.0 ) + hi; vec3 hr = vec3( fract( sin( dot( hk, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ), fract( sin( dot( hk, vec2( 39.346, 11.135 ) ) ) * 23421.631 ), fract( sin( dot( hk, vec2( 73.156, 52.235 ) ) ) * 14375.59 ) );
- vec2 hs1 = vec2( 4.4 + 1.2 * hr.y, 5.0 + 2.0 * hr.z ), hp = hf + vec2( 0.0, ( hi.y < 0.5 ? 1.0 : -1.0 ) * 3.0 ); float house = step( abs( hp.x ), hs1.x ) * step( abs( hp.y ), hs1.y ) * ( 1.0 - road ) * step( 0.06, hr.x ) * step( 0.0, max( abs( p.x - uHomes.x ) - uHomes.z, abs( p.y - uHomes.y ) - uHomes.w ) ), shade = step( abs( hp.x + uSunV.x * 4.0 ), hs1.x ) * step( abs( hp.y + uSunV.z * 4.0 ), hs1.y ) * ( 1.0 - house ) * ( 1.0 - road );
+ vec2 hs1 = vec2( 4.4 + 1.2 * hr.y, 5.0 + 2.0 * hr.z ), hp = hf + vec2( 0.0, ( hi.y < 0.5 ? 1.0 : -1.0 ) * 3.0 ); float house = step( abs( hp.x ), hs1.x ) * step( abs( hp.y ), hs1.y ) * ( 1.0 - road ) * step( 0.06, hr.x ) * step( 0.0, max( abs( p.x - hb.x ) - hb.z, abs( p.y - hb.y ) - hb.w ) ), shade = step( abs( hp.x + uSunV.x * 4.0 ), hs1.x ) * step( abs( hp.y + uSunV.z * 4.0 ), hs1.y ) * ( 1.0 - house ) * ( 1.0 - road );
  vec3 roof = mix( vec3( 0.055, 0.052, 0.052 ), hr.z > 0.6 ? vec3( 0.12, 0.085, 0.065 ) : vec3( 0.16, 0.16, 0.165 ), hr.y ) * ( 0.75 + 0.5 * step( 0.0, hp.x * uSunV.x ) );
  vec3 town = mix( yard, vec3( 0.075, 0.076, 0.08 ), road ); town *= 1.0 - 0.55 * shade; town = mix( town, roof, house ); float tr = crown * step( 0.42, cr.r + n1.g * 0.15 ) * ( 1.0 - house * 0.6 ) * ( 1.0 - road * 0.5 ); town = mix( town, leaf, tr );
  vec3 avg = mix( yard * 0.5 + vec3( 0.035, 0.036, 0.036 ), leaf, 0.45 ); town = mix( town, avg, smoothstep( 2.5, 9.0, px ) );
- vec3 woods = mix( leaf * 0.35, leaf, crown ); vec2 hq = abs( p - uHomes.xy ) - uHomes.zw + 300.0; float near1 = smoothstep( 4.0, 70.0, max( hq.x, hq.y ) + ( n1.r - 0.5 ) * 50.0 ); vec3 land = mix( town, woods, wood ); diffuseColor.rgb = mix( diffuseColor.rgb, land, near1 );
+ vec3 woods = mix( leaf * 0.35, leaf, crown ); vec2 hq = abs( p - hb.xy ) - hb.zw + 300.0; float near1 = smoothstep( 4.0, 70.0, max( hq.x, hq.y ) + ( n1.r - 0.5 ) * 50.0 ); vec3 land = mix( town, woods, wood ); diffuseColor.rgb = mix( diffuseColor.rgb, land, near1 );
  if ( uLampK.x > 0.0 ) {      // after dark: street lamps, and here and there a lit window
   vec2 l = vec2( mod( q.x, 32.0 ) - 16.0, r.y - 2.0 ); float rad = 5.0, g = exp( - dot( l, l ) / ( 2.0 * rad * rad ) ); vec2 l2 = vec2( r.x - 2.0, mod( q.y, 32.0 ) - 16.0 ); g = mix( g + exp( - dot( l2, l2 ) / ( 2.0 * rad * rad ) ), 0.02, smoothstep( 0.8, 3.5, px ) );      // (from farther off only the lamps themselves are seen: 34_outskirts.js)
   float w = house * step( 0.45, hr.x ) * ( 1.0 - smoothstep( 1.5, 6.0, px ) ); totalEmissiveRadiance += uLampK.x * near1 * ( 1.0 - wood ) * ( vec3( 1.0, 0.62, 0.30 ) * g * 0.30 * ( 1.0 - 0.6 * tr ) + vec3( 1.0, 0.76, 0.42 ) * w * 0.05 );
  }
 }`;
-const boxU = { value: new THREE.Vector4(-(D.bbox[0] + D.bbox[2]) / 2, (D.bbox[1] + D.bbox[3]) / 2, (D.bbox[2] - D.bbox[0]) / 2, (D.bbox[3] - D.bbox[1]) / 2) };
+const sideU = { value: new THREE.Vector4(0, 0, 0, 0) }, homes2U = { value: new THREE.Vector4(0, 0, 1, 1) };      // while two towns are in the picture (88_skyline.js): beyond the line between them this town's ground has the pattern of the other one. xy: from this town's place to the other's, z: the line, w: on which side of it (0: only this town)
 const homesU = { value: new THREE.Vector4(0, 0, 1, 1) };      // where the houses are real (34_outskirts.js: middle, half size), so that none are drawn on the ground
 const MT = {
   asphalt: surfMat('asphalt', { color: 0xdcdce0, far: 0.55, wet: 1, side: DS }), lot: surfMat('asphalt', { color: 0xfffbf4, far: 0.7, wet: 0.9, side: DS }),
@@ -31,17 +56,16 @@ const MT = {
   gravel: surfMat('gravel', { far: 0.4, side: DS }), sand: surfMat('sand', { far: 0.35, side: DS }), dirt: surfMat('dirt', { far: 0.7, wet: 0.95, side: DS }),
   lawn: surfMat('grass', { color: 0xf2fae0, far: 0.5, tint2: 0xf2e6b0, side: DS }), park: surfMat('grass', { color: 0xe2efd0, far: 0.6, tint2: 0xeadfa8, side: DS }),
   grass: surfMat('grass', { color: 0xd8e2c0, far: 0.7, tint2: 0xe6d69c, side: DS }), median: surfMat('grass', { color: 0xcfdcb8, far: 0.7, tint2: 0xdccf96, side: DS }),
-  far: surfMat('grass', { color: 0xc4d2ac, far: 0.7, tint2: 0xd8c890, side: DS, extra: FAR_GLSL, pars: 'uniform vec4 uBox, uHomes; uniform vec3 uSunV;' }), hill: surfMat('grass', { color: 0xc4d2ac, far: 0.7, tint2: 0xd8c890, up: false, side: DS, extra: FAR_GLSL, pars: 'uniform vec4 uBox, uHomes; uniform vec3 uSunV;' }),
+  far: surfMat('grass', { local: true, color: 0xc4d2ac, far: 0.7, tint2: 0xd8c890, side: DS, extra: FAR_GLSL, pars: 'uniform vec4 uHomes, uHomes2, uSide; uniform vec3 uSunV;', place: FAR_PLACE }), hill: surfMat('grass', { local: true, color: 0xc4d2ac, far: 0.7, tint2: 0xd8c890, up: false, side: DS, extra: FAR_GLSL, pars: 'uniform vec4 uHomes, uHomes2, uSide; uniform vec3 uSunV;', place: FAR_PLACE }),
+  bank: surfMat('grass', { local: true, color: 0xd8e2c0, far: 0.7, tint2: 0xe6d69c, up: false, side: DS }), bankPark: surfMat('grass', { local: true, color: 0xe2efd0, far: 0.6, tint2: 0xeadfa8, up: false, side: DS }), bankFar: surfMat('grass', { local: true, color: 0xc4d2ac, far: 0.7, tint2: 0xd8c890, up: false, side: DS }),      // (grass, park and far on a slope)
   island: surfMat('concrete', { color: 0xcfccc3, far: 0.5, wet: 0.5, side: DS }), scrub: surfMat('dirt', { color: 0xb09a80, far: 0.7, tint2: 0x93a06a, side: DS }),
   rock: surfMat('rock', { up: false, turn: false, far: 0.4, side: DS }), curbFace: surfMat('concrete', { color: 0xc9c6bd, up: false, turn: false, far: 0.6, side: DS })
 };
-for (const m of [MT.far, MT.hill]) { m.userData.surf.uBox = boxU; m.userData.surf.uHomes = homesU; }
+for (const m of [MT.far, MT.hill]) Object.assign(m.userData.surf, { uHomes: homesU, uHomes2: homes2U, uSide: sideU });
 addFlat(D.road.asphalt, 0, MT.asphalt, 1 / 2.7); addFlat(D.road.lot, 0, MT.lot, 1 / 2.7); addFlat(D.road.gutter, 0, MT.gutter, 1 / 3.2); addFlat(D.road.paver, 0, MT.paverRoad, 1 / 1.7);
-{
-  const S = D.surf, uv = { curb: 1 / 3.2, island: 1 / 3.2, walk: 1 / 3.2, paverwalk: 1 / 1.7, pave: 1 / 4.8, gravel: 1 / 2, sand: 1 / 3, dirt: 1 / 3, lawn: 1 / 2.6, park: 1 / 2.6, grass: 1 / 2.6, median: 1 / 2.6, scrub: 1 / 3 };
-  for (const k in uv) addFlat(S[k], CURB, MT[k], uv[k]);
-  addFlat(D.far, CURB, MT.far, 1 / 2.6);
-}
+yield;
+const UV = { curb: 1 / 3.2, island: 1 / 3.2, walk: 1 / 3.2, paverwalk: 1 / 1.7, pave: 1 / 4.8, gravel: 1 / 2, sand: 1 / 3, dirt: 1 / 3, lawn: 1 / 2.6, park: 1 / 2.6, grass: 1 / 2.6, median: 1 / 2.6, scrub: 1 / 3, far: 1 / 2.6 };
+for (const k in UV) addFlat(k === 'far' ? D.far : D.surf[k], CURB, MT[k], UV[k]);
 // round: the upper edge turns over into the top (its normals do), so that a curb catches the light along its lip
 function wallLines(lines, y0, y1, mat, uvs, round) {
   const qb = new QB();
@@ -75,6 +99,7 @@ class Ribbon {
   }
   mesh(mat, order) { if (!this.n) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.setAttribute('rb', new THREE.Float32BufferAttribute(this.o, 2)); g.setIndex(this.n > 65535 ? new THREE.Uint32BufferAttribute(this.i, 1) : new THREE.Uint16BufferAttribute(this.i, 1)); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; if (order) m.renderOrder = order; world.add(m); return m; }
 }
+yield;
 // ---- what traffic leaves on a road: a dark line of oil down the middle of each lane, tracks where the wheels run, and cracks that have been sealed with tar
 {
   const O = new Ribbon(), K = new Ribbon(), r = mulberry(2718), off = (a, b) => ({ polygonOffset: true, polygonOffsetFactor: a, polygonOffsetUnits: b, side: DS });
@@ -90,7 +115,7 @@ class Ribbon {
   O.mesh(std(Object.assign({ map: TX.lane, color: 0x050505, transparent: true, opacity: 0.5, depthWrite: false, roughness: 0.7 }, off(-1, -1))), 1);
   K.mesh(lineMat({ color: 0x0f0f11, roughness: 0.42, polygonOffsetUnits: -1 }), -2);
 }
-MT.paintW = paintMat(0xf2f2ec); MT.paintY = paintMat(0xe0a512);
+yield; MT.paintW = paintMat(0xf2f2ec); MT.paintY = paintMat(0xe0a512);
 {
   const W = new Ribbon(), Y = new Ribbon(), y = 0.012;
   for (const l of D.marks.yc) Y.line(pairs(l), 0.11, y);
@@ -141,3 +166,5 @@ MT.decal = std({ map: DECAL.map, normalMap: DECAL.nrm, roughnessMap: DECAL.orm, 
   }
   for (const s of D.stalls) if (r() < 0.4) { const f = fwd(s[2]); const o = (r() - 0.3) * 1.2; q.decal(s[0] + f[0] * o, s[1] + f[1] * o, r() * 360, 0.9 + r() * 0.9, 0.9 + r() * 0.9, DEC.uv(13), y - 0.006); }
 }
+const GROUNDS = world.children.slice(GROUND0); for (const m of GROUNDS) { if (long()) yield; cutOut(m.geometry); }      // (all of it is in place: now what is not the town's comes out)
+GROUNDS.push(...(ENDS.mend() || []));      // (and what is there instead goes in)

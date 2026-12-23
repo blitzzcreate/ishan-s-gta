@@ -117,7 +117,7 @@ varying vec2 vFp; varying vec3 vFW; varying vec3 vFT;
   mat.onBeforeCompile = sh => {
     withGU(sh); Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 fp; attribute vec4 bay; attribute vec4 tint;\n' + PARS).replace('#include <begin_vertex>', `#include <begin_vertex>
- vFp = fp; vBay = vec4( bay.xy * 64.0, bay.z, floor( bay.w * 65535.0 + 0.5 ) ); vBTint = vec4( tint.rgb * tint.rgb, tint.a ); vFW = ( modelMatrix * vec4( position, 1.0 ) ).xyz; vFT = ( modelViewMatrix * vec4( - normal.z, 0.0, normal.x, 0.0 ) ).xyz;`);
+ vFp = fp; vBay = vec4( bay.xy * 64.0, bay.z, floor( bay.w * 65535.0 + 0.5 ) ); vBTint = vec4( tint.rgb * tint.rgb, tint.a ); vFW = ( modelMatrix * vec4( position, 0.0 ) ).xyz; vFT = ( modelViewMatrix * vec4( - normal.z, 0.0, normal.x, 0.0 ) ).xyz;`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n#define SUN_K\n' + PARS).replace('#include <lights_physical_pars_fragment>', `
 float gSunK = 1.0;
 #include <lights_physical_pars_fragment>
@@ -208,7 +208,7 @@ vec3 roomAt( vec2 q, vec2 par, float X, float ty, vec2 sz, vec2 wA, vec2 wB, flo
     if ( fil < 1.5 || fil > 3.5 ) {
      float ty = k4.z, open = step( 3.5, fil ), who = sd, lit = 0.0, lv = ty < 1.5 ? uRoom.x : ty < 2.5 ? uRoom.y : uRoom.z, frac = ty < 1.5 ? uOpen.x : ty < 2.5 ? uOpen.y : uOpen.z;
      if ( ty > 1.5 && ty < 2.5 ) { float fh = h1( vBTint.a * 255.0, 5.0 ); lit = step( h1( floor( X / 9.3 ), vBTint.a * 255.0 + 1.0 ), fh * fh * 0.85 + 0.08 ); } else lit = k5.z > 0.5 ? step( fract( sd * 7.77 ), frac ) : 0.0;
-     { float f = 0.5 + 0.5 * sin( vFW.x * 0.043 + 2.0 * sin( vFW.z * 0.029 ) ) * cos( vFW.z * 0.047 + 1.7 * sin( vFW.x * 0.021 ) ) + 0.6 * fract( sd * 3.3 ); lit *= smoothstep( 0.0, 18.0, uLitG.z - distance( vFW.xz, uLitG.xy ) - uLitG.w * f ); }      // (in the opening flight rooms come on a few at a time)
+     { float f = 0.5 + 0.5 * sin( vFW.x * 0.043 + 2.0 * sin( vFW.z * 0.029 ) ) * cos( vFW.z * 0.047 + 1.7 * sin( vFW.x * 0.021 ) ) + 0.6 * fract( sd * 3.3 ); lit *= smoothstep( 0.0, 18.0, uLitG.z - distance( ( cameraPosition - vViewPosition * mat3( viewMatrix ) ).xz, uLitG.xy ) - uLitG.w * f ); }      // (in the opening flight rooms come on a few at a time)
      lit *= lv * ( 0.65 + 0.7 * fract( sd * 19.3 ) );
      if ( foot < 0.45 ) gE = roomAt( qc, par, X + par.x * rec, ty, sz, wA, wB, lit, k5.x, k5.y, foot, sd, vBTint.a, L ); else gE = vec3( 0.62, 0.48, 0.34 ) * lit * 0.8 + vec3( 0.05 ) * uRoom.w;
      if ( k7.w > 0.0 ) { float sp = cov( qc.y, 0.0, k7.w, w.y ), ln = cov( qc.y, k7.w - 0.03, k7.w + 0.03, w.y ); gE *= 1.0 - sp; gE += sp * vec3( 0.012 ); glass *= 1.0 - ln; }          // the band of glass in front of the floor

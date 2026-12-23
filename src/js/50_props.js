@@ -30,19 +30,21 @@ function nearestRoadDir(x, z, maxd = 40) { for (let d = 1.5; d <= maxd; d += 1.5
   }
   const all = [];
   for (const t of D.trees) {
-    const [x, z, kind, sc, , grate] = t, rot = r() * 6.283, gc = col(FLORA.GREEN[kind][Math.floor(r() * FLORA.GREEN[kind].length)]), k = FLORA.pick(kind, x, z), stand = (w, H) => { const it = { x, z, k, c: FLORA.tintOf(k, gc), m: mtx(x, CURB, z, rot, w, H, w) }; all.push(it); return it; };
+    if (long()) yield;
+    const [x, z, kind, sc, , grate] = t, rot = r() * 6.283, gc = col(FLORA.GREEN[kind][Math.floor(r() * FLORA.GREEN[kind].length)]), k = FLORA.pick(kind, x, z), gone = TAKEN(x, z), stand = (w, H) => { const it = { x, z, k, c: FLORA.tintOf(k, gc), m: mtx(x, CURB, z, rot, w, H, w) }; if (!gone) all.push(it); return it; }, shade = (r1, k1) => { if (!gone) LMAP.tree(x, z, r1, k1); };      // (gone: it would stand on a road out of town, or on its land. Its random numbers are drawn all the same, so that every other tree stays as it is)
     // every tree with a trunk is something to run into (a round obstacle where the trunk is), and something that a car going fast enough breaks off and brings down.
     // (soft: these trees were never something the cars of the traffic steered round, and they still are not, so that the police drive as they always have:
     // one off the lanes goes through a small street tree and brings it down, 70_traffic.js; a big fir it still passes through as it did)
-    const solid = (H, rr) => { const it = stand(H, H); if (kind !== 0 && (!near(x, z) || inRoad(x, z))) return; const ob = { x, z, r: rr, soft: kind !== 0 }; OBST.push(ob); BRK.push(ob.brk = { ob, kind: 'tree' + kind, x, z, y: CURB, H, out: null, tree: it }); };
-    if (kind === 0) { const H = (9 + r() * 4) * sc; solid(H, 0.4); LMAP.tree(x, z, H * 0.65, 0.5); }
-    else if (kind === 1) { const H = (19 + r() * 7) * sc; solid(H, 0.45); LMAP.tree(x, z, H * 0.24, 0.55); }
-    else if (kind === 2) { const H = (6.2 + r() * 2.2) * sc; if (grate) DEC.qb.decal(x, z, nearestRoadDir(x, z, 6), 1.3, 1.3, DEC.uv(15), CURB + 0.008); solid(H, 0.22); LMAP.tree(x, z, H * 0.54, 0.4); }
+    const solid = (H, rr) => { const it = stand(H, H); if (gone || (kind !== 0 && (!near(x, z) || inRoad(x, z)))) return; const ob = { x, z, r: rr, soft: kind !== 0 }; OBST.push(ob); BRK.push(ob.brk = { ob, kind: 'tree' + kind, x, z, y: CURB, H, out: null, tree: it }); };
+    if (kind === 0) { const H = (9 + r() * 4) * sc; solid(H, 0.4); shade(H * 0.65, 0.5); }
+    else if (kind === 1) { const H = (19 + r() * 7) * sc; solid(H, 0.45); shade(H * 0.24, 0.55); }
+    else if (kind === 2) { const H = (6.2 + r() * 2.2) * sc; if (grate && !gone) DEC.qb.decal(x, z, nearestRoadDir(x, z, 6), 1.3, 1.3, DEC.uv(15), CURB + 0.008); solid(H, 0.22); shade(H * 0.54, 0.4); }
     else { const s = (0.9 + r() * 0.8) * sc; stand(s * 1.2, s); }
   }
   FLORA.plant(all, SQ, world);
 }
 
+yield;
 // ----------------------------------------------------------------------------- street lamps
 const steel = col(0x8c9196), black = col(0x1b1c1e), footing = col(0xa9a69d);
 const foot = (x, z, r) => { if (onRoad(x, z) || onRoad(x + r, z) || onRoad(x - r, z) || onRoad(x, z + r) || onRoad(x, z - r)) PAINT.as('conc').turn(x, 0, z, [[r + 0.012, 0], [r, CURB - 0.022], [r - 0.018, CURB - 0.004], [0, CURB - 0.004]], footing, 14); };      // what stands out on the asphalt, past the edge of the sidewalk, stands on a block of concrete as high as the curb
@@ -57,6 +59,7 @@ for (const l of D.lamps) {
   BRK.push(ob.brk = { ob, kind: type === 0 ? 'lampT' : 'lampS', x, z, y: CURB, H: type === 0 ? 9 : 4.2, out: null, arm: type === 0 ? ry : null, parts: markOf(at), faces: [[CLOTH.qb, cloth, CLOTH.qb.p.length]], halo: [h0, HALOS.length], lm });
 }
 
+yield;
 // ----------------------------------------------------------------------------- traffic sign faces
 const TS = (() => {
   const c = mkCanvas(2048, 2048), g = c.getContext('2d'); g.scale(2, 2); const cell = i => [(i % 4) * 256, Math.floor(i / 4) * 256];
@@ -92,7 +95,7 @@ const post = FUR.post;
 {
   const SPD = { 15: 12, 20: 1, 25: 2, 30: 3, 35: 4 };
   for (const s of D.signs) {
-    foot(s.x, s.z, 0.15);
+    if (TAKEN(s.x, s.z)) continue; foot(s.x, s.z, 0.15);
     const x = s.x, z = s.z, h = s.h, at = markAt(), t0 = TS.qb.p.length, t1 = TS.back.p.length;
     if (s.t === 'stop') { post(x, z, 3.0); signFace(x, z, h, CURB + 2.15, 0.76, 0.76, TS.uv(0)); }
     else if (s.t === 'speed') { post(x, z, 3.0); signFace(x, z, h, CURB + 2.1, 0.61, 0.76, TS.uv(SPD[s.txt] || 2, 0.1, 0, 0.9, 1)); }
@@ -118,6 +121,7 @@ const post = FUR.post;
   }
 }
 
+yield;
 // ----------------------------------------------------------------------------- traffic signals
 const SIG = { lamps: [], dots: null, cyc: { g: [16, 13], y: 3.6, ar: 1.6 } };
 SIG.len = SIG.cyc.g[0] + SIG.cyc.g[1] + 2 * (SIG.cyc.y + SIG.cyc.ar);
@@ -159,11 +163,13 @@ function updateSignals(t) {
   if (new1) SIG.dots.needsUpdate = true;
 }
 
+yield;
 // ----------------------------------------------------------------------------- benches, bins, racks and small items
 {
   const stone = col(0xbdb7a9);
   for (const b of D.benches) { const [x, z, h, back] = b; FUR.bench(x, z, h, back); OBST.push({ x, z, r: 0.7 }); }
   for (const b of D.bins) { foot(b[0], b[1], 0.40); const at = markAt(), ob = { x: b[0], z: b[1], r: 0.35 }; FUR.bin(b[0], b[1]); OBST.push(ob); BRK.push(ob.brk = { ob, kind: 'bin', x: b[0], z: b[1], y: CURB, H: 0.93, out: null, parts: markOf(at), faces: [] }); }   // (a litter bin is knocked over by a car at little more than a walking pace)
+  for (const [name, ...a] of ENDS.things) if (name === 'grate') DEC.qb.decal(a[0], a[1], 0, 1.3, 1.3, DEC.uv(15), CURB + 0.008); else FUR[name](...a);      // (on the squares where the roads out of town begin: nobody can drive there)
   for (const rk of D.racks) { const [x, z, h, cap] = rk, n = clamp(Math.ceil(cap / 2), 1, 5), r = rightOf(h); for (let k = 0; k < n; k++) { const o = (k - (n - 1) / 2) * 0.8, cx = x + r[0] * o, cz = z + r[1] * o, hs = hashStr('bk' + cx.toFixed(1) + cz.toFixed(1)); FUR.rack(cx, cz, h); if (hs < 0.42) FUR.bike(cx + r[0] * 0.13, cz + r[1] * 0.13, h + (hs < 0.2 ? 0 : 180), (hs * 97) % 1); } }
   for (const m of D.misc) {
     const [k, x, z, h] = m;
@@ -194,6 +200,7 @@ function updateSignals(t) {
     METAL.pipe([at(0, 2.0), at(n, 2.0)], 0.02, steel, 6); THREAD.wire([at(0, 0.07), at(n, 0.07)], 0.005, wire); } }
 }
 
+yield;
 // ----------------------------------------------------------------------------- piers and boats
 {
   const deck = new QB(), pile = col(0x57473a), beam = col(0x6a5542);
@@ -212,7 +219,7 @@ function updateSignals(t) {
 
 // ----------------------------------------------------------------------------- parked cars
 {
-  const by = [[], [], [], []]; for (const c of D.cars) by[c[3]].push(c);
+  const by = [[], [], [], []]; for (const c of D.cars) { const f = fwd(c[2]); if (![-2, 0, 2].some(o => ENDS.gone(c[0] + f[0] * o, c[1] + f[1] * o))) by[c[3]].push(c); }      // (gone: where a road out of town now takes the place of the lot: 29_ends.js)
   by.forEach((list, ti) => {
     for (const c of list) {         // each one is three round obstacles in a row, which know whose they are: a parked car that is run into hard is shoved out of its place (70_traffic.js: wake)
       const f = fwd(c[2]), pi = c[4] % CAR_COLORS.length, pk = { ti, pi, x: c[0], z: c[1], h: c[2], it: FLEET.add({ type: CAR_TYPES[ti], color: CAR_COLORS[pi], m: mtx(c[0], 0, c[1], c[2] * D2R), empty: true }), ob: [], out: null };
@@ -221,17 +228,18 @@ function updateSignals(t) {
   });
 }
 
+yield;
 // ----------------------------------------------------------------------------- finalize merged batches
 const glowMat = std({ vertexColors: true, roughness: 0.35, emissive: 0xffe6b8, emissiveIntensity: 0, side: DS });     // lit in its own color; the red lamps on tall buildings breathe
 glowMat.onBeforeCompile = sh => { withGU(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance *= vColor * 1.12; if ( vColor.g < 0.05 && vColor.r > 0.8 ) totalEmissiveRadiance *= 0.25 + 2.0 * smoothstep( 0.2, 0.9, 0.5 + 0.5 * sin( uTime * 2.4 ) );'); }; glowMat.customProgramCacheKey = () => 'glow';
 NIGHT.hooks.push(t => { glowMat.emissiveIntensity = t.night >= 1 ? 3.2 : t.night > 0 ? 1.6 : 0; }); litWave(glowMat, { flash: 1.3 });   // lamps strike bright, then settle
-PAINT.mesh(solidMat(), { sq: SQ, far: 300 }); METAL.mesh(solidMat(), { sq: SQ, far: 420 }); TRIM.mesh(solidMat(), { sq: SQ, cell: 128 }); FINE.mesh(solidMat(), { sq: SQ, far: 230, small: true }); SEE.mesh(solidMat({ see: true }), { sq: SQ, far: 340, cast: false }); THREAD.mesh(wireMat(), { sq: SQ, far: 420, order: 1 }); GLOW.mesh(glowMat, { sq: SQ, cell: 192, cast: false });
+PAINT.mesh(solidMat(), { sq: SQ, far: 300 }); yield; METAL.mesh(solidMat(), { sq: SQ, far: 420 }); TRIM.mesh(solidMat(), { sq: SQ, cell: 128, far: 700 }); yield; FINE.mesh(solidMat(), { sq: SQ, far: 230, small: true }); SEE.mesh(solidMat({ see: true }), { sq: SQ, far: 340, cast: false }); THREAD.mesh(wireMat(), { sq: SQ, far: 420, order: 1 }); GLOW.mesh(glowMat, { sq: SQ, cell: 192, cast: false, far: 700 });      // (far 700: from there on none of it can be made out any more)
 TS.qb.mesh(TS.mat, { cast: true }); TS.back.mesh(TS.backMat, { cast: false });
 {
   const tex = texFrom(SGN.c, { aniso: 8, srgb: false }); SGN.qb.mesh(SGN.mat(tex, { roughness: 0.6 }), { cast: false }); CLOTH.qb.mesh(CLOTH.mat(), { cast: true });
   const lm = SGN.mat(tex, { roughness: 0.4, emissive: new THREE.Color(1, 1, 1), emissiveIntensity: 0 }); SGN.lit.mesh(lm, { cast: false });
   NIGHT.hooks.push(t => { lm.emissiveIntensity = t.night >= 1 ? 0.85 : t.night > 0 ? 0.35 : 0; }); litWave(lm);
-  DEC.qb.mesh(MT.decal, { order: 2 });
+  { const m = DEC.qb.mesh(MT.decal, { order: 2 }); if (m) cutOut(m.geometry); }
   const pc = mkCanvas(128, 128), g = pc.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.5)'); gr.addColorStop(0.6, 'rgba(255,255,255,0.14)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
   const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(HALOS, 3));
   const halo = new THREE.Points(hg, new THREE.PointsMaterial({ ...ADDED, map: new THREE.CanvasTexture(pc), size: 1.7, sizeAttenuation: true, fog: false, color: 0xffe2b4 })); halo.visible = false; halo.frustumCulled = false; world.add(halo); litWave(halo.material, { alpha: true }); POOLS.halo = halo;   // (kept: a lamp that is knocked down goes dark, 56_wreck.js)

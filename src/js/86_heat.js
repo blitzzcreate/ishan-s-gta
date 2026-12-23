@@ -3,7 +3,7 @@
 //   Four stars: roadblocks. Two of their cars across the road ahead of the player's car, lights going. They do not move: it is round them, over the sidewalk.
 //   Five stars: a helicopter as well. Its light comes after the player, and while it is on them they are seen, whatever stands in the way on the ground. The
 //   light is slower than a fast car, so it can be got out from under; once it has lost the player it searches where it last had them, slowly, until somebody on
-//   the ground sees them again. It does not follow through a gate.
+//   the ground sees them again. It goes along the road to the next town with them.
 // =====================================================================================
 const HEAVY = (() => {
   let X = null, blkT = 5, H = null, HELI = null, heliT = 0, snd = null, t = 0; const BLOCKS = [], D2 = Math.PI / 180, VL = 21, V_SEARCH = 8, EYE = 15, rnd = window.TEST ? mulberry(606) : Math.random;
@@ -48,15 +48,19 @@ const HEAVY = (() => {
       const tx = knows ? P.x : H.kx + Math.sin(H.age * 0.5) * 18, tz = knows ? P.z : H.kz + Math.cos(H.age * 0.5) * 18, dx = tx - H.lx, dz = tz - H.lz, d = Math.hypot(dx, dz), st = Math.min(d, (knows ? VL : V_SEARCH) * dt);
       if (d > 0.01) { H.lx += dx / d * st; H.lz += dz / d * st; let dh = Math.atan2(dx, dz) - H.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI; H.h += dh * Math.min(1, dt * 1.5); }
       const on = far(H.lx, H.lz) < EYE; if (on && !H.on) { X.say('The helicopter has its light on you', 2.2, true); chime([233, 196]); } H.on = on; H.lost = on || ground ? 0 : H.lost + dt; if (H.lost > 45) H.out = 0.01;   // (three quarters of a minute with nobody seeing them: it gives up)
-      const bx = H.lx - Math.sin(H.h) * 24, bz = H.lz - Math.cos(H.h) * 24, k = Math.min(1, dt * 1.3); H.x += (bx - H.x) * k; H.z += (bz - H.z) * k; H.y += (38 + Math.sin(H.age * 0.9) * 1.2 - H.y) * Math.min(1, dt * 0.8);
+      const bx = H.lx - Math.sin(H.h) * 24, bz = H.lz - Math.cos(H.h) * 24, k = Math.min(1, dt * 1.3); H.x += (bx - H.x) * k; H.z += (bz - H.z) * k; H.y += (38 + LINKS.y(H.lx, H.lz) + Math.sin(H.age * 0.9) * 1.2 - H.y) * Math.min(1, dt * 0.8);
     }
     H.G.position.set(H.x, H.y, H.z); H.G.rotation.set(0.12, H.h, 0); H.rotor.rotation.y += dt * 26;
-    H.lamp(t, dt, H.lx, H.lz, 7, H.on); chop(0.085 * clamp(1 - Math.hypot(far(H.x, H.z), H.y) / 260, 0, 1));
+    H.lamp(t, dt, H.lx, H.lz, 7, H.on, LINKS.y(H.lx, H.lz)); chop(0.085 * clamp(1 - Math.hypot(far(H.x, H.z), H.y) / 260, 0, 1));
   }
   function stop(why) {             // the chase is over, or has left for another town: the street is cleared of it
     for (const B of BLOCKS.slice()) unblock(B); blkT = 5; away(why === 'town' ? 25 : 0);
   }
-  return { plug: x => { X = x; ready(); }, stop, sees: () => !!H && H.on, up: () => !!H && !H.out,
+  function cross(over) {           // half way along the road to the next town (88_roads.js): nothing blocks a street of that one yet, and the helicopter is over the car as it was
+    for (const B of BLOCKS.slice()) unblock(B); blkT = 5; if (!H) return; for (const k of ['x', 'lx', 'kx']) H[k] += over.dx; for (const k of ['z', 'lz', 'kz']) H[k] += over.dz; const G = X.group(); for (const o of [H.G, H.cone]) G.add(o); H.G.position.set(H.x, H.y, H.z);
+  }
+  return { plug: x => { X = x; ready(); }, stop, cross, call: () => { if (H && !H.out) H.out = 0.01; },      // (call: called off, it climbs away)
+    sees: () => !!H && H.on, up: () => !!H && !H.out,
     update(dt, stars, met, ground) { t += dt; blocks(dt, stars, met); air(dt, stars, met, ground); },
     pins(put) { for (const B of BLOCKS) put(B.x, B.z, '', '#3b6cff', false, 7); if (H) put(H.lx, H.lz, '', '#bfe3ff', false, 8); },
     state: () => ({ blocks: BLOCKS.map(B => [Math.round(B.x), Math.round(B.z)]), heli: H ? (H.out ? 'out' : H.on ? 'on' : 'up') : '', light: H ? [+H.lx.toFixed(1), +H.lz.toFixed(1)] : null, at: H ? [+H.x.toFixed(1), +H.y.toFixed(1), +H.z.toFixed(1)] : null }) };

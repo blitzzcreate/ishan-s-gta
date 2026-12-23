@@ -5,7 +5,7 @@
 // seen brings the police, one to five stars' worth: more cars for every star, and officers on foot when the player is. Out of their sight for long
 // enough and they give up; caught, and it costs bail and the car. The game starts in a plain four-cylinder hatchback, and money is what moves the
 // player up from it: Leo's garage sells engines, other cars and parts, more of them with each chapter, and the jobs are driven in the player's own car.
-// Money also buys a place to stay in each town and businesses that pay while the game is played. The gates to Redmond and to Bellevue open as the
+// Money also buys a place to stay in each town and businesses that pay while the game is played. The roads to Redmond and to Bellevue open as the
 // story gets there.
 //
 // Out of the car, P (60_car.js) is where the player stands: the traffic, the police, the maps and the camera all go by P, and so they all follow
@@ -59,7 +59,7 @@ const CITY = (() => {
   const JOBI = {}; MISSION.LIST.forEach((m, i) => { JOBI[m.id] = i; });
 
   // ---- state
-  let on = false, sub = 'off', clock = 0, stars = 0, lostT = 0, chaseT = 0, joinT = 0, pin = 0, near = 1e9, ramN = 0, msgT = 0, saveT = 0, heatK = -1, gps = -1, lookT = 0, cut = null, pend = [], came = 0, todo = null, seenT = 0, sightT = 0, inSight = false, ground = false, met = false, beatI = -2, callT = 0, gateT = 0, told = false, gatesOpen = null, jobAgain = false, wrapT = 0;   // inSight: one of them can see the player now; met: one has, since the stars came; seenT: for how long in all
+  let on = false, sub = 'off', clock = 0, stars = 0, lostT = 0, chaseT = 0, joinT = 0, pin = 0, near = 1e9, ramN = 0, msgT = 0, saveT = 0, heatK = -1, gps = -1, lookT = 0, cut = null, pend = [], came = 0, todo = null, seenT = 0, sightT = 0, inSight = false, ground = false, met = false, beatI = -2, callT = 0, roadT = 0, told = false, roadsOpen = null, jobAgain = false, wrapT = 0;   // inSight: one of them can see the player now; met: one has, since the stars came; seenT: for how long in all
   const ME = { p: null, v: 0, hero: null, hb: null, tune: null, act: null, down: false, hold: 0 }, N = { car: null, act: null, hint: '' }, COPS = [], LATER = [], LAY = {}, GRP = {}, shown = {};
   let CAR = null, SPARE = null, CUR = { own: true, ride: null, cond: 1, hot: 0, cop: false, ti: 0 }, nocar = false, VAN = null;
   // CAR: where the car in use stands while the player is out of it; SPARE: the car before that, still standing where it was left; nocar: there is none (it has been sold)
@@ -97,7 +97,7 @@ const CITY = (() => {
   const jobNote = m => {            // a line more on a job's card, for what was arranged beforehand
     if (!on || MISSION.stars(m.id)) return ''; const k = crew(m.id), f = F(), owed = m.id === 'sweep' && f.bail === 'favor', out = [];
     if (owed) out.push('This is the night’s work you owe the sergeant. It pays nothing.'); if (m.id === 'slip' && STAKE[f.marco]) out.push('There is ' + money(STAKE[f.marco]) + ' of yours on the hood. Beat the clock and twice that comes back. Miss it, and it is Marco’s.');
-    if (k && k.fewer) out.push('Dana is out there in a car like yours, drawing them off.'); if (k && k.shut) out.push('Nora’s crews shut each gate behind you.'); if (S().lien > 0 && !owed) out.push('Half of what it pays goes to Nora, until the road is paid for.');
+    if (k && k.fewer) out.push('Dana is out there in a car like yours, drawing them off.'); if (k && k.shut) out.push('Nora’s crews close the road behind you each time you leave a town.'); if (S().lien > 0 && !owed) out.push('Half of what it pays goes to Nora, until the road is paid for.');
     return out.join(' ');
   };
   let fading = false; const fadeTo = f => { if (fading) return; fading = true; FX.fade(() => { fading = false; f(); }); };   // through black. (While the screen is on its way there nothing else is begun: a second press of E would pay twice)
@@ -123,7 +123,7 @@ const CITY = (() => {
   const streetOf = (x, z) => { const ra = roadAtPoint(x, z); return ra && ra.r.name ? ra.r.name : ''; };
   function layout() {              // for the town in play, the first time it is wanted
     const id = TOWN.id; if (LAY[id]) return LAY[id];
-    const bb = D.bbox, gates = GATES.map(g => [g.x, g.z]), inside = (x, z, m) => x > bb[0] + m && x < bb[2] - m && z > bb[1] + m && z < bb[3] - m, gfar = (x, z, m) => gates.every(g => Math.hypot(x - g[0], z - g[1]) > m);
+    const bb = D.bbox, outs = LINKS.of(id).map(q => [q.x, q.z]), inside = (x, z, m) => x > bb[0] + m && x < bb[2] - m && z > bb[1] + m && z < bb[3] - m, gfar = (x, z, m) => outs.every(g => Math.hypot(x - g[0], z - g[1]) > m);
     const road = []; for (const L of TRAF.lanes) { if (L.s1 - L.s0 < 40 || !L.e.name) continue; const p = pointAt(L.pts, L.cum, (L.s0 + L.s1) / 2); if (inside(p[0], p[1], 30) && gfar(p[0], p[1], 90) && onRoad(p[0], p[1])) road.push({ x: p[0], z: p[1], h: p[2], quiet: !L.major && (L.e.lanes || 2) <= 2, name: L.e.name }); }
     const toRoad = (x, z, R) => { for (let d = 2.5; d <= R; d += 2.5) for (let a = 0; a < 12; a++) { const qx = x + Math.sin(a * 0.5236) * d, qz = z + Math.cos(a * 0.5236) * d; if (onRoad(qx, qz)) return [qx, qz, d]; } return null; };   // the nearest bit of road, looking outward
     const street = [], hidden = [];
@@ -136,7 +136,7 @@ const CITY = (() => {
     const curb = (x, z) => { const c = NAV.curb({ name: '', x, z, h: 0, tgt: null, quiet: true }); return c ? [c.x, c.z, c.hd] : [x, z, 0]; };
     const H = HOMES[id], hs = nearest(street, H.at) || { x: H.at[0], z: H.at[1], rx: H.at[0], rz: H.at[1] }, hc = curb(hs.rx, hs.rz);
     const home = { id: 'home_' + id, kind: 'home', x: hs.x, z: hs.z, name: H.name, cost: H.cost, cx: hc[0], cz: hc[1], ch: hc[2] };
-    const seeds = [[START.x, START.z], [home.x, home.z]].concat(gates), quiet = road.filter(q => q.quiet), drive = spread(quiet.length >= 6 ? quiet : road, 2, seeds, 50);
+    const seeds = [[START.x, START.z], [home.x, home.z]].concat(outs), quiet = road.filter(q => q.quiet), drive = spread(quiet.length >= 6 ? quiet : road, 2, seeds, 50);
     const spray = drive[0] ? Object.assign({ kind: 'spray' }, drive[0]) : null, chop = drive[1] ? Object.assign({ kind: 'chop' }, drive[1]) : null; for (const q of drive) seeds.push([q.x, q.z]);
     const fr = spread(street, 2 + (TOP.town === id ? 1 : 0), seeds, 40), fronts = FRONTS[id].map((f, i) => fr[i] ? { id: 'f' + i + '_' + id, kind: 'front', x: fr[i].x, z: fr[i].z, name: f[0], cost: f[1], rate: f[2] } : null).filter(Boolean);
     const top = TOP.town === id && fr[2] ? { id: 'top', kind: 'top', x: fr[2].x, z: fr[2].z, name: TOP.name, cost: TOP.cost } : null; for (const q of fr) seeds.push([q.x, q.z]);
@@ -152,7 +152,7 @@ const CITY = (() => {
   const COLORS = { home: '#2563eb', spray: '#1aa7c9', chop: '#e0762a', front: '#c9a227', sale: '#6b7280', top: '#8a5bd6', job: '#ff3d95', again: '#a2678f', atm: '#1f9d55', pack: '#ffd23d', van: '#ffd23d' };
   const LETTER = { home: 'H', spray: 'P', chop: 'C', front: '$', top: '★', atm: '$' };
   function icon(G, x, z, text, bg, y = 3.1, size = 1.5) { const s = MARKS.sprite(badge(text, bg), size * 1.15); s.position.set(x, y, z); G.add(s); return s; }
-  function ring(G, x, z, r, hex) { const m = MARKS.ring(r, hex, (a, b) => onRoad(x + a, z + b) ? 0 : CURB); m.position.set(x, 0.05, z); G.add(m); return m; }
+  function ring(G, x, z, r, hex) { const m = MARKS.ring(r, hex, (a, b) => (onRoad(x + a, z + b) ? 0 : CURB) + LINKS.y(x + a, z + b)); m.position.set(x, 0.05, z); G.add(m); return m; }
   const packGlow = MARKS.column(0.34, 6, 0xffd23d, { a: 0.3 });
   function build() {               // everything the Eastside puts in the town in play, in a group of its own (kept out of sight in every other game)
     const L = layout(), id = L.id; if (GRP[id]) return GRP[id]; const G = new THREE.Group(); G.visible = false; world.add(G); const mk = [];
@@ -218,7 +218,8 @@ const CITY = (() => {
   function offFoot() {             // and in a car again (or off the street altogether)
     if (!AFOOT) return; if (ME.p) PEDS.uncast(ME.p); ME.p = null; AFOOT = false; ME.hero.hb = ME.hb; ME.hero.tune = ME.tune; ME.hero = null; ME.act = null; ME.down = false; document.body.classList.remove('afoot'); keys.run = false;
   }
-  function walk(dt) {              // one step of the player on foot (60_car.js, updatePlayer). Up and down walk, left and right turn, Shift runs
+  function walk(dt) { onFoot(dt); LINKS.track(P.x, P.z); }      // one step of the player on foot (60_car.js, updatePlayer), and whether they are on a road out of town
+  function onFoot(dt) {            // up and down walk, left and right turn, Shift runs
     const p = ME.p;
     if (p && p.kn && p.kn < 5) { P.x = p.x; P.z = p.z; P.v = P.kl = P.kw = 0; ME.v = 0; if (!ME.down) { ME.down = true; ME.act = null; felled(); } return; }   // knocked down: they go where the fall takes them, until they are up again
     if (ME.down) { ME.down = false; if (p) P.h = p.h; }
@@ -229,13 +230,15 @@ const CITY = (() => {
     const busy = !!ME.act, turn = (keys.right ? 1 : 0) - (keys.left ? 1 : 0), go = busy ? 0 : keys.up ? 1 : keys.down ? -0.55 : 0, top = keys.run && go > 0 ? 6.4 : 2.9;
     if (!busy) P.h += turn * 2.9 * dt; ME.v += clamp(go * top - ME.v, -24 * dt, 15 * dt);
     const st = ME.v * dt, s = Math.sin(P.h), c = Math.cos(P.h), nx = P.x + s * st, nz = P.z + c * st, stuck = st !== 0 && !footFree(P.x, P.z);   // (stuck: put down somewhere there is no room; any step that is on the ground gets them out of it)
-    if (st !== 0) { if (footFree(nx, nz) || (stuck && onGroundS(nx, nz))) { P.x = nx; P.z = nz; } else if (footFree(nx, P.z)) { P.x = nx; ME.v *= 0.9; } else if (footFree(P.x, nz)) { P.z = nz; ME.v *= 0.9; } else ME.v = 0; }
+    if (st !== 0 && WAYS.tooFar(nx, nz)) ME.v = 0;      // (it is a drive, not a walk: 88_roads.js)
+    else if (st !== 0) { if (footFree(nx, nz) || (stuck && onGroundS(nx, nz))) { P.x = nx; P.z = nz; } else if (footFree(nx, P.z)) { P.x = nx; ME.v *= 0.9; } else if (footFree(P.x, nz)) { P.z = nz; ME.v *= 0.9; } else ME.v = 0; }
     P.v = ME.v; if (p) { p.x = P.x; p.z = P.z; p.h = P.h; p.sp = Math.abs(ME.v); p.act.mv = Math.abs(ME.v); }
   }
   function cam(dt) {               // the camera behind the player on foot (60_car.js, updateCamera): nearer and lower than behind a car
     camH += wrap(P.h - camH) * (camInit ? Math.min(1, dt * 5) : 1);
     const hx = Math.sin(camH), hz = Math.cos(camH); let d = 5.6; for (let k = 0; k < 5; k++) { if (!buildingAt(P.x - hx * d, P.z - hz * d)) break; d -= 0.95; }
-    camT.set(-(P.x - hx * d), 2.75, P.z - hz * d); camPos.lerp(camT, camInit ? Math.min(1, dt * 6.5) : 1); camera.up.set(0, 1, 0); camera.position.copy(camPos); camera.lookAt(-(P.x + hx * 3.2), 1.45, P.z + hz * 3.2); camera.near = 0.2;
+    const gy = LINKS.y(P.x, P.z);  // (on the road over the hill, as high as that is)
+    camT.set(-(P.x - hx * d), 2.75 + gy, P.z - hz * d); camPos.lerp(camT, camInit ? Math.min(1, dt * 6.5) : 1); camera.up.set(0, 1, 0); camera.position.copy(camPos); camera.lookAt(-(P.x + hx * 3.2), 1.45 + gy, P.z + hz * 3.2); camera.near = 0.2;
     if (Math.abs(camera.fov - 56) > 0.05) { camera.fov += (56 - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } if (camera.near !== camera._n) { camera._n = camera.near; camera.updateProjectionMatrix(); } camInit = true;
   }
 
@@ -248,7 +251,7 @@ const CITY = (() => {
   }
   function unpark(c) { for (const o of c.ob) ogDrop(o); const i = TRAF.blocks.indexOf(c.b); if (i >= 0) TRAF.blocks.splice(i, 1); }
   const unhook = h => { const i = NIGHT.hooks.indexOf(h.hook); if (i >= 0) NIGHT.hooks.splice(i, 1); h.lights(0); }, rehook = h => { if (NIGHT.hooks.indexOf(h.hook) < 0) NIGHT.hooks.push(h.hook); h.lights(TOD.night); };
-  function seat(x, z, h) { Object.assign(P, { x, z, h, v: 0, steer: 0, kl: 0, kw: 0, pin: 0, pinT: 0, pinS: 0, pinB: false, pinK: 0, holdT: 0, dr: 0, skid: 0 }); hero.root.position.set(x, 0, z); hero.root.rotation.y = h; hero.root.visible = true; nocar = false; STREET.hold = CUR.cond <= 0; pin = 0; }
+  function seat(x, z, h) { Object.assign(P, { x, z, h, v: 0, steer: 0, kl: 0, kw: 0, pin: 0, pinT: 0, pinS: 0, pinB: false, pinK: 0, holdT: 0, dr: 0, skid: 0 }); LINKS.track(x, z); WAYS.stand(hero.root, x, z, h); hero.root.visible = true; nocar = false; STREET.hold = CUR.cond <= 0; pin = 0; }
   function getOut() {              // F in a car
     if (Math.hypot(P.v, P.kl) > 2.2) { hint('Stop the car first'); return; }
     const at = beside(P.x, P.z, P.h, hero.hb.w), x = P.x, z = P.z, h = P.h; CAR = park(x, z, h); hero.lights(0); toFoot(at[0], at[1], h); chime([392]);
@@ -256,6 +259,14 @@ const CITY = (() => {
   function getIn() {               // F on foot, by the car that was left: back into it
     const c = CAR; if (!c) return; unpark(c); CAR = null; offFoot(); seat(c.x, c.z, c.h); hero.lights(TOD.night); chime([523]);
     if (CUR.cond <= 0) hint('This one is finished. Find another car');
+  }
+  // By train to the other town (88_ride.js; in the other games too, where the player is always in the car). board: the player is on the train (and word of what they did, if it has not got to the police yet, is too late); P is where their car stands, or where they stood if they have none. alight: put down in the
+  // town the train has come to, the car at the curb at x, z, h, and the player in it or beside it as they were
+  let rode = null;
+  function board() { const c = CAR; rode = { foot: AFOOT }; for (let i = LATER.length - 1; i >= 0; i--) if (LATER[i].crime) LATER.splice(i, 1); if (c) { unpark(c); CAR = null; P.x = c.x; P.z = c.z; P.h = c.h; } offFoot(); P.v = P.kl = P.kw = 0; hero.lights(0); }
+  function alight(x, z, h) {
+    const foot = !!rode && rode.foot; rode = null; if (nocar) { toFoot(x, z, h); camInit = false; return; }
+    seat(x, z, h); if (foot) { const w = hero.hb.w + 0.95, cx = x + Math.cos(h) * w, cz = z - Math.sin(h) * w, at = footFree(cx, cz) ? [cx, cz] : beside(x, z, h, hero.hb.w); CAR = park(x, z, h); hero.lights(0); toFoot(at[0], at[1], h); } else hero.lights(TOD.night); camInit = false;
   }
   function dropSpare() { if (!SPARE) return; unpark(SPARE); dropHero(SPARE.car); if (SPARE.own) hint('Your own car is back at your place'); SPARE = null; }
   function shelve() {              // the car in use, standing where it was left, becomes the one before: it stays there, and another can be built in its place
@@ -284,15 +295,17 @@ const CITY = (() => {
     hero = sp.car; rehook(hero); HUD_CLUSTER = -1; CUR = { own: sp.own, ride: sp.ride, cond: sp.cond, hot: 0, cop: sp.cop, ti: sp.ti }; seat(sp.x, sp.z, sp.h); chime([523]);
   }
   function fetchOwn(at) {          // the player's own car is brought round: to their place, where it stands at the curb, or to wherever at says ([x, z, heading])
-    const h = LAY[TOWN.id].home, x = at ? at[0] : h.cx, z = at ? at[1] : h.cz, r = at ? at[2] : h.ch * D2R; if (SPARE && SPARE.own) dropSpareQuiet(); if (CUR.own && !nocar) { if (CAR) { unpark(CAR); CAR = park(x, z, r); hero.root.position.set(x, 0, z); hero.root.rotation.y = r; CUR.cond = 1; } return; }
+    const h = LAY[TOWN.id].home, x = at ? at[0] : h.cx, z = at ? at[1] : h.cz, r = at ? at[2] : h.ch * D2R; if (SPARE && SPARE.own) dropSpareQuiet(); if (CUR.own && !nocar) { if (CAR) { unpark(CAR); CAR = park(x, z, r); WAYS.stand(hero.root, x, z, r); CUR.cond = 1; } return; }
     const was = AFOOT ? [P.x, P.z, P.h] : null; if (!was) return;
     if (nocar) { hero.dressed = true; heroDress(null); hero.root.visible = true; nocar = false; } else { if (SPARE) dropSpareQuiet(); unhook(hero); SPARE = Object.assign({ car: hero, own: false, ride: CUR.ride, cond: CUR.cond, cop: CUR.cop, ti: CUR.ti }, CAR); CAR = null; hero = buildCar(RIDE); hero.dressed = false; world.add(hero.root); HUD_CLUSTER = -1; }
     // (the player stays on foot: the figure's size was lent to the car that is now the spare, and the new one borrows it in turn)
     if (ME.hero !== hero) { if (ME.hero) { ME.hero.hb = ME.hb; ME.hero.tune = ME.tune; } ME.hero = hero; ME.hb = hero.hb; ME.tune = hero.tune; hero.hb = { w: 0.28, l: 0.3 }; hero.tune = Object.assign({}, ME.tune, { kg: 85 }); }
-    CUR = { own: true, ride: null, cond: 1, hot: 0, cop: false, ti: 0 }; CAR = park(x, z, r); hero.root.position.set(x, 0, z); hero.root.rotation.y = r; hero.root.visible = true; hero.lights(0);
+    CUR = { own: true, ride: null, cond: 1, hot: 0, cop: false, ti: 0 }; CAR = park(x, z, r); WAYS.stand(hero.root, x, z, r); hero.root.visible = true; hero.lights(0);
   }
   function curbBy(x, z) {          // a place on the street nearest a point, clear of the cars the player has left standing -> [x, z, heading]
-    const c = NAV.curb({ name: '', x, z, h: 0, tgt: null, quiet: true }); let at = c ? [c.x, c.z, c.hd * D2R] : [x, z, P.h]; const s = Math.sin(at[2]), k = Math.cos(at[2]);
+    const m = LINKS.here.length ? LINKS.on(LINKS.here, x, z, 2) : null, c = m ? null : NAV.curb({ name: '', x, z, h: 0, tgt: null, quiet: true }); let at = c ? [c.x, c.z, c.hd * D2R] : [x, z, P.h];
+    if (m) { const L = m.q.L, d = m.d < 0 ? -1 : 1, s = clamp(m.s + d * 7, 4, L.S - 4), p = L.at(s, d * ((d > 0 ? L.wr(s) : L.wl(s)) - 1.15)); at = [p.x + m.q.ox, p.z + m.q.oz, p.h + (d < 0 ? Math.PI : 0)]; }      // (out on a road between towns: at the edge of the lanes on this side of it, a little way along)
+    const s = Math.sin(at[2]), k = Math.cos(at[2]);
     for (let n = 0; n < 4 && [CAR, SPARE].some(q => q && dist(q.x, q.z, at[0], at[1]) < 6); n++) at = [at[0] + s * 6.5, at[1] + k * 6.5, at[2]];
     return at;
   }
@@ -346,7 +359,7 @@ const CITY = (() => {
     say(why || 'Wanted', 1.7, true); chime(stars >= 3 ? [196, 233, 196, 233] : [196, 233]); if (stars > S().st.top) { S().st.top = stars; saveSoon(); }
   }
   function police(first) {         // one more police car turns on the player: by choice one that is out of sight, and not right on top of them (as in a Pursuit, 86_chase.js)
-    const far = c => Math.hypot(c.x - P.x, c.z - P.z), rest = TRAF.cars.filter(c => !c.ch && c.halt <= 0 && !c.keep); if (!rest.length) return false; const lo = first ? (AFOOT ? 60 : 120) : 55, near1 = (a, b) => far(a) - far(b);
+    const far = c => Math.hypot(c.x - P.x, c.z - P.z), rest = TRAF.cars.filter(c => !c.ch && c.halt <= 0 && !c.keep && TRAF.comes(c)); if (!rest.length) return false; const lo = first ? (AFOOT ? 60 : 120) : 55, near1 = (a, b) => far(a) - far(b);
     if (first) { const by = rest.filter(c => c.cop && far(c) < 90).sort(near1)[0]; if (by) { TRAF.pursue(by); return true; } }   // (a patrol car that is right there saw it happen)
     let pool = rest.filter(c => far(c) > lo && (c.cop || TRAF.unseen(c))).sort(near1), c = pool.length ? pool[Math.floor(rnd() * Math.min(3, pool.length))] : TRAF.cars.length < TRAF.busy().keep + 6 ? TRAF.addUnseen(8) : null;
     if (!c) { pool = rest.filter(q => far(q) > lo * 0.6).sort(near1); c = pool.length ? pool[0] : rest.sort((a, b) => far(b) - far(a))[0]; }
@@ -371,7 +384,7 @@ const CITY = (() => {
       const lx = c.x - Math.cos(c.h) * 1.35, lz = c.z + Math.sin(c.h) * 1.35, p = PEDS.cast({ x: lx, z: lz, h: c.h, look: LOOK_COP, sc: 1.05, sp: 5.5 }); if (!p) break; p.act.gnd = true; c.out = true; COPS.push({ p, c, back: 0 });
     }
     for (let i = COPS.length - 1; i >= 0; i--) {
-      const o = COPS[i], p = o.p, d = dist(p.x, p.z, P.x, P.z);
+      const o = COPS[i], p = o.p, d = dist(p.x, p.z, P.x, P.z); if (o.from) { o.c = o.from.car || null; if (o.c) o.c.out = true; o.from = null; }      // (he has come over to this town with his car, which was put down here a moment after him)
       if (AFOOT && stars && d < 70) { o.back = 0; p.sp = searching() ? 3.3 : 4.8 + 0.2 * stars; p.act.to = [P.x, P.z]; if (o.c && TRAF.cars.indexOf(o.c) >= 0) o.c.halt = Math.max(o.c.halt, 0.4);   /* (their car waits where they left it) */ if (d < 1.25 && !p.kn && !(window.TEST && TEST.chGod)) { busted(); return; } }
       else { const c = o.c, live = c && TRAF.cars.indexOf(c) >= 0, tx = live ? c.x - Math.cos(c.h) * 1.35 : p.x, tz = live ? c.z + Math.sin(c.h) * 1.35 : p.z; o.back += dt; p.sp = 3.2; p.act.to = [tx, tz];
         if (!live || o.back > 9 || dist(p.x, p.z, tx, tz) < 0.9) { PEDS.uncast(p); if (live) c.out = false; COPS.splice(i, 1); } }
@@ -382,7 +395,8 @@ const CITY = (() => {
   // police only look for them: they come on more slowly, and when it has lasted long enough they give up. (Before the first of them has found the player at
   // all they are on their way to a call, at full speed, and it takes longer to be forgotten.)
   function sighted() {
-    const far = AFOOT ? 55 : 95, close = AFOOT ? 12 : 22, see = (x, z) => { const dx = P.x - x, dz = P.z - z, d = Math.hypot(dx, dz); if (d < close) return true; if (d > far) return false; for (let s = 4; s < d - 3; s += 3) if (buildingAt(x + dx * s / d, z + dz * s / d)) return false; return true; };
+    const far = AFOOT ? 55 : LINKS.me ? 170 : 95, close = AFOOT ? 12 : 22,      // (on the road between two towns there is nothing to get out of sight behind)
+       see = (x, z) => { const dx = P.x - x, dz = P.z - z, d = Math.hypot(dx, dz); if (d < close) return true; if (d > far) return false; for (let s = 4; s < d - 3; s += 3) if (buildingAt(x + dx * s / d, z + dz * s / d)) return false; return true; };
     for (const c of TRAF.cars) if (c.ch && Math.abs(c.x - P.x) < far && Math.abs(c.z - P.z) < far && see(c.x, c.z)) return true; for (const o of COPS) if (see(o.p.x, o.p.z)) return true; return false;
   }
   const searching = () => met && lostT > 2.5, loseAfter = () => (met ? 8 + 3 * stars : 20 + 4 * stars) * (perk('radio') ? 0.67 : 1);
@@ -391,19 +405,19 @@ const CITY = (() => {
     if ((sightT -= dt) <= 0) { sightT = 0.2; ground = sighted(); } HEAVY.update(dt, stars, met, ground); inSight = ground || HEAVY.sees();   // (seen from the street, or from the air: 86_heat.js, which also blocks the road ahead when the stars run high)
     if (inSight) { lostT = 0; chaseT += dt; seenT += dt; met = true; } else lostT += dt;
     TRAF.chase.heat = HEAT[stars] * (searching() ? 0.6 : 1); TRAF.chase.cap = COP_TOP[stars];
-    if (pend.length) {             // those that followed through the gate come out of it one by one (as in a Pursuit)
-      for (const q of pend) q.lag -= dt;
-      if (pend[0].lag <= 0) { if (TRAF.come(pend[0], WARP.inGate())) { pend.shift(); if (!came++) { say('They came through after you', 1.6, true); chime([330, 247]); } } else if ((pend[0].tries = (pend[0].tries || 0) + 1) > 40) pend.shift(); else pend[0].lag = 0.35; }
-    }
+    if (WAYS.next(pend, dt) && !came++) { say('They are on the road behind you', 1.6, true); chime([330, 247]); }   // (those that were still in the last town when the player left it come up the road one by one, as in a Pursuit)
     const ez = SIDE.ease();    // (hired help, on a job of the player's own: one car fewer, and the rest slower to join)
-    if (n + pend.length < NEED[stars] - (ez ? ez.fewer : 0) && lostT < 5 && (joinT -= dt) <= 0) { police(n === 0); joinT = (n === 0 ? 1.2 : Math.max(2.5, 7.5 - stars)) + (ez ? ez.slow : 0); }
+    if (!AFOOT && n) {             // Nora's crews, at work behind the player on the way out of town: asked for over the phone (nobody follows, on the ground or in the air, and it is a while before anybody in the next town is sent. Out of sight until then, and nobody is), or as she does it for her friends (one of them still gets by)
+      if (S().ph.gate) { if (WAYS.seal(0)) { delete S().ph.gate; joinT = 6; HEAVY.call(); say('Nora’s crews shut the road behind you', 2.4); chime([523, 659]); } } else if (n > 1 && perk('pass') && WAYS.seal(1)) say('Nora’s crews have closed the road', 1.8);
+    }
+    if (n + pend.length < NEED[stars] - (ez ? ez.fewer : 0) && lostT < 5 && !WAYS.cut() && (joinT -= dt) <= 0) { police(n === 0); joinT = (n === 0 ? 1.2 : Math.max(2.5, 7.5 - stars)) + (ez ? ez.slow : 0); }
     if (lostT > loseAfter()) { evaded(); return; }
     if (chaseT > 30 + 15 * stars && stars < 5) { chaseT = 0; crime(stars + 1, 'They want you badly now'); }   // (the longer they have the player in view, the more of them come)
     if (window.TEST && TEST.chGod) pin = 0;
     else if (!AFOOT) {             // in a car: caught when one of them has it pinned, up against it and all but standing still, for a few seconds in all (fewer the more stars there are)
-      if (!WARP.busy() || WARP.state().phase === 3) { const w = hero.hb.w, l = hero.hb.l, sn = Math.sin(P.h), cs = Math.cos(P.h), slow = Math.hypot(P.v, P.kl) < 3; let touch = false;
-        for (const o of DYN) { if (!o.car || !o.car.ch) continue; const q = clamp((o.x - P.x) * sn + (o.z - P.z) * cs, -0.62 * l, 0.62 * l); if (Math.hypot(o.x - P.x - sn * q, o.z - P.z - cs * q) < o.r + w + 0.45) { touch = true; break; } }
-        pin = touch && slow ? pin + dt : Math.max(0, pin - dt * 0.6); if (pin > PIN_S[stars]) { busted(); return; } }
+      const w = hero.hb.w, l = hero.hb.l, sn = Math.sin(P.h), cs = Math.cos(P.h), slow = Math.hypot(P.v, P.kl) < 3; let touch = false;
+      for (const o of DYN) { if (!o.car || !o.car.ch) continue; const q = clamp((o.x - P.x) * sn + (o.z - P.z) * cs, -0.62 * l, 0.62 * l); if (Math.hypot(o.x - P.x - sn * q, o.z - P.z - cs * q) < o.r + w + 0.45) { touch = true; break; } }
+      pin = touch && slow ? pin + dt : Math.max(0, pin - dt * 0.6); if (pin > PIN_S[stars]) { busted(); return; }
     } else { pin = 0; downT = ME.down && near < 10 ? downT + dt : 0; if (downT > 1.3) { busted(); return; } }   // on foot: an officer's hand on them (officers), or knocked down with the police standing over them
     SIREN.set(near < 300 ? Math.round((0.016 + 0.1 * Math.pow(1 - near / 300, 2)) * 200) / 200 : 0, near < 38);
     const hk = Math.round(clamp(1 - (near - 6) / 30, 0, 1) * 20) / 20; if (hk !== heatK) { heatK = hk; el.heat.style.opacity = hk * 0.8; }
@@ -420,7 +434,7 @@ const CITY = (() => {
   };
   const fell1 = onFell; onFell = b => { if (roam() && !AFOOT && copNear(60)) crime(1, 'Wrecking the street'); if (fell1) fell1(b); };
   const crash1 = onCrash; onCrash = (kind, power, dist0, px, pz, vx, vz) => {
-    if (roam() && !AFOOT && dist0 === 0 && !(WARP.busy() && WARP.state().phase !== 3)) {
+    if (roam() && !AFOOT && dist0 === 0) {
       if (kind === 'ped') { crime(Math.min(3, Math.max(1, stars + 1)), 'You ran someone down'); trust('Diaz', -1); trust('Vince', -1); }
       else if (kind !== 'brush' && power > 2.4 && !(window.TEST && TEST.misGod)) { CUR.cond = Math.max(0, CUR.cond - clamp((power - 2.4) * 0.011, 0.004, 0.15) * (CUR.own ? hero.tune.ak : 1)); if (CUR.cond <= 0 && !STREET.hold) { STREET.hold = true; say('Wrecked', 1.8, true); hint('This one is finished. Get out (F) and find another'); } }
     }
@@ -555,23 +569,24 @@ const CITY = (() => {
   function clearCars() {           // nothing of the player's left standing anywhere: they are in their own car, wherever P is
     offFoot(); if (CAR) { unpark(CAR); CAR = null; } dropSpareQuiet(); heroDress(null); hero.root.visible = true; rehook(hero); nocar = false; CUR = { own: true, ride: null, cond: 1, hot: 0, cop: false, ti: 0 }; STREET.hold = false;
   }
-  function travel(id) { moving = true; show(false); NAV.close(); BIGMAP.close(); const fresh = !TOWNS[id]; useTown(id); if (fresh) WARP.warmUp(); moving = false; build(); show(true); dress(); S().town = id; }
+  function travel(id) { moving = true; show(false); NAV.close(); BIGMAP.close(); useTown(id); moving = false; build(); show(true); dress(); S().town = id; WAYS.bars(true); }
   function respawn() {             // let out at the player's own door in this town (or the nearest town they have one in), their own car at the curb
     standDown(); stars = 0; vanOff(); clearCars(); let id = TOWN.id; if (!owned('home_' + id)) id = ['kirkland', 'redmond', 'bellevue'].find(t => TOWN_DATA[t] && owned('home_' + t)) || 'kirkland'; if (id !== TOWN.id) travel(id);
     const h = LAY[TOWN.id].home, hr = h.ch * D2R; TRAF.clear(h.cx, h.cz, 12); seat(h.cx, h.cz, hr); CAR = park(h.cx, h.cz, hr); hero.lights(0); toFoot(h.x, h.z, Math.atan2(h.cx - h.x, h.cz - h.z)); camInit = false; TRAF.chase.hold = false;
   }
   function begin() {               // onto the streets (the screen is black)
     if (MODE !== 'drive') return; if (HUNT.on()) HUNT.quit(); if (CHASE.on()) CHASE.quit(); if (MISSION.on()) MISSION.quit(); PATROL = true;
-    carry(); const s = S(); on = true; sub = 'roam'; fading = false; LV = null; lvT = 0; SIDE.plug(LEND); HEAVY.plug(LEND); leftBail = 0; beatI = -2; told = false; gatesOpen = null; gateT = 0; jobAgain = false; wrapT = 0; clock = 0; stars = 0; lostT = chaseT = joinT = pin = 0; gps = -1; cut = null; todo = null; LATER.length = 0; ME.act = null; VAN = null; vanT = 35; pend = [];
-    const id = TOWN_DATA[s.town] && open(s.town) ? s.town : 'kirkland'; if (id !== TOWN.id) { moving = true; NAV.close(); BIGMAP.close(); const fresh = !TOWNS[id]; useTown(id); if (fresh) WARP.warmUp(); moving = false; }
+    carry(); const s = S(); on = true; sub = 'roam'; fading = false; LV = null; lvT = 0; SIDE.plug(LEND); HEAVY.plug(LEND); leftBail = 0; beatI = -2; told = false; roadsOpen = null; roadT = 0; jobAgain = false; wrapT = 0; clock = 0; stars = 0; lostT = chaseT = joinT = pin = 0; gps = -1; cut = null; todo = null; LATER.length = 0; ME.act = null; VAN = null; vanT = 35; pend = [];
+    const id = TOWN_DATA[s.town] && open(s.town) ? s.town : 'kirkland'; if (id !== TOWN.id) { moving = true; NAV.close(); BIGMAP.close(); useTown(id); moving = false; }
     build(); for (const k in LAY) for (const a of LAY[k].atms) a.t = 0; for (const k in GRP) show(false, k); show(true); dress();
     const h = LAY[id].home, at = s.pos && s.pos.length === 3 && onRoad(s.pos[0], s.pos[1]) ? s.pos : [h.cx, h.cz, h.ch];
     CAR = null; SPARE = null; ME.hero = null; AFOOT = false; clearCars();
     if (!GAR) GAR = Object.assign({}, RIDE, { engine: RIDE.engine || null, kit: Object.assign({}, RIDE.kit), ups: null }); setRide(myRide());   // (this game has a car of its own: the one the garage picked waits for the other games)
     seat(at[0], at[1], at[2] * D2R); TRAF.clear(P.x, P.z, 12); camInit = false; NAV.clear(); NAV.hush(false);
-    document.body.classList.add('city'); $('bHome').firstChild.textContent = 'Save and leave'; for (const k in shown) delete shown[k]; hud(); homeText(); toggleHelp(false);   // (the keys are on H: the list is a long one)
+    if (LINKS.me && barred(LINKS.me.q)) WAYS.toTown(); WAYS.bars(true); document.body.classList.add('city'); $('bHome').firstChild.textContent = 'Save and leave'; for (const k in shown) delete shown[k]; hud(); homeText(); toggleHelp(false);   // (the keys are on H: the list is a long one)
     if (!s.seen && !(window.TEST && TEST.cityQuiet)) { sub = 'intro'; card('intro'); }
   }
+  function ready(id) { const was = TOWN.id; if (noTown(id) || (LAY[id] && GRP[id])) return; if (id !== was) useTown(id); build(); if (id !== was) useTown(was); }      // everything the Eastside puts in a town, made before anybody goes there (behind the loading screen, 89_ready.js: with nothing going on in the street yet)
   function enter() { audioKick(); fadeTo(() => { HOME.toDrive(); begin(); }); }
   function leave() {               // out of the Eastside: what is worth keeping is written down, and the street is left as any other game expects to find it
     if (!on) return; const s = S(); let pos = null; leftBail = 0; if (PH.open) phShut(); SIDE.stop('left'); if (sub === 'roam' && stars && met && !cleared()) { if (s.ph.law) delete s.ph.law; else { leftBail = bailOf(s.cash); s.cash -= leftBail; } }   // (walking away from a chase costs what being caught costs)
@@ -579,17 +594,25 @@ const CITY = (() => {
     if (pos && !onRoad(pos[0], pos[1])) pos = null; s.pos = pos ? pos.map(v => +v.toFixed(1)) : null; s.town = TOWN.id;
     standDown(); stars = 0; vanOff(); clearCars(); if (GAR) { setRide(GAR); GAR = null; } for (const id in LAY) if (TOWNS[id]) unstand(id, TOWNS[id].x); const h = LAY[TOWN.id] ? LAY[TOWN.id].home : null, at = pos || (h ? [h.cx, h.cz, h.ch] : [START.x, START.z, START.h]); seat(at[0], at[1], at[2] * D2R);
     for (const id in GRP) show(false, id); on = false; sub = 'off'; fading = false; cut = null; todo = null; LATER.length = 0; if (SM.open) smHide(); if (SH.open) { SH.open = false; SH.cb = null; SH.el.classList.remove('show'); } if (TK.open) { TK.open = false; TK.b = null; TK.el.classList.remove('show'); document.body.classList.remove('cine'); } if (FK.open) { FK.open = false; FK.el.classList.remove('show'); } if (SG.open) { SG.open = false; SG.el.classList.remove('show'); } RES = null; el.card.classList.remove('show'); el.msg.classList.remove('show'); el.heat.style.opacity = 0; el.pops.textContent = '';
-    document.body.classList.remove('city', 'citied', 'afoot'); NAV.clear(); keys.hand = false; $('bHome').firstChild.textContent = 'Home'; STORE.save(); homeText();
+    WAYS.bars(true); document.body.classList.remove('city', 'citied', 'afoot'); NAV.clear(); keys.hand = false; $('bHome').firstChild.textContent = 'Home'; STORE.save(); homeText();
   }
-  // Through a gate. What the player left standing in the last town is gone; the police who were nearest come through after the car, as in a Pursuit
-  TOWN_HOOKS.push((town, was) => {
-    if (!on || moving || sub !== 'roam') return;
-    SIDE.stop('town'); HEAVY.stop('town'); show(false, was.id); if (SPARE) { for (const o of SPARE.ob) was.x.ogDrop(o); const i = was.x.TRAF.blocks.indexOf(SPARE.b); if (i >= 0) was.x.TRAF.blocks.splice(i, 1); dropHero(SPARE.car); SPARE = null; }
-    for (const o of COPS) was.x.PEDS.uncast(o.p); COPS.length = 0; unstand(was.id, was.x); if (VAN) { was.x.TRAF.keep(VAN.c, false); vanGone(); }
-    const shutIt = stars > 0 && !!S().ph.gate; if (shutIt) { delete S().ph.gate; joinT = 6; later(1.4, () => say('Nora’s crews shut the gate behind you', 2.4)); }   // (asked for over the phone: nobody follows, and it is a while before anybody on this side is sent. Out of sight until then, and nobody is)
-    pend = stars ? was.x.TRAF.follow(shutIt ? 0 : Math.min(perk('pass') ? 1 : 4, stars + 1)).map(q => ({ ti: q.ti, pi: q.pi, lag: 1.7 + q.lag / 15 })).sort((a, b) => a.lag - b.lag) : []; for (let i = 1; i < pend.length; i++) pend[i].lag = Math.max(pend[i].lag, pend[i - 1].lag + 0.9);
-    if (!stars) was.x.TRAF.calm(); else { TRAF.ground.make(); TRAF.chase.hold = false; TRAF.chase.heat = HEAT[stars]; TRAF.chase.cap = COP_TOP[stars]; was.x.TRAF.chase.cap = 0; } came = 0; lostT = 0;
-    build(); show(true); dress(); S().town = town.id; gps = -1; saveSoon();
+  // Half way to the next town (88_roads.js). What the player has left standing in the last one is gone, but for what stands beside the road; the police who are on the road by then are
+  // after them still, and the nearest of the others come up it behind the car, as in a Pursuit. (By train, with no over, nobody comes after them.)
+  TOWN_HOOKS.push((town, was, over) => {
+    if (!on || moving || sub === 'job') return; const led = ahead && sub === 'roam', held = sub === 'busted';      // (held: caught, and the car still sliding)
+    SIDE.stop('town', over); if (!over) HEAVY.stop('town'); show(false, was.id); if (SPARE) { const c = SPARE; for (const o of c.ob) was.x.ogDrop(o); const i = was.x.TRAF.blocks.indexOf(c.b); if (i >= 0) was.x.TRAF.blocks.splice(i, 1); if (over && (l => l && l.q === over.q)(LINKS.on([over.q], c.x, c.z, 2))) { Object.assign(c, park(c.x + over.dx, c.z + over.dz, c.h)); c.car.root.position.x += over.dx; c.car.root.position.z += over.dz; world.add(c.car.root); } else { dropHero(c.car); SPARE = null; } }
+    for (const o of COPS.splice(0)) {      // (an officer who is out of his car just there, after somebody who has only this moment got into one, comes over as well)
+      const p = o.p, at = [p.x, p.z, p.h]; was.x.PEDS.uncast(p); if (!over || !stars || !LINKS.on([over.q], at[0], at[1], 4)) continue;
+      const n = PEDS.cast({ x: at[0] + over.dx, z: at[1] + over.dz, h: at[2], look: LOOK_COP, sc: 1.05, sp: 5.5 }); if (n) { n.act.gnd = true; COPS.push({ p: n, c: null, from: over.cars.find(a => a.was === o.c) || null, back: o.back }); }
+    }
+    unstand(was.id, was.x); if (VAN) { was.x.TRAF.keep(VAN.c, false); vanGone(); }
+    if (stars && !held && over && over.shut === undefined && (S().ph.gate || perk('pass'))) {      // (what was asked of Nora, or what she does for her friends, if there was no chance for the truck on the way)
+      const n = was.x.TRAF.chase.n + pend.length + over.cars.filter(c => c.ch).length;
+      if (S().ph.gate) { if (n) { WAYS.shed(over, 0); delete S().ph.gate; HEAVY.call(); say('Nora’s crews shut the road behind you', 2.4); } } else if (n > 1) { WAYS.shed(over, 1); say('Nora’s crews have closed the road', 1.8); }
+    }
+    if (held) { pend = []; was.x.TRAF.calm(); TRAF.ground.make(); TRAF.chase.hold = true; }
+    else if (stars) { pend = WAYS.tail(pend, Math.min(perk('pass') ? 1 : 4, stars + 1), was, over); TRAF.ground.make(); TRAF.chase.hold = false; TRAF.chase.heat = HEAT[stars]; TRAF.chase.cap = COP_TOP[stars]; was.x.TRAF.chase.cap = 0; } else { pend = []; was.x.TRAF.calm(); } came = 0; if (!over) lostT = 0; else if (over.shut === 0) joinT = 6;
+    build(); show(true); if (over) HEAVY.cross(over); dress(); S().town = town.id; gps = -1; ahead = false; saveSoon(); if (led) { const t = storyGoal(); if (t) { gps = 0; arrows(t); } }      // (the arrows that led to this town go on to where they were for)
   });
   // ---- the story's jobs, taken on the street (86_mission.js). The Eastside steps aside while one is played, and is there again when it is over
   function startJob(i, again) { if (!roam()) return; SIDE.stop('job'); sub = 'job'; jobOn = false; jobAgain = !!again; ME.act = null; fadeTo(() => { standDown(); stars = 0; vanOff(); clearCars(); seat(P.x, P.z, P.h); unstand(TOWN.id, TOWNS[TOWN.id].x); show(false); document.body.classList.remove('city', 'afoot'); el.msg.classList.remove('show'); MISSION.begin(i, true); }); }
@@ -601,6 +624,7 @@ const CITY = (() => {
   }
   function resume() {
     sub = 'roam'; jobOn = false; if (jobAgain) { S().rep++; jobAgain = false; } build(); for (const id in GRP) show(false, id); show(true); dress(); CAR = null; SPARE = null; nocar = false; CUR = { own: true, ride: null, cond: 1, hot: 0, cop: false, ti: 0 }; hero.root.visible = true; STREET.hold = false; keys.hand = false;
+    if (LINKS.me && barred(LINKS.me.q)) WAYS.toTown(); WAYS.bars(true);      // (the job had the use of a road that is closed again now: the car is put back where the streets begin)
     document.body.classList.add('city'); S().town = TOWN.id; camInit = false; gps = -1; vanT = 40; for (const k in shown) delete shown[k]; $('bHome').firstChild.textContent = 'Save and leave'; saveSoon();
   }
   let lastCut = 0;                 // what Nora took of the job just paid
@@ -611,9 +635,9 @@ const CITY = (() => {
     if (s.lien > 0 && amt > 0) { lastCut = Math.min(s.lien, Math.round(amt / 20) * 10); s.lien -= lastCut; amt -= lastCut; }   // (the road to Redmond, opened on account: half of each job until Nora has had what she asked)
     s.cash += amt; s.earned += amt; s.st.jobs++; STORE.save(); return amt;
   }
-  // ---- the gates: shut to anyone on foot, and to a town the story has not got to yet
-  const shut = g => on && sub !== 'job' && (sub !== 'roam' || AFOOT || !open(g.to));
-  const shutText = g => AFOOT ? 'The gate takes cars, not people' : sub !== 'roam' ? 'Not now' : 'The road to ' + TOWN_INFO[g.to].name + ' is closed for roadworks. The story opens it ' + opensIn(g.to);
+  // ---- the roads out of town (88_roads.js): one that leads to a town the story has not got to yet is closed, but for a job that goes there
+  const barred = q => noTown(q.to) || (on && !open(q.to) && !MISSION.leads(q));      // (noTown: one that could not be built, 74_towns.js)
+  const shutText = q => 'The road to ' + TOWN_INFO[q.to].name + (noTown(q.to) ? ' is closed today' : ' is closed for roadworks. The story opens it ' + opensIn(q.to));
 
   // =====================================================================================
   // The cash courier: one car in the town at a time carries money. Ram it open and bags fall out of it, to be picked up; that is worth three stars
@@ -625,7 +649,7 @@ const CITY = (() => {
     const V = VAN; if (!V || V.open || !blow || speed < 3) return; V.hp -= speed; crime(3, 'You hit the cash courier');
     if (V.hp > 0) { hint('The courier is holding together. Hit it again'); return; }
     V.open = true; V.t = 45; const c = V.c, G = GRP[TOWN.id].G, n = 4 + Math.floor(rnd() * 2); c.halt = 60; S().st.vans++; bump('vans'); say('It is open', 1.6); chime([784, 988, 1175]);
-    for (let i = 0; i < n; i++) { const a = c.h + Math.PI + (rnd() - 0.5) * 2.6, d = 5 + rnd() * 6, m = MARKS.bag(); let x = c.x + Math.sin(a) * d, z = c.z + Math.cos(a) * d; if (!onGroundS(x, z)) { x = c.x; z = c.z; } m.position.set(x, (onRoad(x, z) ? 0 : CURB) + 0.2, z); m.rotation.y = rnd() * 3; G.add(m); V.bags.push({ x, z, m, pay: 400 + Math.floor(rnd() * 6) * 100 }); }
+    for (let i = 0; i < n; i++) { const a = c.h + Math.PI + (rnd() - 0.5) * 2.6, d = 5 + rnd() * 6, m = MARKS.bag(); let x = c.x + Math.sin(a) * d, z = c.z + Math.cos(a) * d; if (!onGroundS(x, z)) { x = c.x; z = c.z; } m.position.set(x, (onRoad(x, z) ? 0 : CURB) + 0.2 + LINKS.y(x, z), z); m.rotation.y = rnd() * 3; G.add(m); V.bags.push({ x, z, m, pay: 400 + Math.floor(rnd() * 6) * 100 }); }
   }
   function vanTick(dt) {
     if (!VAN) {
@@ -680,12 +704,12 @@ const CITY = (() => {
   function storyTick(dt) {
     const i = beatAt(), b = STORY[i] || null, s = S();
     if (i !== beatI) { callT = beatI === -2 ? 3 : 5; beatI = i; told = false; dress(); }   // the story has moved on (or the streets have just been come into): where the next job is, is said after a moment
-    if ((gateT -= dt) <= 0) { gateT = 1; const og = ['redmond', 'bellevue'].filter(t => TOWN_DATA[t] && open(t)); if (gatesOpen) for (const t of og) if (gatesOpen.indexOf(t) < 0) toast('The gate to ' + TOWN_INFO[t].name + ' is open', '#12798a', 4.5); gatesOpen = og; }
+    if ((roadT -= dt) <= 0) { roadT = 1; const og = ['redmond', 'bellevue'].filter(t => TOWN_DATA[t] && open(t)); if (roadsOpen) for (const t of og) if (roadsOpen.indexOf(t) < 0) toast('The road to ' + TOWN_INFO[t].name + ' is open', '#12798a', 4.5); roadsOpen = og; }
     if (!b) return;
     if (b.j) { if (!told && !stars && (callT -= dt) <= 0) { told = true; const m = jobOf(b); hint(m.boss + ' has a job for you' + (m.town !== TOWN.id ? ' in ' + TOWN_INFO[m.town].name + '. G for the way there' : '. ' + m.boss[0] + ' on the map, G for the arrows')); chime([659, 880]); } return; }
     if (b.kind === 'talk') { if (!told && !stars && (callT -= dt) <= 0) { told = true; const who = SAGA.CAST[b.boss].name; hint(!b.at ? who + ' is calling. J for the story map' : who + ' wants a word' + (b.at[0] !== TOWN.id ? ' in ' + TOWN_INFO[b.at[0]].name + '. G for the way there' : '. ' + b.boss[0] + ' on the map, G for the arrows')); chime([659, 880]); } return; }
     if (!s.task || s.task.id !== b.t) { s.task = { id: b.t, n: 0 }; saveSoon(); hint(b.boss + ': ' + b.name + '. J for the story map'); }   // (asked for on the story map as a rule: this is for whoever came in another way)
-    if (count(b) >= need(b) && !stars && !todo && !cut && !ME.down && !fading && !WARP.busy() && !LATER.some(q => q.crime)) taskDone(b);   // (not while word of it is still on its way: an alarm that has yet to go off, say)
+    if (count(b) >= need(b) && !stars && !todo && !cut && !ME.down && !fading && !LATER.some(q => q.crime)) taskDone(b);   // (not while word of it is still on its way: an alarm that has yet to go off, say)
   }
   function storyLine() {           // what the heading says is next
     const b = beat(); if (!b) return rank()[1] + ' · the story is done, the streets are yours';
@@ -694,11 +718,11 @@ const CITY = (() => {
     const t = S().task; if (!t || t.id !== b.t) return b.boss + ' has something for you'; const n = need(b), c = Math.min(n, count(b));
     return c >= n ? b.name + ': done' : b.name + ': ' + b.line + (n > 1 ? ' · ' + c + ' of ' + n : '');
   }
-  function storyGoal() {           // where the story sends the player next, as a place for the arrows -> { name, x, z }, or null when there is no one place
+  function storyGoal() {           // where the story sends the player next, as a place for the arrows -> { name, x, z }, or null when there is no one place. For one in another town that is the road there
     const L = LAY[TOWN.id], b = beat(), t = S().task; if (!b) return null;
-    const gate = (town, name) => { const g = GATES.find(q => q.to === town) || GATES[0]; return g ? { name: name + ', in ' + TOWN_INFO[town].name, x: g.x - g.f[0] * 18 + g.r[0] * g.lane, z: g.z - g.f[1] * 18 + g.r[1] * g.lane } : null; };
-    if (b.j) { const m = jobOf(b); return L.job ? { name: 'Job from ' + m.boss, x: L.job.x, z: L.job.z } : gate(m.town, 'Job from ' + m.boss); }
-    if (b.kind === 'talk') return !b.at ? null : L.meet ? { name: SAGA.CAST[b.boss].name, x: L.meet.x, z: L.meet.z } : gate(b.at[0], SAGA.CAST[b.boss].name);
+    const away = (town, name, p) => p ? { name, town, x: p[0], z: p[1] } : { name: name + ', in ' + TOWN_INFO[town].name, town }, T = id => LAY[id] || {};      // (p: where it is there. If that is not known, the arrows lead to the town)
+    if (b.j) { const m = jobOf(b); return L.job ? { name: 'Job from ' + m.boss, x: L.job.x, z: L.job.z } : away(m.town, 'Job from ' + m.boss, jobSpot(m)); }
+    if (b.kind === 'talk') return !b.at ? null : L.meet ? { name: SAGA.CAST[b.boss].name, x: L.meet.x, z: L.meet.z } : away(b.at[0], SAGA.CAST[b.boss].name, LAY[b.at[0]] && meetSpot(b));
     if (!t || t.id !== b.t) return null;
     if (b.kind === 'packs') { const got = S().packs[L.id] || 0; let best = null, bd = 1e9; for (const p of L.packs) if (!(got >> p.i & 1)) { const d = dist(p.x, p.z, P.x, P.z); if (d < bd) { bd = d; best = p; } } return best ? { name: 'One of Teo’s boxes', x: best.x, z: best.z } : null; }
     if (b.kind === 'atms') { let best = null, bd = 1e9; for (const a of L.atms) if (a.t <= clock) { const d = dist(a.x, a.z, P.x, P.z); if (d < bd) { bd = d; best = a; } } return best ? { name: 'Cash machine', x: best.x, z: best.z } : null; }
@@ -706,21 +730,27 @@ const CITY = (() => {
     if (b.kind === 'vans') return VAN ? { name: 'Cash courier', x: VAN.c.x, z: VAN.c.z } : null;
     if (b.kind === 'fronts' || b.kind === 'towns') {
       const f = L.fronts.find(q => !owned(q.id)), bare = id => !fronts().some(k => k.split('_')[1] === id); if (b.kind === 'fronts' || bare(L.id)) return f ? { name: f.name + ' (for sale)', x: f.x, z: f.z } : null;
-      const id = ['kirkland', 'redmond', 'bellevue'].find(q => TOWN_DATA[q] && bare(q)); return id ? gate(id, 'A business to buy') : null;
+      const id = ['kirkland', 'redmond', 'bellevue'].find(q => TOWN_DATA[q] && bare(q)); const q = id && (T(id).fronts || []).find(q => !owned(q.id)); return id ? away(id, 'A business to buy', q && [q.x, q.z]) : null;
     }
-    if (b.kind === 'home') return b.town === L.id ? { name: L.home.name, x: L.home.cx, z: L.home.cz } : gate(b.town, HOMES[b.town].name);
+    if (b.kind === 'home') return b.town === L.id ? { name: L.home.name, x: L.home.cx, z: L.home.cz } : away(b.town, HOMES[b.town].name, T(b.town).home && [T(b.town).home.cx, T(b.town).home.cz]);
     if (b.kind === 'getaways') return SIDE.goal();
-    if (b.kind === 'turf') { const id = Object.keys(S().shut)[0], f = id ? L.fronts.find(q => q.id === id) : null; return f ? { name: 'Voss’s people, at the ' + f.name, x: f.x, z: f.z } : id ? gate(id.split('_')[1], 'Voss’s people') : null; }
-    if (b.kind === 'managers') { const bare = k => !biz(k, 'st'), f = L.fronts.find(q => owned(q.id) && bare(q.id)), k = f ? '' : fronts().find(bare); return f ? { name: f.name, x: f.x, z: f.z } : k ? gate(k.split('_')[1], 'One of your businesses') : null; }
-    if (b.kind === 'top') return L.top ? { name: L.top.name, x: L.top.x, z: L.top.z } : gate(TOP.town, TOP.name);
+    if (b.kind === 'turf') { const id = Object.keys(S().shut)[0], f = id ? L.fronts.find(q => q.id === id) : null; return f ? { name: 'Voss’s people, at the ' + f.name, x: f.x, z: f.z } : id ? away(id.split('_')[1], 'Voss’s people', frontAt(id)) : null; }
+    if (b.kind === 'managers') { const bare = k => !biz(k, 'st'), f = L.fronts.find(q => owned(q.id) && bare(q.id)), k = f ? '' : fronts().find(bare); return f ? { name: f.name, x: f.x, z: f.z } : k ? away(k.split('_')[1], 'One of your businesses', frontAt(k)) : null; }
+    if (b.kind === 'top') return L.top ? { name: L.top.name, x: L.top.x, z: L.top.z } : away(TOP.town, TOP.name, T(TOP.town).top && [T(TOP.town).top.x, T(TOP.town).top.z]);
     return null;
   }
+  const frontAt = id => { const f = ((LAY[id.split('_')[1]] || {}).fronts || []).find(q => q.id === id); return f && [f.x, f.z]; };      // where a business is, in its own town
   // ---- G: the arrows on the road point at what the story wants next, then at the next place of one kind, then the next kind, then nothing
+  let ahead = false;               // the arrows lead to another town just now
+  function arrows(t) {
+    ahead = !!t.town && t.town !== TOWN.id; const was = NAV.dest(); if (was && was.town === TOWN.id && Math.hypot(was.x - t.x, was.z - t.z) < 1 && NAV.state().state === 'go') return;      // (they lead there as it is: they have come along from the last town)
+    NAV.go(Object.assign({ h: 0, quiet: true, tgt: null }, t));
+  }
   function nextGps() {
     const L = LAY[TOWN.id], list = [], g0 = storyGoal(), add = t => { if (!list.some(q => q.x === t.x && q.z === t.z)) list.push(t); }; if (g0) list.push(g0);
     add({ name: owned(L.home.id) ? 'Home' : L.home.name + ' (for sale)', x: L.home.cx, z: L.home.cz }); if (L.spray) add({ name: 'Leo’s garage', x: L.spray.x, z: L.spray.z }); if (L.chop) add({ name: 'Chop shop', x: L.chop.x, z: L.chop.z });
     for (const f of L.fronts) if (!owned(f.id)) { add({ name: f.name + ' (for sale)', x: f.x, z: f.z }); break; }
-    gps = gps + 1; if (gps >= list.length) { gps = -1; NAV.clear(); hint('Arrows off'); return; } const t = list[gps]; NAV.go({ name: t.name, x: t.x, z: t.z, h: 0, quiet: true, tgt: null }); hint('Arrows to: ' + t.name);
+    gps = gps + 1; if (gps >= list.length) { gps = -1; ahead = false; NAV.clear(); hint('Arrows off'); return; } const t = list[gps]; arrows(t); hint('Arrows to: ' + t.name + (ahead && t.x !== undefined ? ', in ' + TOWN_INFO[t.town].name : ''));
   }
   function hud() {
     const s = S(), cash = money(s.cash), cool = stars > 0 && searching(), st = stars + (cool ? 'c' : '');
@@ -805,7 +835,7 @@ const CITY = (() => {
   // to do on the streets, going on from the map is what asks for it. J brings the map up from the streets at any time.
   // =====================================================================================
   let RES = null;                  // what has just been done, for the map to show: { kind: 'job' | 'task', n: its place in the story, name, stars, first, pay, sum, quote, who }
-  const SM = { el: $('stMap'), cv: $('stC'), side: $('stSide'), track: $('stTrack'), open: false, mode: '', sel: 0, t0: 0, raf: 0, size: '', font: 'system-ui, sans-serif', lay: {}, pins: [], nodes: [], fresh: [], also: [], fromN: 0, cash: [0, 0], cashShown: -1, opened: [], seenGates: null, you: null };
+  const SM = { el: $('stMap'), cv: $('stC'), side: $('stSide'), track: $('stTrack'), open: false, mode: '', sel: 0, t0: 0, raf: 0, size: '', font: 'system-ui, sans-serif', lay: {}, pins: [], nodes: [], fresh: [], also: [], fromN: 0, cash: [0, 0], cashShown: -1, opened: [], seenRoads: null, you: null };
   const TOWNS3 = ['kirkland', 'redmond', 'bellevue'], BOARD = { kirkland: [0.245, 0.30, 0.42, 0.42], redmond: [0.75, 0.29, 0.48, 0.42], bellevue: [0.445, 0.775, 0.38, 0.42] };   // each town on the board: its middle, and the most room it may take (shares of the board's width and height). Kirkland on the lake, Redmond to the east of it, Bellevue to the south
   const ease = k => k * k * (3 - 2 * k), rrect = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
   function jobSpot(m) {            // where a job is taken, in its own town: [x, z]
@@ -855,14 +885,14 @@ const CITY = (() => {
       for (let i = 1; i < sh.length; i++) { const a = sh[i - 1], b = sh[i], my = (a[1] + b[1]) / 2 * H; g.bezierCurveTo(a[0] * W, my, b[0] * W, my, b[0] * W, b[1] * H + (i === sh.length - 1 ? 2 : 0)); } g.lineTo(-2, H + 2); g.closePath();
       const gr = g.createLinearGradient(0, 0, W * 0.14, 0); gr.addColorStop(0, '#0b2a4a'); gr.addColorStop(1, '#0f3a63'); g.fillStyle = gr; g.fill(); g.strokeStyle = 'rgba(140,190,235,.38)'; g.lineWidth = 1.2; g.stroke();
       g.save(); g.translate(W * 0.045, H * 0.8); g.rotate(-Math.PI / 2); g.fillStyle = 'rgba(170,205,240,.5)'; g.font = '700 10px ' + SANS; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('L A K E   W A S H I N G T O N', 0, 0); g.restore(); }
-    // the roads between the towns, from gate to gate: alive when both ends are open
-    const gp = (id, q) => { const L = SM.lay[id]; return [clamp(L.X(q.x), L.x + 3, L.x + L.w - 3), clamp(L.Y(q.z), L.y + 3, L.y + L.h - 3)]; };
-    for (const id of TOWNS3) { if (!SM.lay[id]) continue; for (const q of TOWN_INFO[id].gates || []) { if (!(id < q.to) || !SM.lay[q.to]) continue; const back = (TOWN_INFO[q.to].gates || []).find(o => o.to === id); if (!back) continue;
-      const A = gp(id, q), B = gp(q.to, back), d = Math.hypot(B[0] - A[0], B[1] - A[1]) * 0.42, ha = q.h * D2R, hb = back.h * D2R, live = open(id) && open(q.to);
+    // the roads between the towns, from the edge of the one to the edge of the other: alive when both ends are open
+    const gp = (id, q) => { const L = SM.lay[id]; return [clamp(L.X(q.gx), L.x + 3, L.x + L.w - 3), clamp(L.Y(q.gz), L.y + 3, L.y + L.h - 3)]; };
+    for (const id of TOWNS3) { if (!SM.lay[id]) continue; for (const q of LINKS.of(id)) { if (q.end || !SM.lay[q.to]) continue; const back = LINKS.of(q.to).find(o => o.L === q.L);
+      const A = gp(id, q), B = gp(q.to, back), d = Math.hypot(B[0] - A[0], B[1] - A[1]) * 0.42, ha = q.gh * D2R, hb = back.gh * D2R, live = open(id) && open(q.to);
       g.beginPath(); g.moveTo(A[0], A[1]); g.bezierCurveTo(A[0] + Math.sin(ha) * d, A[1] - Math.cos(ha) * d, B[0] + Math.sin(hb) * d, B[1] - Math.cos(hb) * d, B[0], B[1]);
       g.strokeStyle = live ? 'rgba(130,170,255,.17)' : 'rgba(255,255,255,.05)'; g.lineWidth = 7; g.stroke(); g.setLineDash([7, 7]); g.lineDashOffset = live ? -t * 16 : 0; g.strokeStyle = live ? 'rgba(235,240,250,.78)' : 'rgba(255,255,255,.22)'; g.lineWidth = 1.8; g.stroke(); g.setLineDash([]);
       for (const E of [A, B]) { g.save(); g.translate(E[0], E[1]); g.rotate(Math.PI / 4); g.fillStyle = live ? '#fff' : '#6b7486'; g.fillRect(-3.5, -3.5, 7, 7); g.restore(); } } }
-    // the towns: dim while their gate is shut, lit as it opens; the one where the next step is has a pink edge
+    // the towns: dim while the road there is closed, lit as it opens; the one where the next step is has a pink edge
     const b0 = STORY[at] || null, pin0 = SM.pins.find(q => q.n === at) || null, nextTown = !b0 ? '' : pin0 ? pin0.id : b0.kind === 'top' ? TOP.town : SM.you.id;
     for (const id of TOWNS3) { const L = SM.lay[id]; if (!L) continue; const isOpen = open(id), fresh = SM.opened.indexOf(id) >= 0, k = fresh ? ease(clamp((t - 1.5) / 0.9, 0, 1)) : 1;
       g.globalAlpha = isOpen ? 0.3 + 0.7 * k : 0.3; g.drawImage(L.c, L.x, L.y, L.w, L.h); g.globalAlpha = 1;
@@ -894,7 +924,7 @@ const CITY = (() => {
       yy = row(1, 'Done'); g.beginPath(); g.arc(x + 6, yy, 4.6, 0, 6.283); g.fillStyle = '#59b07a'; g.fill();
       yy = row(2, 'To come'); g.beginPath(); g.arc(x + 6, yy, 3.8, 0, 6.283); g.fillStyle = '#0b0e14'; g.fill(); g.lineWidth = 1.4; g.strokeStyle = '#8792a8'; g.stroke();
       yy = row(3, 'You'); g.beginPath(); g.moveTo(x + 6, yy - 6); g.lineTo(x + 11, yy + 4.5); g.lineTo(x + 6, yy + 2); g.lineTo(x + 1, yy + 4.5); g.closePath(); g.fillStyle = '#fff'; g.fill();
-      yy = row(4, 'Gate road'); g.setLineDash([4, 4]); g.beginPath(); g.moveTo(x - 2, yy); g.lineTo(x + 14, yy); g.strokeStyle = 'rgba(235,240,250,.78)'; g.lineWidth = 1.8; g.stroke(); g.setLineDash([]); }
+      yy = row(4, 'Road'); g.setLineDash([4, 4]); g.beginPath(); g.moveTo(x - 2, yy); g.lineTo(x + 14, yy); g.strokeStyle = 'rgba(235,240,250,.78)'; g.lineWidth = 1.8; g.stroke(); g.setLineDash([]); }
     if (SM.cash[0] !== SM.cash[1]) { const k = ease(clamp((t - 0.7) / 1.1, 0, 1)), v = k >= 1 ? SM.cash[1] : Math.round(lerp(SM.cash[0], SM.cash[1], k) / 5) * 5; if (v !== SM.cashShown) { SM.cashShown = v; $('stCash').textContent = money(v); } }
   }
   function smHead() {              // the heading: the chapter the story is in, how much of it is done (the bar runs up from where it was), the money and the name made so far
@@ -945,7 +975,7 @@ const CITY = (() => {
   function smOpen(mode) {          // mode: 'menu' (from the menu's button, before the streets), 'won' (a job has gone well), 'done' (something has been done on the streets), 'peek' (J, from the streets)
     if (SM.open) return; carry(); const also = settle(), s = S(), n = STORY.filter(beatDone).length, og = TOWNS3.filter(t => t !== 'kirkland' && TOWN_DATA[t] && open(t)), at = beatAt(), b = STORY[at] || null;
     SM.also = also; SM.fresh = (RES && RES.first !== false ? [RES.n] : []).concat(also.map(q => STORY.indexOf(q))); SM.fromN = n - SM.fresh.length;   // the steps that turn green as the map comes up
-    SM.cash = [s.cash - (RES ? RES.pay || 0 : 0) - also.reduce((a, q) => a + (q.pay || 0), 0), s.cash]; SM.opened = SM.seenGates ? og.filter(t => SM.seenGates.indexOf(t) < 0) : []; SM.seenGates = og;
+    SM.cash = [s.cash - (RES ? RES.pay || 0 : 0) - also.reduce((a, q) => a + (q.pay || 0), 0), s.cash]; SM.opened = SM.seenRoads ? og.filter(t => SM.seenRoads.indexOf(t) < 0) : []; SM.seenRoads = og;
     SM.you = on ? { id: TOWN.id, x: P.x, z: P.z } : (() => { const id = TOWN_DATA[s.town] && open(s.town) ? s.town : 'kirkland', p = s.pos && s.town === id ? s.pos : HOMES[id].at; return { id, x: p[0], z: p[1] }; })();
     SM.mode = mode; SM.open = true; SM.sel = at; SM.t0 = performance.now(); SM.size = ''; SM.pins = smPins(); SM.font = getComputedStyle(document.documentElement).getPropertyValue('--display') || SM.font;
     smHead(); smTrack(); smSide(); smTease(); $('stFolk').classList.toggle('new', folkNews() > (s.folk || 0));
@@ -1077,7 +1107,7 @@ const CITY = (() => {
   $('gaBack').addEventListener('click', sagaShut); $('stSaga').addEventListener('click', sagaOpen);
   // =====================================================================================
   // The phone (P on the streets). The people met so far, and what each of them will do for the player, for a fee: Leo brings the car round, Dana draws the
-  // police off, Nora's crews shut a gate, Ines keeps a lawyer on call. The street stands still while it is out (90_main.js asks held). A favor: who does it;
+  // police off, Nora's crews shut a road, Ines keeps a lawyer on call. The street stands still while it is out (90_main.js asks held). A favor: who does it;
   // min: the trust it takes (each level above that takes a tenth off the fee, to three tenths at the most); after: the step of the story at which they are
   // met; cool: how long, in seconds played, before it can be asked again; no(): why it cannot be asked just now, or ''; go(): doing it. ph keeps what has
   // been asked for and is still to come (gate, law), and when each favor can be asked again (t_ and its name).
@@ -1089,8 +1119,8 @@ const CITY = (() => {
       go: () => fadeTo(() => { fetchOwn(curbBy(P.x, P.z)); hint('Leo left your car on the street beside you'); chime([523, 659]); }) },
     { who: 'Dana', id: 'decoy', min: 2, after: 'loop', cool: 240, fee: () => 400 * Math.max(1, stars), name: 'Draw them off', text: 'She takes two stars’ worth of police with her.',
       no: () => stars ? '' : 'Nobody is after you', go: () => { shed(2); say(stars ? 'Dana took most of them with her' : 'Dana has them. You are clear', 2.2); chime([523, 659, 784]); } },
-    { who: 'Nora', id: 'gate', min: 2, after: 'road', cool: 0, fee: () => 1500, name: 'Shut the road behind me', text: 'The next gate you take with the police after you closes behind you. None of them follows.',
-      no: () => S().ph.gate ? 'Her crews are standing by' : '', go: () => { S().ph.gate = 1; say('Nora’s crews are standing by at the gates', 2.2); chime([523, 659]); } },
+    { who: 'Nora', id: 'gate', min: 2, after: 'road', cool: 0, fee: () => 1500, name: 'Shut the road behind me', text: 'The next time you leave town with the police after you, the road closes behind you. None of them follows.',
+      no: () => S().ph.gate ? 'Her crews are standing by' : '', go: () => { S().ph.gate = 1; say('Nora’s crews are standing by on the roads out of town', 2.2); chime([523, 659]); } },
     { who: 'Ines', id: 'law', min: 1, after: 'ines', cool: 0, fee: () => 2500, name: 'A lawyer on call', text: 'The next time you are caught there is no bail, and nothing goes to the pound.',
       no: () => cleared() ? 'You are covered already' : S().ph.law ? 'One is on call already' : '', go: () => { S().ph.law = 1; say('A lawyer is on call', 2.2); chime([523, 659]); } },
   ];
@@ -1302,7 +1332,7 @@ const CITY = (() => {
   el.btn.addEventListener('click', () => smOpen('menu'));
   // what 86_side.js (work on the side) is lent of all this
   const LEND = { S, money, pay, hint, say, later, trust, over, lvl, did, bump, crime, shed, open, drive, unlend, seat, park, ring, icon, panel: phOpen, looks: LOOKS, stars: () => stars, cur: () => CUR, own: () => CUR.own && !nocar, chapter: () => chapterNow(), layout: () => LAY[TOWN.id], group: () => GRP[TOWN.id].G, biz, reopen, fronts: () => fronts(), frontName: id => { const p = id.split('_'); return FRONTS[p[1]][+p[0].slice(1)][0]; }, voss: () => did('paytwo') && F().offers !== 'diaz' && F().offers !== 'vince' && F().xend !== 'diaz', asked: () => { const b = beat(), t = S().task; return b && b.t && t && t.id === b.t ? b.kind : ''; }, redress: () => dress(),
-    noGps: () => { gps = -1; }, fade: f => { if (fading) return false; fadeTo(f); return true; } };   // (fade: through black, if the screen is not on its way there already -> whether it is now)
-  return { passed, held: () => PH.open, mapOpen: () => SM.open || SH.open || TK.open || FK.open || SG.open || PH.open, mapKey: e => { if (PH.open) phKey(e); else if (TK.open) talkKey(e); else if (SG.open) sagaKey(e); else if (FK.open) folkKey(e); else if (SH.open) shKey(e); else smKey(e); }, crew, jobNote, jobLost, lacks: m => on ? lacks(m) : null, garage: cb => shopOpen('job', cb), enter, begin, leave, update, walk, cam, key, cardKey, mini, map, shut, shutText, job: startJob, jobOver, jobPay, homeText, ranRed: () => { if (roam() && !stars && copNear(40)) crime(1, 'A patrol car saw you run the light'); }, cash: () => money(S().cash), on: () => on, roam, fading: () => fading, done: () => on && (!!cut || sub === 'busted' || sub === 'wrap'),
+    noGps: () => { gps = -1; ahead = false; }, fade: f => { if (fading) return false; fadeTo(f); return true; } };   // (fade: through black, if the screen is not on its way there already -> whether it is now)
+  return { passed, barred, ready, board, alight, opensIn, wanted: () => on && stars > 0, working: () => on && SIDE.busy(), held: () => PH.open, mapOpen: () => SM.open || SH.open || TK.open || FK.open || SG.open || PH.open, covered: () => SM.open, mapKey: e => { if (PH.open) phKey(e); else if (TK.open) talkKey(e); else if (SG.open) sagaKey(e); else if (FK.open) folkKey(e); else if (SH.open) shKey(e); else smKey(e); }, crew, jobNote, jobLost, lacks: m => on ? lacks(m) : null, garage: cb => shopOpen('job', cb), enter, begin, leave, update, walk, cam, key, cardKey, mini, map, shutText, job: startJob, jobOver, jobPay, homeText, ranRed: () => { if (roam() && !stars && copNear(40)) crime(1, 'A patrol car saw you run the light'); }, cash: () => money(S().cash), on: () => on, roam, fading: () => fading, done: () => on && (!!cut || sub === 'busted' || sub === 'wrap'),
     spots, mapKeys, crime, pay, layout: () => LAY[TOWN.id], STORY, SHOP: { eng: SHOP_ENG, body: SHOP_BODY, part: SHOP_PART }, state: () => ({ on, sub, shop: SH.open ? SH.from + ':' + SH_TABS[SH.tab] + ':' + SH.sel : '', ride: S().car.body + '/' + S().car.eng + '/' + partLvl('tires') + partLvl('brakes') + partLvl('frame'), talk: TK.open ? TK.b.t + ':' + (TK.pick ? 'pick' : TK.tail ? 'tail' : 'say') + ':' + TK.i + '/' + TK.lines.length : '', folk: FK.open, saga: SG.open, side: SIDE.state(), heat: HEAVY.state(), phone: PH.open ? PH.rows.map(q => q.id + ':' + (q.fee || 0) + ':' + (q.no ? 'no' : 'ok')).join(' ') || 'none' : '', lv: Object.keys(SAGA.TRUST).map(w => w + lvl(w)).join(' '), meet: LAY[TOWN.id] && LAY[TOWN.id].meet ? [LAY[TOWN.id].meet.x, LAY[TOWN.id].meet.z] : null, map: SM.open ? SM.mode : '', res: RES ? RES.kind + ':' + RES.name : '', beat: beatAt(), ch: chapterNow(), task: S().task ? S().task.id + ':' + S().task.n : '', line: storyLine(), town: TOWN.id, afoot: AFOOT, stars, cash: S().cash, earned: S().earned, near: Math.round(near), lostT: +lostT.toFixed(1), pin: +pin.toFixed(2), police: TRAF.chase.n, cops: COPS.length, seen: inSight, met, seenT: +seenT.toFixed(1), car: nocar ? 'none' : CUR.own ? 'own' : CUR.cop ? 'police' : 'taken', cond: +CUR.cond.toFixed(2), parked: !!CAR, carAt: CAR ? [CAR.x, CAR.z, CAR.h] : null, spare: SPARE ? (SPARE.own ? 'own' : 'taken') : '', act: ME.act ? ME.act.text : '', down: ME.down, reach: N.car ? N.car.k : '', shown: Object.keys(GRP).filter(k => GRP[k].G.visible).join('+'), can: N.act ? N.act.k : '', cut: cut ? cut.kind : '', van: VAN ? (VAN.open ? 'open' : 'out') : '', bags: VAN ? VAN.bags.map(b => [b.x, b.z]) : [], x: +P.x.toFixed(1), z: +P.z.toFixed(1) }) };
 })();

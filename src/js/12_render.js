@@ -111,8 +111,8 @@ float townL( vec2 p ) { return dot( texture2D( uTownMap, ( p - uTownBox.xy ) * u
 	float skyOpen = 1.0;
 	if ( uLampK.x + uLampK.y > 0.0 ) {
 		vec4 tm = texture2D( uTownMap, ( wPos.xz + wNor.xz * 1.1 - uTownBox.xy ) * uTownBox.zw );
-		float lpY = wPos.y, lpK = 1.0; if ( uLampK.z > 0.0 ) { lpY -= tm.a * uLampK.z; lpK = smoothstep( - 1.0, - 0.1, lpY ); } else
-		skyOpen = mix( 1.0, mix( tm.a, 1.0, smoothstep( 1.0, 26.0, wPos.y ) ), uLampK.y );
+		float lpY = wPos.y, lpK = 1.0; if ( uLampK.z > 0.0 ) { lpY -= tm.a * uLampK.z; lpK = smoothstep( - 1.0, - 0.1, lpY ); }
+		else { lpY -= max( tm.a - 1.0, 0.0 ); skyOpen = mix( 1.0, mix( min( tm.a, 1.0 ), 1.0, smoothstep( 1.0, 26.0, lpY ) ), uLampK.y ); }      // (above 1: a road over a hill, and how high it is there: 24_light.js)
 		#ifdef OPEN_K
 		skyOpen = mix( 1.0, skyOpen, OPEN_K );       // (leaves: most of the shade noted there is their own)
 		#endif
@@ -145,7 +145,7 @@ float townL( vec2 p ) { return dot( texture2D( uTownMap, ( p - uTownBox.xy ) * u
 	if ( uHeadP.w > 0.0 ) {
 		vec3 hv = uHeadP.xyz - wPos; float hd = length( hv ), hz = dot( - hv, uHeadD.xyz );
 		if ( hz > 0.0 && hd < 90.0 ) {
-			vec3 hdir = hv / hd; float side = length( ( - hv - uHeadD.xyz * hz ).xz ) / hz, up = ( - hv.y ) / hz;   // how far off to the side, and how far above the lamps, seen from them
+			vec3 hdir = hv / hd; float side = length( ( - hv - uHeadD.xyz * hz ).xz ) / hz, up = ( - hv.y ) / hz - uHeadD.y;   // how far off to the side, and how far above the lamps, seen from them
 			float beam = exp( - side * side * 9.0 ) * smoothstep( 0.055, - 0.03, up ) * ( 0.35 + 0.65 * smoothstep( - 0.42, - 0.02, up ) ) + 0.10 * exp( - side * side * 2.2 ) * smoothstep( 0.9, 0.0, abs( up ) );
 			directLight.direction = normalize( ( viewMatrix * vec4( hdir, 0.0 ) ).xyz ); directLight.visible = true;
 			float hfar = 1.0 - smoothstep( 55.0, 90.0, hd ); vec3 hcol = vec3( 1.0, 0.95, 0.86 ) * uHeadP.w * beam * hfar;
@@ -207,13 +207,17 @@ const POST = (() => {
   let W = 0, H = 0, T = null, dirty = true; const size = new THREE.Vector2();
   const rt = (w, h, o = {}) => new THREE.WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), Object.assign({ type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false, stencilBuffer: false }, o));
   function drop() { if (!T) return; for (const k in T) { const v = T[k]; if (Array.isArray(v)) v.forEach(q => q.dispose()); else if (v && v.dispose) { if (v.depthTexture) v.depthTexture.dispose(); v.dispose(); } } T = null; }
+  // the target the street is drawn into, or another of the same kind: a graphics driver gets things ready for one kind of target at a time
+  function canvas(w, h) {
+    const samples = Q.msaa > 1 ? Math.min(Q.msaa, SAMPLES) : 0; if (!on) { const t = new THREE.WebGLRenderTarget(w, h); t.texture.encoding = renderer.outputEncoding; return t; }      // (without the effects it is the page itself)
+    const t = samples > 1 ? new THREE.WebGLMultisampleRenderTarget(w, h, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: true, stencilBuffer: false }) : rt(w, h, { depthBuffer: true }); if (samples > 1) t.samples = samples;
+    t.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); t.depthTexture.minFilter = t.depthTexture.magFilter = THREE.NearestFilter; return t;
+  }
   function targets() {
     renderer.getDrawingBufferSize(size); const s = Math.min(1, Math.sqrt(MAXPIX / (size.x * size.y))) * Q.scale, w = Math.max(16, Math.round(size.x * s)), h = Math.max(16, Math.round(size.y * s));
     if (T && !dirty && w === W && h === H) return; drop(); dirty = false; W = w; H = h; T = {};
-    const samples = Q.msaa > 1 ? Math.min(Q.msaa, SAMPLES) : 0, o = { depthBuffer: true }; GU.uCut.value = samples > 1 ? 0.02 : 0.45; GU.uPx.value.set(w / 2, h / 2, samples > 1 ? 0.5 : 0.56); for (const f of SOFT) f(samples > 1);
-    if (samples > 1) { T.main = new THREE.WebGLMultisampleRenderTarget(w, h, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: true, stencilBuffer: false }); T.main.samples = samples; }
-    else T.main = rt(w, h, o);
-    T.main.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); T.main.depthTexture.minFilter = T.main.depthTexture.magFilter = THREE.NearestFilter;
+    const samples = Q.msaa > 1 ? Math.min(Q.msaa, SAMPLES) : 0; GU.uCut.value = samples > 1 ? 0.02 : 0.45; GU.uPx.value.set(w / 2, h / 2, samples > 1 ? 0.5 : 0.56); for (const f of SOFT) f(samples > 1);
+    T.main = canvas(w, h);
     if (Q.ao) { T.ao = rt(w / 2, h / 2); T.ao2 = rt(w / 2, h / 2); }
     if (Q.ssr) { T.ssr = rt(w / 2, h / 2); T.ssr2 = rt(w / 2, h / 2); }
     T.down = []; T.up = []; let bw = w / 2, bh = h / 2; for (let i = 0; i < 6 && bh > 6; i++) { T.down.push(rt(bw, bh)); T.up.push(rt(bw, bh)); bw /= 2; bh /= 2; }
@@ -425,7 +429,7 @@ void main() {
   }
   set(Q.level); renderer.info.autoReset = false;
   if (on) renderer.toneMapping = THREE.CustomToneMapping;
-  return { on, Q, grade, render, ahead, snap, set, tune: o => { Object.assign(Q, o); dirty = true; }, state: () => ({ on, w: W, h: H, level: Q.level, msaa: Q.msaa }) };
+  return { on, Q, grade, render, ahead, snap, set, canvas, tune: o => { Object.assign(Q, o); dirty = true; }, state: () => ({ on, w: W, h: H, level: Q.level, msaa: Q.msaa }) };
 })();
 
 // -------------------------------------------------------------------------------------

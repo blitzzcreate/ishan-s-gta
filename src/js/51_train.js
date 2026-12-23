@@ -30,7 +30,7 @@ const TRAIN = (() => {
     for (let i = 0; i < 6; i++) if (r() < 0.75) body((0.6 + i * 1.32 + r() * 0.5) * k, 2 * F - 1.70 * k + r() * 12, k, true); g.fillStyle = '#e7b52c'; for (let i = 0; i < 5; i++) g.fillRect((0.35 + i * 1.6) * k, F, 4, F); g.fillRect(0, 2 * F - 1.94 * k, W / 2, 4); g.restore();
     // signs: orange lamps on black
     const led = (y, s, w = 1024) => { g.fillStyle = '#060504'; g.fillRect(0, y, w, 96); g.fillStyle = '#ffae2b'; g.font = '700 70px Overpass,system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, w / 2, y + 52, w - 40); g.fillStyle = 'rgba(0,0,0,0.45)'; for (let x = 0; x < w; x += 6) g.fillRect(x, y, 1.6, 96); for (let k = 0; k < 96; k += 6) g.fillRect(0, y + k, w, 1.6); };
-    led(528, 'DOWNTOWN REDMOND'); led(640, 'BELLEVUE'); led(752, 'SEATTLE'); g.fillStyle = '#ffffff'; g.font = '800 92px Overpass,system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('EASTSIDE LINE', 1536, 584, 960); g.font = '700 84px Overpass,system-ui,sans-serif'; g.fillText('204', 1200, 696);
+    led(528, 'DOWNTOWN REDMOND'); led(640, 'BELLEVUE'); led(752, 'SEATTLE'); g.fillStyle = '#ffffff'; g.font = '800 92px Overpass,system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.beginPath(); g.arc(1382, 584, 45, 0, 7); g.fill(); g.globalCompositeOperation = 'destination-out'; g.font = '900 78px Overpass,system-ui,sans-serif'; g.fillText('2', 1382, 590); g.globalCompositeOperation = 'source-over'; g.font = '800 92px Overpass,system-ui,sans-serif'; g.textAlign = 'left'; g.fillText('LINE', 1450, 590); g.textAlign = 'center'; g.font = '700 84px Overpass,system-ui,sans-serif'; g.fillText('204', 1200, 696);
     const t = texFrom(c, { aniso: 8 }); t.wrapS = THREE.RepeatWrapping; return t;
   }
 
@@ -115,5 +115,5 @@ vec3 cabin( vec3 p, vec3 d, float w ) {
     if (!made) made = { skin: skin(), kit: kit(), tex: sheet(), mat: solidMat(), n: 0 }; const U = { uLead: { value: 0 }, uDoor: { value: 0 }, uDest: { value: 0 }, uSeed: { value: hashStr('train' + made.n++) } }, g = new THREE.Group();
     const a = new THREE.Mesh(made.skin, skinMat(U, made.tex)), b = new THREE.Mesh(made.kit, made.mat); for (const o of [a, b]) { o.castShadow = true; o.receiveShadow = true; g.add(o); } g.rotation.order = 'YXZ'; return { g, U };
   }
-  return { half, HL };
+  return { half, HL, OFF: [-1.5 * HL - 0.08, -0.5 * HL - 0.06, 0.5 * HL + 0.06, 1.5 * HL + 0.08] };      // OFF: how far the middle of each of the four halves is from the middle of a train: the bellows meet, the couplers keep a hand's breadth
 })();

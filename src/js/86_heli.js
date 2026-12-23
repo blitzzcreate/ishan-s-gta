@@ -75,10 +75,10 @@ void main() { float k = pow( abs( dot( normalize( vN ), normalize( vV ) ) ), 1.6
   cone.renderOrder = 5; cone.frustumCulled = false; const q = new THREE.Quaternion(), g0 = new THREE.Quaternion(), D = new THREE.Vector3(0, -1, 0), v = new THREE.Vector3(), w = new THREE.Vector3();
   return {
     G, rotor, cone,
-    // each step. (lx, lz): where its light falls; r: how wide that is; on: whether the player is in it
-    lamp(t, dt, lx, lz, r, on) {
+    // each step. (lx, lz): where its light falls, and gy how high the ground is there; r: how wide that is; on: whether the player is in it
+    lamp(t, dt, lx, lz, r, on, gy = 0) {
       tail.rotation.x += dt * 47; const fl = t % 1.1; f1.visible = fl < 0.09; f2.visible = fl > 0.5 && fl < 0.59; for (const m of f3) m.visible = (t % 1.4) < 0.05 || (t % 1.4) > 0.14 && (t % 1.4) < 0.19; U.uT.value = t; U.uK.value = (on ? 1.25 : 0.9) * (NIGHT.level >= 1 ? 0.20 : NIGHT.on ? 0.22 : 0.30);
-      G.updateMatrixWorld(); eye.getWorldPosition(v); const px = -v.x, len = Math.hypot(lx - px, v.y, lz - v.z) || 1, dir = w.set((lx - px) / len, -v.y / len, (lz - v.z) / len); cone.position.set(px, v.y, v.z); cone.scale.set(r, len, r); cone.quaternion.setFromUnitVectors(D, dir); U.uL.value = len;
+      G.updateMatrixWorld(); eye.getWorldPosition(v); const px = -v.x, up = v.y - gy, len = Math.hypot(lx - px, up, lz - v.z) || 1, dir = w.set((lx - px) / len, -up / len, (lz - v.z) / len); cone.position.set(px, v.y, v.z); cone.scale.set(r, len, r); cone.quaternion.setFromUnitVectors(D, dir); U.uL.value = len;
       g0.setFromEuler(G.rotation).invert(); eye.quaternion.copy(g0).multiply(q.copy(cone.quaternion)); GU.uSpotP.value.set(-px, v.y, v.z, (on ? 1.2 : 1.0) * (NIGHT.level >= 1 ? 3.6 : NIGHT.on ? 3.4 : 5.5)); GU.uSpotD.value.set(-dir.x, dir.y, dir.z, r / len);
     },
     off() { GU.uSpotP.value.w = 0; }

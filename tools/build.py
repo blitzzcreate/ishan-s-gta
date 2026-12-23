@@ -16,27 +16,28 @@ SRC = ROOT / 'src'
 
 # Later rules win over earlier ones, so the order matters here too.
 CSS = ['10_hud', '20_home', '25_arrive', '30_city', '32_storymap', '34_talk', '36_people',
-       '38_shop', '40_games', '50_race', '60_motion', '70_garage']
+       '38_shop', '40_games', '50_race', '55_ride', '60_motion', '70_garage']
 
 TOWNS = ['kirkland', 'redmond', 'bellevue']
 
 # Runs once.
-SHARED = ['10_core', '12_render', '14_surfaces', '16_decals', '18_solid', '19_tunnel', '15_towninfo', '20_environment', '42_facade', '43_flora', '44_carbody', '45_carparts', '46_police',
+SHARED = ['10_core', '12_render', '14_surfaces', '16_decals', '18_solid', '15_towninfo', '15_links', '20_environment', '42_facade', '43_flora', '44_carbody', '45_carparts', '46_police',
           '47_carkit', '48_carfleet', '49_people', '51_train', '60_car']
 
-# Wrapped together in makeTownInner(), which runs once for each town.
-TOWN = ['22_towncore', '24_light', '26_trim', '30_ground', '40_buildings', '49_furniture', '50_props', '32_meadow', '34_outskirts', '51_roofs', '52_railway', '73_gate',
+# Wrapped together in makeTownInner(), which runs once for each town. It stops after each file (a `yield` goes between
+# them), so that the loading screen stays alive while the towns are built: see 74_towns.js.
+TOWN = ['22_towncore', '24_light', '26_trim', '29_ends', '30_ground', '40_buildings', '49_furniture', '50_props', '32_meadow', '34_outskirts', '51_roofs', '52_railway',
         '55_towncoll', '56_wreck', '70_traffic', '72_townmap']
 
 # Runs once, after the towns' code.
 GAME = ['74_towns', '75_marks', '76_nav', '78_effects', '80_hud', '85_bigmap', '85_showroom', '86_garage', '86_hunt', '86_chase',
         '86_story', '86_mission', '86_city', '86_side', '86_heli', '86_heat', '86_circuit', '86_circuit_stand', '86_circuit_land', '86_race', '87_arrive',
-        '87_home', '88_warp', '90_main']
+        '87_home', '88_roadkit', '88_roadside', '88_roadway', '88_ends', '88_side_hill', '88_side_sr520', '88_side_405', '88_skyline', '88_roads', '88_roadmap', '88_cabin', '88_ride_land', '88_ride', '89_ready', '90_main']
 
 # What the town files hand to the rest of the game. Each name here must be defined at the
 # top level of a TOWN file; outside those files it stands for the town in play.
-TOWN_EXPORTS = ['EDGE', 'FLEET', 'GATES', 'MAPIMG', 'OGRID', 'PEDS', 'START', 'STOPS', 'TOWN_NAME',
-                'TRAF', 'WRECK', 'buildingAt', 'cullTown', 'groundS', 'lidAt', 'ogAdd',
+TOWN_EXPORTS = ['EDGE', 'FLEET', 'GROUNDS', 'MAPIMG', 'OGRID', 'PEDS', 'RAIL', 'OUTER', 'START', 'STOPS', 'TOWN_NAME',
+                'TRAF', 'WRECK', 'buildingAt', 'cullFar', 'cullTown', 'groundS', 'lidAt', 'ogAdd',
                 'ogDrop', 'onGrass', 'onGround', 'onGroundS', 'onRoad', 'roadAtPoint', 'sigState',
                 'townStats', 'updateRail', 'updateSignals', 'woodsAt']
 
@@ -45,8 +46,8 @@ def read(path):
     return (SRC / path).read_text(encoding='utf-8').strip('\n')
 
 
-def js(names):
-    return '\n\n'.join(read(f'js/{n}.js') for n in names)
+def js(names, between='\n\n'):
+    return between.join(read(f'js/{n}.js') for n in names)
 
 
 def check_lists():
@@ -78,8 +79,8 @@ def game():
         "'use strict';",      # has no effect this far down: the game runs in sloppy mode, and always has
         js(SHARED),
         '',
-        'function makeTownInner(D, TOWN_ID, world) {',
-        js(TOWN),
+        'function* makeTownInner(D, TOWN_ID, world) {',
+        js(TOWN, '\n\nyield;\n\n'),
         '',
         f'return {{ {names} }};',
         '}',

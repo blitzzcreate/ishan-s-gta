@@ -8,17 +8,15 @@
   #load b{font-family:var(--display);font-size:24px;font-weight:800}
   #load b{animation:loadIn .9s cubic-bezier(.2,.7,.2,1) both}
   #load .steps{position:relative;width:min(84vw,340px);height:1.45em;color:var(--mute)}
-  #load .steps span{position:absolute;inset:0;text-align:center;white-space:nowrap;opacity:0;animation:step 1s linear both}
-  #load .steps span:nth-child(2){animation-delay:1s}#load .steps span:nth-child(3){animation-delay:2s}#load .steps span:nth-child(4){animation-delay:3s}#load .steps span:nth-child(5){animation-delay:4s}
-  #load .steps span:nth-child(6){animation-name:stepLast;animation-delay:5s}
-  @keyframes step{0%{opacity:0;transform:translateY(8px)}15%,85%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-8px)}}
-  @keyframes stepLast{0%{opacity:0;transform:translateY(8px)}15%,100%{opacity:1;transform:none}}
-  @keyframes trip{0%{transform:translateX(4px)}86%{transform:translateX(204px)}100%{transform:translateX(230px)}}
+  /* what the page is busy with (89_ready.js puts the lines there and moves the car on, once the script is up; until then the car sets off by itself) */
+  #load .steps span{position:absolute;inset:0;text-align:center;white-space:nowrap;animation:stepIn .22s ease-out both}#load .steps span.off{animation:stepOut .18s ease-in both}
+  @keyframes stepIn{from{opacity:0;transform:translateY(8px)}}@keyframes stepOut{to{opacity:0;transform:translateY(-8px)}}
+  @keyframes trip{from{transform:translateX(4px)}to{transform:translateX(64px)}}
   @keyframes tipIn{from{opacity:0}}
   #load .tip{margin-top:12px;font-size:12.5px;opacity:.55;animation:tipIn 1s .7s both}
   #load .bar{position:relative;width:260px;height:14px;border-radius:7px;background:#1b2028;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
   #load .bar::before{content:"";position:absolute;left:0;right:-40px;top:6px;height:2px;background:repeating-linear-gradient(90deg,#f2c21a 0 16px,transparent 16px 40px);animation:roll .45s linear infinite}
-  #load .bar i{position:absolute;left:0;top:2px;height:10px;width:26px;border-radius:5px;background:#ff5fa8;box-shadow:0 0 14px 2px rgba(255,95,168,.7),14px 0 18px 4px rgba(255,240,214,.35);animation:trip 6s linear both}
+  #load .bar i{position:absolute;left:0;top:2px;height:10px;width:26px;border-radius:5px;background:#ff5fa8;box-shadow:0 0 14px 2px rgba(255,95,168,.7),14px 0 18px 4px rgba(255,240,214,.35);animation:trip 5s cubic-bezier(.2,.6,.5,1) both}
   #load[data-done]>*{transition:transform .7s ease-in,filter .7s ease-in;transform:scale(1.14);filter:blur(6px)}
   @keyframes roll{to{transform:translateX(-40px)}}
   @keyframes loadIn{from{opacity:0;letter-spacing:.5em}}
@@ -111,9 +109,6 @@
   #mapGo[hidden]{display:none}
   #speedo{position:fixed;right:12px;bottom:12px;width:178px;height:178px;pointer-events:none;filter:drop-shadow(0 3px 10px rgba(0,0,0,.45))}
   #toast{position:fixed;top:30%;left:50%;transform:translate(-50%,-50%);background:#c62828;color:#fff;font-weight:700;padding:11px 20px;border-radius:10px;font-size:17px;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center;z-index:5}
-  #warp{position:fixed;inset:0;pointer-events:none;z-index:40;opacity:0;background:radial-gradient(circle at 50% 46%,#fff 0,#e6fdff 28%,#8fecff 60%,#4aa8ff 100%)}
-  #warp span{position:absolute;left:0;right:0;top:58%;text-align:center;font:800 clamp(18px,2.4vw,30px)/1.2 Overpass,system-ui,sans-serif;letter-spacing:.02em;color:#0d5d6b}
-  body.warp #tl,body.warp #btns,body.warp #mini,body.warp #speedo,body.warp #help,body.warp #nav,body.warp #note,body.warp #toast,body.warp .game{opacity:0!important;transition:opacity .15s}
   @media (max-height:779px){#help p{display:none}}
   /* a window too narrow for the banner to sit in the middle without running into the row of buttons: it goes under the street sign instead */
   @media (max-width:1063px){#nav{top:92px;left:12px;transform:none}}

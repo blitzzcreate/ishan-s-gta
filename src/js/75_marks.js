@@ -10,7 +10,7 @@ const MARKS = (() => {
     const m = new THREE.MeshBasicMaterial(o); m.onBeforeCompile = sh => {
       withGU(sh); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + head).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vert);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime;\n' + head).replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'vec3 c = pow( diffuse, vec3( 2.2 ) ) * 0.72; float k = 1.0;\n' + code + '\n vec4 diffuseColor = vec4( c, clamp( opacity * k, 0.0, 1.0 ) );');
-    }; m.customProgramCacheKey = () => 'mark ' + key; return m;
+    }; m.customProgramCacheKey = () => 'mark ' + key; m.extensions = { derivatives: true }; return m;      // (fwidth has to be asked for where there is only WebGL 1)
   }
 
   // ---- a badge: a letter on a round shield with a point below it

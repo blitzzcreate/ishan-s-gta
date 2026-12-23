@@ -105,16 +105,19 @@ void surf( vec2 u, out vec3 col, out float h, out float ro ) { vec4 a = wor( vec
 // A material that lies flat (its normal is up), from one of the surfaces above. o: std() options, and
 // s: how the mesh's uv is scaled; turn: whether the tile may be turned (not a paving, whose rows have to line up); far: how much it varies over many meters;
 // wet: how readily it gets wet and puddles; tint2: a second color it drifts toward in patches; up: false for a face that stands
+// The pattern hangs on the ground of the town, and with a road between two towns (88_roadside.js) on the road's own, so that nothing jumps when the one town is changed for the other. local: false if the
+// shader is to know the true place of a dot instead (vGP; so it is without asking when extra makes use of vGP: say local: true there for something that stands along such a road). place: what is done to
+// the point the pattern is read at (gq) and to the place in the texture (gu) before either is used
 function surfMat(name, o = {}) {
-  const S = TX[name], q = Object.assign({ s: 1, turn: true, far: 0.5, wet: 0, bump: 1, tint2: null, up: true, extra: '', pars: '', vpars: '', vert: '' }, o), k = {}; for (const i in o) if (!(i in { s: 1, turn: 1, far: 1, wet: 1, bump: 1, tint2: 1, up: 1, extra: 1, pars: 1, vpars: 1, vert: 1 })) k[i] = o[i];
+  const S = TX[name], q = Object.assign({ s: 1, turn: true, far: 0.5, wet: 0, bump: 1, tint2: null, up: true, extra: '', pars: '', vpars: '', vert: '', place: '', local: !/vGP/.test((o.extra || '') + (o.pars || '')) }, o), k = {}; for (const i in o) if (!(i in { s: 1, turn: 1, far: 1, wet: 1, bump: 1, tint2: 1, up: 1, extra: 1, pars: 1, vpars: 1, vert: 1, place: 1, local: 1 })) k[i] = o[i];
   const m = std(Object.assign({ map: S.map, roughness: 1, side: THREE.DoubleSide }, k)), U = { tNRA: { value: S.nra }, tNoise: { value: TX.noise }, uTint2: { value: q.tint2 ? C(q.tint2) : new THREE.Color(1, 1, 1) }, uSurf: { value: new THREE.Vector4(q.s, q.far, q.wet, q.bump) } };
   m.userData.surf = U;
   m.onBeforeCompile = sh => {
     withGU(sh); Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGP;\n' + q.vpars).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + q.vert + '\n#ifdef USE_INSTANCING\n vGP = ( modelMatrix * instanceMatrix * vec4( transformed, 1.0 ) ).xyz;\n#else\n vGP = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\n#endif');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGP;\n' + q.vpars).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + q.vert + '\n#ifdef USE_INSTANCING\n vGP = ( modelMatrix * vec4( ( instanceMatrix * vec4( transformed, 1.0 ) ).xyz, ' + (q.local ? '0.0' : '1.0') + ' ) ).xyz;\n#else\n vGP = ( modelMatrix * vec4( transformed, ' + (q.local ? '0.0' : '1.0') + ' ) ).xyz;\n#endif');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGP; uniform sampler2D tNRA, tNoise; uniform vec3 uTint2; uniform vec4 uSurf; uniform float uWet;\nvec4 gNRA; vec3 gN; float gMir;\n' + q.pars)
       .replace('#include <map_fragment>', `
- vec2 gu = vUv * uSurf.x; vec4 far0 = texture2D( tNoise, vGP.xz * 0.0061 ), far1 = texture2D( tNoise, vGP.zx * 0.031 + 0.4 );
+ vec3 gq = vGP; vec2 gu = vUv * uSurf.x; ${q.place} vec4 far0 = texture2D( tNoise, gq.xz * 0.0061 ), far1 = texture2D( tNoise, gq.zx * 0.031 + 0.4 );
  vec4 tA = texture2D( map, gu ), nA = texture2D( tNRA, gu );
  ${q.turn ? `vec2 gv = vec2( gu.x * 0.7934 - gu.y * 0.6088, gu.x * 0.6088 + gu.y * 0.7934 ) * 0.83 + 0.37; vec4 tB = texture2D( map, gv ), nB = texture2D( tNRA, gv ); float gk = smoothstep( 0.42, 0.58, far1.r + ( tB.a - tA.a ) * 0.35 );
  vec2 nb = nB.xy * 2.0 - 1.0; nb = vec2( nb.x * 0.7934 + nb.y * 0.6088, - nb.x * 0.6088 + nb.y * 0.7934 ); nB.xy = nb * 0.5 + 0.5; tA = mix( tA, tB, gk ); nA = mix( nA, nB, gk );` : ''}
@@ -131,7 +134,7 @@ function surfMat(name, o = {}) {
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.indirectDiffuse *= gNRA.a; reflectedLight.directDiffuse *= 0.55 + 0.45 * gNRA.a;')
       .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', 'gl_FragColor = vec4( outgoingLight, ' + (k.transparent ? 'diffuseColor.a' : '1.0 - gMir') + ' );');
   };
-  m.customProgramCacheKey = () => 'surf|' + q.turn + q.up + !!k.transparent + '|' + q.extra + q.pars + q.vpars + q.vert;
+  m.customProgramCacheKey = () => 'surf|' + q.local + q.turn + q.up + !!k.transparent + '|' + q.extra + q.pars + q.vpars + q.vert + q.place;
   return m;
 }
 // Road paint: worn through in places; it sends headlamp light straight back at the driver (there are glass beads in it), and it is as wet as the road

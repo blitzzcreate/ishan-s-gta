@@ -6,7 +6,7 @@
 // for the police's own jobs), and is made of stages: drive somewhere (against a
 // clock, with something fragile on board, or with the police after you), stop for
 // people (a crew that gets in, passengers who get out, someone who comes to the
-// window), take a gate to the next town, reach a speed, slide for points, knock things
+// window), drive on to the next town, reach a speed, slide for points, knock things
 // down, follow a car without being noticed, or catch one. The car has to last: every
 // crash takes something off it. How well it went earns one to three stars, and decides
 // what it pays. Before a job the screen goes black and a card says what it is and what
@@ -21,8 +21,8 @@ const MISSION = (() => {
   // (rate: 'time' the whole mission in seconds, 'spot' how near you came to being noticed, 'cargo' how much arrived in one piece) with what three and two of them
   // take (par). limit: seconds for the whole mission. tough: how much of each crash the car shrugs off (1 by default; 0: it cannot be wrecked).
   // A stage: t 'goto' (to: a place by name or [name, x, z]; secs; fragile: what is on board; heat: police; ppl: people there, ['in', n, kind] they get in,
-  // ['out'] those on board get out, ['hand', n, kind] they come to the window), 'gate' (town: the gate to it is open, and the stage ends on the far side; heat goes
-  // through with you), 'speed' (mph, secs), 'drift' (pts, secs), 'wreck' (n, secs), 'tail' (find: seconds to get to the car; secs: how long to follow it),
+  // ['out'] those on board get out, ['hand', n, kind] they come to the window), 'road' (town: drive on to that one, which the stage ends in the first streets of; heat
+  // comes along), 'speed' (mph, secs), 'drift' (pts, secs), 'wreck' (n, secs), 'tail' (find: seconds to get to the car; secs: how long to follow it),
   // 'catch' (n cars, secs each).
   const LIST = [
     { id: 'order', ch: 0, name: 'First Order', kind: 'Delivery', from: 'Maya, dispatch', boss: 'Maya', town: 'kirkland', tod: 'sunset', at: [1.2, -48, 355],
@@ -70,7 +70,7 @@ const MISSION = (() => {
       brief: 'This is the one we have been working up to: a Lakeline cash room on Leary Way. Four of mine come out of it with every patrol car in Redmond behind them. Wait for the last door, then get them across town to the safehouse on NE 80th, and whatever happens after that, do not stop until you are there.', goal: 'Pick up the crew of four on Leary Way, then cross town to the safehouse on NE 80th St and let them out. Three police cars to start, and more keep joining. Do not get pinned.',
       expect: ['Four went in. Four come out at the safehouse.'],
       stages: [{ t: 'goto', to: ['Crew, Leary Way', 95, -23], ppl: ['in', 4, 'crew'], say: 'Pick up the crew of four on Leary Way', secs: 75, done: 'Crew on board' }, { t: 'goto', to: ['Safehouse', 422, 122], ppl: ['out'], say: 'Get them to the safehouse on NE 80th St', heat: { n: 3, k: 1, more: 17, max: 5 }, done: 'Safe' }], rate: 'time', par: [92, 118] },
-    { id: 'slip', ch: 5, tale: 'Marco paid without counting it and handed over a gate pass for Bellevue. “Voss’s people. That’s who I talked to. He pays better than Vince, kid. He pays better than anybody.”', name: 'Pink Slip', kind: 'Sprint', from: 'Marco, driver', boss: 'Marco', town: 'redmond', tod: 'night', tough: 0.6, need: 'v8', at: [-398, 1, 109],
+    { id: 'slip', ch: 5, tale: 'Marco paid without counting it and handed over his pass for the road to Bellevue. “Voss’s people. That’s who I talked to. He pays better than Vince, kid. He pays better than anybody.”', name: 'Pink Slip', kind: 'Sprint', from: 'Marco, driver', boss: 'Marco', town: 'redmond', tod: 'night', tough: 0.6, need: 'v8', at: [-398, 1, 109],
       brief: 'Bear Creek to the middle of town, the long way round: up to NE 80th, out east to 166th, down to Redmond Way and back in. Two minutes fifty is the time to beat. I’ll be at the finish with the money, or I’ll be gone with yours.', goal: 'Drive through four checkpoints across Redmond before the clock runs out.', limit: 170,
       stages: [{ t: 'goto', to: ['Checkpoint 1', -31, 128], say: 'Checkpoint 1: NE 80th St', done: 'Checkpoint 1' }, { t: 'goto', to: ['Checkpoint 2', 385, 111], say: 'Checkpoint 2: east to 166th Ave NE', done: 'Checkpoint 2' }, { t: 'goto', to: ['Checkpoint 3', 424, -78], say: 'Checkpoint 3: south to Redmond Way', done: 'Checkpoint 3' }, { t: 'goto', to: ['Finish', 17.8, -10.1], say: 'The finish: back west on Redmond Way', done: 'Finished' }], rate: 'time', par: [145, 158] },
     { id: 'site', ch: 5, name: 'Site Visit', kind: 'Demolition', from: 'Dana, driver', boss: 'Dana', town: 'redmond', tod: 'night', tough: 0, need: 'v8', at: [17.8, -10.1, 109.8],
@@ -88,25 +88,25 @@ const MISSION = (() => {
       expect: ['My man is not seen getting into your car by anyone who matters.'],
       stages: [{ t: 'tail', find: 60, secs: 45, near: 15, far: 61, say: 'Find the marked car and follow it unnoticed for 45 seconds', done: 'Got the plate' }, { t: 'goto', to: ['Inside man, transit center', 285, 71], ppl: ['in', 1, 'contact'], say: 'Pick up the inside man at the transit center on NE 6th St', pace: 8.5, done: 'He is in' }, { t: 'goto', to: ['Drop, Old Main St', -360, -508], ppl: ['out'], say: 'Get him to Old Main St', heat: { n: 2, k: 1, more: 20, max: 4 }, done: 'Gone to ground' }], rate: 'time', par: [165, 205] },
     { id: 'station', ch: 6, name: 'Station Job', kind: 'Getaway', from: 'Vince, crew boss', boss: 'Vince', town: 'bellevue', tod: 'night', tough: 0.7, need: 'v8', at: [403, 250, 180],
-      brief: 'Three of mine come off the train at Bellevue Downtown with a bag each. Bellevue will be closed to us within the minute, so do not stay in it: out through the gate on NE 6th, and they will follow you through. The safehouse is on the far side of Redmond.', goal: 'Pick up the crew of three at Bellevue Downtown Station, take the NE 6th St gate to Redmond with the police after you, then cross Redmond to the safehouse on Bear Creek Parkway.',
+      brief: 'Three of mine come off the train at Bellevue Downtown with a bag each. Bellevue will be closed to us within the minute, so do not stay in it: out on 520, and they will be behind you all the way. The safehouse is on the far side of Redmond.', goal: 'Pick up the crew of three at Bellevue Downtown Station, take SR 520 to Redmond with the police after you, then cross Redmond to the safehouse on Bear Creek Parkway.',
       expect: ['Nothing of this job is left in Bellevue by morning.'],
-      stages: [{ t: 'goto', to: ['Crew, Bellevue Downtown Station', 403, 95], ppl: ['in', 3, 'crew'], say: 'Pick up the crew of three at Bellevue Downtown Station', secs: 30, done: 'Crew on board' }, { t: 'gate', town: 'redmond', say: 'Take the NE 6th St gate to Redmond', heat: { n: 3, k: 1, more: 22, max: 4, carry: 2 }, done: 'Redmond' }, { t: 'goto', to: ['Safehouse, Bear Creek Pkwy', -398, 1], ppl: ['out'], say: 'Cross Redmond to the safehouse on Bear Creek Parkway', heat: { n: 0, k: 1, more: 20, max: 4 }, done: 'Safe' }], rate: 'time', par: [112, 138] },
+      stages: [{ t: 'goto', to: ['Crew, Bellevue Downtown Station', 403, 95], ppl: ['in', 3, 'crew'], say: 'Pick up the crew of three at Bellevue Downtown Station', secs: 30, done: 'Crew on board' }, { t: 'road', town: 'redmond', say: 'Take SR 520 to Redmond', heat: { n: 3, k: 1, more: 22, max: 4, carry: 2 }, done: 'Redmond' }, { t: 'goto', to: ['Safehouse, Bear Creek Pkwy', -398, 1], ppl: ['out'], say: 'Cross Redmond to the safehouse on Bear Creek Parkway', heat: { n: 0, k: 1, more: 20, max: 4 }, done: 'Safe' }], rate: 'time', par: [136, 170] },
     { id: 'home', ch: 7, tale: 'Teo slept fourteen hours on the loft floor with his shoes on. When he woke up he looked at you for a while and said, “You got tall.”', name: 'Homecoming', kind: 'Getaway', from: 'Maya, dispatch', boss: 'Maya', town: 'bellevue', tod: 'night', tough: 0.7, need: 'v8', at: [-190.1, -69, 358],
-      brief: 'I’m done lying to you. I knew he was alive. I didn’t know where, and I told myself that was the same as not knowing. There’s a car watching the valet stand. Find out whose it is, then get Teo out through the gate before they work out what you’re driving. The loft in Redmond. I’ll have the door open.', goal: 'Follow the marked car unnoticed for 40 seconds, pick up Teo outside the hotel on NE 8th St, take the gate to Redmond with the police after you, and reach the loft on NE 80th St.',
+      brief: 'I’m done lying to you. I knew he was alive. I didn’t know where, and I told myself that was the same as not knowing. There’s a car watching the valet stand. Find out whose it is, then get Teo out of Bellevue before they work out what you’re driving. The loft in Redmond. I’ll have the door open.', goal: 'Follow the marked car unnoticed for 40 seconds, pick up Teo outside the hotel on NE 8th St, take SR 520 to Redmond with the police after you, and reach the loft on NE 80th St.',
       expect: ['He gets into the car before anybody who is watching sees which one.'],
-      stages: [{ t: 'tail', find: 60, secs: 40, near: 15, far: 61, say: 'Find the marked car and follow it unnoticed for 40 seconds', done: 'It is one of Voss’s' }, { t: 'goto', to: ['Teo, NE 8th St', 100, 290], ppl: ['in', 1, 'teo'], say: 'Pick up Teo outside the hotel on NE 8th St', pace: 8.5, done: 'He is in' }, { t: 'gate', town: 'redmond', say: 'Take the NE 6th St gate to Redmond', heat: { n: 2, k: 1, more: 20, max: 4, carry: 2 }, done: 'Redmond' }, { t: 'goto', to: ['The loft, NE 80th St', 422, 122], ppl: ['out'], say: 'Get him to the loft on NE 80th St', heat: { n: 0, k: 1, more: 20, max: 4 }, done: 'Home' }], rate: 'time', par: [185, 230] },
+      stages: [{ t: 'tail', find: 60, secs: 40, near: 15, far: 61, say: 'Find the marked car and follow it unnoticed for 40 seconds', done: 'It is one of Voss’s' }, { t: 'goto', to: ['Teo, NE 8th St', 100, 290], ppl: ['in', 1, 'teo'], say: 'Pick up Teo outside the hotel on NE 8th St', pace: 8.5, done: 'He is in' }, { t: 'road', town: 'redmond', say: 'Take SR 520 to Redmond', heat: { n: 2, k: 1, more: 20, max: 4, carry: 2 }, done: 'Redmond' }, { t: 'goto', to: ['The loft, NE 80th St', 422, 122], ppl: ['out'], say: 'Get him to the loft on NE 80th St', heat: { n: 0, k: 1, more: 20, max: 4 }, done: 'Home' }], rate: 'time', par: [209, 262] },
     { id: 'haul', ch: 8, name: 'Long Haul', kind: 'Delivery', from: 'Maya, dispatch', boss: 'Maya', town: 'kirkland', tod: 'day', frag: 0.5, need: 'v8', at: 'Sirena Gelato',
-      brief: 'Voss’s daughter gets married in Old Bellevue on Saturday, and guess whose kitchen got the cake. Ours from here and a second tier from the bakery in Redmond: two gates and three towns with glass on the back seat. I wouldn’t ask anyone else.', goal: 'Take the cake through the gate to Redmond, collect the second tier on Leary Way, go on through the gate to Bellevue and hand both over on Old Main St, on one clock.', limit: 330,
+      brief: 'Voss’s daughter gets married in Old Bellevue on Saturday, and guess whose kitchen got the cake. Ours from here and a second tier from the bakery in Redmond: over the hill, down 520 and through three towns with glass on the back seat. I wouldn’t ask anyone else.', goal: 'Take the cake over the hill to Redmond, collect the second tier on Leary Way, go on to Bellevue by SR 520 and hand both over on Old Main St, on one clock.', limit: 390,
       expect: ['Both tiers arrive looking like cake.'],
-      stages: [{ t: 'gate', town: 'redmond', say: 'Take the Central Way gate to Redmond', fragile: 'Cake', done: 'Redmond' }, { t: 'goto', to: ['Bakery, Leary Way', 95, -23], ppl: ['hand', 1, 'cook'], say: 'Collect the second tier on Leary Way', fragile: 'Cake', done: 'Second tier on board' }, { t: 'gate', town: 'bellevue', say: 'Take the 166th Ave NE gate to Bellevue', fragile: 'Cake', done: 'Bellevue' }, { t: 'goto', to: ['Wedding, Old Main St', -360, -508], ppl: ['hand', 2, 'party'], say: 'Hand the cake over on Old Main St', fragile: 'Cake', done: 'Delivered' }], rate: 'cargo', par: [0.85, 0.6] },
+      stages: [{ t: 'road', town: 'redmond', say: 'Take NE 85th St over the hill to Redmond', fragile: 'Cake', done: 'Redmond' }, { t: 'goto', to: ['Bakery, Leary Way', 95, -23], ppl: ['hand', 1, 'cook'], say: 'Collect the second tier on Leary Way', fragile: 'Cake', done: 'Second tier on board' }, { t: 'road', town: 'bellevue', say: 'Take SR 520 to Bellevue', fragile: 'Cake', done: 'Bellevue' }, { t: 'goto', to: ['Wedding, Old Main St', -360, -508], ppl: ['hand', 2, 'party'], say: 'Hand the cake over on Old Main St', fragile: 'Cake', done: 'Delivered' }], rate: 'cargo', par: [0.85, 0.6] },
     { id: 'sweep', ch: 8, name: 'Clean Sweep', kind: 'Police', from: 'Sergeant Diaz', boss: 'Diaz', town: 'redmond', tod: 'night', cop: true, tough: 0.5, need: 'v8', at: [17.8, -10.1, 109.8],
-      brief: 'They are not stolen cars tonight. They are Voss’s cash cars, two in Redmond and two in Bellevue, moving his month before the wedding, and they talk to each other: once the first one is stopped, the rest know. Stop all four, and what is left has to sit in one room until Saturday.', goal: 'Ram two flashing cars in Redmond, take the gate to Bellevue, and ram two more there.',
+      brief: 'They are not stolen cars tonight. They are Voss’s cash cars, two in Redmond and two in Bellevue, moving his month before the wedding, and they talk to each other: once the first one is stopped, the rest know. Stop all four, and what is left has to sit in one room until Saturday.', goal: 'Ram two flashing cars in Redmond, take SR 520 to Bellevue, and ram two more there.',
       expect: ['Four cars stopped, two towns, one shift.'],
-      stages: [{ t: 'catch', n: 2, secs: [44, 37], say: 'Ram two flashing cars in Redmond', done: 'Redmond is clear' }, { t: 'gate', town: 'bellevue', pace: 8.2, plus: 15, say: 'Take the 166th Ave NE gate to Bellevue', done: 'Bellevue' }, { t: 'catch', n: 2, secs: [44, 35], say: 'Ram two flashing cars in Bellevue', done: 'All four stopped' }], rate: 'time', par: [154, 198] },
+      stages: [{ t: 'catch', n: 2, secs: [44, 37], say: 'Ram two flashing cars in Redmond', done: 'Redmond is clear' }, { t: 'road', town: 'bellevue', pace: 8.2, fast: 553, plus: 47, say: 'Take SR 520 to Bellevue', done: 'Bellevue' }, { t: 'catch', n: 2, secs: [44, 35], say: 'Ram two flashing cars in Bellevue', done: 'All four stopped' }], rate: 'time', par: [178, 230] },
     { id: 'lastjob', ch: 8, tale: 'Four bags on the bed, and this time it is not paper. Teo counted it twice and then sat down on the floor.', name: 'The Last Job', kind: 'Getaway', from: 'Vince, crew boss', boss: 'Vince', town: 'bellevue', tod: 'night', tough: 0.6, need: 'v8', at: [-190.1, -69, 358],
-      brief: 'Last one, and then none of us ever does this again. Four of mine walk out from under Bellevue Square at closing time with what was in Voss’s counting room. You take them out of Bellevue, across Redmond and home to Kirkland, and every police car in three towns will know your plate by the first gate. Lake Ave. The old safehouse. Do not stop for anything.', goal: 'Pick up the crew of four outside Bellevue Square, take the gate to Redmond, cross Redmond to the gate for Kirkland, and reach the safehouse on Lake Ave W. The police follow you through every gate.',
+      brief: 'Last one, and then none of us ever does this again. Four of mine walk out from under Bellevue Square at closing time with what was in Voss’s counting room. You take them out of Bellevue, across Redmond and home to Kirkland, and every police car in three towns will know your plate before you are out of the first of them. Lake Ave. The old safehouse. Do not stop for anything.', goal: 'Pick up the crew of four outside Bellevue Square, take SR 520 to Redmond, cross Redmond and go over the hill to Kirkland, and reach the safehouse on Lake Ave W. The police follow you all the way.',
       expect: ['Everybody goes home.'],
-      stages: [{ t: 'goto', to: ['Crew, Bellevue Square', -197, 140], ppl: ['in', 4, 'crew'], say: 'Pick up the crew of four outside Bellevue Square', secs: 39, done: 'Crew on board' }, { t: 'gate', town: 'redmond', say: 'Take the NE 6th St gate to Redmond', heat: { n: 2, k: 1, more: 22, max: 4, carry: 2 }, done: 'Redmond' }, { t: 'gate', town: 'kirkland', say: 'Cross Redmond to the Redmond Way gate for Kirkland', heat: { n: 0, k: 1, more: 20, max: 4, carry: 2 }, done: 'Kirkland' }, { t: 'goto', to: ['Safehouse', -62, 24], ppl: ['out'], say: 'Get them to the safehouse on Lake Ave W', heat: { n: 0, k: 1.03, more: 18, max: 4 }, done: 'Home' }], rate: 'time', par: [253, 308] },
+      stages: [{ t: 'goto', to: ['Crew, Bellevue Square', -197, 140], ppl: ['in', 4, 'crew'], say: 'Pick up the crew of four outside Bellevue Square', secs: 39, done: 'Crew on board' }, { t: 'road', town: 'redmond', say: 'Take SR 520 to Redmond', heat: { n: 2, k: 1, more: 22, max: 4, carry: 2 }, done: 'Redmond' }, { t: 'road', town: 'kirkland', say: 'Cross Redmond and take Redmond Way over the hill to Kirkland', heat: { n: 0, k: 1, more: 20, max: 4, carry: 2 }, done: 'Kirkland' }, { t: 'goto', to: ['Safehouse', -62, 24], ppl: ['out'], say: 'Get them to the safehouse on Lake Ave W', heat: { n: 0, k: 1.03, more: 18, max: 4 }, done: 'Home' }], rate: 'time', par: [301, 372] },
   ];
   // Who the work comes from, and what each of them has to say afterwards: win[stars - 1], and fail by what went wrong (any: everything else).
   const BOSS = {
@@ -143,13 +143,13 @@ const MISSION = (() => {
     k: $('mxK'), jt: $('mxT'), q: $('mxQ'), doL: $('mxDo'), exH: $('mxEH'), exL: $('mxEx'), need: $('mxNeed'), go: $('mxGo'), goT: $('mxGoT'), back: $('mxBack') };
   const rnd = window.TEST ? mulberry(TEST.misseed || 53) : Math.random, shown = {};
   let state = 'off', cur = null, ci = -1, si = 0, st = null, S = null, t = 0, clock = 0, msgT = 0, brakeT = 0, copT = 0, todBefore = null, trafBefore = null, starting = false, cargo = 1, cond = 1, peak = 0, lastCar = null, why = '', result = null;
-  let cut = null, outT = 0, countK = 0, aboard = [], pend = [], came = 0, tidyT = 0;   // cut: the card that is on the black screen; aboard: who is in the car (what each looks like); pend: police on their way through a gate
+  let cut = null, outT = 0, countK = 0, aboard = [], pend = [], came = 0, tidyT = 0;   // cut: the card that is on the black screen; aboard: who is in the car (what each looks like); pend: police who are still to come up the road from the last town
   // ---- what has been done so far (kept with the other records, 87_home.js): for each mission finished, its stars and its best result
   const prog = () => STORE.d.missions, got = i => prog()[LIST[i].id] || null;
   const clockText = v => { v = Math.max(0, v); return Math.floor(v / 60) + ':' + String(Math.floor(v % 60)).padStart(2, '0'); };
   const far = c => Math.hypot(c.x - P.x, c.z - P.z), feet = m => Math.max(10, Math.round(m * 3.281 / 10) * 10) + ' ft', mphNow = () => Math.hypot(P.v, P.kl) * 2.237, pct = v => Math.round(v * 100) + '%';
   const labels = () => { $('bTod').firstChild.textContent = $('hTime').textContent = 'Time: ' + todName; };
-  const townsOf = m => { const a = [m.town]; for (const s of m.stages) if (s.t === 'gate' && a[a.length - 1] !== s.town) a.push(s.town); return a.map(id => TOWN_INFO[id].name); };   // every town the job goes through, in order
+  const townsOf = m => { const a = [m.town]; for (const s of m.stages) if (s.t === 'road' && a[a.length - 1] !== s.town) a.push(s.town); return a.map(id => TOWN_INFO[id].name); };   // every town the job goes through, in order
   const carText = m => 'your ' + carWord(RIDE.car) + ', ' + ENGINES[tuneOf(RIDE).engine].name + (m.cop ? ', in police dress' : '');
   const rideOf = m => m.cop ? Object.assign(copRide(), { engine: RIDE.engine, ups: RIDE.ups }) : null;   // a job is driven in the player's own car: as it is, or in police dress (with its engine and its parts) for the police's own jobs
   const JOB_CAP = [0, 0, 32, 32, 41, 41, 41, 41, 52, 52];   // (the most the police can do in a job, m/s, by its chapter: 86_city.js, COP_TOP)   // the most the police after the car can do in a job of each chapter, m/s (as in the streets of Grand Thief Auto VII, 86_city.js: about three, four and five stars' worth), so that a car with more engine than the job asks for can leave them behind
@@ -164,7 +164,7 @@ const MISSION = (() => {
   // ---- things in the world: a column of light over the next stop, and a marker over the car that is being followed
   const beacon = MARKS.column(2.4, 28, 0xff3d95, { mid: true });
   beacon.visible = false;
-  function beaconAt() { const q = NAV.at(-0.01), pl = S.pl, g = S.gate; if (beacon.parent !== world) world.add(beacon); beacon.position.set(g ? g.x : q ? q[0] : pl.x, 14, g ? g.z : q ? q[1] : pl.z); beacon.visible = !g; }   // (a gate is its own light)
+  function beaconAt() { if (st.t === 'road') { beacon.visible = false; return; } const q = NAV.at(-0.01), pl = S.pl; if (beacon.parent !== world) world.add(beacon); beacon.position.set(q ? q[0] : pl.x, 14, q ? q[1] : pl.z); beacon.visible = true; }   // (none on the way to another town: the arrows are enough)
   const mark = MARKS.sprite(MARKS.pointer('#ffd23d', '#15181d'), 1.7);
   function marked(c) { if (mark.parent) mark.parent.remove(mark); if (c) { c.g.add(mark); mark.position.set(0, 3.3, 0); } }
   const tag = MARKS.sprite(MARKS.pointer('#ff3d95', '#ffffff'), 1.4); tag.visible = false;   // over the people who are waiting for the car
@@ -182,7 +182,7 @@ const MISSION = (() => {
     if (!c) { pool = rest.filter(q => far(q) > lo * 0.6).sort(near1); c = pool.length ? pool[0] : rest.sort((a, b) => far(b) - far(a))[0]; }
     TRAF.pursue(c); return true;
   }
-  const eased = h => { const k = CITY.crew(cur.id); return !k ? h : Object.assign({}, h, { n: h.n > 1 ? h.n - (k.fewer || 0) : h.n, more: (h.more || 0) + (k.slow || 0), carry: k.shut ? 1 : h.carry }); };   // what was hired for this job makes of the police a stage asks for: fewer to start with, slower to join, fewer through a gate
+  const eased = h => { const k = CITY.crew(cur.id); return !k ? h : Object.assign({}, h, { n: h.n > 1 ? h.n - (k.fewer || 0) : h.n, more: (h.more || 0) + (k.slow || 0), carry: k.shut ? 1 : h.carry }); };   // what was hired for this job makes of the police a stage asks for: fewer to start with, slower to join, fewer from one town to the next
   function heatOn(h) { h = eased(h); TRAF.ground.make(); TRAF.chase.hold = false; for (let i = 0; i < h.n; i++) police(true); TRAF.chase.heat = h.k || 1; TRAF.chase.cap = JOB_CAP[cur.ch]; S.joinT = h.more || 0; S.near = 1e9; S.hk = -1; say('Police', 1.4, true); chime([196, 233]); }
   function heatOff() { TRAF.calm(); SIREN.set(0); el.heat.style.opacity = 0; }
 
@@ -248,11 +248,11 @@ const MISSION = (() => {
     if (ss.some(s => s.ppl)) out.push('The car stops right beside them. Nobody gets in or out, or takes anything, while it is moving.');
     if (f) out.push(f.fragile === 'Comfort' ? 'A smooth ride: every crash and every curb is felt in the back seat.' : 'The ' + f.fragile.toLowerCase() + ' arrives in one piece: every crash and every curb takes some off it.');
     if (ss.some(s => s.heat)) out.push('You do not get pinned: two seconds boxed in by the police and it is over.');
-    if (ss.some(s => s.t === 'gate')) out.push('The gates are open for this job. Follow the route through them.');
+    { const n = ss.filter(s => s.t === 'road').length; if (n) out.push((n > 1 ? 'The roads between the towns are' : 'The road between the towns is') + ' part of the job. Follow the arrows.'); }
     if (m.tough !== 0) out.push('The car comes back. Every crash takes something off it, and a wreck ends the job.');
     const more = CITY.jobNote(m); if (more) out.push(more); out.push('Three stars: ' + parText(m, 0) + '.'); return out;
   }
-  const FAILS = { time: ['Out of time', 'The clock ran out.'], busted: ['Busted', 'The police pinned the car and it was over.'], spotted: ['Spotted', 'You got too close and the driver noticed you.'], hit: ['Spotted', 'You ran into the car you were following.'], lost: ['Lost them', 'The car got too far ahead and you lost it.'],
+  const FAILS = { time: ['Out of time', 'The clock ran out.'], left: ['You left town', 'The job was back there.'], busted: ['Busted', 'The police pinned the car and it was over.'], spotted: ['Spotted', 'You got too close and the driver noticed you.'], hit: ['Spotted', 'You ran into the car you were following.'], lost: ['Lost them', 'The car got too far ahead and you lost it.'],
     nofind: ['Lost them', 'You did not get to the car in time.'], broken: ['Ruined', 'It did not survive the trip.'], away: ['Got away', 'The car got away.'], wrecked: ['Wrecked', 'The car took one hit too many.'] };
   const fill = (list, items) => { list.textContent = ''; for (const x of items) { const li = document.createElement('li'); li.textContent = x; list.appendChild(li); } };
   const quote = (p, text, who) => { p.textContent = '“' + text + '”'; const c = document.createElement('cite'); c.textContent = who; p.appendChild(c); };
@@ -284,14 +284,14 @@ const MISSION = (() => {
   // ---- starting and stopping
   function again() { if (cur) { const i = ci; FX.fade(() => { if (MODE === 'drive') begin(i); }); } }
   function begin(i, card) {
-    if (MODE !== 'drive' || !LIST[i]) return; if (HUNT.on()) HUNT.quit(); if (CHASE.on()) CHASE.quit();
+    if (MODE !== 'drive' || LRT.on() || !LIST[i]) return; if (HUNT.on()) HUNT.quit(); if (CHASE.on()) CHASE.quit();
     if (state !== 'off') leave(true); else { todBefore = todName; trafBefore = trafName; }   // (a second go straight after the first still remembers what time of day it was before, and how busy)
-    cur = LIST[i]; ci = i; starting = true; if (TOWN.id !== cur.town) { NAV.close(); BIGMAP.close(); const fresh = !TOWNS[cur.town]; useTown(cur.town); if (fresh) WARP.warmUp(); } starting = false;   // (a town nobody has been to yet is built here, behind the black)
+    cur = LIST[i]; ci = i; starting = true; if (TOWN.id !== cur.town) { NAV.close(); BIGMAP.close(); useTown(cur.town); } starting = false;   // (a town nobody has been to yet is built here, behind the black)
     if (cur.tod && todName !== cur.tod) setTOD(cur.tod); if ((cur.traf || trafBefore) !== trafName) setTraffic(cur.traf || trafBefore, true); labels(); heroDress(rideOf(cur));
     const a = spot(cur.at); put(a[0], a[1], a[2]); TRAF.reseed(P.x, P.z, 60); NAV.clear(); NAV.hush(false); TRAF.hooks.gone = gone;
     document.body.classList.add('mission'); el.heat.style.opacity = 0; $('bHome').firstChild.textContent = 'Streets'; for (const k in shown) delete shown[k];
     si = 0; st = null; S = null; clock = 0; cargo = 1; cond = 1; peak = 0; lastCar = null; why = ''; result = null; brakeT = 0; outT = 0; STREET.hold = true; keys.hand = false;
-    if (card) { state = 'card'; t = 0; showCut('brief', i); } else { hideCut(); countIn(); } hud();
+    if (card) { state = 'card'; t = 0; showCut('brief', i); } else { hideCut(); countIn(); } hud(); WAYS.bars(true);      // (a road the job goes down is open for it, whatever the story has got to)
   }
   function countIn() {            // between black bars: the name of the job, then three, two, one. The camera starts out in front of the car and flies round behind it
     state = 'brief'; t = 3.4; countK = 9; STREET.hold = true; document.body.classList.add('cine'); document.body.classList.remove('missioned'); say(cur.name, 1.15);
@@ -305,29 +305,26 @@ const MISSION = (() => {
   }
   function quit() { if (state === 'off') return; leave(false); state = 'off'; cur = null; }
   const gone = c => { if (state === 'run' && S && c === S.car) { S.car = null; S.gap = 0.8; } };   // the car being chased has left town: another is picked
-  // The town has changed. If the mission sent the car through that gate, it goes on on the far side, and the police who were nearest come through after it
-  // (as in a Pursuit, 86_chase.js); anything else is the game itself changing towns, and the mission is over.
-  TOWN_HOOKS.push((town, was) => {
-    if (starting) return;
-    if (state === 'run' && st && S && st.t === 'gate' && town.id === st.town) {
-      const nx = cur.stages[si + 1], hot = !!(st.heat && nx && nx.heat); was.x.PEDS.uncast();
-      pend = hot ? was.x.TRAF.follow(eased(st.heat).carry || 2).map(q => ({ ti: q.ti, pi: q.pi, lag: 1.7 + q.lag / 15 })).sort((a, b) => a.lag - b.lag) : []; if (!hot) was.x.TRAF.calm();
-      for (let i = 1; i < pend.length; i++) pend[i].lag = Math.max(pend[i].lag, pend[i - 1].lag + 0.9);
-      came = 0; TRAF.ground.make(); TRAF.hooks.gone = gone; if (beacon.parent) beacon.parent.remove(beacon); tagAt(); S.crossed = true; return;
-    }
-    quit();
+  // The town has changed. On the road (over: 88_roads.js) the job goes on, with the police who are on it by then, and the nearest of the others coming up it behind the car as in a Pursuit
+  // (86_chase.js); anything else is the game itself changing towns, and the job is over.
+  TOWN_HOOKS.push((town, was, over) => {
+    if (starting || state === 'off') return; if (!over) { quit(); return; }
+    const h = state === 'run' && st.heat, a = was.x.TRAF.chase, b = TRAF.chase; b.hold = a.hold; b.heat = a.heat; b.cap = a.cap; if (a.n || over.cars.some(c => c.ch)) TRAF.ground.make();
+    if (h && over.shut === undefined && (CITY.crew(cur.id) || {}).shut) WAYS.shed(over, 1);      // (Nora on the roads, and no chance for her truck on the way)
+    pend = h ? WAYS.tail(pend, eased(st.heat).carry || 2, was, over) : []; if (!h) was.x.TRAF.calm(); was.x.PEDS.uncast(); came = 0; TRAF.hooks.gone = gone; if (beacon.parent) beacon.parent.remove(beacon); tagAt();
+    if (state === 'run' && st.t === 'road') { const nx = cur.stages[si + 1]; S.crossed = town.id === st.town; S.end = nx && (nx.t === 'goto' || nx.t === 'road') ? WAYS.limit(over.q2) : 20; }      // (or the car has turned round on the way, and gone back. The arrows go on by themselves, 76_nav.js)
   });
-  const shut = g => state !== 'off' && !(state === 'run' && st && st.t === 'gate' && g && g.to === st.town);   // the gates are shut during a mission, but for the one a stage sends the car through
+  const ours = q => !!st && !!S && st.t === 'road' && (S.crossed || q.to === st.town), shut = q => state === 'run' && !ours(q);   // shut: a road out of town that leads away from the job in hand (88_roads.js says so on the way, and it is over if the car goes on)
+  const leads = q => state !== 'off' && !!cur && (ours(q) || cur.stages.some((s, k) => s.t === 'road' && k >= si && s.town === q.to));      // a road that this job goes down, now or later: it is open, whatever the story has got to
 
   // ---- stages
   function enter(k) {
     si = k; st = cur.stages[k]; const secs = typeof st.secs === 'number' ? st.secs : 0; S = { t: secs, T: secs, fail: '', beat: 0, folk: [], pp: '', timed: secs > 0 };
-    if (st.t === 'goto' || st.t === 'gate') {
-      if (st.t === 'gate') { const g = GATES.find(q => q.to === st.town); S.gate = g || null; S.pl = g ? { name: 'Gate to ' + TOWN_INFO[st.town].name, x: g.x - g.f[0] * 18 + g.r[0] * g.lane, z: g.z - g.f[1] * 18 + g.r[1] * g.lane, h: 0, quiet: true, tgt: null } : null; }
-      else S.pl = placeOf(st.to);
+    if (st.t === 'goto' || st.t === 'road') {
+      S.pl = st.t === 'road' ? { name: TOWN_INFO[st.town].name, town: st.town, h: 0, quiet: true, tgt: null } : placeOf(st.to);
       if (S.pl) { NAV.go(S.pl); beaconAt(); if (st.ppl) people(); }
-      if (st.pace) { const len = NAV.left(); S.t = S.T = Math.round(((len === null ? 600 : len) / st.pace + (st.plus || 12)) / 5) * 5; S.timed = true; }   // (pace: so many meters a second over the route from here, and a little over)
-      if (st.heat) { if (TRAF.chase.n) { TRAF.chase.heat = st.heat.k || 1; TRAF.chase.cap = JOB_CAP[cur.ch]; S.joinT = eased(st.heat).more || 0; S.near = 1e9; S.hk = -1; } else heatOn(st.heat); }   // (police already on the car stay on it)
+      if (st.pace) { const len = NAV.left(); S.t = S.T = Math.round((Math.max(100, (len === null ? 600 : len) - (st.fast || 0)) / st.pace + (st.plus || 12)) / 5) * 5; S.timed = true; }   // (pace: so many meters a second over the route from here, and a little over; fast: how much of the route is open road between two towns, which plus has the time for)
+      if (st.heat) { if (TRAF.chase.n || pend.length || !st.heat.n) { TRAF.chase.heat = st.heat.k || 1; TRAF.chase.cap = JOB_CAP[cur.ch]; S.joinT = eased(st.heat).more || 0; S.near = 1e9; S.hk = -1; } else heatOn(st.heat); }   // (police already on the car stay on it)
     } else { NAV.clear(); beacon.visible = false; }
     if (st.t === 'tail') { S.phase = 'find'; S.t = S.T = st.find; S.left = st.secs; S.spot = 0; S.lose = 0; S.car = null; S.gap = 0.01; }
     if (st.t === 'catch') { S.n = 0; S.car = null; S.gap = 0.01; S.t = S.T = st.secs[0]; }
@@ -361,14 +358,13 @@ const MISSION = (() => {
   const rammed0 = onRammed; onRammed = car => { if (state !== 'off') hit(car, false); else if (rammed0) rammed0(car); };
   onFell = () => { if (state === 'run' && st && st.t === 'wreck') { S.n++; S.beat = 1; } };
   const crash0 = onCrash; onCrash = (kind, power, dist, px, pz, vx, vz) => {   // a blow to the car: to the car itself, and to anything fragile on board
-    if (dist === 0 && WARP.busy() && WARP.state().phase !== 3) return;   // (inside a gate the car runs up against the edge of the town while the light takes it: nothing to hear, and nothing broken)
     if (state === 'run' && st && S && dist === 0 && kind !== 'brush') {
       if (st.fragile && power > 1.4) { cargo = Math.max(0, cargo - clamp((power - 1.4) * 0.045, 0.015, 0.5) * (cur.frag || 1)); S.beat = 1; }
       if (cur.tough !== 0 && power > 2.4 && !TEST.misGod) { cond = Math.max(0, cond - clamp((power - 2.4) * 0.015, 0.006, 0.2) * (cur.tough || 1) * hero.tune.ak); if (cond <= 0) S.fail = 'wrecked'; }
     }
     if (crash0) crash0(kind, power, dist, px, pz, vx, vz);
   };
-  const curb0 = onCurb; onCurb = (sp, up) => { if (state === 'run' && st && st.fragile && sp > 3 && !WARP.busy()) { cargo = Math.max(0, cargo - (0.004 + 0.003 * (sp - 3)) * (cur.frag || 1)); S.beat = 1; } if (curb0) curb0(sp, up); };   // (each wheel that meets a curb at speed)
+  const curb0 = onCurb; onCurb = (sp, up) => { if (state === 'run' && st && st.fragile && sp > 3) { cargo = Math.max(0, cargo - (0.004 + 0.003 * (sp - 3)) * (cur.frag || 1)); S.beat = 1; } if (curb0) curb0(sp, up); };   // (each wheel that meets a curb at speed)
 
   function update(dt) {
     if (state === 'off') return; if (msgT > 0 && (msgT -= dt) <= 0) el.msg.classList.remove('show');
@@ -382,27 +378,25 @@ const MISSION = (() => {
     }
     clock += dt; if (S.fail) { fail(S.fail); return; } if (cur.limit && clock > cur.limit) { fail('time'); return; }
     const s = st, timed = S.timed;
-    if (s.t === 'goto' || s.t === 'gate') {
+    if (s.t === 'goto' || s.t === 'road') {
       if (timed && (S.t -= dt) <= 0) { fail('time'); return; } if (s.fragile && cargo <= 0) { fail('broken'); return; }
       if (s.heat) {
-        if (pend.length) {          // the next one out of the gate behind you
-          for (const q of pend) q.lag -= dt;
-          if (pend[0].lag <= 0) { if (TRAF.come(pend[0], WARP.inGate())) { pend.shift(); if (!came++) { say('They came through after you', 1.6, true); chime([330, 247]); } } else if ((pend[0].tries = (pend[0].tries || 0) + 1) > 40) pend.shift(); else pend[0].lag = 0.35; }
-        }
-        if (s.heat.more && TRAF.chase.n < (s.heat.max || 99) && (S.joinT -= dt) <= 0) { if (police(false)) { say(TRAF.chase.n + ' police cars after you', 1.2, true); chime([415, 330]); } S.joinT = eased(s.heat).more; }
+        if (WAYS.next(pend, dt) && !came++ && TRAF.chase.n === 1) { say('They are on the road behind you', 1.6, true); chime([330, 247]); }      // (those who were still in the last town when the car left it)
+        if (TRAF.chase.n > 1 && (CITY.crew(cur.id) || {}).shut && WAYS.seal(1)) say('Nora’s crews have closed the road', 1.8);
+        if (s.heat.more && !WAYS.cut() && TRAF.chase.n < (s.heat.max || 99) && (S.joinT -= dt) <= 0) { if (police(false)) { say(TRAF.chase.n + ' police cars after you', 1.2, true); chime([415, 330]); } S.joinT = eased(s.heat).more; }
         // Busted? Not by a touch, as in a Pursuit: here they ram the car and it can drive on. It is over when one of them has it pinned: up against the car while it is
         // all but standing still, for two seconds in all. (The car as a rod with a skin: carBlocked, 60_car.js)
-        if (!WARP.busy() || WARP.state().phase === 3) { const w = hero.hb.w, l = hero.hb.l, sn = Math.sin(P.h), cs = Math.cos(P.h), slow = Math.hypot(P.v, P.kl) < 3; let on = false;
+        { const w = hero.hb.w, l = hero.hb.l, sn = Math.sin(P.h), cs = Math.cos(P.h), slow = Math.hypot(P.v, P.kl) < 3; let on = false;
           for (const o of DYN) { if (!o.car || !o.car.ch) continue; const q = clamp((o.x - P.x) * sn + (o.z - P.z) * cs, -0.62 * l, 0.62 * l); if (Math.hypot(o.x - P.x - sn * q, o.z - P.z - cs * q) < o.r + w + 0.45) { on = true; break; } }
           S.pin = on && slow ? (S.pin || 0) + dt : Math.max(0, (S.pin || 0) - dt * 0.6); if (S.pin > 2 && !TEST.chGod) { fail('busted'); return; } }
         let near = 1e9; for (const c of TRAF.cars) if (c.ch) near = Math.min(near, far(c)); S.near = near;
         SIREN.set(near < 300 ? Math.round((0.016 + 0.1 * Math.pow(1 - near / 300, 2)) * 200) / 200 : 0, near < 38);
         const hk = Math.round(clamp(1 - (near - 6) / 30, 0, 1) * 20) / 20; if (hk !== S.hk) { S.hk = hk; el.heat.style.opacity = hk; }
       }
-      if (s.t === 'gate') { if (!S.gate || (S.crossed && (!WARP.busy() || WARP.state().phase === 3))) { stageDone(); return; } }   // out of the far gate: the next stage, in the next town
+      if (s.t === 'road') { const m = LINKS.me; if (!S.pl || (S.crossed && (!m || LINKS.out(m.q, m.s) < S.end))) { stageDone(); return; } }   // coming into the next town: the next stage
       else if (s.ppl && S.pl) { if (peopleStep(dt)) { stageDone(); return; } }
       else if (!S.pl || NAV.arrived() || Math.hypot(P.x - beacon.position.x, P.z - beacon.position.z) < 7) { stageDone(); return; }
-      if (!S.crossed && (S.bt2 = (S.bt2 || 0) - dt) <= 0) { S.bt2 = 0.5; const v = beacon.visible; beaconAt(); if (s.ppl && s.ppl[0] !== 'out') beacon.visible = v; } beacon.material.opacity = 0.5 + 0.15 * Math.sin(clock * 4);
+      if (s.t !== 'road' && (S.bt2 = (S.bt2 || 0) - dt) <= 0) { S.bt2 = 0.5; const v = beacon.visible; beaconAt(); if (s.ppl && s.ppl[0] !== 'out') beacon.visible = v; } beacon.material.opacity = 0.5 + 0.15 * Math.sin(clock * 4);
     } else if (s.t === 'speed') {
       if ((S.t -= dt) <= 0) { fail('time'); return; } if (mphNow() >= s.mph) { stageDone(); return; }
     } else if (s.t === 'drift') {
@@ -447,7 +441,7 @@ const MISSION = (() => {
     if (rules) { big = String(Math.max(1, Math.min(3, Math.ceil(t / 0.75)))); line = cur.goal; }
     else if (state === 'run' && st && S) {
       const s = st, left = S.timed || typeof s.secs === 'number' ? S.t : cur.limit ? cur.limit - clock : null, total = S.timed || typeof s.secs === 'number' ? S.T : cur.limit || 1;
-      if (s.t === 'goto' || s.t === 'gate') {
+      if (s.t === 'goto' || s.t === 'road') {
         const d = NAV.left(); big = left !== null ? clockText(left) : d !== null ? NAV.fmt(d) : '–'; line = s.say + (left !== null && d !== null ? ' · ' + NAV.fmt(d) : '');
         if (s.ppl && S.gc) {
           if (S.pp !== 'wait') line = S.mode === 'in' ? S.in + ' of ' + (S.in + S.folk.filter(p => p.act.on).length) + ' in the car. Hold still' : S.mode === 'out' ? 'Everybody out' : 'Handing it over';
@@ -488,6 +482,6 @@ const MISSION = (() => {
     if (e.code === 'Escape') out(); else if (enter) { if (e.target && e.target.tagName === 'BUTTON') return; cutGo(); } else if (e.code === 'KeyR' && cut.kind !== 'brief') { audioKick(); begin(ci); } else return; e.preventDefault();
   }
   el.go.addEventListener('click', cutGo); el.back.addEventListener('click', out);
-  return { LIST, CHAPTERS, stars: id => { const g = prog()[id]; return g ? g.s : 0; }, where: i => spot(LIST[i].at), spot, begin, again, quit, out, update, mini, key, shut, cutGo, on: () => state !== 'off', done: () => !!cut || state === 'won' || state === 'lost',
+  return { LIST, CHAPTERS, stars: id => { const g = prog()[id]; return g ? g.s : 0; }, where: i => spot(LIST[i].at), spot, begin, again, quit, out, update, mini, key, shut, leads, strayed: () => fail('left'), cutGo, on: () => state !== 'off', done: () => !!cut || state === 'won' || state === 'lost',
     beaconPos: () => [beacon.position.x, beacon.position.z], state: () => ({ state, i: ci, id: cur ? cur.id : '', stage: si, type: st ? st.t : '', t: S ? +(+S.t).toFixed(1) : +t.toFixed(1), clock: +clock.toFixed(1), cargo: +cargo.toFixed(2), cond: +cond.toFixed(2), aboard: aboard.length, pp: S ? S.pp || '' : '', inCar: S && S.in ? S.in : 0, cut: cut ? cut.kind : '', job: cut ? cut.job : -1, pend: pend.length, crossed: !!(S && S.crossed), peak: +peak.toFixed(2), pts: S && S.pts ? Math.round(S.pts) : 0, n: S && S.n ? S.n : 0, phase: S ? S.phase || '' : '', spot: S && S.spot ? +S.spot.toFixed(2) : 0, left: S && S.left !== undefined ? +S.left.toFixed(1) : 0, d: S && S.d ? Math.round(S.d) : 0, police: TRAF.chase.n, why, result, car: S && S.car ? S.car.id : 0, town: TOWN.id, tod: todName, ride: hero.tune.engine }), peek: () => S && S.car, pin: () => S && S.pin || 0 };
 })();

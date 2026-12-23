@@ -122,7 +122,7 @@ function poseArms(h) {           // the hands go round with the wheel, as far as
 function headLight() {           // before each picture: where the headlamps of the car in play are, which way they point and how bright they are
   if (hero && hero.driver) { const inside = camMode === 1 && MODE !== 'home'; hero.driver.visible = !AFOOT && !inside; if (hero.arms) { hero.arms.on(inside && !AFOOT); if (inside) poseArms(hero); } if (inside && !AFOOT) hero.mapTex.needsUpdate = true; }      // (the map on the dash is the small one from the corner of the screen)
   const b = hero && hero.beam, on = b && b.visible && hero.root.visible && hero.root.parent; if (!on) { GU.uHeadP.value.w = 0; return; }
-  hero.root.updateMatrixWorld(); b.getWorldPosition(_hq); GU.uHeadP.value.set(_hq.x, _hq.y, _hq.z, b.power); _hq.set(0, 0, 1).transformDirection(hero.root.matrixWorld); GU.uHeadD.value.set(_hq.x, 0, _hq.z, 0);
+  hero.root.updateMatrixWorld(); b.getWorldPosition(_hq); GU.uHeadP.value.set(_hq.x, _hq.y, _hq.z, b.power); _hq.set(0, 0, 1).transformDirection(hero.root.matrixWorld); GU.uHeadD.value.set(_hq.x, _hq.y, _hq.z, 0);
 }
 function dropHero(h) {           // take a car out of the world and free what only it used
   if (h.root.parent) h.root.parent.remove(h.root); const i = NIGHT.hooks.indexOf(h.hook); if (i >= 0) NIGHT.hooks.splice(i, 1);
@@ -168,7 +168,7 @@ let HIT = null, HITX = 0, HITZ = 0;   // the thing the last test ran into, if it
 function carBlocked(x, z, h, soft) { // -> '' | 'curb' | 'edge' | 'hit' | 'dyn' | 'ped'. soft: only what cannot be touched at all is looked for (walls, the edge of the map, people); round things such as posts and cars are let be (mayGo)
   const s = Math.sin(h), c = Math.cos(h); HIT = null;
   const w = hero.hb.w, l = hero.hb.l;
-  for (const [lx, lz] of [[w, l], [-w, l], [w, -l], [-w, -l], [0, l + 0.12], [0, -l - 0.12], [w + 0.04, 0], [-w - 0.04, 0]]) { const wx = x + c * lx + s * lz, wz = z - s * lx + c * lz; if (wx < EDGE[0] || wx > EDGE[2] || wz < EDGE[1] || wz > EDGE[3]) return 'edge'; if (!onGroundS(wx, wz)) return 'curb'; }   // ('curb': a wall or the water's edge. The curbs themselves the car drives over)
+  for (const [lx, lz] of [[w, l], [-w, l], [w, -l], [-w, -l], [0, l + 0.12], [0, -l - 0.12], [w + 0.04, 0], [-w - 0.04, 0]]) { const wx = x + c * lx + s * lz, wz = z - s * lx + c * lz; if ((wx < EDGE[0] || wx > EDGE[2] || wz < EDGE[1] || wz > EDGE[3]) && !LINKS.on(LINKS.here, wx, wz)) return 'edge'; if (!onGroundS(wx, wz)) return 'curb'; }   // ('curb': a wall or the water's edge. The curbs themselves the car drives over)
   // round things (posts, trees, parked cars, the cars of the traffic, people): by its core and skin (coreDist)
   const i0 = Math.floor((x - l - 3) / 6), i1 = Math.floor((x + l + 3) / 6), k0 = Math.floor((z - l - 3) / 6), k1 = Math.floor((z + l + 3) / 6);
   if (!soft) for (let i = i0; i <= i1; i++) for (let k = k0; k <= k1; k++) { const g = OGRID.get(i + ',' + k); if (g) for (const o of g) if (coreDist(o, x, z, s, c) < o.r + SKIN + 0.06) { HIT = o; HITX = COREX; HITZ = COREZ; return 'hit'; } }
@@ -244,7 +244,8 @@ function wallContact(x, z, h) {  // the car at this place is in a wall, the wate
   const s = Math.sin(h), c = Math.cos(h), w = hero.hb.w, l = hero.hb.l; let sx = 0, sz = 0, n = 0, ux = 0, uz = 0, gx = 0, gz = 0;
   for (const [lx, lz] of [[w, l], [-w, l], [w, -l], [-w, -l], [0, l + 0.12], [0, -l - 0.12], [w + 0.04, 0], [-w - 0.04, 0]]) {
     const wx = x + c * lx + s * lz, wz = z - s * lx + c * lz;
-    if (wx < EDGE[0]) ux += 1; else if (wx > EDGE[2]) ux -= 1; else if (wz < EDGE[1]) uz += 1; else if (wz > EDGE[3]) uz -= 1; else if (onGroundS(wx, wz)) continue;
+    const way = LINKS.on(LINKS.here, wx, wz);      // (on a road out of town the edge of the map does not count)
+    if (!way && wx < EDGE[0]) ux += 1; else if (!way && wx > EDGE[2]) ux -= 1; else if (!way && wz < EDGE[1]) uz += 1; else if (!way && wz > EDGE[3]) uz -= 1; else if (onGroundS(wx, wz)) continue;
     else { gx += groundS(wx + 0.3, wz) - groundS(wx - 0.3, wz); gz += groundS(wx, wz + 0.3) - groundS(wx, wz - 0.3); }   // (the way the ground rises across the wall there: out of it)
     sx += wx; sz += wz; n++;
   }
@@ -350,12 +351,12 @@ function crashInto(c, hit, nx, nz, nh, yaw, dt, dk, drive) {   // dk: the part o
   if (!slideOn(c, ux, uz, dt)) { c.v *= 0.4; c.kl *= 0.4; c.kw *= 0.4; if (drive) unwedge(c, dt); }
   pivot(c, drive, dt);
 }
-// What the car is driving on. The town uses STREET, which is flat. The race circuit swaps in its own: more power and grip, its
+// What the car is driving on. The towns use STREET, which is flat but for the roads from one to the next (15_links.js). The race circuit swaps in its own: more power and grip, its
 // own walls and rivals to run into (move), hills (slope: the grade the car is climbing; pose: sit the car on the road; height: how
 // high the road is at a point, for the cameras), and a hold for the start lights.
-const STREET = { k: 1, drag: STREET_DRAG, brake: 10.5, grip: 8.5, hold: false, off: null, move: null, slope: null, pose: null, height: null, solid: (x, z) => buildingAt(x, z) };
+const STREET = { k: 1, drag: STREET_DRAG, brake: 10.5, grip: 8.5, hold: false, off: null, move: null, slope: c => LINKS.slope(c.x, c.z, c.h), pose: null, height: (x, z) => LINKS.ride(x, z), solid: (x, z) => buildingAt(x, z) };
 let RULES = STREET;
-function resetPlayer() { Object.assign(P, { x: START.x, z: START.z, h: START.h * D2R, v: 0, steer: 0, kl: 0, kw: 0, pin: 0, pinT: 0, pinS: 0, pinB: false, pinK: 0, holdT: 0, dr: 0, skid: 0 }); camInit = false; }
+function resetPlayer() { Object.assign(P, { x: START.x, z: START.z, h: START.h * D2R, v: 0, steer: 0, kl: 0, kw: 0, pin: 0, pinT: 0, pinS: 0, pinB: false, pinK: 0, holdT: 0, dr: 0, skid: 0 }); camInit = false; LINKS.track(P.x, P.z); }
 // ---- curbs. The streets lie CURB lower than everything beside them, and the car goes up and down that step one wheel at a time: each wheel stands on
 // the street or on what is over the curb, the body sits on its four wheels through springs that are soft enough to be thrown about, and every wheel that
 // meets the step at speed is a blow: the body is kicked, the car loses speed, the picture shakes and there is a thud (onCurb). Nothing about it is smooth.
@@ -373,7 +374,7 @@ function curbStrike(c, lx, lz, up, sp, lay) {   // one wheel meets a curb (up) o
 }
 function curbs(c, dt) {
   const W = hero.wheels, s = Math.sin(c.h), co = Math.cos(c.h), sp = Math.abs(c.v), wr = hero.cg.S.wr, h = Math.min(dt, 1 / 30);      // (wr: how big the wheels are drawn)
-  const tele = !c.curbed || Math.hypot(c.x - c.cx, c.z - c.cz) > 2.5; c.cx = c.x; c.cz = c.z; c.curbed = true; c.ct += dt;   // put down somewhere new (the start, the far side of the gate): no blow for that
+  const tele = !c.curbed || Math.hypot(c.x - c.cx, c.z - c.cz) > 2.5; c.cx = c.x; c.cz = c.z; c.curbed = true; c.ct += dt;   // put down somewhere new (the start, say): no blow for that
   let yF = 0, yR = 0, yL = 0, yT = 0, xw = 0.75;
   for (const w of W) {
     const lx = w.tx, lz = w.piv.position.z, wx = c.x + co * lx + s * lz, wz = c.z - s * lx + co * lz, lie = tele || w.g === undefined ? WRECK.over(wx, wz) : WRECK.over(wx, wz, w.wx, w.wz), g = (onRoad(wx, wz) ? 0 : CURB) + lie; w.wx = wx; w.wz = wz;   // (lie: a pole or a trunk that has been knocked down lies under it)
@@ -456,7 +457,10 @@ function stepPlayer(dt) {
   c.spin += c.v * dt / hero.spec.wr; c.bump = Math.max(0, c.bump - dt * 3);
   const r = hero.root;
   if (R.pose) { R.pose(c, r); if (c.curbed) { c.curbed = false; c.sy = c.svy = c.sp = c.svp = c.sr = c.svr = c.gy = c.cj = c.cjv = 0; for (const w of hero.wheels) { w.piv.position.y = hero.cg.S.wr; w.g = undefined; } } }   // (a circuit has no curbs to climb)
-  else { curbs(c, dt); r.position.set(c.x, c.gy, c.z); r.rotation.y = c.h; }
+  else {
+    curbs(c, dt); const l = LINKS.track(c.x, c.z); let y = 0, fw = 0, sd = 0; if (l) { const L = l.q.L, g = L.g(l.s), a = c.h - L.h(l.s); y = L.y(l.s); fw = Math.atan(g * Math.cos(a)); sd = Math.atan(-g * Math.sin(a)); }      // (on the hill between two towns: as high as the road is there, and tipped as it is)
+    if (r.rotation.order !== 'YXZ') r.rotation.order = 'YXZ'; c.ly = y; r.position.set(c.x, c.gy + y, c.z); r.rotation.set(-fw, c.h, sd);
+  }
   hero.body.rotation.x = c.pitch + c.sp; hero.body.rotation.z = c.roll + c.sr; hero.body.position.y = -Math.abs(c.roll) * 0.25 + c.sy - c.gy;
   for (const w of hero.wheels) { w.m.rotation.x = c.spin * hero.spec.wr / hero.cg.S.wr; if (w.front) w.piv.rotation.y = c.steer; }
   hero.sw.rotation.z = -c.steer * 7;
@@ -469,7 +473,7 @@ function stepPlayer(dt) {
 let camMode = TEST.cam || 0, camInit = false, camH = P.h; const camPos = new THREE.Vector3(), camT = new THREE.Vector3();
 const CAM_NAMES = ['Chase', 'Driver', 'Overhead'];
 function updateCamera(dt) {
-  const see = GU.uSee.value; see.w = 0; if (AFOOT) { CITY.cam(dt); see.set(-P.x, 1.1, P.z, 1); return; }
+  const see = GU.uSee.value; see.w = 0; if (AFOOT) { CITY.cam(dt); see.set(-P.x, 1.1 + LINKS.y(P.x, P.z), P.z, 1); return; }
   let dh = P.h - 0.6 * P.dr - camH; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI; camH += dh * (camInit ? Math.min(1, dt * 4.5) : 1);
   const sh = P.bump * 0.12 * Math.sin(performance.now() * 0.09), HT = RULES.height, gy = HT ? HT(P.x, P.z) : 0;   // gy: how high the road is under the car
   camera.up.set(0, 1, 0);

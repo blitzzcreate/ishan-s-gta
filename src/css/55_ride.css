@@ -1,0 +1,37 @@
+  /* ---- the 2 Line (88_ride.js): what can be done at a station, and what is on the screen on the way: black bars, the line and its stations in the lower one, and what the voice says */
+  #lrt{position:fixed;inset:0;pointer-events:none;z-index:6}
+  #lrt .dip{position:absolute;inset:0;background:#000;opacity:0}
+  #lrt .ask{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);margin:0;display:none;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 13px;font-size:14.5px;white-space:nowrap;backdrop-filter:blur(6px)}
+  #lrt .ask.on{display:block}
+  #lrt .ask kbd,#lrt button kbd{font:inherit;font-weight:700;border:1px solid rgba(255,255,255,.55);border-radius:6px;padding:1px 7px;margin-right:9px}
+  #lrt .ask.no{color:var(--mute)}
+  #lrt .ask.no kbd{display:none}
+  body.city #lrt .ask{bottom:112px}
+  body:not([data-mode="drive"]) #lrt .ask,body.cine #lrt .ask,body.citied #lrt .ask{display:none}
+  #lrt .way{display:none}
+  body.riding #lrt .way{display:block}
+  body.riding #tl,body.riding #btns,body.riding #mini,body.riding #speedo,body.riding #help,body.riding #nav,body.riding #note,body.riding #toast,body.riding #half,body.riding .game{display:none!important}
+  body.riding{cursor:grab}
+  body.riding.held{cursor:grabbing}
+  body.riding #fx .bar{transform:none;height:62px;transition:none}
+  #lrt .foot{position:absolute;left:0;right:0;bottom:0;height:62px;box-sizing:border-box;padding:0 22px;display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,440px) minmax(0,1fr);align-items:center;gap:28px}
+  #lrt .line{display:flex;align-items:center;gap:12px;min-width:0}
+  #lrt .line b{flex:none;width:34px;height:34px;border-radius:50%;background:#0f74b8;font:900 21px/35px var(--display);text-align:center}
+  #lrt .line span{display:flex;flex-direction:column;min-width:0}
+  #lrt .line strong{font:800 16px/1.25 var(--display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #lrt .line em{font-style:normal;font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #lrt .strip{position:relative;height:12px;display:flex;justify-content:space-between;align-items:center;margin:0 6px}
+  #lrt .strip::before,#lrt .run{content:"";position:absolute;top:50%;height:4px;margin-top:-2px;border-radius:2px;background:rgba(255,255,255,.24);left:0;right:0}
+  #lrt .run{background:#2f9be0}
+  #lrt .st{position:relative;flex:none;width:11px;height:11px;margin:0 -5.5px;box-sizing:border-box;border-radius:50%;background:#000;border:2.5px solid rgba(255,255,255,.55)}
+  #lrt .st.past{border-color:#2f9be0;background:#2f9be0}
+  #lrt .st.next{border-color:#fff}
+  #lrt .strip u{position:absolute;top:50%;width:24px;height:12px;margin:-6px 0 0 -12px;border-radius:6px;background:#fff;box-shadow:0 0 0 3px #000}
+  #lrt button{justify-self:end;pointer-events:auto;background:none;border:0;padding:8px 0;font:inherit;font-size:12.5px;color:var(--mute);white-space:nowrap;cursor:pointer}
+  #lrt button:hover,#lrt button:focus-visible{color:#fff}
+  #lrt button kbd{margin:0 0 0 8px}
+  #lrt .say{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);margin:0;max-width:min(90vw,60ch);font-size:clamp(16px,1.9vw,20px);line-height:1.4;font-style:italic;text-align:center;text-wrap:balance;text-shadow:0 1px 3px #000,0 0 14px rgba(0,0,0,.8);opacity:0;transition:opacity .35s}
+  #lrt .say.on{opacity:1}
+  #lrt .how{position:absolute;left:50%;top:80px;transform:translateX(-50%);margin:0;font-size:13px;color:rgba(255,255,255,.85);text-shadow:0 1px 3px #000,0 0 10px rgba(0,0,0,.7);opacity:0;transition:opacity .6s;white-space:nowrap}
+  @media (max-width:1180px){#lrt .foot{grid-template-columns:max-content minmax(0,1fr) max-content}}
+  @media (max-width:620px){#lrt .foot{grid-template-columns:minmax(0,1fr) auto;gap:14px;padding:0 14px}#lrt .strip,#lrt button kbd{display:none}#lrt .line strong{font-size:14px}#lrt .line b{width:30px;height:30px;font-size:18px;line-height:31px}}

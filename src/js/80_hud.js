@@ -5,10 +5,9 @@ const miniG = $('mini').getContext('2d');
 function drawMini() {
   const g = miniG, W = 368, k = 1.2, cy = W * 0.6;
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#dde2d3'; g.fillRect(0, 0, W, W);
-  g.translate(W / 2, cy); g.rotate(-P.h); g.scale(k, k); g.translate(-MAPIMG.X(P.x), -MAPIMG.Y(P.z)); g.drawImage(MAPIMG.c, 0, 0); NAV.mini(g);
+  g.translate(W / 2, cy); g.rotate(-P.h); g.scale(k, k); g.translate(-MAPIMG.X(P.x), -MAPIMG.Y(P.z)); g.drawImage(MAPIMG.c, 0, 0); ROADMAP.mini(g); NAV.mini(g);
   g.fillStyle = '#3d4753'; for (const c of TRAF.cars) { g.beginPath(); g.arc(MAPIMG.X(c.x), MAPIMG.Y(c.z), 3.4, 0, 6.283); g.fill(); }
-  WARP.mini(g);
-  g.setTransform(1, 0, 0, 1, 0, 0); NAV.miniPin(g, W, cy, k); HUNT.mini(g, W, cy, k); CHASE.mini(g, W, cy, k); MISSION.mini(g, W, cy, k); CITY.mini(g, W, cy, k); g.fillStyle = '#ff3d95'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(W / 2, cy - 17); g.lineTo(W / 2 + 11, cy + 12); g.lineTo(W / 2, cy + 6); g.lineTo(W / 2 - 11, cy + 12); g.closePath(); g.stroke(); g.fill();
+  g.setTransform(1, 0, 0, 1, 0, 0); ROADMAP.pins(g, W, cy, k); NAV.miniPin(g, W, cy, k); HUNT.mini(g, W, cy, k); CHASE.mini(g, W, cy, k); MISSION.mini(g, W, cy, k); CITY.mini(g, W, cy, k); g.fillStyle = '#ff3d95'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(W / 2, cy - 17); g.lineTo(W / 2 + 11, cy + 12); g.lineTo(W / 2, cy + 6); g.lineTo(W / 2 - 11, cy + 12); g.closePath(); g.stroke(); g.fill();
   const nx = W / 2 - Math.sin(P.h) * 160, ny = W / 2 - Math.cos(P.h) * 160; g.fillStyle = 'rgba(14,18,24,.8)'; g.beginPath(); g.arc(nx, ny, 15, 0, 6.283); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 19px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', nx, ny + 1);
   // a small badge at the rim: clicking the little map opens the full one
   const ex = W / 2 + 113, ey = W / 2 + 113;
@@ -76,7 +75,7 @@ function updateHUD(dt, t) {
     h.lookT = 0.2; const ra = roadAtPoint(P.x, P.z); h.road = ra;
     const name = ra ? (ra.r.name || (ra.r.svc === 'parking_aisle' ? 'Parking lot' : ra.r.svc === 'alley' ? 'Alley' : ra.r.hw === 'service' ? 'Driveway' : 'Unnamed road')) : (onRoad(P.x, P.z) ? 'Parking' : '—');
     if (name !== h.last.name) { h.blade.textContent = name; h.last.name = name; }
-    const lim = ra && ra.r.ms ? ra.r.ms : 0; if (lim !== h.last.lim) { h.limit.className = lim ? '' : 'none'; if (lim) h.limB.textContent = lim; h.last.lim = lim; }
+    const lim = ra && ra.r.ms ? Math.round(ra.r.ms / 5) * 5 : 0; if (lim !== h.last.lim) { h.limit.className = lim ? '' : 'none'; if (lim) h.limB.textContent = lim; h.last.lim = lim; }
     h.limit.classList.toggle('over', !!lim && mph > lim + 4);
     // hints: next stop line or signal in my lane, wrong-way warning
     let msg = ''; const hd = P.h / D2R;
@@ -84,7 +83,7 @@ function updateHUD(dt, t) {
       const sf = fwd(s.h), sr = rightOf(s.h), dx = s.x - P.x, dz = s.z - P.z, ahead = dx * sf[0] + dz * sf[1], lat = -(dx * sr[0] + dz * sr[1]);
       if (ahead > -2 && ahead < 45 && lat > s.lat0 - 1 && lat < s.lat1 + 1 && angDiff(hd, s.h) < 50) { msg = s.sig >= 0 ? `Signal ahead: ${({ G: 'green', Y: 'yellow', R: 'red' })[sigState(s.sig, s.grp, t)]}` : `Stop sign in ${Math.max(0, Math.round((ahead - 2.2) * 3.281 / 5) * 5)} ft`; break; }
     }
-    if (ra && ra.r.oneway && Math.abs(P.v) > 2 && angDiff(hd + (P.v < 0 ? 180 : 0), ra.h) > 125) { msg = 'Wrong way — this street is one-way'; }
+    if (ra && ra.r.oneway && Math.abs(P.v) > 2 && angDiff(hd + (P.v < 0 ? 180 : 0), ra.h) > 125) { msg = ra.r.link ? 'Wrong way — this side is for traffic coming toward you' : 'Wrong way — this street is one-way'; }
     if (msg !== h.last.msg) { h.note.textContent = msg; h.note.style.opacity = msg ? 1 : 0; h.last.msg = msg; }
   }
   if (AFOOT) return;   // (nobody on foot runs a red light)
@@ -200,7 +199,7 @@ function engineRev(k) {          // a short blip of the throttle: heard in the g
 }
 function audioUpdate() {
   if (!AUD.on) return;
-  if ((MODE !== 'drive' && MODE !== 'race') || AFOOT) { const n0 = AUD.ctx.currentTime; AUD.eg.gain.setTargetAtTime(0, n0, 0.12); AUD.ng.gain.setTargetAtTime(0, n0, 0.12); AUD.sg.gain.setTargetAtTime(0, n0, 0.05); AUD.tg.gain.setTargetAtTime(0, n0, 0.05); AUD.rg.gain.setTargetAtTime(0, n0, 0.08); AUD.ug.gain.setTargetAtTime(0, n0, 0.08); AUD.um.gain.setTargetAtTime(0, n0, 0.08); AUD.ig.gain.setTargetAtTime(0, n0, 0.08); AUD.thr0 = 0; return; }   // the engine is only heard while driving
+  if ((MODE !== 'drive' && MODE !== 'race') || AFOOT || LRT.on()) { const n0 = AUD.ctx.currentTime; AUD.eg.gain.setTargetAtTime(0, n0, 0.12); AUD.ng.gain.setTargetAtTime(0, n0, 0.12); AUD.sg.gain.setTargetAtTime(0, n0, 0.05); AUD.tg.gain.setTargetAtTime(0, n0, 0.05); AUD.rg.gain.setTargetAtTime(0, n0, 0.08); AUD.ug.gain.setTargetAtTime(0, n0, 0.08); AUD.um.gain.setTargetAtTime(0, n0, 0.08); AUD.ig.gain.setTargetAtTime(0, n0, 0.08); AUD.thr0 = 0; return; }   // the engine is only heard while driving
   const sp = Math.abs(P.v), now = AUD.ctx.currentTime, thr = (keys.up && P.v >= -0.3) || (keys.down && P.v <= 0.3) ? 1 : 0;
   const ek = hero && hero.tune.engine || 'v6', E = ENGINES[ek], S = ENG_SOUND[ek];
   if (AUD.eng !== ek) { AUD.eng = ek; try { AUD.o1.setPeriodicWave(engineWave(ek)); AUD.g2.gain.setTargetAtTime(S.body, now, 0.1); } catch (e) { } }   // the engine of the car being driven
@@ -282,7 +281,7 @@ function nextTod() { if (MISSION.on()) { toast('The time of day is part of the j
 // Traffic: how busy the streets of both towns are. Medium is what they have always had; light is half that, rush hour four times (70_traffic.js: setBusy,
 // which also stops at 150 cars in a town).
 const TRAFFIC = { light: 0.5, medium: 1, rush: 4 }, TRAFFIC_SAYS = { light: 'light', medium: 'medium', rush: 'rush hour' }; let trafName = 'medium';
-TOWN_MADE.push(t => { t.x.TRAF.setBusy(TRAFFIC[trafName], true); t.x.TRAF.ground.make(); });      // a town built later gets the traffic that is set, and its map of open ground, straight away
+TOWN_MADE.push(t => t.x.TRAF.setBusy(TRAFFIC[trafName], true), t => t.x.TRAF.ground.make());      // a town built later gets the traffic that is set, and its map of open ground, straight away
 function setTraffic(name, now) {  // now: all at once (the game is starting); otherwise the town in play changes over a few seconds, out of sight of the camera
   if (!TRAFFIC[name]) return; trafName = name; for (const id in TOWNS) TOWNS[id].x.TRAF.setBusy(TRAFFIC[name], now);
   $('bTraf').firstChild.textContent = $('hTraf').firstChild.textContent = 'Traffic: ' + TRAFFIC_SAYS[name];
@@ -305,10 +304,11 @@ addEventListener('keydown', e => {
   if (CHASE.done()) { CHASE.key(e); return; }      // and so has a pursuit's
   if (MISSION.done()) { MISSION.key(e); return; }  // and a mission's
   if (CITY.done()) { CITY.cardKey(e); return; }    // and a card of the Eastside (busted, the first word, the last)
+  if (LRT.key(e)) return;   // on the train, or at a station with a train to take (88_ride.js)
   if (CITY.fading()) { e.preventDefault(); return; }   // (the screen is going black for something the Eastside has begun: no key starts anything else)
   audioKick();
   if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; e.preventDefault(); if (KEYMAP[e.code] === 'up' && !HUD.drove) { HUD.drove = true; setTimeout(() => toggleHelp(false), 2500); } return; }
-  if (e.repeat || WARP.busy()) return;        /* nothing but the driving keys while the car is going through the gate */
+  if (e.repeat) return;
   const game = HUNT.on() || CHASE.on() || MISSION.on(), busy = () => toast('Finish the job first, or press Esc to leave it', '#39424e', 2.4);
   if (CITY.roam() && CITY.key(e)) { e.preventDefault(); return; }   // the Eastside has keys of its own (F in and out of cars, E to do things, and so on)
   if (e.code === 'KeyC') nextCam(); else if (e.code === 'KeyR') { if (CHASE.running()) toast('No going back to the start while they are after you', '#39424e', 2.4); else restartHome(); } else if (e.code === 'KeyT') nextTod(); else if (e.code === 'KeyB') nextTraffic(); else if (e.code === 'KeyZ') toggleSound(); else if (e.code === 'KeyM') BIGMAP.half(); else if (e.code === 'KeyH') { if (!game) toggleHelp(); } else if (e.code === 'KeyE') { if (!game) NAV.open(); } else if (e.code === 'KeyN') { if (MISSION.on()) busy(); else if (HUNT.on()) HUNT.quit(); else HUNT.start(); } else if (e.code === 'KeyP') { if (MISSION.on()) busy(); else if (CHASE.on()) CHASE.quit(); else CHASE.start(); } else if (e.code === 'KeyF') BIGMAP.open(); else if (e.code === 'Escape') { if (MISSION.on()) MISSION.out(); else HOME.set('home'); }   // (Esc on a job goes back to the streets)

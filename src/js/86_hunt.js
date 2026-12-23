@@ -37,7 +37,8 @@ const HUNT = (() => {
     round++; last = target; TRAF.flash(target); state = 'hunt'; t = LV.secs; beep = 0; way = LV.where ? COMPASS[Math.round(Math.atan2(target.x - P.x, target.z - P.z) / (Math.PI / 4) + 8) % 8] : '';   /* east is +x and north is +z */ chime([988, 1319]); say('Car ' + (level + 1), 1.4);
   }
   function start() {
-    if (MODE !== 'drive') return; if (CHASE.on()) CHASE.quit(); if (MISSION.on()) MISSION.quit(); PATROL = false;   /* one game at a time */ if (state !== 'off') quit(true); else todBefore = todName;   // a second hunt straight after the first still remembers what time of day it was before
+    if (MODE !== 'drive' || LRT.on()) return; if (WAYS.astray()) { FX.fade(() => { if (MODE === 'drive') { WAYS.toTown(); start(); } }); return; }      // (out on the road to the next town: it begins where the streets do)
+    if (CHASE.on()) CHASE.quit(); if (MISSION.on()) MISSION.quit(); PATROL = false;   /* one game at a time */ if (state !== 'off') quit(true); else todBefore = todName;   // a second hunt straight after the first still remembers what time of day it was before
     if (todName !== 'night') setTOD('night'); labels(); NAV.hush(true); TRAF.hooks.gone = gone;                        // the hunt is always at night; the time of day comes back afterwards
     document.body.classList.add('hunt'); document.body.classList.remove('hunted'); el.end.classList.remove('show'); el.btn.firstChild.textContent = 'End hunt'; keys.hand = false;
     if (!hero.cop) heroDress(copRide());   // for the length of the hunt the player's car is a police car: the same car in black and white, with a light bar and a siren
@@ -57,9 +58,9 @@ const HUNT = (() => {
   function over(won, why) {       // the hunt is decided: every car caught, the wrong car hit, or the time ran out (why = 'time')
     const s = STORE.d.hunt, quick = won && (!s.time || Math.floor(clock) < s.time), more = level > s.most; TRAF.flash(null); state = won ? 'won' : 'lost'; target = null; pulse = 0; SIREN.set(0); keys.hand = true; for (const k of ['up', 'down', 'left', 'right']) keys[k] = false;
     const had = s.far, mi = bank(), farthest = had > 0 && mi > had && mi >= 0.1; if (more) s.most = level; if (won) { s.runs++; if (quick) s.time = Math.floor(clock); } STORE.save();
-    el.endT.textContent = won ? 'Manhunt won' : why === 'time' ? 'Out of time' : 'Wrong car';
+    el.endT.textContent = won ? 'Manhunt won' : why === 'time' ? 'Out of time' : why === 'left' ? 'You left town' : 'Wrong car';
     el.endS.textContent = won ? 'All ' + CARS_IN + ' cars caught in ' + clockText(clock) + (quick && s.runs > 1 ? ', your quickest hunt yet.' : '.')
-      : (why === 'time' ? 'The flashing car got away, so the hunt is over.' : 'That one was not flashing, so the hunt is over.') + ' You caught ' + level + ' of ' + CARS_IN + (more && level ? ', your best yet.' : s.most > level ? '. Your best is ' + s.most + '.' : '.')
+      : (why === 'time' ? 'The flashing car got away, so the hunt is over.' : why === 'left' ? 'The flashing cars are all back in ' + townName() + ', so the hunt is over.' : 'That one was not flashing, so the hunt is over.') + ' You caught ' + level + ' of ' + CARS_IN + (more && level ? ', your best yet.' : s.most > level ? '. Your best is ' + s.most + '.' : '.')
     el.endS.textContent += ' You drove ' + mileWord(mi) + (farthest ? ', the farthest yet' : '') + ', and ' + mileWord(s.miles) + ' on Manhunts in all.';
     el.end.classList.add('show'); document.body.classList.add('hunted'); chime(won ? [784, 988, 1175, 1568] : [330, 262, 196]); hud();
     el.again.focus({ preventScroll: true });
@@ -73,7 +74,7 @@ const HUNT = (() => {
     if (!blow || car === spared || car.halt > 0 || grace > 0) return; car.halt = 5; over(false);     // the car just caught is out of the game: bumping it again on the way past does not count
   };
   onRammed = car => { if (state === 'hunt' && car === target) caught(car); };   // the flashing car drove into the player's car: that stops it just as well. (Any other car that does is that car's own doing)
-  TOWN_HOOKS.push(() => quit());   // a hunt does not follow the car to another town
+  TOWN_HOOKS.push((town, was, over) => { if (!over || (state !== 'won' && state !== 'lost')) quit(); });   // a hunt does not follow the car to another town (over: one that is decided keeps its card up, if the car is still sliding along the road to the next town)
   const gone = c => { if (state === 'hunt' && c === target) { target = null; state = 'gap'; t = 0.8; say('It left town', 1.2, true); } };   // told by the traffic of the town the hunt is in (start)
   function update(dt) {
     if (state === 'off') return; if (msgT > 0) { msgT -= dt; if (msgT <= 0) el.msg.classList.remove('show'); }
@@ -107,6 +108,6 @@ const HUNT = (() => {
     if (e.code === 'Escape') HOME.set('home'); else if (enter) { if (e.target && e.target.tagName === 'BUTTON') return; start(); } else if (e.code === 'KeyN') start(); else return; e.preventDefault();
   }
   el.again.addEventListener('click', () => { audioKick(); start(); }); el.home.addEventListener('click', () => HOME.set('home')); el.btn.addEventListener('click', () => { if (state === 'off') start(); else quit(); });
-  return { start, quit, update, mini, key, on: () => state !== 'off', done: () => state === 'won' || state === 'lost', LEVELS,
+  return { start, quit, update, mini, key, strayed: () => { if (state !== 'off' && state !== 'won' && state !== 'lost') over(false, 'left'); }, on: () => state !== 'off', done: () => state === 'won' || state === 'lost', LEVELS,
     state: () => ({ state, t: +t.toFixed(2), round, level, clock: +clock.toFixed(1), map: LV.map, spared: spared ? spared.id : 0, onMap: state === 'hunt' && !!target && onMap(), secs: LV.secs, pulse, target: target ? { id: target.id, x: +target.x.toFixed(1), z: +target.z.toFixed(1), h: +target.h.toFixed(2), v: +target.v.toFixed(1), d: Math.round(far(target)) } : null, tod: todName }), peek: () => target };
 })();

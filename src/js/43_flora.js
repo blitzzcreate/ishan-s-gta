@@ -192,7 +192,7 @@ vec4 leafAt( sampler2D m, vec2 uv, out float a ) { vec4 t = texture2D( m, uv ); 
  #ifdef USE_INSTANCING
  {
   vec3 cx = instanceMatrix[ 0 ].xyz, cy = instanceMatrix[ 1 ].xyz, cz = instanceMatrix[ 2 ].xyz; float sx = max( length( cx ), 1e-4 ), sy = max( length( cy ), 1e-4 ); vec3 ex = cx / sx, ez = cz / max( length( cz ), 1e-4 );
-  vec3 mid = instanceMatrix[ 3 ].xyz + vec3( 0.0, uKind.w * sy, 0.0 ), eye = vec3( cameraPosition.x * modelMatrix[ 0 ][ 0 ], cameraPosition.y - modelMatrix[ 3 ][ 1 ], cameraPosition.z ) - mid, d = normalize( eye ), l = vec3( dot( ex, d ), d.y, dot( ez, d ) );      // (modelMatrix: a town is mirrored, nothing more)
+  vec3 mid = instanceMatrix[ 3 ].xyz + vec3( 0.0, uKind.w * sy, 0.0 ), eye = vec3( ( cameraPosition.x - modelMatrix[ 3 ][ 0 ] ) * modelMatrix[ 0 ][ 0 ], cameraPosition.y - modelMatrix[ 3 ][ 1 ], cameraPosition.z - modelMatrix[ 3 ][ 2 ] ) - mid, d = normalize( eye ), l = vec3( dot( ex, d ), d.y, dot( ez, d ) );      // (modelMatrix: a town is mirrored, a road between towns moved as well)
   float a = floor( atan( l.x, l.z ) / 6.2831853 * ${NA}.0 + 0.5 ), e = step( 0.44, d.y ); a = mod( a + ${NA}.0, ${NA}.0 ); vec3 R = normalize( vec3( d.z, 0.0, - d.x ) ), T = cross( d, R );
   vec3 o = ( R * position.x * sx + T * position.y * sy ) * uKind.z; transformed = vec3( dot( ex, o ) / sx, ( o.y + uKind.w * sy ) / sy, dot( ez, o ) / sx );
   vFU = vec2( ( uKind.x * ${NA}.0 + a + 0.02 + 0.96 * ( position.x + 0.5 ) ) / ${(NA * COLS).toFixed(1)}, ( uKind.y * ${EL.length}.0 + e + 0.02 + 0.96 * ( position.y + 0.5 ) ) / ${RW.toFixed(1)} ); vX = normalMatrix * ex; vY = normalMatrix * vec3( 0.0, 1.0, 0.0 ); vZ = normalMatrix * ez;

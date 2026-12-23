@@ -190,6 +190,7 @@ function mallFront(b, tint) {
   }
 }
 for (const b of BLD) {
+  if (long()) yield;
   if (b.shell) { b.tint = col(0x9a9a98); b.area = polyArea(b.P); continue; }      // a building that is all parts: its outline is only where things stand, the parts are what is seen
   const N = FAC.names, P = b.P, n = P.length, st = STYLE[b.style], r = mulberry(Math.floor(hashStr(b.id) * 1e9)), pal = PAL[b.style];
   const tone = b.style === 'brick' ? clay : col, tint = b.c ? tone(b.c[0]) : tone(pal[Math.floor(r() * pal.length)]), white = col(0xffffff), mall = b.style === 'mall' && b.fascia !== undefined;
@@ -239,14 +240,16 @@ for (const b of BLD) {
     TRIM.as('seam').quad(e0, ap, bp, b0, col(0x5a5f63)); TRIM.quad(ap, e1, b1, bp, col(0x5a5f63)); TRIM.as('paint'); for (const [q, t] of [[e0, ap], [ap, e1]]) TRIM.pipe([q, t], 0.07, wc, 6);
   }
 }
+yield;
 {
-  facB.mesh(world);
+  for (const m of facB.mesh(world)) SQ.part(m); yield;
   const rm = new THREE.Mesh(flatGeom(roofPolys, roofYs, 1 / 5), surfMat('roof', { color: 0xa6a6a4, far: 0.9, wet: 0.5, side: DS })); rm.castShadow = true; rm.receiveShadow = true; world.add(rm);
   gableQB.mesh(surfMat('shingle', { color: 0x9c9a98, up: false, turn: false, far: 0.5, side: DS }), { cast: true });
   for (const k in roofBy) { const [hex, tex] = ROOFC[k], q = roofBy[k], m2 = new THREE.Mesh(flatGeom(q.p, q.y, 1 / 5), tex ? surfMat('roof', { color: hex, far: 0.9, wet: 0.5, side: DS }) : std({ color: hex, roughness: 0.88, side: DS })); m2.castShadow = true; m2.receiveShadow = true; world.add(m2); }
   for (const k in gableBy) gableBy[k].mesh(surfMat('shingle', { color: GABC[k], up: false, turn: false, far: 0.5, side: DS }), { cast: true });
 }
 
+yield;
 // ----------------------------------------------------------------------------- shop signs, awnings, names, numbers
 {
   const byId = {}; for (const b of BLD) byId[b.id] = b;
@@ -278,7 +281,7 @@ for (const b of BLD) {
     }
   }
   for (const p of D.pois) {
-    const b = byId[p.b]; if (!b) continue; const gf = Math.min(b.gf, b.h), up = b.lv > 1 ? (b.h - gf) / (b.lv - 1) : 3.1;
+    if (long()) yield; const b = byId[p.b]; if (!b) continue; const gf = Math.min(b.gf, b.h), up = b.lv > 1 ? (b.h - gf) / (b.lv - 1) : 3.1;
     if (p.lv >= 1) { wallSign(p.x, p.z, p.h, Math.min(b.h - 0.4, gf + (p.lv - 1) * up + 0.42), p.name, { hh: 0.42, maxW: 3.2 }); continue; }
     if (TOWN_ID !== 'kirkland') outside(p);
     const hs = hashStr(p.name), awn = b.aw === undefined && (b.style === 'store' || b.style === 'brick' || b.style === 'mixed') && hs < 0.58 && gf >= 3.8;

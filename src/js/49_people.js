@@ -274,9 +274,9 @@ class Crowd {
   }
   put(s, e, v) { if (s.n >= s.cap) this.grow(s, s.cap * 2); s.M.array.set(e, s.n * 16); if (v) s.V.array.set(v, s.n * 24); s.n++; }
   update(cam = camera) {
-    cam.updateMatrixWorld(); this.fr.setFromProjectionMatrix(this.pm.multiplyMatrices(cam.projectionMatrix, this.inv.copy(cam.matrixWorld).invert())); const pl = this.fr.planes, k = Math.tan(cam.fov * D2R / 2) / 0.60 * (POST.Q.level < 2 ? 1.6 : 1); for (const q in this.sets) this.sets[q].n = 0; let drawn = 0;
+    cam.updateMatrixWorld(); this.fr.setFromProjectionMatrix(this.pm.multiplyMatrices(cam.projectionMatrix, this.inv.copy(cam.matrixWorld).invert())); const pl = this.fr.planes, k = Math.tan(cam.fov * D2R / 2) / 0.60 * (POST.Q.level < 2 ? 1.6 : 1); for (const q in this.sets) this.sets[q].n = 0; let drawn = 0; const px = this.parent.position.x, pz = this.parent.position.z;      // (px, pz: where the place they are in is: the roads out of town are moved about)
     for (const o of this.list) {
-      if (!o.on) continue; const e = o.m.elements, x = -e[12], y = o.y + 0.95, z = e[14], d = Math.hypot(x - cam.position.x, y - cam.position.y, z - cam.position.z); if (d > 260 / Math.min(k, 1)) continue; let seen = true; for (let i = 0; i < 6; i++) { const p = pl[i]; if (x * p.normal.x + y * p.normal.y + z * p.normal.z + p.constant < -1.3) { seen = false; break; } }
+      if (!o.on) continue; const e = o.m.elements, x = px - e[12], y = o.y + 0.95, z = pz + e[14], d = Math.hypot(x - cam.position.x, y - cam.position.y, z - cam.position.z); if (d > 260 / Math.min(k, 1)) continue; let seen = true; for (let i = 0; i < 6; i++) { const p = pl[i]; if (x * p.normal.x + y * p.normal.y + z * p.normal.z + p.constant < -1.3) { seen = false; break; } }
       if (d < 95 && (seen || d < 24)) this.put(this.set('s', MAN.geo(0), SHADE_ONLY, true, { cast: true }), e, o.v); if (!seen) continue; drawn++; const f = d * k, q = f < 9 ? 2 : f < 34 ? 1 : 0; this.put(this.set('q' + q, MAN.geo(q), MAN.mat, true), e, o.v);
       if (d < 60) { const w = o.flat ? 1.5 : 0.62; _cv.makeScale(w, 1, w).setPosition(e[12], o.y + 0.014, e[14]); this.put(this.set('d', carFlat, manSpot, false, { order: 2 }), _cv.elements); }
     }

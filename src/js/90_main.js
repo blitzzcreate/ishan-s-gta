@@ -11,20 +11,19 @@ if (TEST.reach) console.log('REACH ' + JSON.stringify(NAV.reachAll()));
 if (TEST.snap !== undefined) { const q = NAV.at(TEST.snap); if (q) { P.x = q[0]; P.z = q[1]; P.h = q[2] * D2R; camInit = false; } }
 if (TEST.cam) $('bCam').firstChild.textContent = 'Camera: ' + CAM_NAMES[camMode].toLowerCase();
 {
-  let last = performance.now(), simT = TEST.t0 || 0, frames = 0, miniTick = 0, opened = false, looked = false, trying = !window.TEST, tryT = 0;
-  const HOLD = window.TEST ? (TEST.hold || 0) : 6000, T0 = window.LOAD_T0 || 0;   // the loading screen stays up at least this long (ms) on purpose; its status lines and the car on its road are timed to match
+  let last = performance.now(), simT = TEST.t0 || 0, frames = 0, miniTick = 0, opened = false;
   function step(dt) {
     if (CITY.held()) return;   // (the phone is out, 86_city.js: the street waits)
     simT += dt; if (MODE === 'race') { DEBRIS.clear(); SKID.clear(); SMOKE.clear(); RACE.update(dt); updatePlayer(dt); RACE.after(dt); return; }   // the circuit runs its own little world; the town waits
+    if (LRT.on()) { LRT.step(dt, simT); return; }   // (on the train, 88_ride.js: the town goes on without the player)
     updateSignals(simT); DYN.length = 0;
     if (TEST.keysUntil && simT > TEST.keysUntil) { for (const k in keys) keys[k] = false; TEST.keysUntil = 0; }
-    TRAF.update(dt, simT); PEDS.update(dt, simT); updateRail(dt, simT); updatePlayer(dt); WRECK.update(dt); DEBRIS.update(dt); SKID.update(dt); SMOKE.update(dt); WARP.step(simT); NAV.update(dt, simT); HUNT.update(dt); CHASE.update(dt); MISSION.update(dt); CITY.update(dt);
+    TRAF.update(dt, simT); PEDS.update(dt, simT); updateRail(dt, simT); updatePlayer(dt); WRECK.update(dt); DEBRIS.update(dt); SKID.update(dt); SMOKE.update(dt); WAYS.step(dt); NAV.update(dt, simT); HUNT.update(dt); CHASE.update(dt); MISSION.update(dt); CITY.update(dt);
   }
   function simLog() { let bad = 0, mv = 0, stuck = 0; for (const c of TRAF.cars) { if (!isFinite(c.x + c.z + c.v + c.s)) bad++; if (c.v > 0.5) mv++; if (c.stuck > 15) stuck++; } console.log('SIM t=' + simT.toFixed(0) + ' player=' + P.x.toFixed(1) + ',' + P.z.toFixed(1) + ' v=' + P.v.toFixed(1) + ' cars=' + TRAF.cars.length + ' moving=' + mv + ' longstuck=' + stuck + ' bad=' + bad + ' pedsOnRoad=' + PEDS.list.filter(p => p.road).length + ' pedsWaiting=' + PEDS.list.filter(p => p.hold).length + ' nav=' + JSON.stringify(NAV.state()) + ' | ' + $('navA').textContent + ' | ' + $('navB').textContent); }
   if (TEST.simSteps) { for (let i = 1; i <= TEST.simSteps; i++) { step(1 / 30); if (i % (TEST.logEvery || 300) === 0) simLog(); } }
   if (TEST.dump) { console.log('PEDS ' + PEDS.list.slice(0, 10).map(p => p.x.toFixed(1) + ',' + p.z.toFixed(1) + ',' + (p.h / D2R).toFixed(0)).join(' | ')); console.log('CARS ' + TRAF.cars.slice(0, 10).map(c => c.x.toFixed(1) + ',' + c.z.toFixed(1) + ',' + (c.h / D2R).toFixed(0)).join(' | ')); }
   let homeK = MODE === 'home' ? 1 : 0;      // (the street behind the menu is drawn a little brighter)
-  const cars = []; for (const t in CARS) for (const q of [-1, 0, 1]) cars.push(() => carLean(carWith(t, q, false).geo));      // (every shape of car the streets may need, made before the first one comes round a corner)
   // in the woods the picture is taken for the shade under the trees, which an eye gets used to within a second or so
   let woodK = 0; const woodP = new THREE.Vector3(1e9, 0, 0);
   function woods(dt) {
@@ -32,31 +31,27 @@ if (TEST.cam) $('bCam').firstChild.textContent = 'Camera: ' + CAM_NAMES[camMode]
     s = clamp((s - 0.24) / 0.3, 0, 1) * clamp((20 - p.y) / 10, 0, 1); woodK += (s - woodK) * (p.distanceTo(woodP) > 30 ? 1 : Math.min(1, dt * 1.5)); woodP.copy(p);
   }
   const draw = () => POST.render(scene, camera, { sun: sunDir, gain: (1 + 0.32 * homeK) * (1 + 1.1 * woodK) });
+  // The town the car stands in is built by now. The rest is made behind the loading screen (89_ready.js), so that nothing on the way to another town has to wait (a test page has the roads and only the town it starts in: it builds another when the car gets there)
+  if (window.TEST && !TEST.warm) { while (ROADSIDE.build()); ROADSIDE.show(TOWN.id); } else READY.plan(() => { updateEnv(0, simT, -P.x, P.z); draw(); });
   const made = POST.ahead(scene, camera);      // (what the graphics driver has to make ready: asked for all at once, and the page stays awake while it works)
-  function frame(now) {
-    if (!frames && !made.ready()) { last = now; requestAnimationFrame(frame); return; }
-    const held = !opened && (performance.now() - T0 < HOLD || (trying && tryT < 3000));     // measured on the same clock the loading screen was stamped with
-    if (held && frames >= 3) {       // everything is built and drawn. What is left of the loading screen's time goes to the things that would make the game stop for a moment later on: the shapes of cars, the open ground of each town (cars that leave the lanes need it), and how much this machine can draw
-      if (cars.length) cars.pop()(); else if (!looked) { looked = true; for (const id in TOWNS) TOWNS[id].x.TRAF.ground.make(); }
-      else if (trying) { const a = performance.now(); trying = PACE.trial(() => { updateEnv(0, simT, -P.x, P.z); draw(); }); tryT += performance.now() - a; } else PACE.idle((now - last) / 1000);
-      last = now; requestAnimationFrame(frame); return;
-    }
-    const raw = (now - last) / 1000; last = now; const dt = Math.min(0.05, Math.max(0.001, raw)); frames++;
+  function picture(now) {
+    if (!frames && !made.ready()) { READY.step(now, true); last = now; return; }      // (meanwhile the other towns get on)
+    if (!opened && frames >= 3 && !READY.step(now)) { last = now; return; }
+    const raw = (now - last) / 1000; last = now; const dt = Math.min(0.05, Math.max(0.001, raw)); frames++; LRT.rest(dt);
     if (MODE === 'garage') { GARAGE.update(dt, now / 1000); FX.garage(dt); audioUpdate(); GU.uHeadP.value.w = 0; GU.uWet.value = 0; GU.uLampK.value.set(0, 0, 0, 0); POST.render(GARAGE.scene, GARAGE.camera, GARAGE.look); }
-    else if (WARP.flying()) { WARP.fly(Math.min(0.1, Math.max(0.001, raw))); audioUpdate(); }   // between the towns
     else {
-      step(dt); if (MODE === 'home' || (MODE === 'race' && RACE.done())) HOME.view(dt * FX.spin()); else updateCamera(dt); FX.cam(Math.min(0.1, Math.max(0.001, raw))); if (MODE === 'race') RACE.tags();   // the flight in keeps real time on slow machines
+      step(dt); if (LRT.on()) LRT.frame(Math.min(0.1, Math.max(0.001, raw))); else { if (MODE === 'home' || (MODE === 'race' && RACE.done())) HOME.view(dt * FX.spin()); else updateCamera(dt); FX.cam(Math.min(0.1, Math.max(0.001, raw))); } if (MODE === 'race') RACE.tags();   // the flight in, and the ride on the train, keep real time on slow machines
       if (TEST.eye) { const e = TEST.eye; camera.position.set(-e[0], e[1], e[2]); camera.lookAt(-e[3], e[4], e[5]); camera.fov = e[6] || 40; camera.updateProjectionMatrix(); }
-      updateEnv(dt, simT, -P.x, P.z); GU.uWet.value = TOD.wet;
-      if (MODE === 'drive') { updateHUD(dt, simT); if ((miniTick++ & 1) === 0) drawMini(); }
+      const away = LRT.on(); updateEnv(dt, simT, away ? camera.position.x : -P.x, away ? camera.position.z : P.z); GU.uWet.value = TOD.wet;
+      if (MODE === 'drive' && !away) { LRT.signs(dt); updateHUD(dt, simT); if ((miniTick++ & 1) === 0) drawMini(); }
       else if (MODE === 'race') { updateDash(dt); if ((miniTick++ & 1) === 0) RACE.mini(); }
       audioUpdate();
       if (BIGMAP.isOpen() && frames % 3 === 0) BIGMAP.draw();
       if (MODE === 'drive' && frames % 2 === 0) BIGMAP.halfDraw(); BIGMAP.halfView();
-      if (world.visible) { WARP.frame(simT, Math.min(0.1, Math.max(0.001, raw))); cullTown(); } else { GU.uLampK.value.set(0, 0, 0, 0); RACE.cull(); }
+      if (world.visible) { cullTown(); ROADSIDE.update(Math.min(0.1, Math.max(0.001, raw)), simT); ROADSIDE.cull(); } else { GU.uLampK.value.set(0, 0, 0, 0); ROADSIDE.away(); if (!away) RACE.cull(); }
       headLight(); homeK += ((MODE === 'home' ? 1 : 0) - homeK) * Math.min(1, raw * 2.5); woods(raw); draw();
     }
-    if (!opened && frames >= 2 && !held) { opened = true; while (cars.length) cars.pop()(); FX.begin(); if (window.TEST && TEST.pick) NAV.open(); const l = $('load'); l.dataset.done = 1; l.style.opacity = 0; setTimeout(() => { l.style.display = 'none'; }, 750); if (TEST.hide) l.style.display = 'none'; }
+    if (!opened && frames >= 2 && READY.ready()) { opened = true; READY.open(); FX.begin(); if (window.TEST && TEST.pick) NAV.open(); if (TEST.hide) $('load').style.display = 'none'; }
     if (frames === 3 && TEST.find) for (const t of TEST.find) console.log('FIND ' + JSON.stringify(t) + ' -> ' + JSON.stringify(NAV.find(t)) + ' | ' + $('pickN').textContent);
     if (frames === 3 && TEST.type !== undefined) NAV.find(TEST.type);
     if (frames === 3 && TEST.bigmap) { BIGMAP.open(); if (typeof TEST.bigmap === 'string') BIGMAP.select(TEST.bigmap); console.log('BIGMAP open=' + BIGMAP.isOpen() + ' labels=' + JSON.stringify(BIGMAP.labels()) + ' canvas=' + $('mapC').width + 'x' + $('mapC').height + ' info=' + $('mapI').textContent); }
@@ -85,7 +80,6 @@ if (TEST.cam) $('bCam').firstChild.textContent = 'Camera: ' + CAM_NAMES[camMode]
     if (TEST.finish && frames === TEST.finish) for (const an of document.getAnimations()) { try { an.finish(); } catch (e) { } }   // (a picture taken by a headless browser catches the page's animations wherever they happen to be: they are run to their ends first)
     if (frames === 3 && TEST.mission !== undefined) { HOME.set('drive'); MISSION.begin(TEST.mission); }
     if (frames === 3 && TEST.menu) $('bMenu').click();
-    if (frames === 2 && (!window.TEST || TEST.warm)) WARP.warmUp();
     if (frames === 3 && window.TEST_RUN) { void [onGround, onGroundS, groundS]; window.TEST_RUN(step); }   // a scenario written for one test run (tools/run.sh). (The names listed are the town's, kept in reach of such scenarios)
     if (frames === 3 && TEST.store) console.log('STORE ' + JSON.stringify(STORE.d) + ' ride=' + JSON.stringify(RIDE) + ' home=' + $('hRide').textContent + ' mode=' + MODE);
     if (frames === 3 && TEST.homesim) {
@@ -230,6 +224,10 @@ if (TEST.cam) $('bCam').firstChild.textContent = 'Camera: ' + CAM_NAMES[camMode]
     if (frames === 3 && TEST.click) { const b = document.querySelectorAll('#pickL button')[TEST.click - 1]; if (b) b.click(); console.log('CLICK ' + JSON.stringify(NAV.state()) + ' sound=' + AUD.on + ' pickerOpen=' + NAV.isOpen() + ' banner=' + $('navA').textContent + ' / ' + $('navB').textContent + ' label=' + $('bSnd').textContent); }
     if (frames === 4 && window.TEST) console.log('INFO calls=' + renderer.info.render.calls + ' tris=' + renderer.info.render.triangles + ' tex=' + renderer.info.memory.textures + ' geo=' + renderer.info.memory.geometries + ' cars=' + TRAF.cars.length + ' peds=' + PEDS.list.length + ' town=' + TOWN.id + ' trees+parked drawn=' + townStats().inst + ' squares=' + townStats().squares);
     if (opened && !window.TEST) PACE.frame(raw);
+  }
+  const told = new Set();
+  function frame(now) {            // one picture after the other. Before the game has begun an error is the end of it, and the loading screen says so (00_loaderror.js); after that it is told, once, and the next picture comes all the same
+    try { picture(now); } catch (e) { if (!opened) throw e; const s = String(e && e.stack || e).slice(0, 300); if (told.size < 20 && !told.has(s)) { told.add(s); setTimeout(() => { throw e; }); } }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

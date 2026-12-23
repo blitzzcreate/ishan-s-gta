@@ -111,6 +111,21 @@ const carBeamTex = (() => {      // the pool two dipped headlamps make on the ro
 const carBeamMat = new THREE.MeshBasicMaterial({ ...ADDED, map: carBeamTex, fog: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
 NIGHT.hooks.push(t => { const n = t.night; carBeamMat.opacity = n >= 1 ? 0.17 : n > 0 ? 0.045 : 0; });
 
+// From some way off a car's lamps are smaller than a dot of the picture, and yet the brightest thing on the road. A Fleet with glints() (the traffic on the freeways: 88_side_405.js) has after dark a little
+// glare on each of the four, never finer than the picture is; seen only from the side they shine to. The shape: a square for each lamp, at the corners of a box as wide and long as the car (z 1: the head lamps, -1: the tail lamps)
+const carGlint = (() => { const p = [], c = [], ix = []; for (const z of [1, -1]) for (const x of [-1, 1]) { const o = p.length / 3; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { p.push(x, 1, z); c.push(a, b); } ix.push(o, o + 1, o + 2, o, o + 2, o + 3); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('corner', new THREE.Float32BufferAttribute(c, 2)); g.setIndex(ix); return g.lean = g; })();
+const carGlintMat = new THREE.ShaderMaterial({ ...ADDED1, side: THREE.DoubleSide, toneMapped: false, uniforms: { uPx: { value: 500 }, uK: { value: 0 }, uHaze: GU.uHaze },
+  vertexShader: `attribute vec2 corner; uniform float uPx, uK; uniform vec4 uHaze; varying vec2 vQ; varying vec3 vC;
+void main() {
+ mat4 M = modelMatrix * instanceMatrix; vec4 w = M * vec4( position, 1.0 ); vec3 v = cameraPosition - w.xyz; float d = length( v ), a = dot( normalize( ( M * vec4( 0.0, 0.0, position.z, 0.0 ) ).xyz ), v / d ), head = step( 0.0, position.z );
+ float r = mix( 0.30, 0.60, head ), px = uPx * projectionMatrix[ 1 ][ 1 ] / d, R = max( r, 2.4 / px ), k = mix( 1.5 * smoothstep( 0.05, 0.6, a ), 4.4 * smoothstep( 0.0, 0.3, a ) + 5.6 * smoothstep( 0.5, 1.0, a ), head );      // (dipped: brightest from straight ahead)
+ vec4 q = viewMatrix * w; q.xyz *= 1.0 - 0.45 / d; q.xy += corner * R; gl_Position = projectionMatrix * q; vQ = corner; vC = mix( vec3( 1.0, 0.030, 0.018 ), vec3( 1.0, 0.93, 0.80 ), head ) * k * uK * ( r / R ) * smoothstep( 8.0, 22.0, d ) * exp( - d * uHaze.x * 0.7 );
+}`,
+  fragmentShader: 'varying vec2 vQ; varying vec3 vC; void main() { float q = dot( vQ, vQ ); gl_FragColor = vec4( vC * max( exp( - q * 14.0 ) + 0.14 * exp( - q * 3.2 ) - 0.0057, 0.0 ), 0.0 ); }' });
+NIGHT.hooks.push(t => { carGlintMat.uniforms.uK.value = t.night >= 1 ? 1 : t.night > 0 ? 0.55 : 0; });
+const carLampY = ({ top: T, bot: B }) => [lerp(B[B.length - 1][1], T[T.length - 2][1], 0.74), lerp(B[0][1], T[1][1], 0.74)];      // how high its head lamps are, and its tail lamps
+const _view4 = new THREE.Vector4(), carGlintSize = R => { carGlintMat.uniforms.uPx.value = R.getCurrentViewport(_view4).w / 2; };
+
 // ----------------------------------------------------------------------------- a Fleet
 const FLEETS = { near: 42, mid: 130, far: 600, lights: 160, shade: 110 };       // how far off (m) each fineness is used, and how far off headlamps light the road and cars are shaded underneath
 const carTint = (c, hex) => { c.color = hex; c.hue.copy(C(hex)).multiplyScalar(0.88 + 0.24 * c.seed); };      // no two cars of one color are quite alike
@@ -121,6 +136,7 @@ class Fleet {
     const c = Object.assign({ g: null, m: null, cop: false, src: null, empty: false, off: false, flash: -1, spin: 0, steer: 0, brake: false, px: null, pz: 0, ph: 0, v: 0, a: 0 }, o); c.S = carShape(CAR_SPEC[c.type]); c.base = c.S.s.axF - c.S.s.axR; const e = c.m ? c.m.elements : null;
     if (c.seed === undefined) c.seed = e ? hashStr(e[12].toFixed(1) + e[14].toFixed(1)) : hashStr('c' + this.list.length + c.color); c.seed = 0.01 + 0.98 * c.seed; c.hue = new THREE.Color(); carTint(c, c.color); if (e) { c.x = e[12]; c.z = e[14]; if (c.empty && c.seed < 0.3) c.steer = (c.seed - 0.15) * 3; } this.list.push(c); return c;
   }
+  glints() { this.glare = this.set('glint', carGlint, carGlintMat, { cap: 64, order: 5, before: carGlintSize }); return this; }
   drop(c) { const i = this.list.indexOf(c); if (i >= 0) this.list.splice(i, 1); }
   set(key, geo, mat, o = {}) {
     let s = this.sets.get(key); if (!s) { s = { geo: carLean(geo), mat, o, n: 0, cap: 0, mesh: null }; this.sets.set(key, s); this.grow(s, o.cap || 16); } return s;
@@ -129,7 +145,7 @@ class Fleet {
     const g = new THREE.BufferGeometry(), was = s.mesh; for (const k in s.geo.attributes) g.setAttribute(k, s.geo.attributes[k]); if (s.geo.index) g.setIndex(s.geo.index);
     const m = new THREE.InstancedMesh(g, s.mat, cap), dyn = (n, k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * k), k); a.setUsage(THREE.DynamicDrawUsage); return a; }; m.instanceMatrix = dyn(cap, 16); s.M = m.instanceMatrix; s.K = s.C = null;
     if (s.o.state) { s.K = dyn(cap, 4); g.setAttribute('aState', s.K); } if (s.o.state || s.o.tint) s.C = m.instanceColor = dyn(cap, 3);
-    m.frustumCulled = false; m.castShadow = !!s.o.cast; m.receiveShadow = !!s.o.state; m.renderOrder = s.o.order || 0; if (was) { for (const k of ['M', 'K', 'C']) if (s[k] && s.old[k]) s[k].array.set(s.old[k].array); this.parent.remove(was); was.dispose(); } s.old = { M: s.M, K: s.K, C: s.C }; s.cap = cap; s.mesh = m; this.parent.add(m);
+    m.frustumCulled = false; m.castShadow = !!s.o.cast; m.receiveShadow = !!s.o.state; m.renderOrder = s.o.order || 0; if (s.o.before) m.onBeforeRender = s.o.before; if (was) { for (const k of ['M', 'K', 'C']) if (s[k] && s.old[k]) s[k].array.set(s.old[k].array); this.parent.remove(was); was.dispose(); } s.old = { M: s.M, K: s.K, C: s.C }; s.cap = cap; s.mesh = m; this.parent.add(m);
   }
   body(c, q) { const key = c.type + q + (c.cop ? 'c' : ''); return this.sets.get(key) || this.set(key, carWith(c.type, q, c.cop).geo, carPaintMat, { state: true, cap: q > 0 ? 16 : 32 }); }
   put(s, e, c) { if (s.n >= s.cap) this.grow(s, s.cap * 2); s.M.array.set(e, s.n * 16); if (c && s.K) { const i = s.n * 4, k = s.K.array; k[i] = c.spin; k[i + 1] = c.steer; k[i + 2] = c.lamp; k[i + 3] = 1 + c.seed + (c.brake ? 1 : 0); s.C.array[s.n * 3] = c.hue.r; s.C.array[s.n * 3 + 1] = c.hue.g; s.C.array[s.n * 3 + 2] = c.hue.b; } return s.n++; }
@@ -141,15 +157,17 @@ class Fleet {
   }
   update(cam = camera) {
     const now = GU.uTime.value, dt = clamp(now - this.t, 0, 0.1), n = NIGHT.level, glow = n >= 1 ? 1 : n > 0 ? 0.62 : 0.05, W = this.parent; this.t = now; cam.updateMatrixWorld(); this.fr.setFromProjectionMatrix(this.pm.multiplyMatrices(cam.projectionMatrix, this.inv.copy(cam.matrixWorld).invert()));
-    const pl = this.fr.planes, cx = cam.position.x, cy = cam.position.y, cz = cam.position.z, k = Math.tan(cam.fov * D2R / 2) / 0.60 * (POST.Q.level < 2 ? 1.6 : 1), at = _cv; for (const s of this.sets.values()) s.n = 0; let drawn = 0;
-    const ao = this.set('ao', carFlat, carAOMat, { cap: 64, order: 2 }), bm = n > 0 ? this.set('beam', carFlat, carBeamMat, { cap: 32, order: 4, tint: true }) : null;
+    const pl = this.fr.planes, ox = W.position.x, oz = W.position.z, cx = cam.position.x, cy = cam.position.y, cz = cam.position.z, k = Math.tan(cam.fov * D2R / 2) / 0.60 * (POST.Q.level < 2 ? 1.6 : 1), at = _cv; for (const s of this.sets.values()) s.n = 0; let drawn = 0;
+    const ao = this.set('ao', carFlat, carAOMat, { cap: 64, order: 2 }), bm = n > 0 ? this.set('beam', carFlat, carBeamMat, { cap: 32, order: 4, tint: true }) : null, gl = n > 0 && this.glare, V = Squares.veil, veil = V && V.look(cam) ? V.hides : null;      // (veil: 10_core.js)
     for (const c of this.list) {
-      if (c.off) continue; const g = c.g; let e, x, z, y = 0; if (g) { if (!g.visible) continue; g.updateMatrix(); e = g.matrix.elements; x = e[12]; y = e[13]; z = e[14]; this.move(c, x, z, g.rotation.y, dt); } else { e = c.m.elements; x = c.x; z = c.z; }
-      const dx = -x - cx, dz = z - cz, d = Math.hypot(dx, dz, y + 0.8 - cy); if (d > FLEETS.far / Math.min(k, 1)) continue; let seen = true; if (d > 6) for (let i = 0; i < 6; i++) { const p = pl[i]; if (-x * p.normal.x + (y + 0.8) * p.normal.y + z * p.normal.z + p.constant < -3.1) { seen = false; break; } }
+      if (c.off) continue; const g = c.g; let e, x, z, y = 0; if (g) { if (!g.visible) continue; g.updateMatrix(); e = g.matrix.elements; x = e[12]; y = e[13]; z = e[14]; this.move(c, x, z, g.rotation.y, dt); } else { e = c.m.elements; x = c.x; y = e[13]; z = c.z; }
+      const X = ox - x, Z = oz + z, dx = X - cx, dz = Z - cz, d = Math.hypot(dx, dz, y + 0.8 - cy);      // (ox, oz: the group they are in may have been moved, as that of a road between two towns is)
+      if (d > FLEETS.far / Math.min(k, 1) || veil && d > 160 && veil(X, Z, 3, y + 2.5)) continue; let seen = true; if (d > 6) for (let i = 0; i < 6; i++) { const p = pl[i]; if (X * p.normal.x + (y + 0.8) * p.normal.y + Z * p.normal.z + p.constant < -3.1) { seen = false; break; } }
       if (d < 132 && (seen || d < 46)) this.put(this.sets.get('s' + c.type) || this.set('s' + c.type, carShade(carGeometry(c.type, -1).all), SHADE_ONLY, { cap: 48, cast: true }), e); if (!seen) continue; drawn++;
       c.lamp = c.empty ? -1 : c.flash >= 0 ? 0.25 + 1.6 * c.flash : glow; const was = c.brake; if (c.flash > 0.4) c.brake = true; const far = d * k, q = far < FLEETS.near ? 1 : far < FLEETS.mid ? 0 : -1; this.put(this.body(c, q), e, c); c.brake = was;
       if (d < FLEETS.shade) { const a = carAOSize(c.S, c.S.s.W); at.makeScale(a[0], 1, a[1]).setPosition(0, 0.012, a[2]); at.multiplyMatrices(_cw.fromArray(e), at); this.put(ao, at.elements); }
       if (!c.empty && bm && d < FLEETS.lights) { const s = bm, f = c.flash >= 0 ? 0.2 + 2 * c.flash : 1; at.makeScale(8, 1, 20).setPosition(0, 0.03, c.S.zF + 9.9); at.multiplyMatrices(_cw.fromArray(e), at); const i = this.put(s, at.elements) * 3; s.C.array[i] = s.C.array[i + 1] = s.C.array[i + 2] = f; }
+      if (gl && !c.empty) { const S = c.S, y = S.lampY || (S.lampY = carLampY(S.s)); at.makeScale(S.s.W * 0.36, (y[0] + y[1]) / 2, (S.zF - S.zR) / 2).setPosition(0, 0, (S.zF + S.zR) / 2); at.elements[9] = (y[0] - y[1]) / 2; at.multiplyMatrices(_cw.fromArray(e), at); this.put(gl, at.elements); }
     }
     for (const s of this.sets.values()) { const m = s.mesh; m.count = s.n; m.visible = s.n > 0; if (!s.n) continue; for (const [a, w] of [[s.M, 16], [s.K, 4], [s.C, 3]]) if (a) { a.updateRange.count = s.n * w; a.needsUpdate = true; } }
     this.drawn = drawn;

@@ -8,7 +8,7 @@ A three.js driving game that ships as a single `index.html`. The source is in `s
 python3 tools/build.py
 ```
 
-This writes `index.html` in the project root (about 7.5 MB, most of it map data). Don't edit that file by hand, because the next build overwrites it. Pass a path to write somewhere else: `python3 tools/build.py /tmp/test.html`.
+This writes `index.html` in the project root (about 8 MB, most of it map data). Don't edit that file by hand, because the next build overwrites it. Pass a path to write somewhere else: `python3 tools/build.py /tmp/test.html`.
 
 ## Run
 
@@ -41,18 +41,56 @@ There are no image or model files. Every shape, texture and sky is made by code 
 - `43_flora`, `32_meadow`, `34_outskirts`: trees, grass and flower beds, and the land beyond the map.
 - `44_carbody` to `48_carfleet`: car bodies, parts and paint, police cars, extras, and how traffic is drawn.
 - `49_people`, `49_furniture`, `51_train`, `86_heli`: people, street furniture and boats, the train, the helicopter.
-- `73_gate`, `75_marks`, `78_effects`: gates, markers in the street, smoke, skid marks and debris.
+- `75_marks`, `78_effects`: markers in the street, smoke, skid marks and debris.
 - `85_showroom` is the garage; `86_circuit`, `86_circuit_stand` and `86_circuit_land` are the race circuit.
+
+## Between the towns
+
+There are three towns: Kirkland, Redmond and Bellevue. Each one is a world of its own, with its own map data, its own coordinates and its own group in the scene, and only one is in play at a time. Two roads and a train join them. Nothing loads on the way, because all three are built behind the loading screen.
+
+The roads:
+
+- `15_links` (`LINKS`): the two roads as lines, with their width, height, lanes, speed limits and names. `hill` goes over the hill from Kirkland to Redmond (Central Way, NE 85th St, Redmond Way), `sr520` from Redmond to Bellevue. A place on a road is `s`, the meters along it, and `d`, the meters to the right of its middle. To the car, the traffic and the police a road is one more street of the town.
+- `88_roads` (`WAYS`): what happens out there. Near the middle of a road (`swap` in `15_links`) the town behind is exchanged for the one ahead, and everything on the road moves over with it: the car, the camera, the traffic, the police. It also closes roads, with barriers until the story opens the next town, or with a truck behind the player.
+- `88_roadside` (`ROADSIDE`): each road has a group that belongs to neither town. Other files add to it with `ROADSIDE.part(id, k => ...)`.
+- `88_roadkit` (`ROADKIT`), `88_roadway`: what roads are made with (paint, walls, rails, lamps, signs, passing cars), and the two roads built with it.
+- `88_side_hill`, `88_side_sr520`, `88_side_405`: the scenery along them. The last one is Interstate 405 at Bellevue.
+- `29_ends`, `88_ends`: where a road meets the streets. The first is the ground there, built with the town. The second is what stands on it, and the road-works of a closed road.
+
+Nobody may see the exchange. On the hill road neither town is in sight at that point: the crest, the firs and the freeway bridge hide them. On SR 520 the towers of Bellevue are in sight, so `88_skyline` draws the other town from afar along that stretch. (It also leaves out what the woods and banks hide anyway, on both roads.) If you thin out the woods or lower a bank, drive through and look back as well.
+
+The train:
+
+- `88_ride` (`LRT`): the 2 Line between Redmond and Bellevue. Stop at the blue sign by a station and press E. The ride takes a bit over half a minute and can be skipped, and the towns are exchanged inside a covered stretch. All of it is worked out from the seconds since it began, so on a test page `LRT.to(12, 'redmond')` holds it at second 12.
+- `88_cabin` (`CABIN`), `88_ride_land` (`COUNTRY`): the inside of the car, and the country between the stations.
+- `52_railway` (`RAIL`), `51_train`: the tracks and stations in the towns, and the trains on them.
+
+What ties it together:
+
+- `74_towns` builds the towns and switches between them. `89_ready` (`READY`) is the loading screen: it builds everything a piece at a time and then draws it all once, so that nothing goes to the graphics card for the first time while someone is driving.
+- `76_nav` finds the way, through another town or by train if need be, and `88_roadmap` draws the roads and stations on the maps.
+
+When you add something out there:
+
+- Scenery is only for show. Nothing in it is solid. What stops a car on a road is told in `15_links` (`edge` for its sides, `mid` for what stands in the middle).
+- A town keeps off the land of the roads. `LINKS.kept(town, x, z)` says whether a spot belongs to one. In town files ask `TAKEN(x, z)`, for anything placed by a rule: trees, parked cars, people.
+- A sign goes on a post with `ROADKIT.post`, at the back of the sidewalk or shoulder, 0.6 m beyond where a car is stopped (`L.er(s)`, `L.el(s)`). On the hill road add its place to `SIGNS` in `88_side_hill` too, so that no tree hides it. All signs share one sheet of lettering, and the console says when that is full.
+- A pattern that depends on where things are in the scene jumps at the exchange. `surfMat` hangs it on the group instead; a material of your own has to do the same.
+
+The gates that used to join the towns are gone, and so are `73_gate`, `19_tunnel` and `88_warp`. Only saved games still use the word, for a road that is open (`flags.gate_redmond`) and for one that is to be shut (`ph.gate`), so leave those names alone.
 
 ## Things to know before editing
 
 - These aren't modules. The game files are joined into one script and share one scope, so there's no `import` or `export`, and two files can't both declare the same top-level name.
 - Load order is set by the lists in `tools/build.py`, not by the numbers in the filenames. A new file has to be added to a list; the build stops if one is missing.
 - The files in the `TOWN` list are wrapped in one function, `makeTownInner(D, TOWN_ID, world)`, that runs once per town. What they declare is private to that town. To use something from outside, add its name to `TOWN_EXPORTS` in `build.py`.
-- Outside the town files, names like `TRAF` and `GATES` mean the town being played and change when the player goes through a gate. Don't keep a copy. If you need to react to the change, add a function to `TOWN_HOOKS`.
+- `makeTownInner` is a generator, so that a town can be built in pieces while the loading screen stays alive. The build puts a `yield` between the files, and long files have more of their own. A loop that takes a while should have `if (long()) yield;` in it. That works at the top level of a file and in plain blocks and loops, but not inside a function. A town that throws is left out and the roads to it stay closed, so check the console.
+- The first town is built while the page loads, before the files in the `GAME` list have run. Until it stands, a town file can't use anything from those.
+- Outside the town files, names like `TRAF` and `OGRID` mean the town being played and change when the player goes to another one. Don't keep a copy. If you need to react to the change, add a function to `TOWN_HOOKS`. It gets the new town, the old one and `over`. With `over` the car is on the road between the two: everything has moved by `over.dx` and `over.dz`, and whatever is under way goes on. Without it the player was put down somewhere new, by the train, the story or the R key.
 - The game runs in sloppy mode. There is a `'use strict'` in the output, but it isn't the first statement, so it does nothing. Moving it to the top would change how the code runs.
 - x is mirrored on screen: +x is east, +z is north, units are meters. See the top of `10_core.js`.
 - The `TEST.something` checks are debug switches read from `window.TEST`, which has to be set before the game script runs. Some comments mention `tools/run.sh`, which isn't in this project.
+- A page with `TEST` set builds only the town it starts in (`TEST.town`) and the next one when the car gets there. `TEST.warm` makes it build everything, as a player's page does, and `TEST.nogate` leaves the roads between the towns out.
 - For testing the look: `TEST.quality` (0 to 4) fixes the quality level, `TEST.bake` (0.25 or 0.5) makes smaller textures so the page loads faster, `TEST.plain` turns the picture effects off, and `TEST.eye` (`[x, y, z, lookX, lookY, lookZ, fov]`) puts the camera anywhere. With `TEST` set, the game doesn't adjust quality by itself.
 
 ### Changing how things look without changing how they play

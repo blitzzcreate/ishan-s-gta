@@ -3,7 +3,7 @@
 // (filler for realism — not real-world traffic data)
 // =====================================================================================
 const TRAF = (() => {
-  const N = D.graph.nodes, E = D.graph.edges, lanes = [], cache = {};
+  const N = D.graph.nodes.slice(), E = D.graph.edges, lanes = [], cache = {};
   for (const n of N) if (n.deg === 1 && !n.exit && (n.x < D.bbox[0] || n.x > D.bbox[2] || n.z < D.bbox[1] || n.z > D.bbox[3])) n.exit = 1;   /* a street cut short just past the edge of the map carries on in the real town: traffic leaves there, it does not pull up and wait */
   E.forEach((e, ei) => {
     const P0 = pairs(e.pts);
@@ -19,6 +19,17 @@ const TRAF = (() => {
     };
     mk(1); if (!e.oneway) mk(-1);
   });
+  // The roads to the next towns (15_links.js): a lane each way, from where the town's own last street ends to where the first one of the other town begins. Both towns have these
+  // lanes, the same point for point, so that a car on the road can go over from the one to the other when the towns change places (leave and enter, further down)
+  for (const q of LK) {
+    const K = q.L, e = { name: K.name, ms: K.ms, hw: 'primary', way: 'to ' + q.to, oneway: K.MC ? 1 : 0, lanes: 1, lf: 1, lb: 1, lw: 3.3, c0: 0 };
+    for (const dir of [1, -1]) {
+      const [a, b] = K.join[dir], n = Math.round(Math.abs(b - a) / 8), lat = K.lane(dir), pts = [], out = dir > 0 === !q.end; for (let i = 0; i <= n; i++) { const s = a + (b - a) * i / n, p = K.at(s, lat(s)); pts.push([p.x + q.ox, p.z + q.oz]); }
+      const at = pts[out ? 0 : n], fp = pts[out ? n : 0]; let M = null, bd = 2.5; for (const L of lanes) { if (L.link) continue; const p = L.pts[out ? L.pts.length - 1 : 0], d = Math.hypot(p[0] - at[0], p[1] - at[1]); if (d < bd) { bd = d; M = L; } }      // the lane of the town's that it goes on from, or leads into
+      if (!M) { console.error('No street of ' + TOWN_ID + ' meets ' + K.name); continue; } M.end = q; M.speed = Math.max(M.speed, 11.2); if (out) M.stop = null;
+      const far = N.push({ x: fp[0], z: fp[1], deg: 1, exit: 1 }) - 1, cum = cumLen(pts); lanes.push({ idx: lanes.length, e, dir, pts, cum, len: cum[n], from: out ? M.to : far, to: out ? far : M.from, s0: 0, s1: cum[n], cars: [], speed: K.ms * 0.447, stop: null, sig: null, next: [], major: true, link: q, out });
+    }
+  }
   for (const L of lanes) for (const M of lanes) {
     if (M.from !== L.to || M.e === L.e) continue;
     if (D.graph.restr.some(r => r[3].indexOf('no_') === 0 && r[0] === L.e.way && r[1] === L.to && r[2] === M.e.way)) continue;
@@ -52,21 +63,21 @@ const TRAF = (() => {
     if (flashing) flashing.car.flash = k;
     glare.forEach((s, i) => { s.material.opacity = k * (i < 2 ? 0.95 : 0.8); const d = (i < 2 ? 3.8 : 3.0) * (0.4 + 0.6 * k) * size; s.scale.set(d, d, 1); });
   }
-  const cars = [], lock = {}, hooks = { gone: null }; let nextId = 1, spawnT = 0; const r = mulberry(4242);
+  const cars = [], lock = {}, hooks = { gone: null }; let nextId = 1, spawnT = 0, comeT = 0; const r = mulberry(4242);
   // how many lanes a car can still drive through from each lane before the road runs off the map (capped at 6), so the car being hunted can be kept in town
-  const deep = new Map(); for (const L of lanes) deep.set(L, 0);
-  for (let k = 0; k < 7; k++) for (const L of lanes) { let b = 0; for (const M of L.next) b = Math.max(b, deep.get(M)); deep.set(L, L.next.length ? Math.min(6, 1 + b) : 0); }
+  const deep = new Map(), town = new Map(); for (const L of lanes) { deep.set(L, 0); town.set(L, L.next.filter(M => !M.link)); }      // (town: the lanes that follow it, but for a road out of town)
+  for (let k = 0; k < 7; k++) for (const L of lanes) { let b = 0; for (const M of town.get(L)) b = Math.max(b, deep.get(M)); deep.set(L, town.get(L).length ? Math.min(6, 1 + b) : 0); }
   function staying(L) {           // the next lane for the hunted car: one that keeps it on the map
     const ok = L.next.filter(M => deep.get(M) >= 3), pool = ok.length ? ok : L.next.filter(M => M.next.length); if (!pool.length) return pickNext(L);
     return pool[Math.floor(r() * pool.length)];
   }
-  function pickNext(L) { if (!L.next.length) return null; let tot = 0; const w = L.next.map(M => { const k = (M.major ? 3 : 1) * (M.e.name === L.e.name ? 2 : 1) * (M.next.length || N[M.to].exit ? 1 : 0); tot += k; return k; }); let x = r() * tot; for (let i = 0; i < w.length; i++) { x -= w[i]; if (x <= 0) return L.next[i]; } return L.next[0]; }
-  function spawn(L, s, v, look) {   // look: { ti, pi }, the body and paint of a car that has to be the same one as before (it followed the player's car through the gate)
+  function pickNext(L) { if (!L.next.length) return null; let tot = 0; const w = L.next.map(M => { const k = (M.major ? 3 : 1) * (M.e.name === L.e.name ? 2 : 1) * (M.shut ? 0 : M.next.length || N[M.to].exit ? 1 : 0); tot += k; return k; }); let x = r() * tot; for (let i = 0; i < w.length; i++) { x -= w[i]; if (x <= 0) return L.next[i]; } return L.next[0]; }
+  function spawn(L, s, v, look) {   // look: { ti, pi, seed }, the body, paint and driver of a car that has to be the same one as before (it came with the player's car from another town)
     const ti = look ? look.ti : r() < 0.45 ? 0 : r() < 0.6 ? 1 : r() < 0.8 ? 2 : 3, pi = look ? look.pi : Math.floor(r() * CAR_COLORS.length), cg = carGeometry(CAR_TYPES[ti], 1), g = new THREE.Group(); g.rotation.order = 'YXZ';   /* (heading first, so that the car can also be tipped nose up or down: ride) */
     world.add(g);
     const c = { id: nextId++, lane: L, s, v, conn: null, cs: 0, next: null, wait: 0, cleared: false, g, hl: (cg.zF - cg.zR) / 2, pace: look ? 0.9 : 0.78 + r() * 0.2, x: 0, z: 0, h: 0, stuck: 0, lockN: -1, halt: 0, car: null,
       ti, pi, ch: 0, free: false, off: 0, offT: 0, side: 0, ox: 0, oz: 0, uT: 0, mT: 0, blk: 0, dg: 0, dgT: 0, fl: 0, pat: 0, thru: 0, lost: 0, jam: 0, ax: 0, az: 0, gMin: 1e9, home: null, cop: null, cph: 0, gy: 0, gp: 0, gvy: 0, gvp: 0, gF: -1, gR: -1, kn: 0, kvx: 0, kvz: 0, kw: 0, kt: 0, gr: 0, gvr: 0, rl: null, rv: 0, wT: 0, aim: null, hT: 0, hN: 0 };   // ch and the rest: for a car that is after the player's car (the pursuit, further down); kn and the rest: for one that has been in a crash (further down still)
-    c.car = FLEET.add({ type: CAR_TYPES[ti], color: CAR_COLORS[pi], g, src: c, seed: hashStr('t' + c.id) }); L.cars.push(c); cars.push(c); place(c, true);
+    c.seed = look && look.seed || hashStr('t' + c.id); c.car = FLEET.add({ type: CAR_TYPES[ti], color: CAR_COLORS[pi], g, src: c, seed: c.seed }); L.cars.push(c); cars.push(c); place(c, true);
     // one car in every twenty on the streets is a police car on patrol (free driving only): it drives as any other, its light bar dark. It stays a police car
     if (PATROL && !look) { let n = 0; for (const o of cars) if (o.patrol) n++; if (n < Math.round(cars.length / 20)) { c.patrol = true; c.cop = copDress(c.g, cg, c.g, c.car); } }
     return c;
@@ -86,6 +97,10 @@ const TRAF = (() => {
     c.h = snap ? th : c.h + dh * (1 - Math.exp(-dt * 9));
     if (c.off || c.ox || c.oz) { const hr = c.h; c.x += Math.cos(hr) * c.off + c.ox; c.z += -Math.sin(hr) * c.off + c.oz; }   // pulled out to pass, or still sliding across to its lane (the pursuit)
     c.g.position.set(c.x, 0, c.z); c.g.rotation.y = c.h; if (c.gp || c.gy || c.gr) { c.gy = c.gp = c.gvy = c.gvp = c.gr = c.gvr = 0; c.g.rotation.x = c.g.rotation.z = 0; } c.gF = -1;   // (on a lane it is on the street, level)
+    if (LK.length) { c.g.rotation.x = c.g.rotation.z = 0; raise(c); }
+  }
+  function raise(c) {             // but on the road to another town it is as high as the road is there, and tipped as the road is
+    const l = LINKS.on(LK, c.x, c.z, 6); if (!l) return; const K = l.q.L, m = K.g(l.s), a = c.h - K.h(l.s); c.g.position.y += K.y(l.s); c.g.rotation.x -= Math.atan(m * Math.cos(a)); c.g.rotation.z -= Math.atan(m * Math.sin(a));
   }
   function ride(c, dt) {          // a car off the lanes goes up and down the curbs it crosses: each axle stands on the street or on what lies over the curb, and the body is thrown about as it goes
     const f0 = Math.sin(c.h), f1 = Math.cos(c.h), a = c.hl * 0.62, hF = onRoad(c.x + f0 * a, c.z + f1 * a) ? 0 : CURB, hR = onRoad(c.x - f0 * a, c.z - f1 * a) ? 0 : CURB, h = Math.min(dt, 1 / 30), k = clamp(c.v / 12, 0, 1);
@@ -96,23 +111,26 @@ const TRAF = (() => {
     c.gvy += ((ty - c.gy) * 230 - c.gvy * 9.5) * h; c.gy = clamp(c.gy + c.gvy * h, ty - 0.03, ty + (c.kn === 1 ? 0.35 : 0.11)); c.gvp += ((tp - c.gp) * 180 - c.gvp * 9) * h; c.gp = clamp(c.gp + c.gvp * h, c.kn === 1 ? -0.26 : -0.17, c.kn === 1 ? 0.26 : 0.17);   // (thrown by a crash, it bucks and rolls further than going over a curb)
     c.g.position.y = c.gy; c.g.rotation.x = c.gp;
     if (c.gr || c.gvr) { c.gvr += (-c.gr * 200 - c.gvr * 11) * h; c.gr = clamp(c.gr + c.gvr * h, c.kn === 1 ? -0.3 : -0.14, c.kn === 1 ? 0.3 : 0.14); if (Math.abs(c.gr) < 2e-4 && Math.abs(c.gvr) < 2e-3) c.gr = c.gvr = 0; c.g.rotation.z = c.gr; }   // (and from side to side, when a crash has rocked it)
+    if (LK.length) { c.g.rotation.z = c.gr; raise(c); }
   }
   function settle(c, dt) { c.off += clamp(c.offT - c.off, -3.5 * dt, 3.5 * dt); if (c.ox || c.oz) { const k = Math.exp(-dt * 5); c.ox *= k; c.oz *= k; if (Math.abs(c.ox) + Math.abs(c.oz) < 0.02) c.ox = c.oz = 0; } }
   function remove(c) { unmark(c); if (c === flashing) { flash(null); if (hooks.gone) hooks.gone(c); } const i = c.lane.cars.indexOf(c); if (i >= 0) c.lane.cars.splice(i, 1); const k = cars.indexOf(c); if (k >= 0) cars.splice(k, 1); world.remove(c.g); FLEET.drop(c.car); if (c.lockN >= 0 && lock[c.lockN] && lock[c.lockN].id === c.id) lock[c.lockN] = null; }
   const turnV = con => con.tv || (con.tv = clamp(Math.sqrt(2.8 * con.len / Math.max(0.2, con.turn * D2R)), 3.8, 13));   // how fast a turn can be taken: a sideways pull of 2.8 m/s/s at its radius
   const idm = (v, v0, gap, dv) => { const a = 2.3, b = 3.2, sStar = 2.0 + Math.max(0, v * 1.25 + v * dv / (2 * Math.sqrt(a * b))); return a * (1 - Math.pow(v / Math.max(v0, 0.1), 4) - Math.pow(sStar / Math.max(gap, 0.25), 2)); };
   let busy = 1;                   // how busy the streets are: 1 is medium, less is lighter, more is rush hour (setBusy, further down)
-  const seedable = L => { const m = pointAt(L.pts, L.cum, L.len / 2); return !(L.len < 45 || (!L.next.length && !N[L.to].exit) || m[0] < D.bbox[0] - 120 || m[0] > D.bbox[2] + 120 || m[1] < D.bbox[1] - 120 || m[1] > D.bbox[3] + 120); };
+  const seedable = L => { if (L.link) return !L.shut; const m = pointAt(L.pts, L.cum, L.len / 2); return !(L.len < 45 || (!L.next.length && !N[L.to].exit) || m[0] < D.bbox[0] - 120 || m[0] > D.bbox[2] + 120 || m[1] < D.bbox[1] - 120 || m[1] > D.bbox[3] + 120); };
   function seed(x0, z0, rad) { for (const L of lanes) { // the cars on the streets to begin with: none within rad of a point
     if (!seedable(L)) continue; const pack = Math.max(1, busy), few = Math.min(1, busy);   // busier than medium: closer together; lighter: fewer of the places taken
     for (let s = L.s0 + 12 + r() * 60 / pack; s < L.s1 - 25; s += (55 + r() * 90) / pack) if (r() < (L.major ? 0.7 : 0.35) * few && Math.hypot(pointAt(L.pts, L.cum, s)[0] - x0, pointAt(L.pts, L.cum, s)[1] - z0) > rad) spawn(L, s, L.speed * 0.7);
   } }
   seed(START.x, START.z, 25);
-  const MEDIUM = INFO.cars || clamp(cars.length, 20, 48), keepFor = f => TEST.cars !== undefined ? TEST.cars : Math.min(150, Math.round(MEDIUM * f)),   /* (never more than 150 cars in one town, for the sake of the frame rate) */ stat = { in: 0, out: 0, jam: 0 };   // stat: cars that have driven on, driven off, and been taken off after standing too long
+  const away = cars.filter(c => c.lane.link).length;      // (how many of them are on the roads to other towns)
+  const MEDIUM = (INFO.cars || clamp(cars.length - away, 20, 48)) + away, keepFor = f => TEST.cars !== undefined ? TEST.cars : Math.min(150, Math.round(MEDIUM * f)),   /* (never more than 150 cars in one town, for the sake of the frame rate) */ stat = { in: 0, out: 0, jam: 0 };   // stat: cars that have driven on, driven off, and been taken off after standing too long
   let KEEP = keepFor(1);          /* as cars drive off the map others drive on: at medium, about as many as the streets started with */
   function update(dt, t) {
     spawnT -= dt; frOk = false;
-    if (spawnT <= 0 && cars.length < KEEP && entries.length) { spawnT = (0.7 + r()) / Math.max(1, busy); const L = entries[Math.floor(r() * entries.length)]; if (!L.cars.some(c => c.s < 22)) { spawn(L, 1, L.speed * 0.8); stat.in++; } }
+    if (spawnT <= 0 && cars.length < KEEP && entries.length) { spawnT = (0.7 + r()) / Math.max(1, busy); const L = entries[Math.floor(r() * entries.length)]; if (!L.shut && !L.cars.some(c => c.s < 22) && !(LINKS.me && inPic(L))) { spawn(L, 1, L.speed * 0.8); stat.in++; } }      // (while the player is out on a road between towns, nobody starts at the far end of it, or at the edge of the town ahead, where that is in the picture and not a long way off)
+    if (LINKS.me && (comeT -= dt) < 0) { comeT = (6 + r2() * 8) / clamp(busy, 0.5, 2); const l = entries.filter(L => L.link === LINKS.me.q && !L.shut), L = l[Math.floor(r2() * l.length)]; if (L && KEEP && cars.length < KEEP + 5 && !L.cars.some(c => c.s < 60) && !inPic(L)) { spawn(L, 1, L.speed * 0.8); stat.in++; } }      // (and somebody comes along that road every little while, however full the streets are: for whoever stands there without a car)
     if (shifting) shift(dt); if (idle || !PATROL) stripUnseen(dt);   // (and in a Manhunt or a Pursuit the police cars on patrol, once out of sight)
     for (const k in lock) if (lock[k] && t - lock[k].t > 14) lock[k] = null;
     if (CH.n) chaseTick(dt, t);
@@ -121,7 +139,7 @@ const TRAF = (() => {
       const c = cars[i]; if (c.kn) { if (crashed(c, dt)) shown(c); continue; }                                    // in a crash, or getting over one (further down)
       if (c.ch) { if (c.free) chFree(c, dt, t); else chLane(c, dt, t); shown(c); continue; }   // after the player's car: driven by the pursuit's own rules (further down)
       if (c.free) { if (goHome(c, dt)) shown(c); continue; }                                                     // left off the lanes when a pursuit ended: on its way back to them
-      const L = c.lane; let v0 = L.speed * c.pace, acc = 1e9; const front = c.s + c.hl;
+      const L = c.lane; let v0 = L.speed * c.pace, acc = 1e9; const front = c.s + c.hl; if (L.link) v0 = Math.min(v0, Math.sqrt(125 + 2.4 * (L.s1 - c.s)));      // (off the gas in good time before the next town)
       if (!c.next) c.next = c === flashing || c.keep ? staying(L) : pickNext(L);   // (picked while it is still in the turn before, so that it can slow in good time for the next one)
       const con = c.next && !c.conn ? connector(L, c.next) : null;
       if (c.conn && c.conn.turn > 12) v0 = Math.min(v0, turnV(c.conn) + 2.4 * clamp(c.cs / c.conn.len * 2 - 1, 0, 1));   // (through the turn at the speed it allows, picking up again as it straightens)
@@ -206,18 +224,29 @@ const TRAF = (() => {
     for (const L of lanes) { let b = Infinity; for (const M of L.next) { const w = connector(L, M).len + T[M.idx]; if (w < b) b = w; } EE[L.idx] = b; L.tg = L.seed < Infinity && L.seed <= T[L.idx] + 0.01; }   // tg: from this lane the best thing is to leave it at sp
   }
   // ---- open ground, in 1 m squares: where the middle of a car can be, and how far each square is from the player's car
-  const G = 1, RING = 0.9, gw = Math.ceil(MASK.w / MASK.s / G), gh = Math.ceil(MASK.h / MASK.s / G), wide = new Uint8Array(gw * gh), tight = new Uint8Array(gw * gh), gd = new Uint16Array(gw * gh), FARG = 65535, STEP = 10, DIAG = 14, LIM = 2400, DI = [1, -1, 0, 0, 1, 1, -1, -1], DK = [0, 0, 1, -1, 1, -1, 1, -1], BK = [];
+  // (GX, GZ: where the squares begin. They cover the map, gw0 by gh0 of them from gi0, gk0 on, and the roads to the next towns with it)
+  const G = 1, RING = 0.9, gw0 = Math.ceil(MASK.w / MASK.s / G), gh0 = Math.ceil(MASK.h / MASK.s / G), BB = [MASK.x0, MASK.z0, MASK.x0 + gw0, MASK.z0 + gh0]; for (const q of LK) for (let i = 0; i < 2; i++) { BB[i] = Math.min(BB[i], BB[i] - Math.ceil(BB[i] - q.box[i])); BB[i + 2] = Math.max(BB[i + 2], BB[i + 2] + Math.ceil(q.box[i + 2] - BB[i + 2])); }
+  const GX = BB[0], GZ = BB[1], gi0 = Math.round(MASK.x0 - GX), gk0 = Math.round(MASK.z0 - GZ), gw = Math.round(BB[2] - GX), gh = Math.round(BB[3] - GZ), wide = new Uint8Array(gw * gh), tight = new Uint8Array(gw * gh), gd = new Uint16Array(gw * gh), FARG = 65535, STEP = 10, DIAG = 14, LIM = 2400, DI = [1, -1, 0, 0, 1, 1, -1, -1], DK = [0, 0, 1, -1, 1, -1, 1, -1], BK = [];
   let gridMade = false, open = wide;   // wide: squares with room all round, which is where the cars keep to. tight: any square of road with nothing standing on it. That one is only used
   // when the player's car has got in somewhere the wide squares do not lead (a gap it can just squeeze through): wherever it can go, they can follow
-  function makeGrid() {           // made the first time a pursuit comes to this town
-    gridMade = true;
-    for (let k = 0; k < gh; k++) for (let i = 0; i < gw; i++) { const x = MASK.x0 + (i + 0.5) * G, z = MASK.z0 + (k + 0.5) * G; let ok = onGround(x, z); tight[k * gw + i] = ok ? 1 : 0; for (let a = 0; ok && a < 8; a++) ok = onGround(x + Math.sin(a * 0.7854) * RING, z + Math.cos(a * 0.7854) * RING); /* (police cars go over curbs too: all ground counts, not only the streets) */ wide[k * gw + i] = ok ? 1 : 0; }
-    for (const o of OBST) { if (o.soft) continue; const rr = o.r + RING, i0 = Math.floor((o.x - rr - MASK.x0) / G), i1 = Math.floor((o.x + rr - MASK.x0) / G), k0 = Math.floor((o.z - rr - MASK.z0) / G), k1 = Math.floor((o.z + rr - MASK.z0) / G); for (let k = Math.max(0, k0); k <= Math.min(gh - 1, k1); k++) for (let i = Math.max(0, i0); i <= Math.min(gw - 1, i1); i++) { const d = Math.hypot(MASK.x0 + (i + 0.5) * G - o.x, MASK.z0 + (k + 0.5) * G - o.z); if (d < rr) wide[k * gw + i] = 0; if (d < o.r + 0.7) tight[k * gw + i] = 0; } }
+  function makeGrid() {           // made behind the loading screen (74_towns.js), or the first time a pursuit comes to this town
+    gridMade = true; const off = [0, 1, 2, 3, 4, 5, 6, 7].map(a => [Math.sin(a * 0.7854) * RING, Math.cos(a * 0.7854) * RING]);
+    const look = (i, k) => { const x = GX + (i + 0.5) * G, z = GZ + (k + 0.5) * G; let ok = onGround(x, z); tight[k * gw + i] = ok ? 1 : 0; for (let a = 0; ok && a < 8; a++) ok = onGround(x + off[a][0], z + off[a][1]); /* (police cars go over curbs too: all ground counts, not only the streets) */ wide[k * gw + i] = ok ? 1 : 0; };
+    // the squares on and close beside the roads out of town
+    const by = new Uint8Array(gw * gh), road = [], p = {}; for (const q of LK) for (let s = -3; s <= q.L.S + 3; s += 0.5) for (let d = -q.L.el(s) - 3.5, e = q.L.er(s) + 3.5; d <= e; d += 0.5) { q.L.at(s, d, p); const i = Math.floor(p.x + q.ox - GX), k = Math.floor(p.z + q.oz - GZ), c = k * gw + i; if (i >= 0 && k >= 0 && i < gw && k < gh && !by[c]) { by[c] = 1; road.push(c); } }
+    // Away from them the map of the ground can be asked directly: which of its dots a square and the eight places round it come to (-1: off the map), across and along
+    const dots = (n, n0, at0, m0, m, j) => [0].concat(off.map(o => o[j])).map((o, a) => Int32Array.from({ length: n }, (_, i) => { const x = at0 + (n0 + i + 0.5) * G, d = Math.floor(((a ? x + o : x) - m0) * MASK.s); return d >= 0 && d < m ? d : -1; }));
+    const DX = dots(gw0, gi0, GX, MASK.x0, MASK.w, 0), DZ = dots(gh0, gk0, GZ, MASK.z0, MASK.h, 1), W = MASK.w;
+    for (let k = 0; k < gh0; k++) for (let i = 0, o = (gk0 + k) * gw + gi0; i < gw0; i++, o++) {
+      if (by[o]) { look(gi0 + i, gk0 + k); continue; } let ok = true; for (let a = 0; ok && a < 9; a++) { const d = DX[a][i], e = DZ[a][k]; ok = d >= 0 && e >= 0 && GROUND[e * W + d] > 127; if (!a) tight[o] = ok ? 1 : 0; } wide[o] = ok ? 1 : 0;
+    }
+    for (const c of road) { const i = c % gw, k = (c - i) / gw; if ((i < gi0 || k < gk0 || i >= gi0 + gw0 || k >= gk0 + gh0) && LINKS.on(LK, GX + i + 0.5, GZ + k + 0.5, 0)) look(i, k); }      // (out past the edge of the map: every square with its middle on one)
+    for (const o of OBST) { if (o.soft) continue; const rr = o.r + RING, i0 = Math.floor((o.x - rr - GX) / G), i1 = Math.floor((o.x + rr - GX) / G), k0 = Math.floor((o.z - rr - GZ) / G), k1 = Math.floor((o.z + rr - GZ) / G); for (let k = Math.max(0, k0); k <= Math.min(gh - 1, k1); k++) for (let i = Math.max(0, i0); i <= Math.min(gw - 1, i1); i++) { const d = Math.hypot(GX + (i + 0.5) * G - o.x, GZ + (k + 0.5) * G - o.z); if (d < rr) wide[k * gw + i] = 0; if (d < o.r + 0.7) tight[k * gw + i] = 0; } }
   }
-  const cellOf = (x, z) => { const i = Math.floor((x - MASK.x0) / G), k = Math.floor((z - MASK.z0) / G); return i < 0 || k < 0 || i >= gw || k >= gh ? -1 : k * gw + i; };
+  const cellOf = (x, z) => { const i = Math.floor((x - GX) / G), k = Math.floor((z - GZ) / G); return i < 0 || k < 0 || i >= gw || k >= gh ? -1 : k * gw + i; };
   function flood(grid) {          // distances are in tenths of a metre, out to 240 m; squares farther off (or cut off) keep FARG
-    open = grid; gd.fill(FARG); const i0 = Math.floor((P.x - MASK.x0) / G), k0 = Math.floor((P.z - MASK.z0) / G); let c0 = -1, bd = 1e9;
-    for (let dk = -6; dk <= 6; dk++) for (let di = -6; di <= 6; di++) { const i = i0 + di, k = k0 + dk; if (i < 0 || k < 0 || i >= gw || k >= gh || !open[k * gw + i]) continue; const d = Math.hypot(MASK.x0 + (i + 0.5) * G - P.x, MASK.z0 + (k + 0.5) * G - P.z); if (d < bd) { bd = d; c0 = k * gw + i; } }
+    open = grid; gd.fill(FARG); const i0 = Math.floor((P.x - GX) / G), k0 = Math.floor((P.z - GZ) / G); let c0 = -1, bd = 1e9;
+    for (let dk = -6; dk <= 6; dk++) for (let di = -6; di <= 6; di++) { const i = i0 + di, k = k0 + dk; if (i < 0 || k < 0 || i >= gw || k >= gh || !open[k * gw + i]) continue; const d = Math.hypot(GX + (i + 0.5) * G - P.x, GZ + (k + 0.5) * G - P.z); if (d < bd) { bd = d; c0 = k * gw + i; } }
     CH.cell = c0; if (c0 < 0) return;
     gd[c0] = 0; (BK[0] || (BK[0] = [])).push(c0); let d = 0, top = 0;
     while (d <= top) {
@@ -233,7 +262,7 @@ const TRAF = (() => {
     }
   }
   function gAt(x, z) {            // meters to the player's car over open ground from here (Infinity: too far, or no way)
-    const i = Math.floor((x - MASK.x0) / G), k = Math.floor((z - MASK.z0) / G); if (i < 1 || k < 1 || i >= gw - 1 || k >= gh - 1) return Infinity; let v = gd[k * gw + i];
+    const i = Math.floor((x - GX) / G), k = Math.floor((z - GZ) / G); if (i < 1 || k < 1 || i >= gw - 1 || k >= gh - 1) return Infinity; let v = gd[k * gw + i];
     if (v === FARG) { if (i < 2 || k < 2 || i >= gw - 2 || k >= gh - 2) return Infinity; for (let dk = -2; dk <= 2; dk++) for (let di = -2; di <= 2; di++) { const w = gd[(k + dk) * gw + i + di]; if (w < v) v = w; } if (v === FARG) return Infinity; v += 2 * STEP; }
     return v / 10;
   }
@@ -249,24 +278,24 @@ const TRAF = (() => {
     while (qa < qb) { const c = q[qa++], i = c % gw, k = (c - i) / gw, d = hd[c] + 1; for (let n = 0; n < 8; n++) { const ii = i + DI[n], kk = k + DK[n]; if (ii < 0 || kk < 0 || ii >= gw || kk >= gh) continue; const m = kk * gw + ii; if (!wide[m] || hd[m] <= d) continue; if (n > 3 && !(wide[k * gw + ii] && wide[kk * gw + i])) continue; hd[m] = d; q[qb++] = m; } }
   }
   function homeward(x, z, steps) {   // a point a few squares nearer the street along the shortest way to it over open ground -> [x, z, squares still to go from there], or null if there is no way from here
-    const i0 = Math.floor((x - MASK.x0) / G), k0 = Math.floor((z - MASK.z0) / G); if (i0 < 2 || k0 < 2 || i0 >= gw - 2 || k0 >= gh - 2) return null; let c = k0 * gw + i0;
+    const i0 = Math.floor((x - GX) / G), k0 = Math.floor((z - GZ) / G); if (i0 < 2 || k0 < 2 || i0 >= gw - 2 || k0 >= gh - 2) return null; let c = k0 * gw + i0;
     if (hd[c] === FARG) { let b = FARG, bc = -1; for (let dk = -2; dk <= 2; dk++) for (let di = -2; di <= 2; di++) { const m = (k0 + dk) * gw + i0 + di; if (hd[m] < b) { b = hd[m]; bc = m; } } if (bc < 0) return null; c = bc; }
-    let tx = MASK.x0 + (c % gw + 0.5) * G, tz = MASK.z0 + (Math.floor(c / gw) + 0.5) * G;
+    let tx = GX + (c % gw + 0.5) * G, tz = GZ + (Math.floor(c / gw) + 0.5) * G;
     for (let st = 0; st < steps; st++) {
       const i = c % gw, k = (c - i) / gw; let b = hd[c], bc = -1;
       for (let n = 0; n < 8; n++) { const ii = i + DI[n], kk = k + DK[n]; if (ii < 0 || kk < 0 || ii >= gw || kk >= gh) continue; const m = kk * gw + ii; if (hd[m] >= b) continue; if (n > 3 && !(wide[k * gw + ii] && wide[kk * gw + i])) continue; b = hd[m]; bc = m; }
-      if (bc < 0) break; const cx = MASK.x0 + (bc % gw + 0.5) * G, cz = MASK.z0 + (Math.floor(bc / gw) + 0.5) * G; if (st > 3 && !clearLine(x, z, cx, cz, wide)) break; c = bc; tx = cx; tz = cz;
+      if (bc < 0) break; const cx = GX + (bc % gw + 0.5) * G, cz = GZ + (Math.floor(bc / gw) + 0.5) * G; if (st > 3 && !clearLine(x, z, cx, cz, wide)) break; c = bc; tx = cx; tz = cz;
     }
     return [tx, tz, hd[c]];
   }
   function downhill(x, z, steps) {       // a point a few squares nearer the player's car along the shortest way over open ground -> [x, z], or null if there is no way from here
-    const i0 = Math.floor((x - MASK.x0) / G), k0 = Math.floor((z - MASK.z0) / G); if (i0 < 2 || k0 < 2 || i0 >= gw - 2 || k0 >= gh - 2) return null; let c = k0 * gw + i0;
+    const i0 = Math.floor((x - GX) / G), k0 = Math.floor((z - GZ) / G); if (i0 < 2 || k0 < 2 || i0 >= gw - 2 || k0 >= gh - 2) return null; let c = k0 * gw + i0;
     if (gd[c] === FARG) { let b = FARG, bc = -1; for (let dk = -2; dk <= 2; dk++) for (let di = -2; di <= 2; di++) { const m = (k0 + dk) * gw + i0 + di; if (gd[m] < b) { b = gd[m]; bc = m; } } if (bc < 0) return null; c = bc; }
-    let tx = MASK.x0 + (c % gw + 0.5) * G, tz = MASK.z0 + (Math.floor(c / gw) + 0.5) * G;
+    let tx = GX + (c % gw + 0.5) * G, tz = GZ + (Math.floor(c / gw) + 0.5) * G;
     for (let s = 0; s < steps; s++) {
       const i = c % gw, k = (c - i) / gw; let b = gd[c], bc = -1;
       for (let n = 0; n < 8; n++) { const ii = i + DI[n], kk = k + DK[n]; if (ii < 0 || kk < 0 || ii >= gw || kk >= gh) continue; const m = kk * gw + ii; if (gd[m] >= b) continue; if (n > 3 && !(open[k * gw + ii] && open[kk * gw + i])) continue; b = gd[m]; bc = m; }
-      if (bc < 0) break; const cx = MASK.x0 + (bc % gw + 0.5) * G, cz = MASK.z0 + (Math.floor(bc / gw) + 0.5) * G; if (s > 3 && !clearLine(x, z, cx, cz)) break; c = bc; tx = cx; tz = cz;
+      if (bc < 0) break; const cx = GX + (bc % gw + 0.5) * G, cz = GZ + (Math.floor(bc / gw) + 0.5) * G; if (s > 3 && !clearLine(x, z, cx, cz)) break; c = bc; tx = cx; tz = cz;
     }
     return [tx, tz];
   }
@@ -300,10 +329,11 @@ const TRAF = (() => {
     for (let k = 0; k < cars.length; k++) { const c = cars[(stripI + k) % cars.length]; if (!c.cop || c.ch || (c.patrol && PATROL)) continue; if (looked < 6) { looked++; if (unseen(c.x, c.z, c.h / D2R)) { strip(c); continue; } } left++; }
     stripI = (stripI + 7) % Math.max(1, cars.length); idle = left > 0;
   }
-  function calm() {               // the pursuit is over: every car goes back to minding its own business. One that is off the lanes drives back to the nearest street (goHome), or is taken away if there is none within reach
-    for (const c of cars.slice()) { if (!c.ch) continue; unmark(c); c.offT = 0; c.side = 0; c.halt = 0; c.thru = 0; if (c.kn) continue;   /* (one that is in a crash gets over it in its own time: crashed) */ if (c.free && !rejoin(c, 5)) { c.home = homePoint(c); c.aim = null; c.hT = 0; c.hN = 99; c.wT = 0; c.jam = 0; c.mT = 0; c.blk = 0; if (!c.home) remove(c); } }
-    CH.hold = false; CH.heat = 1; CH.cap = 0;
+  function giveUp(c) {            // one of them goes back to minding its own business. Off the lanes, it drives back to the nearest street (goHome), or is taken away if there is none within reach
+    if (!c.ch) return; unmark(c); c.offT = 0; c.side = 0; c.halt = 0; c.thru = 0; if (c.kn) return;   /* (one that is in a crash gets over it in its own time: crashed) */ if (c.free && !rejoin(c, 5)) { c.home = homePoint(c); c.aim = null; c.hT = 0; c.hN = 99; c.wT = 0; c.jam = 0; c.mT = 0; c.blk = 0; if (!c.home) remove(c); }
   }
+  function calm() { for (const c of cars.slice()) giveUp(c); CH.hold = false; CH.heat = 1; CH.cap = 0; }      // the pursuit is over
+  function thin(keep) { for (const c of cars.filter(c => c.ch).sort((a, b) => nearP(a) - nearP(b)).slice(keep)) giveUp(c); }      // only the nearest few go on with it
   function homePoint(c) {         // the nearest point of a lane that leads somewhere (on into town, or out of it), within 70 m
     let bq = 70, out = null; for (const L of lanes) { const b = L.bb; if ((!L.next.length && !N[L.to].exit) || c.x < b[0] - bq || c.x > b[2] + bq || c.z < b[1] - bq || c.z > b[3] + bq) continue; const q = nearOn(L, c.x, c.z, 2, 5); if (q && q[1] < bq) { bq = q[1]; const p = pointAt(L.pts, L.cum, q[0]); out = [p[0], p[1]]; } }
     return out;
@@ -342,10 +372,11 @@ const TRAF = (() => {
     const a = [c.x, c.z], b = [c.x + f0[0] * k, c.z + f0[1] * k], e = [p2[0] - f2[0] * k, p2[1] - f2[1] * k], pts = [];
     for (let i = 0; i <= 12; i++) { const u = i / 12, v = 1 - u, w0 = v * v * v, w1 = 3 * v * v * u, w2 = 3 * v * u * u, w3 = u * u * u; pts.push([w0 * a[0] + w1 * b[0] + w2 * e[0] + w3 * p2[0], w0 * a[1] + w1 * b[1] + w2 * e[1] + w3 * p2[1]]); }
     CH.did.turn++; const cum = cumLen(pts), len = Math.max(0.05, cum[12]), i = L.cars.indexOf(c); if (i >= 0) L.cars.splice(i, 1); O.cars.push(c);
+    if (LK.length) c.pl = null;      // (it comes from nowhere but where it is: reckoned from the end of the street it was on before, it jumped, and by a long way on the long roads between the towns)
     c.lane = O; c.conn = { pts, cum, len, turn: 180 }; c.cs = 0; c.s = so - len; c.next = null; c.off = c.offT = 0; c.side = 0; c.ox = c.oz = 0; c.uT = 5;
   }
   function relocate(c) {          // on a street that only leads out of town: it is taken off it and comes back in by another road, well away from the player's car
-    const away = K => { const p = pointAt(K.pts, K.cum, K.s0 + 1); return Math.hypot(p[0] - P.x, p[1] - P.z) > 150; }; let pool = entries.filter(K => T[K.idx] < Infinity && away(K) && !K.cars.some(o => o.s < 14)); if (!pool.length) pool = lanes.filter(K => T[K.idx] < Infinity && away(K) && K.len > 30); if (!pool.length) return false;
+    const away = K => { const p = pointAt(K.pts, K.cum, K.s0 + 1); return Math.hypot(p[0] - P.x, p[1] - P.z) > 150; }; let pool = entries.filter(K => T[K.idx] < Infinity && !K.shut && away(K) && !K.cars.some(o => o.s < 14)); if (!pool.length) pool = lanes.filter(K => T[K.idx] < Infinity && !K.link && away(K) && K.len > 30); if (LINKS.me) pool = pool.filter(K => { const p = pointAt(K.pts, K.cum, K.s0 + 1); return !seen(p[0], p[1], p[2]); }).sort((a, b) => T[a.idx] - T[b.idx]).slice(0, 1); if (!pool.length) return false;      // (with the car out on a road between towns: where the way to it is shortest)
     CH.did.moved++; const K = pool[Math.floor(r() * pool.length)], i = c.lane.cars.indexOf(c); if (i >= 0) c.lane.cars.splice(i, 1);
     c.free = false; c.lane = K; c.s = K.s0 + 1; c.conn = null; c.cs = 0; c.next = null; c.v = K.speed; c.off = c.offT = 0; c.side = 0; c.ox = c.oz = 0; c.mT = 0; c.uT = 2; c.lost = 0; K.cars.push(c); place(c, true); return true;
   }
@@ -357,7 +388,7 @@ const TRAF = (() => {
   function chLane(c, dt, t) {     // one of them, keeping to the lanes
     let L = c.lane; c.mT += dt;
     if (!CH.hold && c.mT > 0.8) { const g = gAt(c.x, c.z); if (g < 45 || (g < Infinity && !c.conn && L.tg && Math.abs(c.s - L.sp) < 6)) { goFree(c); chFree(c, dt, t); return; } }
-    if (T[L.idx] === Infinity && EE[L.idx] === Infinity && !c.conn && (!L.opp || T[L.opp.idx] === Infinity) && !CH.hold) { c.lost += dt; if (c.lost > 2 && relocate(c)) return; } else c.lost = 0;   // no way to the car from this street
+    if (T[L.idx] === Infinity && EE[L.idx] === Infinity && !c.conn && (!L.opp || T[L.opp.idx] === Infinity) && !CH.hold) { c.lost += dt; if (c.lost > 2) { if (!L.link || unseen(c.x, c.z, c.h / D2R)) { if (relocate(c)) return; } else if (gAt(c.x, c.z) < Infinity) { goFree(c); chFree(c, dt, t); return; } } } else c.lost = 0;   // no way to the car from this street (on a road out of town, with the camera on it, it turns round where it is)
     const dP = Math.hypot(P.x - c.x, P.z - c.z); let v0 = CH.hold ? 0 : Math.min(CH.cap || 1e9, clamp(TUNE.vb + (dP - 30) * TUNE.vs, TUNE.vb, Math.max(TUNE.vm, 0.85 * hero.tune.top)) * CH.heat), acc = 1e9, slow = false;
     const obstacle = (gap, dv) => { acc = Math.min(acc, idmC(c.v, v0, gap, dv)); };
     if (!c.conn) {
@@ -398,10 +429,11 @@ const TRAF = (() => {
     else { c.s += ds; if (c.s >= L.s1) { if (c.next) { const k = L.cars.indexOf(c); if (k >= 0) L.cars.splice(k, 1); c.conn = con || connector(L, c.next); c.pl = L; c.cs = c.s - L.s1; c.lane = c.next; c.s = c.lane.s0 - (c.conn.len - c.cs); c.lane.cars.push(c); c.next = null; } else c.s = L.s1; } }
     settle(c, dt); place(c, false, dt);
   }
+  const inView = c => !!LINKS.me && seen(c.x, c.z, c.h / D2R);      // (the player's car is out on a road between towns, from where the camera looks back on the last streets: nobody is moved about there while it does)
   function chFree(c, dt, t) {     // one of them, off the lanes: straight at the car when there is a clear run at it, else the shortest way to it over open ground
     c.mT += dt; const dP = Math.hypot(P.x - c.x, P.z - c.z), g = gAt(c.x, c.z);
     if (!CH.hold && c.mT > 0.8) {   // back to the lanes when the car is well away along the streets, or cannot be reached from here
-      if (g === Infinity) { if (rejoin(c, 12) || (c.mT > 4 && rejoin(c, 500))) { chLane(c, dt, t); return; } }
+      if (g === Infinity) { if (rejoin(c, 12) || (c.mT > 4 && !inView(c) && rejoin(c, 500))) { chLane(c, dt, t); return; } }
       else if (g > 70 && g > c.gMin + 25 && c.mT > 2.5 && CH.tail < 12 && rejoin(c, 4.5)) { chLane(c, dt, t); return; }   // (only once the car has pulled away again: one that left the lanes to cut across to it stays off them)
     }
     if (g < c.gMin) c.gMin = g;
@@ -435,7 +467,7 @@ const TRAF = (() => {
     else if (room(nx, nz, ax, az)) { c.x = nx; c.z = nz; c.blk = 0; }
     else if (room(nx, c.z, ax, az)) { c.x = nx; c.v *= 0.92; c.blk = Math.max(0, c.blk - dt); }       // along the curb
     else if (room(c.x, nz, ax, az)) { c.z = nz; c.v *= 0.92; c.blk = Math.max(0, c.blk - dt); }
-    else { c.v *= 0.6; c.blk += dt; if (c.blk > 3.5 && !CH.hold) { c.blk = 0; if (rejoin(c, 500)) { place(c); return; } } }   // wedged: back to the streets
+    else { c.v *= 0.6; c.blk += dt; if (c.blk > 3.5 && !CH.hold) { c.blk = 0; if (!inView(c) && rejoin(c, 500)) { place(c); return; } } }   // wedged: back to the streets
     c.g.position.set(c.x, 0, c.z); c.g.rotation.y = c.h; ride(c, dt);
   }
   function chaseTick(dt, t) {     // where the player's car is now, by the lanes and over open ground: looked up four times a second
@@ -450,20 +482,36 @@ const TRAF = (() => {
     if (c.ch) { const road = d < CH.wr; if (road) CH.wn++; copStrobe(c.cop, copState(CH.now, c.cph), d < 45, road ? copWash(CH.now, c.cph) : -1, d); } else if (c.cop) copStrobe(c.cop, 0, false);   // (a car finding its way back to the road after a pursuit keeps its lights out)
     const f0 = Math.sin(c.h), f1 = Math.cos(c.h); for (const o of [-1.3, 0, 1.3]) DYN.push({ x: c.x + f0 * o, z: c.z + f1 * o, r: 1.0, v: c.v, car: c });
   }
-  function follow(cap) {          // the player's car has gone through the gate: the nearest of the cars after it go too (they leave these streets), the rest give up -> what each one looks like and how far behind it was
-    const list = cars.filter(c => c.ch).map(c => ({ c, d: Math.hypot(c.x - P.x, c.z - P.z) })).sort((a, b) => a.d - b.d).slice(0, cap), out = list.map(q => ({ ti: q.c.ti, pi: q.c.pi, lag: q.d }));
-    for (const q of list) remove(q.c); calm(); return out;
+  // ---- the towns change places while the player's car is on the road between them (88_roads.js): the cars on that road go over with it, each just as it is
+  const STATE = ['v', 'h', 'pace', 'off', 'offT', 'side', 'ox', 'oz', 'uT', 'mT', 'blk', 'dg', 'dgT', 'fl', 'pat', 'thru', 'lost', 'jam', 'gMin', 'gy', 'gp', 'gr', 'gvy', 'gvp', 'gvr', 'gF', 'gR', 'kn', 'kvx', 'kvz', 'kw', 'kt', 'rv', 'wT', 'hN', 'ac', 'halt', 'stuck', 'patrol'];
+  function leave(q, dx, dz) {     // the cars on this road out of town are taken off it -> all there is to know about each. dx, dz: from this town's meters to the other one's
+    const out = [];
+    for (const c of cars.slice()) {
+      if (c.free ? !((l => l && l.q === q)(LINKS.on(LK, c.x, c.z, 4))) : c.lane.link !== q || c.conn) continue; const hr = Math.cos(c.h - q.L.h(q.L.find(c.x - q.ox, c.z - q.oz).s)) > 0 ? 1 : -1;
+      const o = { was: c, dir: c.lane.link === q ? c.lane.dir : hr, s: c.s, x: c.x + dx, z: c.z + dz, free: c.free, ch: c.ch, cop: !!c.cop, cph: c.cph, look: { ti: c.ti, pi: c.pi, seed: c.seed }, st: {} }; for (const k of STATE) o.st[k] = c[k]; out.push(o); remove(c);
+    }
+    return out;
   }
-  const gateL = [];
-  function gateLane(gi = 0) {     // the lane that leads into town from one of its gates, and how far along it the gate stands
-    const G = GATES[gi]; if (gateL[gi] !== undefined || !G) return gateL[gi] || null; const hin = (G.h + 180) % 360, ax = G.x - G.f[0] * 7 - G.r[0] * G.lane, az = G.z - G.f[1] * 7 - G.r[1] * G.lane; let bd = 6; gateL[gi] = null;
-    for (const L of lanes) { const q = project(L, ax, az); if (q[1] < bd && angDiff(pointAt(L.pts, L.cum, q[0])[2], hin) < 45) { bd = q[1]; gateL[gi] = { L, s: Math.max(0.5, q[0] - 5) }; } }
-    return gateL[gi];
+  function enter(q, list) {       // and are put down on the same road of the other town, which is cleared of its own cars first (and so is the far end of it, where that town's streets begin, of those that would be in the picture all at once)
+    frOk = false; for (const c of cars.slice()) if (c.lane.link === q || (LINKS.on([q], c.x, c.z, 4) && (c.free || seen(c.x, c.z, c.h / D2R)))) remove(c);
+    for (const o of list) {
+      const L = lanes.find(M => M.link === q && M.dir === o.dir); if (!L) continue; const c = o.car = spawn(L, clamp(o.s, 0, L.s1), o.st.v, o.look); if (o.ch) pursue(c); else if (o.cop) { c.cop = copDress(c.g, carGeometry(CAR_TYPES[c.ti], 1), c.g, c.car); idle = true; }
+      if (o.free) goFree(c); for (const k of STATE) c[k] = o.st[k]; c.cph = o.cph; if (o.free) { c.x = o.x; c.z = o.z; c.g.position.set(c.x, 0, c.z); c.g.rotation.y = c.h; ride(c, 0); if (!c.ch && !c.kn && !(c.home = homePoint(c))) remove(c); } else place(c, false, 0);
+    }
+    all = cars; CH.fT = 0;
   }
-  function come(look, gi) {       // a car that followed the player's car through the gate drives out of it (the gate the player came out of) -> the car, or null while the gateway is not clear
-    const q = gateLane(gi); if (!q) return null; for (const o of q.L.cars) if (Math.abs(o.s - q.s) < 8) return null;
-    const c = spawn(q.L, q.s, 13, look); pursue(c); return c;
+  function follow(cap, over) {    // the player's car has gone over to the next town (over: 88_roads.js, cross): the nearest of the cars after it that are not on the road yet come too, a little later (they leave these streets), the rest give up -> what each one looks like, and in how many seconds it comes into the road, the first of them first
+    if (!over) { calm(); return []; } const q = over.q, x = P.x - over.dx, z = P.z - over.dz, out = LINKS.out(q, LINKS.mid(q)), list = cars.filter(c => c.ch).map(c => ({ c, d: Math.hypot(c.x - x, c.z - z) })).sort((a, b) => a.d - b.d).slice(0, Math.max(0, cap));
+    const come = list.map(a => ({ ti: a.c.ti, pi: a.c.pi, seed: a.c.seed, q: over.q2, lag: 0.5 + Math.max(0, a.d - out) / 15 })); for (const a of list) remove(a.c); calm(); return spaced(come);
   }
+  const spaced = l => { l.sort((a, b) => a.lag - b.lag); for (let i = 1; i < l.length; i++) l[i].lag = Math.max(l[i].lag, l[i - 1].lag + 0.9); return l; };
+  function come(look) {           // one of those: it comes along the road the player's car came by, from its far end, which nobody in this half of it can see -> the car, or null while there is another just there
+    const L = lanes.find(M => M.link === look.q && !!M.out === !!look.back); if (!L) return null; const p = L.pts[0]; let c = null;
+    if (!L.cars.some(o => o.s < 9) && (!look.back || Math.hypot(p[0] - P.x, p[1] - P.z) > 200 || unseen(p[0], p[1], pointAt(L.pts, L.cum, 0)[2]))) c = spawn(L, 1, 15, look);
+    else if (look.back) c = addUnseen(8, look);      // (back: the player's car has turned round and is coming home, and they had not left these streets yet: out onto the road to meet it, or, if it is too near for that, from round a corner somewhere)
+    if (c) pursue(c); return c;
+  }
+  function shut(q, on) { for (const L of lanes) if (L.link === q || L.end === q) L.shut = !!on; }      // a road that is closed (88_roads.js): nobody drives out along it, and nobody comes in
   function reseed(x, z, rad = 70) {   // a fresh start: the streets are emptied and filled again, with nothing near this point
     for (const c of cars.slice()) remove(c); for (const c of loose.slice()) park(c); WRECK.restoreAll(); for (const k in lock) lock[k] = null; CH.hold = false; CH.heat = 1; CH.cap = 0; seed(x, z, rad); spawnT = 1;   // (and whatever has been knocked down is standing again)
   }
@@ -631,20 +679,21 @@ const TRAF = (() => {
   function seen(x, z, h) {        // is a car at this point (heading h, in degrees) in the picture: in the camera's view, near enough to make out, and not wholly behind buildings?
     if (!world.visible) return false;                                   // not the town in play (or the race is on)
     if (!frOk) { frOk = true; camera.updateMatrixWorld(); FR.setFromProjectionMatrix(FM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }   // the view, worked out once a step at most
-    const cx = -camera.position.x, cz = camera.position.z, d = Math.hypot(x - cx, z - cz); FS.center.set(-x, 0.8, z); if (!FR.intersectsSphere(FS) || d > 450) return false; if (camera.position.y > 14) return true;   // (from high up, buildings hide nothing)
+    const cx = -camera.position.x, cz = camera.position.z, d = Math.hypot(x - cx, z - cz); FS.center.set(-x, 0.8 + LINKS.y(x, z), z); if (!FR.intersectsSphere(FS) || d > 450) return false; if (camera.position.y > 14) return true;   // (from high up, buildings hide nothing)
     const f = fwd(h); for (const k of [-2.6, 0, 2.6]) {                 // in view: hidden only if a building stands between the camera and all of the car
       const tx = x + f[0] * k, tz = z + f[1] * k, dx = tx - cx, dz = tz - cz, len = Math.hypot(dx, dz); let cut = false;
       for (let s = 6; s < len - 5; s += 3) if (buildingAt(cx + dx * s / len, cz + dz * s / len)) { cut = true; break; } if (!cut) return true;
     }
     return false;
   }
+  const inPic = L => { const p = pointAt(L.pts, L.cum, 1); return Math.hypot(p[0] + camera.position.x, p[1] - camera.position.z) < 260 && seen(p[0], p[1], p[2]); };      // the beginning of this lane
   const unseen = (x, z, h) => !world.visible || (Math.hypot(x + camera.position.x, z - camera.position.z) > 55 && Math.hypot(x - P.x, z - P.z) > 55 && !seen(x, z, h));   // could a car come or go here without being seen to? Never near the player's car or the camera
-  function addUnseen(tries) {     // one more car, somewhere on the streets that the camera cannot see -> the car, or null if the tries find no place for it
+  function addUnseen(tries, look) {   // one more car, somewhere on the streets that the camera cannot see -> the car, or null if the tries find no place for it
     if (!spots) spots = lanes.filter(seedable); if (!spots.length) return null;
     for (let k = 0; k < tries; k++) {
       const L = spots[Math.floor(r2() * spots.length)]; if (!L.major && r2() < 0.5) continue; const s = L.s0 + 12 + r2() * Math.max(0, L.s1 - L.s0 - 37); if (L.cars.some(c => Math.abs(c.s - s) < 24)) continue;
       const p = pointAt(L.pts, L.cum, s); if (!unseen(p[0], p[1], p[2]) || cars.some(c => Math.abs(c.x - p[0]) < 9 && Math.abs(c.z - p[1]) < 9)) continue;
-      return spawn(L, s, L.speed * 0.6);
+      return spawn(L, s, L.speed * 0.6, look);
     }
     return null;
   }
@@ -665,13 +714,15 @@ const TRAF = (() => {
     if (Math.hypot(P.x - N[n].x, P.z - N[n].z) < 16 && Math.abs(P.v) > 2) return false;
     return true;
   }
-  const keeps = c => deep.get(c.lane) >= 2;   // a car that can be kept in town from where it is now: its lane leads on, and the one after that does too
-  return { update, cars, lanes, connector, flash, blink, hooks, keeps, clear: (x, z, rad) => { for (const c of cars.slice()) if (Math.hypot(c.x - x, c.z - z) < rad) remove(c); for (const c of loose.slice()) if (Math.hypot(c.x - x, c.z - z) < rad + 6) park(c); }, flashing: () => flashing,
-    pursue, calm, follow, come, reseed, addUnseen, body, knock, take, takePk, blocks, keep: (c, on) => { c.keep = !!on; if (on && !c.conn && c.next && deep.get(c.next) < 3) c.next = staying(c.lane); },   /* keep: this car stays in town (a mission has the player following it) */ canGo: (c, dt) => { const q = bodyHit(c, c.x + c.kvx * dt, c.z + c.kvz * dt, c.h); return !q || q.kind === 'player'; },  wake, loose, park, unseen: c => unseen(c.x, c.z, c.h / D2R), setBusy, busy: () => ({ f: busy, keep: KEEP, medium: MEDIUM, n: cars.length, shifting, stat }), chase: CH, ground: { gAt, cellOf, open: () => wide, tight: () => tight, size: [gw, gh], org: [MASK.x0, MASK.z0], make: () => { if (!gridMade) makeGrid(); }, lane: () => T, gate: gateLane } };
+  const comes = c => { const q = c.lane.link; if (!q || !c.lane.out || !q.L.MC) return true; const m = LINKS.me, o = m && m.q === q && LINKS.out(q, m.s), a = LINKS.on([q], c.x, c.z, 4); return !!m && m.q === q && !!a && LINKS.out(q, a.s) < o - 8; };   // can this car come after the player's car from where it is? Not one that is on its way to the next town along a road with a wall down the middle, unless the player's car is ahead of it there
+  const keeps = c => !c.lane.link && deep.get(c.lane) >= 2;   // a car that can be kept in town from where it is now: its lane leads on, and the one after that does too
+  return { update, cars, lanes, connector, flash, blink, hooks, keeps, comes, clear: (x, z, rad) => { for (const c of cars.slice()) if (Math.hypot(c.x - x, c.z - z) < rad) remove(c); for (const c of loose.slice()) if (Math.hypot(c.x - x, c.z - z) < rad + 6) park(c); }, flashing: () => flashing,
+    pursue, calm, thin, leave, enter, follow, come, shut, reseed, addUnseen, body, knock, take, takePk, blocks, keep: (c, on) => { c.keep = !!on; if (on && !c.conn && c.next && deep.get(c.next) < 3) c.next = staying(c.lane); },   /* keep: this car stays in town (a mission has the player following it) */ canGo: (c, dt) => { const q = bodyHit(c, c.x + c.kvx * dt, c.z + c.kvz * dt, c.h); return !q || q.kind === 'player'; },  wake, loose, park, unseen: c => unseen(c.x, c.z, c.h / D2R), seen, setBusy, busy: () => ({ f: busy, keep: KEEP, medium: MEDIUM, n: cars.length, shifting, stat }), chase: CH, ground: { gAt, cellOf, open: () => wide, tight: () => tight, size: [gw, gh], org: [GX, GZ], make: () => { if (!gridMade) makeGrid(); }, lane: () => T } };
 })();
 
 const PEDS = (() => {
-  const FN = D.foot.nodes, FE = D.foot.edges.map((e, i) => { const pts = pairs(e.pts), cum = cumLen(pts); return { i, a: e.a, b: e.b, pts, cum, len: cum[cum.length - 1], k: e.k, sig: e.sig, mid: pointAt(pts, cum, cum[cum.length - 1] / 2) }; });
+  const floor = (x, z) => (onRoad(x, z) ? 0 : CURB) + LINKS.y(x, z);
+  const FN = Object.create(D.foot.nodes), FE = []; D.foot.edges.forEach((e, i) => { for (const q of ENDS.path(e) || [{ pts: pairs(e.pts), a: true, b: true }]) { const pts = q.pts, cum = cumLen(pts), n = FE.length; if (!q.a) FN['a' + n] = pts[0]; if (!q.b) FN['b' + n] = pts[pts.length - 1]; FE.push({ i, a: q.a ? e.a : 'a' + n, b: q.b ? e.b : 'b' + n, pts, cum, len: cum[cum.length - 1], k: e.k, sig: e.sig, mid: pointAt(pts, cum, cum[cum.length - 1] / 2) }); } });      // (where a road out of town cuts a path off, what is left of it ends there: 29_ends.js)
   const adj = {}; for (const e of FE) { (adj[e.a] || (adj[e.a] = [])).push(e); (adj[e.b] || (adj[e.b] = [])).push(e); }
   const inside = p => p[0] > D.bbox[0] - 8 && p[0] < D.bbox[2] + 8 && p[1] > D.bbox[1] - 8 && p[1] < D.bbox[3] + 8;
   const walkable = FE.filter(e => !e.k && e.len > 6 && inside(e.mid));
@@ -715,7 +766,7 @@ const PEDS = (() => {
     const out = (down ? 0.75 : 0.1 + 0.4 * Math.min(1, Math.abs(lat) / 0.8)) * sp * sd, on = down ? 0.75 : 0.99 + 0.12 * r();   // on ahead of the car, a little faster than it, and off to the side it caught them on (someone already on the ground is rolled out of its way)
     if (!p.kn || p.kn === 5) {      // on their feet: struck from in front or behind they go over backward or forward, from the side sideways, feet first either way
       const fd = (vx * Math.sin(p.h) + vz * Math.cos(p.h)) / sp, sw = (vx * Math.cos(p.h) - vz * Math.sin(p.h)) / sp;
-      K.x = p.x; K.z = p.z; K.y = (onRoad(p.x, p.z) ? 0 : CURB) + 0.95 * p.sc; K.th = 0; K.psi = p.h; K.ax = Math.abs(fd) > 0.7 ? 0 : 1;
+      K.x = p.x; K.z = p.z; K.y = floor(p.x, p.z) + 0.95 * p.sc; K.th = 0; K.psi = p.h; K.ax = Math.abs(fd) > 0.7 ? 0 : 1;
       K.w = (K.ax ? (sw >= 0 ? 1 : -1) : (fd >= 0 ? -1 : 1)) * (2.6 + 6.5 * k) * (0.8 + 0.4 * r());
     } else K.w += (K.w >= 0 ? 1 : -1) * (1.5 + 3 * k);
     K.vx = vx * on + r0 * out; K.vz = vz * on + r1 * out; K.vy = down ? 1 + 1.2 * k : 1.3 + 2.3 * k; K.fl = 1; K.t = 0; K.nb = 0;
@@ -734,7 +785,7 @@ const PEDS = (() => {
     const K = p.k, sc = p.sc;
     if (p.kn <= 2) {
       const nx = K.x + K.vx * dt, nz = K.z + K.vz * dt; if (onGround(nx, nz)) { K.x = nx; K.z = nz; } else { K.vx *= -0.3; K.vz *= -0.3; }   // a wall, or the water's edge, stops them
-      const g = (onRoad(K.x, K.z) ? 0 : CURB) + ext(K.th, K.ax) * sc;
+      const g = floor(K.x, K.z) + ext(K.th, K.ax) * sc;
       if (p.kn === 1) {             // through the air
         K.vy -= 9.81 * dt; K.y += K.vy * dt; K.th += K.w * dt;
         if (K.y <= g) { K.y = g; if (K.vy < -1.6 && K.nb < 2) { K.nb++; K.vy *= -0.33; K.vx *= 0.58; K.vz *= 0.58; K.w *= 0.6; } else { p.kn = 2; K.vy = 0; } }   // down, and up off the ground again (twice at most)
@@ -745,12 +796,12 @@ const PEDS = (() => {
       }
     } else if (p.kn === 3) { K.t -= dt; if (K.t <= 0) { p.kn = 4; K.t = 0; K.th0 = K.th; } }   // lying there
     else {                          // getting up: over 1.3 s, back onto their feet
-      K.t += dt / 1.3; const u = Math.min(1, K.t), e = u * u * (3 - 2 * u); K.th = K.th0 * (1 - e); K.y = (onRoad(K.x, K.z) ? 0 : CURB) + ext(K.th, K.ax) * sc;
+      K.t += dt / 1.3; const u = Math.min(1, K.t), e = u * u * (3 - 2 * u); K.th = K.th0 * (1 - e); K.y = floor(K.x, K.z) + ext(K.th, K.ax) * sc;
       if (u >= 1) { const w = wayBack(K.x, K.z) || { e: p.e, s: clamp(p.s, 0, p.e.len), x: pointAt(p.e.pts, p.e.cum, clamp(p.s, 0, p.e.len))[0], z: pointAt(p.e.pts, p.e.cum, clamp(p.s, 0, p.e.len))[1] }; K.te = w.e; K.ts = w.s; K.tx = w.x; K.tz = w.z; p.kn = 5; p.x = K.x; p.z = K.z; p.h = K.psi; return false; }
     }
     p.x = K.x; p.z = K.z; p.road = onRoad(K.x, K.z);
     // the whole figure turned over by th about its middle (head over heels, or sideways), with its arms and legs thrown about while it is in the air
-    const m = p.man, b = p.fit.build * sc, hy = sc * (p.fit.f ? 0.955 : 1); m.y = onRoad(K.x, K.z) ? 0 : CURB; m.flat = true; m.go = undefined;
+    const m = p.man, b = p.fit.build * sc, hy = sc * (p.fit.f ? 0.955 : 1); m.y = floor(K.x, K.z); m.flat = true; m.go = undefined;
     m.m.copy(mtx(K.x, K.y - 0.95 * (sc - hy) * Math.abs(Math.cos(K.th)), K.z, K.psi, b, hy, b, K.ax ? 0 : K.th, K.ax ? K.th : 0)).multiply(MID); MAN.limp(m.v, K.ax, K.fl, p.kn === 4 ? 1 - Math.min(1, K.t) : 1, t * 12 + i);
     return true;
   }
@@ -795,7 +846,7 @@ const PEDS = (() => {
       if (p.act) { }
       else if (p.kn === 5) p.road = onRoad(p.x, p.z);
       else { const q = pointAt(p.e.pts, p.e.cum, clamp(p.s, 0, p.e.len)); p.x = q[0]; p.z = q[1]; const th = (p.dir > 0 ? q[2] : q[2] + 180) * D2R; let dh = th - p.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI; p.h += dh * Math.min(1, dt * 6); p.road = !!p.e.k && onRoad(p.x, p.z); }
-      const m = p.man, base = p.road ? 0 : CURB, up = base - m.y, b = p.fit.build * p.sc, hy = p.sc * (p.fit.f ? 0.955 : 1); m.y = Math.abs(up) > 0.3 ? base : m.y + clamp(up, -1.4 * dt, 1.4 * dt); m.on = true; m.flat = false;      // (up a curb, and down it)
+      const m = p.man, base = (p.road ? 0 : CURB) + (p.act ? LINKS.y(p.x, p.z) : 0), up = base - m.y, b = p.fit.build * p.sc, hy = p.sc * (p.fit.f ? 0.955 : 1); m.y = Math.abs(up) > 0.3 ? base : m.y + clamp(up, -1.4 * dt, 1.4 * dt); m.on = true; m.flat = false;      // (up a curb, and down it)
       const dy = MAN.move(m, dt, t, { on: moving, v: p.sp, run: !!p.act && moving && p.sp > 2.2, back: !!p.act && p.act.pup && P.v < 0, wave: !!p.act && p.act.wave && !moving, seed: i, fit: p.fit });      // (someone waiting to be picked up has an arm in the air)
       m.m.copy(mtx(p.x, m.y + dy * hy, p.z, p.h, b, hy, b));
       if (p.road || (Math.abs(p.x - P.x) < 45 && Math.abs(p.z - P.z) < 45)) DYN.push({ x: p.x, z: p.z, r: 0.45, ped: true, p });   // in the way of the player's car, wherever it drives (and on the road, of everyone's)

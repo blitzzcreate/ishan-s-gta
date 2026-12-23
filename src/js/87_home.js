@@ -71,7 +71,7 @@ const HOME = (() => {
     el.race.textContent = rec.best ? 'Best lap ' + RACE.fmt(rec.best) + (top !== undefined ? '. ' + RACE.ORD(rec.fin[top]) + ' on ' + RACE.LEVELS[top].name : '') : RACE.NAME + ', against five rivals or your own ghosts';
     const hu = STORE.d.hunt, all = HUNT.LEVELS.length; el.hunt.textContent = 'Manhunt: ' + (hu.runs ? 'All ' + all + ' caught' + (hu.runs > 1 ? ' ' + hu.runs + ' times' : '') + (hu.time ? '. Quickest hunt ' + Math.floor(hu.time / 60) + ':' + String(hu.time % 60).padStart(2, '0') : '') : hu.most ? 'Your best: ' + hu.most + ' of ' + all + ' cars caught' : 'ram the car that flashes its lights');
     const cs = STORE.d.chase; el.chase.textContent = cs.best ? 'Pursuit: longest run ' + CHASE.clockText(cs.best) + (cs.most > 1 ? ', ' + cs.most + ' police cars' : '') : 'Pursuit: the police come after you';
-    CITY.homeText(); labels();
+    CITY.homeText(); labels(); townText();
   }
   function apply(m) {
     if (m !== 'home') FX.settle(); if (m !== 'drive') BIGMAP.half(false);
@@ -111,10 +111,13 @@ const HOME = (() => {
       const c = d - Math.min(o.r, 0.5) - 1.0; if (c < 3.8 || c > R0) continue; let a = Math.atan2(dx, dz) - ang; a -= Math.round(a / 6.2831853) * 6.2831853; r = Math.min(r, lerp(c, R0, smooth01(0.16, 0.55, Math.abs(a)))); } }
     while (r > 4.2 && buildingAt(...at(r + 0.7))) r -= 0.4; const [x, z] = at(r); for (const c of TRAF.cars) y = Math.max(y, lerp(2.3, 1.0, clamp((Math.hypot(c.x - x, c.z - z) - 2.6) / 3, 0, 1))); return [r, y];
   }
-  let vr = 0, vy = 0;           // (0: go there at once)
+  let vr = 0, vy = 0, sway = 0;      // (vr 0: go there at once)
   function view(dt) {           // a slow circle round the car, low and close, which is kept clear of the menu
-    GU.uSee.value.w = 0; ang += dt * 0.11; const tall = innerWidth <= 680 || innerWidth / innerHeight < 0.9, cx = -P.x, cz = P.z, [r, y] = room(hero.chase.d + (tall ? 2.6 : 0)); if (vr) { const k = Math.min(1, dt * 1.6); vr += (r - vr) * k; vy += (y - vy) * k; } else { vr = r; vy = y; }
-    cpos.set(cx + Math.sin(ang) * vr, vy + (tall ? 0.6 : 0), cz + Math.cos(ang) * vr); ctgt.set(cx, 0.80, cz);
+    GU.uSee.value.w = 0; const m = LINKS.me, tall = innerWidth <= 680 || innerWidth / innerHeight < 0.9, cx = -P.x, cz = P.z, [r, y] = room(hero.chase.d + (tall ? 2.6 : 0)), fresh = !vr; if (vr) { const k = Math.min(1, dt * 1.6); vr += (r - vr) * k; vy += (y - vy) * k; } else { vr = r; vy = y; }
+    if (m && LINKS.out(m.q, m.s) > 6) {      // left on a road out of town there is no room to go right round it: the camera stays on the open side, over the other lanes, and swings to and fro
+      const h = m.q.L.h(m.s), side = m.d > 0 ? -1 : 1; if (fresh) sway = 0.6; sway += dt * 0.11; const to = Math.atan2(-side * Math.cos(h), -side * Math.sin(h)) + 1.15 * Math.sin(sway); let a = to - ang; a -= Math.round(a / 6.2831853) * 6.2831853; ang += fresh ? a : a * Math.min(1, dt * 1.6);
+    } else ang += dt * 0.11;
+    const x = cx + Math.sin(ang) * vr, z = cz + Math.cos(ang) * vr, g = LINKS.ride(P.x, P.z); cpos.set(x, Math.max(g + vy + (tall ? 0.6 : 0), LINKS.ride(-x, z) + 0.8), z); ctgt.set(cx, g + 0.80, cz);
     side.subVectors(ctgt, cpos).cross(up).normalize(); if (tall) ctgt.y -= 1.55; else ctgt.addScaledVector(side, -2.05 * vr / hero.chase.d * Math.min(1, innerWidth / innerHeight / 1.6));
     camera.up.set(0, 1, 0); camera.position.copy(cpos); camera.lookAt(ctgt); camera.near = 0.2; camera.fov = tall ? 46 : 40; camera.updateProjectionMatrix();
   }
@@ -146,14 +149,10 @@ const HOME = (() => {
   { const b = $('hReset'); let armT = 0;   // reset: a first click asks, a second within four seconds does it
     b.addEventListener('click', () => { if (armT) { clearTimeout(armT); STORE.wipe(); return; } b.classList.add('arm'); b.textContent = 'Erase everything? Click again'; armT = setTimeout(() => { armT = 0; b.classList.remove('arm'); b.textContent = 'Reset game'; }, 4000); }); }
   addEventListener('pagehide', () => { if (saveT) { clearTimeout(saveT); saveT = 0; STORE.save(); } });
-  function townText() {         // the sign post, the title and the line about the gate belong to the town on show
-    const I = TOWN_INFO[TOWN.id], gs = (I.gates || []).filter(q => TOWN_DATA[q.to]); $('homeT').textContent = 'Downtown ' + I.name;
-    document.querySelectorAll('#home .signs .blade').forEach((b, i) => { const s = I.signs[i]; if (!s) return; b.textContent = s[0] + ' '; const sm = document.createElement('small'); sm.textContent = s[1]; b.appendChild(sm); });
-    if (gs.length) {
-      const on = gs.length === 1 ? (TOWN_INFO[gs[0].to].gates || []).filter(q => q.to !== TOWN.id && TOWN_DATA[q.to]).map(q => TOWN_INFO[q.to].name) : [];      // (where the far town's other gates lead)
-      $('homeG').textContent = gs.length === 1 ? 'drive through the gate on ' + gs[0].road + ' to downtown ' + TOWN_INFO[gs[0].to].name + (on.length ? ', and on from there to ' + on.join(' or ') : '') : 'drive through a gate to ' + gs.map(q => 'downtown ' + TOWN_INFO[q.to].name + ' (' + q.road + ')').join(' or ');
-      $('helpG').textContent = (gs.length === 1 ? 'Ring of light, ' : 'Rings of light: ') + gs.map(q => q.end + ' end of ' + q.road + (q.by ? ', by ' + q.by : '') + ': to ' + TOWN_INFO[q.to].name).join('; ');
-    }
+  function townText() {         // the sign post, the title and the words about the other towns belong to the town on show, or to the road the car was left on
+    const I = TOWN_INFO[TOWN.id], m = LINKS.me && LINKS.out(LINKS.me.q, LINKS.me.s) > 30 ? LINKS.me : null, name = m ? m.q.L.nameAt(m.s) : '', cut = /\d$/.test(name) ? name.length : name.lastIndexOf(' '), signs = m ? [[name.slice(0, cut), name.slice(cut + 1).toUpperCase()], ['To ' + TOWN_INFO[m.q.to].name, '']] : I.signs;
+    $('homeT').textContent = m ? 'On ' + name : 'Downtown ' + I.name; $('homeG').textContent = I.away; $('helpG').textContent = I.ways;
+    document.querySelectorAll('#home .signs .blade').forEach((b, i) => { const s = signs[i]; if (!s) return; b.textContent = s[0] + ' '; const sm = document.createElement('small'); sm.textContent = s[1]; b.appendChild(sm); });
   }
   townText(); TOWN_HOOKS.push(townText);
   if (window.TEST && TEST.seed) { try { localStorage.setItem('kirkland-drive-1', JSON.stringify(TEST.seed)); } catch (e) { } }

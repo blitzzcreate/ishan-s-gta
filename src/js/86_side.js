@@ -31,7 +31,7 @@ const SIDE = (() => {
   const clockText = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0'), turn = a => ((a + 180) % 360 + 360) % 360 - 180, mph = () => Math.round(speed() * 2.237);
   function roads() {               // places on the named streets of the town in play, one every forty meters or so: where a fare can wait, a car can stand, a race can turn
     const id = TOWN.id; if (ROADS[id]) return ROADS[id]; const bb = D.bbox, out = [];
-    for (const L of TRAF.lanes) { if (!L.e.name || L.s1 - L.s0 < 30) continue; for (let s = L.s0 + 14; s < L.s1 - 8; s += 40) { const p = pointAt(L.pts, L.cum, s); if (p[0] > bb[0] + 28 && p[0] < bb[2] - 28 && p[1] > bb[1] + 28 && p[1] < bb[3] - 28 && onRoad(p[0], p[1]) && GATES.every(g => Math.hypot(g.x - p[0], g.z - p[1]) > 75)) out.push({ x: p[0], z: p[1], h: p[2], name: L.e.name }); } }
+    for (const L of TRAF.lanes) { if (!L.e.name || L.s1 - L.s0 < 30) continue; for (let s = L.s0 + 14; s < L.s1 - 8; s += 40) { const p = pointAt(L.pts, L.cum, s); if (p[0] > bb[0] + 28 && p[0] < bb[2] - 28 && p[1] > bb[1] + 28 && p[1] < bb[3] - 28 && onRoad(p[0], p[1]) && LINKS.here.every(q => Math.hypot(q.x - p[0], q.z - p[1]) > 75)) out.push({ x: p[0], z: p[1], h: p[2], name: L.e.name }); } }
     return ROADS[id] = out;
   }
   function pick(from, lo, hi, avoid, dice = rnd) {   // one of them between lo and hi meters, as the crow flies, from a point, and well away from those in avoid ([x, z, how far away: 70 m unless said]); failing that, the one nearest to that far off
@@ -41,16 +41,17 @@ const SIDE = (() => {
   }
   // ---- what is put in the street for all this, each with a drop() that takes it away again (from the town it was put in, whichever is in play by then)
   function mark(x, z, text, bg, r = 3, y = 3.3, size = 1.5) {   // a ring on the ground and a letter over it
-    const G = X.group(), m = { x, z, text, bg, y, ring: X.ring(G, x, z, r, bg), icon: X.icon(G, x, z, text, bg, y, size), drop() { for (const o of [m.ring, m.icon]) if (o.parent) o.parent.remove(o); m.ring.geometry.dispose(); m.ring.material.dispose(); m.icon.material.dispose(); const i = MK.indexOf(m); if (i >= 0) MK.splice(i, 1); } };
-    MK.push(m); return m;
+    const G = X.group(), gy = LINKS.y(x, z), m = { x, z, text, bg, y: y + gy, ring: X.ring(G, x, z, r, bg), icon: X.icon(G, x, z, text, bg, y + gy, size), drop() { for (const o of [m.ring, m.icon]) if (o.parent) o.parent.remove(o); m.ring.geometry.dispose(); m.ring.material.dispose(); m.icon.material.dispose(); const i = MK.indexOf(m); if (i >= 0) MK.splice(i, 1); } };
+    MK.push(m); return m;          // (gy: on a road out of town the ground is as high as the road is)
   }
   function prop(body, color, ghost, manned) {   // a car with nobody in it (or somebody: manned), to stand somewhere or be moved about (ghost: see-through, the car a rival's run is shown by)
     const cg = carGeometry(body, 1), gh = ghost ? carGhost(body, C(color)) : null, g = gh ? gh.g : new THREE.Group(), F = FLEET; g.rotation.order = 'YXZ'; X.group().add(g); const car = gh ? null : F.add({ type: body, color, g, empty: !manned });
-    return { g, cg, car, x: 0, z: 0, h: 0, hl: (cg.zF - cg.zR) / 2, set(x, z, h) { this.x = x; this.z = z; this.h = h; g.position.set(x, 0, z); g.rotation.y = h; }, drop() { if (g.parent) g.parent.remove(g); if (car) F.drop(car); if (gh) gh.m.dispose(); } };
+    return { g, cg, car, x: 0, z: 0, h: 0, hl: (cg.zF - cg.zR) / 2, set(x, z, h) { this.x = x; this.z = z; this.h = h; WAYS.stand(g, x, z, h); }, drop() { if (g.parent) g.parent.remove(g); if (car) F.drop(car); if (gh) gh.m.dispose(); } };
   }
   function solid(x, z, h) { const c = X.park(x, z, h), T = TOWNS[TOWN.id].x; c.drop = () => { for (const o of c.ob) T.ogDrop(o); const i = T.TRAF.blocks.indexOf(c.b); if (i >= 0) T.TRAF.blocks.splice(i, 1); }; return c; }   // something for a car to run into, and for the traffic to stop for, where a car of this file's stands
   function figure(c, look, wave) { const T = TOWNS[TOWN.id].x, p = PEDS.cast({ x: c.x, z: c.z, h: c.h, look, sp: 2.6, wave: !!wave }), a = p ? p.act : null; return { p, a, live: () => !!p && p.act === a && a.on, drop() { if (p && p.act === a && a.on) T.PEDS.uncast(p); } }; }   // somebody standing in the street
   function bay(q) { const m = MARKS.bay(2.4, 5, COL.valet); m.position.set(q.x, 0.05, q.z); m.rotation.y = q.h * D2; X.group().add(m); return { drop() { if (m.parent) m.parent.remove(m); m.geometry.dispose(); m.material.dispose(); } }; }   // the place a guest's car is to stand, painted on the road
+  const LEFT = [];                 // cars of this file's that have been left standing out on a road: they go once nobody is looking
   const uncam = o => { if (o.cam) { o.cam.o.d = o.cam.d; o.cam.o.h = o.cam.h; o.cam = null; } };   // the camera back where it sits behind this car as a rule (towing, it is higher and further back, to see over what is on the bar)
   const scrap = o => { uncam(o); for (const k of ['mk', 'who', 'car', 'sol', 'ghost', 'bay']) if (o[k]) { o[k].drop(); o[k] = null; } };
   const go = (name, q) => { NAV.go({ name, x: q.x, z: q.z, h: q.h || 0, quiet: true, tgt: null }); X.noGps(); const st = NAV.state(); return st.state === 'go' && st.len > 5 ? st.len : far(q.x, q.z) * 1.35; };   // the arrows on the road, to a place -> how far it is by road
@@ -166,7 +167,7 @@ const SIDE = (() => {
   const HEISTS = { kirkland: ['The jeweler’s back room', 6000, 3], redmond: ['The payroll office', 14000, 4], bellevue: ['The auction house', 30000, 5] }, PL = { how: 'loud', crew: 'solo', car: 'own', out: 'lose' };
   const PLAN = {
     how: [['loud', 'Loud: in at the front', 'The alarm goes as they go in. Twenty seconds inside, and all of it comes out.', 1, 20], ['quiet', 'Quiet: the back door, after hours', 'Thirty-five seconds inside. Nobody knows until they are coming out, and it is a star less. A fifth less comes out.', 0.8, 35], ['inside', 'Inside: Ines knows who is away', 'Her list costs $1,500. Twenty-five seconds, two stars less, a tenth less comes out.', 0.9, 25]],
-    crew: [['solo', 'Nobody else', 'All of it is yours.', 0], ['dana', 'Dana, as the decoy', 'One police car fewer, and the rest slower to join. A fifth is hers.', 0.2], ['nora', 'Nora, on the gates', 'Nobody follows you through the first gate you take. 15% is hers.', 0.15], ['both', 'Dana and Nora', 'Both of them, for 35% between them.', 0.35]],
+    crew: [['solo', 'Nobody else', 'All of it is yours.', 0], ['dana', 'Dana, as the decoy', 'One police car fewer, and the rest slower to join. A fifth is hers.', 0.2], ['nora', 'Nora, on the roads', 'Nobody follows you down the first road you take out of town. 15% is hers.', 0.15], ['both', 'Dana and Nora', 'Both of them, for 35% between them.', 0.35]],
     car: [['own', 'Your own car', 'The one you know.', 1], ['van', 'The crew’s van', 'It holds more: three tenths more comes out. It is also a van.', 1.3]],
     out: [['lose', 'Lose them yourself', 'It costs nothing.', 0], ['switch', 'A fresh car, a few streets off', '$1,200. Stop beside it and you are in it, and two stars are gone.', 1200], ['door', 'Leo keeps his door open', '$800. Drive in at his garage and they have lost you, watching or not.', 800]],
   };
@@ -292,7 +293,7 @@ const SIDE = (() => {
       return;
     }
     const want = X.asked() === 'getaways', badge = X.S().flags.dend === 'badge';   // (after the ending. The story is asking for getaway cars: they come four times as soon, and nothing else does. On the sergeant's books: things happen half as soon again, getaways more than the rest, and they pay double)
-    if (JOB || AFOOT || X.stars() || (evT -= dt * (want ? 4 : badge ? 1.5 : 1)) > 0) return; evT = 25;   // (if nothing can be made to happen now, it is looked at again in a while)
+    if (JOB || AFOOT || X.stars() || WAYS.astray() || (evT -= dt * (want ? 4 : badge ? 1.5 : 1)) > 0) return; evT = 25;   // (if nothing can be made to happen now, it is looked at again in a while)
     const can = ['lift']; if (X.did('lights')) can.push('getaway'); if (badge) can.push('getaway', 'getaway'); if (X.did('showoff') && X.own()) can.push('dare'); const k = window.TEST && TEST.sideEv ? TEST.sideEv : want ? 'getaway' : can[Math.floor(rnd() * can.length)];
     const cars = TRAF.cars.filter(c => !c.cop && !c.ch && !c.kn && !c.free && !c.keep && c.halt <= 0);
     if (k === 'getaway') {
@@ -358,6 +359,7 @@ const SIDE = (() => {
   function update(dt) {            // each step on the streets
     if (spentT > 0 && (spentT -= dt) <= 0) spent = null;
     bobT += dt; bumpT -= dt; const b = Math.sin(bobT * 2.2) * 0.16; for (const m of MK) m.icon.position.y = m.y + b;
+    for (let i = LEFT.length - 1; i >= 0; i--) if (TRAF.unseen(LEFT[i].car)) { scrap(LEFT[i]); LEFT.splice(i, 1); }
     if ((tickT -= dt) <= 0) { tickT = 0.5; fixed(0.5); turf(); }
     if (JOB) RUN[JOB.kind](dt); events(dt);
   }
@@ -392,7 +394,7 @@ const SIDE = (() => {
     if (!J) { if (E && E.kind === 'getaway') return ['Getaway car · ram it to a stop · ' + Math.ceil(E.t) + ' s', clamp(E.t / 75, 0, 1)]; if (!TURF || TURF.done) return null; const left = TURF.cars.filter(q => q.hp > 0).length; return ['The ' + TURF.f.name + ' is shut · ram Voss’s cars off it · ' + left + ' to go', 1 - left / TURF.n]; }
     if (J.kind === 'taxi') return J.ph === 'pick' ? [(J.one ? 'A lift' : 'Fare ' + (J.n + 1)) + ' · waiting on ' + J.a.name + ' · ' + feet(far(J.a.x, J.a.z)), 0] : [(J.one ? 'A lift' : 'Fare ' + (J.n + 1)) + ' · to ' + J.b.name + ' · ' + clockText(J.t) + (J.bumps ? ' · ' + J.bumps + (J.bumps === 1 ? ' knock' : ' knocks') : ''), clamp((J.par * 1.5 - J.t) / (J.par * 0.7), 0, 1) * Math.max(0, 1 - 0.25 * J.bumps)];
     if (J.kind === 'tow') return J.ph === 'pick' ? ['Tow ' + (J.n + 1) + ' · ' + (J.hook > 0 ? 'hooking up' : (J.drops ? 'the car that came off' : 'breakdown on ' + J.a.name) + ' · ' + feet(far(J.car.x, J.car.z)) + ' · stop beside it'), clamp(J.hook / 1.6, 0, 1)] : ['Tow ' + (J.n + 1) + ' · to Leo’s garage · ' + mph() + ' mph, under 45 · ' + clockText(J.t), clamp(1 - J.t / J.par, 0, 1)];
-    if (J.kind === 'heist') return J.ph === 'go' ? ['The job · ' + J.name.charAt(0).toLowerCase() + J.name.slice(1) + ' · ' + feet(far(J.a.x, J.a.z)) + ' · pull up and stop', 0] : J.ph === 'work' ? [J.t > 0 ? 'They are inside · ' + Math.ceil(J.t) + ' s · stay at the door' : 'They are out · pull up at the door', clamp(1 - J.t / J.secs, 0, 1), J.t > 0 ? 'Inside: ' + Math.ceil(J.t) + ' s' : 'They are out: back to the door'] : ['The job · ' + X.money(J.take) + ' aboard · ' + (J.sw ? 'the fresh car is at the S' : J.plan.out === 'door' && X.stars() ? 'Leo’s door is open (P)' : 'lose the police'), 0, X.money(J.take) + ' aboard' + (J.sw ? ', the fresh car is at the S' : J.plan.out === 'door' ? ', Leo’s door is open (P)' : '')];
+    if (J.kind === 'heist') return J.ph === 'go' ? ['The job · ' + J.name.charAt(0).toLowerCase() + J.name.slice(1) + ' · ' + feet(far(J.a.x, J.a.z)) + ' · pull up and stop', 0] : J.ph === 'work' ? [J.t > 0 ? 'They are inside · ' + Math.ceil(J.t) + ' s · stay at the door' : 'They are out · pull up at the door', clamp(1 - J.t / J.secs, 0, 1), J.t > 0 ? 'Inside: ' + Math.ceil(J.t) + ' s' : 'They are out: back to the door'] : ['The job · ' + X.money(J.take) + ' aboard · ' + (J.sw ? 'the fresh car is at the S' : J.plan.out === 'door' && X.stars() && X.layout().spray ? 'Leo’s door is open (P)' : 'lose the police'), 0, X.money(J.take) + ' aboard' + (J.sw ? ', the fresh car is at the S' : J.plan.out === 'door' && X.layout().spray ? ', Leo’s door is open (P)' : '')];
     if (J.kind === 'valet') return J.ph === 'run' ? ['Guest ' + (J.n + 1) + ' · ' + (J.off || 'to ' + (J.to.name === 'the stand' ? 'the stand' : 'the bay on ' + J.to.name)) + ' · ' + clockText(J.t), clamp((J.par * 1.4 - J.t) / (J.par * 0.6), 0, 1)] : ['Valet · ' + J.n + (J.n === 1 ? ' car' : ' cars') + ' parked · E at the stand for the next', 0];
     return J.t < 0 ? ['Race · ' + J.R.name + ' · ' + J.cps.length + (J.cps.length === 1 ? ' checkpoint' : ' checkpoints'), 0] : ['Race · ' + J.R.name + ' · ' + (J.i === J.cps.length - 1 ? 'the finish' : 'checkpoint ' + (J.i + 1) + ' of ' + J.cps.length) + ' · ' + Math.abs(J.gap).toFixed(1) + ' s ' + (J.gap >= 0 ? 'ahead' : 'behind'), clamp(J.t / J.T, 0, 1), 'Race: ' + Math.abs(J.gap).toFixed(1) + ' s ' + (J.gap >= 0 ? 'ahead' : 'behind')];
   }
@@ -404,10 +406,22 @@ const SIDE = (() => {
     for (const k in GIGS) { const g = GIGS[k]; if (!X.did(g.after)) continue; const b = X.S().side['b_' + k] || 0; out.push({ id: k, who: g.who, name: g.name, text: g.text + (b ? ' Your best: ' + b + ' in a row.' : ''), tag: 'work', no: J ? 'One thing at a time' : X.stars() ? 'Not with the police after you' : g.no(), go: () => { if (k === 'valet') { const V = FIXED[TOWN.id] && FIXED[TOWN.id].stand; if (V) { go('The valet stand', V); X.hint('Walk up to the V at the tower, and press E'); } } else start(k); } }); }
     return out;
   }
-  function stop(why) {             // from 86_city.js: caught, or the streets are being left (for the menu, a job, another town). Nothing of this file's is left standing in anyone's way (a guest's car driven off to another town is held against the player)
-    if (JOB) { const J = JOB; if (J.kind === 'valet' && X.cur().lent) { JOB = null; scrap(J); NAV.clear(); if (why === 'town') X.trust('Ines', -2); } else end(why === 'busted' ? (J.kind === 'race' ? J.R.name + ' keeps the ' + X.money(J.stake) : '') : ''); }
+  // The road out of town (88_roads.js, leaving). What is on that stays in town, for the warning on the way out ('' when the road is as good as any street: with the crew of a job aboard it is the way to
+  // lose the police); and the end of it, when the player drives on regardless
+  function local() {
+    const J = JOB; if (!J) return ''; const f = J.kind === 'taxi' ? (J.ph === 'pick' ? 'Your fare' : J.b.name) : J.kind === 'tow' ? (J.ph === 'pick' ? 'The breakdown' : 'Leo’s garage') : J.kind === 'race' ? 'The race' : J.kind === 'valet' ? (J.ph !== 'run' ? '' : J.to.name === 'the stand' ? 'The stand' : 'The bay') : J.ph === 'go' || J.ph === 'work' ? 'The job' : ''; return f;
+  }
+  function strayed() {
+    const J = JOB; if (!J) return; if (J.kind === 'valet') { valetBack('You took a guest’s car out of town'); return; }
+    if (J.kind === 'tow' && J.ph === 'haul') { const c = J.car; J.car = null; LEFT.push({ car: c, sol: solid(c.x, c.z, c.h) }); }      // (the car that was on the bar stays where it came off)
+    end(J.kind === 'taxi' ? (J.ph === 'ride' ? 'Your fare has had enough of the scenic route' : 'Your fare found another ride') : J.kind === 'tow' ? (J.ph === 'haul' ? 'Leo’s people have to fetch that one themselves' : 'Somebody else towed it') : J.kind === 'race' ? 'You left the race. ' + J.R.name + ' keeps the ' + X.money(J.stake) : 'The job is off');
+  }
+  function stop(why, over) {       // from 86_city.js: caught, or the streets are being left (for the menu, a job, another town). Nothing of this file's is left standing in anyone's way (a guest's car driven off to another town is held against the player). over: along the road, with the crew of a job aboard: that goes on
+    for (const o of LEFT.splice(0)) scrap(o);
+    if (JOB && why === 'town' && over && JOB.kind === 'heist' && JOB.ph === 'run') { scrap(JOB); JOB.sw = null; }
+    else if (JOB) { const J = JOB; if (J.kind === 'valet' && X.cur().lent) { JOB = null; scrap(J); NAV.clear(); if (why === 'town') X.trust('Ines', -2); } else end(why === 'busted' ? (J.kind === 'race' ? J.R.name + ' keeps the ' + X.money(J.stake) : '') : ''); }
     if (EV) evEnd(''); if (why === 'busted') return; turfDrop();
     for (const id in FIXED) for (const r of FIXED[id].rivals) { if (r.sol) { r.sol.drop(); r.sol = null; } if (r.who) { r.who.drop(); r.who = null; } }
   }
-  return { plug: x => { X = x; JOB = null; EV = null; spent = null; spentT = 0; evT = 100 + 60 * rnd(); tickT = 0; newsT = 6; }, busy: () => !!JOB, kit: { roads, prop, solid }, ease: () => JOB && JOB.kind === 'heist' && JOB.ph === 'run' && (JOB.plan.crew === 'dana' || JOB.plan.crew === 'both') ? DECOY : null, door: () => !!JOB && JOB.kind === 'heist' && JOB.ph === 'run' && JOB.plan.out === 'door', update, near, words, act, pins, spots, keys: keys3, line, calls, stop, goal: () => EV && EV.kind === 'getaway' ? { name: 'The getaway car', x: EV.c.x, z: EV.c.z } : null, state: () => JOB ? JOB.kind + ':' + (JOB.ph || (JOB.t < 0 ? 'line' : 'run')) + ':' + JOB.n : EV ? 'ev:' + EV.kind : TURF ? 'turf:' + TURF.cars.filter(q => q.hp > 0).length : '', peek: () => ({ JOB, EV, TURF, FIXED: FIXED[TOWN.id] }) };   // (kit: what 86_heat.js borrows to put the police's own things in the street. peek: for the test scenarios, which have to know where to drive to)
+  return { plug: x => { X = x; JOB = null; EV = null; spent = null; spentT = 0; evT = 100 + 60 * rnd(); tickT = 0; newsT = 6; }, busy: () => !!JOB, kit: { roads, prop, solid }, ease: () => JOB && JOB.kind === 'heist' && JOB.ph === 'run' && (JOB.plan.crew === 'dana' || JOB.plan.crew === 'both') ? DECOY : null, door: () => !!JOB && JOB.kind === 'heist' && JOB.ph === 'run' && JOB.plan.out === 'door', update, near, words, act, pins, spots, keys: keys3, line, calls, stop, local, strayed, goal: () => EV && EV.kind === 'getaway' ? { name: 'The getaway car', x: EV.c.x, z: EV.c.z } : null, state: () => JOB ? JOB.kind + ':' + (JOB.ph || (JOB.t < 0 ? 'line' : 'run')) + ':' + JOB.n : EV ? 'ev:' + EV.kind : TURF ? 'turf:' + TURF.cars.filter(q => q.hp > 0).length : '', peek: () => ({ JOB, EV, TURF, FIXED: FIXED[TOWN.id] }) };   // (kit: what 86_heat.js borrows to put the police's own things in the street. peek: for the test scenarios, which have to know where to drive to)
 })();

@@ -4,10 +4,10 @@
 // behind something, the sky, street lamps, headlamps, and for smoke the red of the car's own tail lamps.
 // =====================================================================================
 const AIRLIGHT = (() => {
-  const U = { tNoise: { value: TX.noise }, tSh0: { value: null }, tSh1: { value: null }, uSh0: { value: sunLight.shadow.matrix }, uSh1: { value: sunFar.shadow.matrix }, uTail: { value: new THREE.Vector4(0, 0, 0, 0) } };
+  const U = { tNoise: { value: TX.noise }, tSh0: { value: null }, tSh1: { value: null }, uSh0: { value: sunLight.shadow.matrix }, uSh1: { value: sunFar.shadow.matrix }, uTail: { value: new THREE.Vector4(0, 0, 0, 0) }, uFloor: { value: 0 } };      // (uFloor: how high the road is under the car)
   const glsl = `
 #include <packing>
-uniform sampler2D uSkyLo, uTownMap, tSh0, tSh1; uniform mat4 uSh0, uSh1; uniform vec4 uTownBox, uLampK, uLitG, uHeadP, uHeadD, uSpotP, uSpotD, uTail; uniform vec3 uSunV, uSunC;
+uniform sampler2D uSkyLo, uTownMap, tSh0, tSh1; uniform mat4 uSh0, uSh1; uniform vec4 uTownBox, uLampK, uLitG, uHeadP, uHeadD, uSpotP, uSpotD, uTail; uniform vec3 uSunV, uSunC; uniform float uFloor;
 // whether the sun gets to a point (the same two shadow maps everything else is shaded by: 12_render.js)
 float sunAt( vec3 p ) {
  vec3 a = ( uSh0 * vec4( p, 1.0 ) ).xyz; vec2 e = abs( a.xy - 0.5 ); if ( max( e.x, e.y ) < 0.49 && a.z < 1.0 ) return step( a.z - 0.0006, unpackRGBAToDepth( texture2D( tSh0, a.xy ) ) );
@@ -18,18 +18,18 @@ float lampsOn( vec3 p ) { float f = 0.5 + 0.5 * sin( p.x * 0.043 + 2.0 * sin( p.
 // street light at a point, and how much of the sky is open over it
 vec4 townAt( vec3 p ) {
  if ( uLampK.x + uLampK.y <= 0.0 || uLampK.z > 0.0 ) return vec4( 0.0, 0.0, 0.0, 1.0 ); vec4 t = texture2D( uTownMap, ( p.xz - uTownBox.xy ) * uTownBox.zw );
- return vec4( t.rgb * ( uLampK.x * lampsOn( p ) * ( 1.0 + 0.05 * clamp( p.y, 0.0, 6.0 ) ) * ( 1.0 - 0.92 * smoothstep( 4.0, 12.0, p.y ) ) ), mix( 1.0, mix( t.a, 1.0, smoothstep( 1.0, 26.0, p.y ) ), uLampK.y ) );
+ float y = p.y - max( t.a - 1.0, 0.0 ); return vec4( t.rgb * ( uLampK.x * lampsOn( p ) * ( 1.0 + 0.05 * clamp( y, 0.0, 6.0 ) ) * ( 1.0 - 0.92 * smoothstep( 4.0, 12.0, y ) ) ), mix( 1.0, mix( min( t.a, 1.0 ), 1.0, smoothstep( 1.0, 26.0, y ) ), uLampK.y ) );
 }
 vec3 beamAt( vec3 p ) {
  vec3 c = vec3( 0.0 ), d = p - uHeadP.xyz; float z = dot( d, uHeadD.xyz );
- if ( uHeadP.w > 0.0 && z > 0.0 ) { float s = length( ( d - uHeadD.xyz * z ).xz ) / z; c += vec3( 1.0, 0.95, 0.86 ) * ( uHeadP.w * exp( - s * s * 9.0 ) * smoothstep( 0.22, 0.0, d.y / z ) * 1200.0 / ( 110.0 + dot( d, d ) ) ); }
+ if ( uHeadP.w > 0.0 && z > 0.0 ) { float s = length( ( d - uHeadD.xyz * z ).xz ) / z; c += vec3( 1.0, 0.95, 0.86 ) * ( uHeadP.w * exp( - s * s * 9.0 ) * smoothstep( 0.22, 0.0, d.y / z - uHeadD.y ) * 1200.0 / ( 110.0 + dot( d, d ) ) ); }
  if ( uSpotP.w > 0.0 ) { vec3 h = p - uSpotP.xyz; float k = max( dot( h, uSpotD.xyz ), 0.01 ), r = length( h - uSpotD.xyz * k ) / ( k * uSpotD.w ); c += vec3( 0.80, 0.91, 1.0 ) * uSpotP.w * smoothstep( 1.06, 0.90, r ); }
  return c;
 }
 `;
   function sync() {                // before a picture with any of it in: the shadow maps (made with the first picture), and the car's tail lamps
     const a = sunLight.shadow.map, b = sunFar.shadow.map; U.tSh0.value = a ? a.texture : null; U.tSh1.value = b ? b.texture : null;
-    const c = hero.cg, z = c.zR - 0.12, s = Math.sin(P.h), k = Math.cos(P.h); U.uTail.value.set(-(P.x + s * z), hero.root.position.y + c.plateR.y + 0.1, P.z + k * z, hero.lamp.y * 0.30 + hero.lamp.z * 0.85);
+    const c = hero.cg, z = c.zR - 0.12, s = Math.sin(P.h), k = Math.cos(P.h); U.uFloor.value = P.ly || 0; U.uTail.value.set(-(P.x + s * z), hero.root.position.y + c.plateR.y + 0.1, P.z + k * z, hero.lamp.y * 0.30 + hero.lamp.z * 0.85);
   }
   return { U, glsl, sync };
 })();
@@ -41,7 +41,7 @@ function flockOf(n) {
 
 // Bits thrown out by a hard crash: glass, trim and the red of a lamp, and sparks where metal has scraped; off a tree, leaves and splinters. They fly out tumbling, fall, bounce and are gone.
 const DEBRIS = (() => {
-  const N = 260, GLASS = 0, TRIM = 1, LENS = 2, SPARK = 3, LEAF = 4, CHIP = 5, pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), rgb = new Float32Array(N * 3), life = new Float32Array(N), kind = new Uint8Array(N), size = new Float32Array(N), ang = new Float32Array(N), spin = new Float32Array(N), seed = new Float32Array(N); let next = 0;
+  const N = 260, GLASS = 0, TRIM = 1, LENS = 2, SPARK = 3, LEAF = 4, CHIP = 5, pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), rgb = new Float32Array(N * 3), life = new Float32Array(N), kind = new Uint8Array(N), size = new Float32Array(N), ang = new Float32Array(N), spin = new Float32Array(N), seed = new Float32Array(N), low = new Float32Array(N); let next = 0;      // (low: how high the ground is that it falls on)
   const F = flockOf(N), iP = F.set('iP', 4), iV = F.set('iV', 4), iC = F.set('iC', 4), iA = F.set('iA', 1);      // iP: where, how big; iV: how fast, what it is; iC: color, a number of its own; iA: how far it has turned
   const mat = new THREE.ShaderMaterial({ uniforms: AIRLIGHT.U, transparent: true, premultipliedAlpha: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: AIRLIGHT.glsl + `
@@ -78,7 +78,7 @@ void main() {
     if (MODE !== 'drive' || !world.visible) return; const r = Math.random, leafy = what === 'wood' || what === 'tree' || what === 'timber' || what === 'brush', n = what === 'brush' ? 14 : Math.round(clamp(power * (what === 'car' ? 6 : leafy ? 9 : 4), 8, leafy ? 90 : 70)), sp = 1.4 + power * 0.32;   // (leafy: off a tree come leaves and splinters, and nothing that sparks)
     for (let k = 0; k < n; k++) {
       const i = next, j = i * 3, a = r() * 6.283, s = sp * (0.25 + r()), spark = !leafy && r() < (what === 'car' ? 0.3 : 0.5), q = r(); next = (next + 1) % N;
-      pos[j] = -(x + (r() - 0.5) * (leafy ? 2.4 : 0.6)); pos[j + 1] = 0.3 + r() * (leafy ? 2.6 : 0.6); pos[j + 2] = z + (r() - 0.5) * (leafy ? 2.4 : 0.6);   // (the town is mirrored: east is the other way in the scene)
+      pos[j] = -(x + (r() - 0.5) * (leafy ? 2.4 : 0.6)); low[i] = LINKS.y(x, z); pos[j + 1] = low[i] + 0.3 + r() * (leafy ? 2.6 : 0.6); pos[j + 2] = z + (r() - 0.5) * (leafy ? 2.4 : 0.6);   // (the town is mirrored: east is the other way in the scene)
       vel[j] = -(vx * 0.45 + Math.cos(a) * s); vel[j + 1] = 0.8 + r() * (1.8 + power * 0.22); vel[j + 2] = vz * 0.45 + Math.sin(a) * s; seed[i] = r(); ang[i] = r() * 6.283; spin[i] = (r() - 0.5) * (leafy ? 9 : 30);
       const K = kind[i] = leafy ? (q < 0.8 ? LEAF : CHIP) : spark ? SPARK : q < 0.55 ? GLASS : q < 0.82 ? TRIM : LENS, v = 0.75 + 0.5 * r(), c = K === LEAF ? [(0.10 + 0.14 * q) * v, (0.24 + 0.16 * q) * v, 0.05 * v] : K === CHIP ? [0.30 * v, 0.20 * v, 0.11 * v] : K === SPARK ? [9, 5.2, 1.5] : K === GLASS ? [0.34 * v, 0.42 * v, 0.42 * v] : K === TRIM ? [0.03, 0.03, 0.033] : [0.42 * v, 0.02, 0.015];
       rgb[j] = c[0]; rgb[j + 1] = c[1]; rgb[j + 2] = c[2]; size[i] = K === SPARK ? 0.009 : K === LEAF ? 0.040 + 0.035 * r() : K === CHIP ? 0.06 + 0.07 * r() : 0.024 + 0.050 * r() * r(); if (K === SPARK) { vel[j] *= 1.7; vel[j + 1] *= 1.25; vel[j + 2] *= 1.7; }
@@ -95,15 +95,16 @@ void main() {
   function update(dt) {
     if (!mesh.visible) return;
     for (let i = 0, j = 0; i < N; i++, j += 3) {
-      if (life[i] <= 0) continue; life[i] -= dt; if (life[i] <= 0) continue; const leaf = kind[i] === LEAF, down = pos[j + 1] <= 0.021 && Math.abs(vel[j + 1]) < 0.4;
+      if (life[i] <= 0) continue; life[i] -= dt; if (life[i] <= 0) continue; const leaf = kind[i] === LEAF, down = pos[j + 1] <= low[i] + 0.021 && Math.abs(vel[j + 1]) < 0.4;
       vel[j + 1] -= 9.81 * dt; if (leaf) { const f = Math.exp(-3.4 * dt); vel[j] = vel[j] * f + Math.sin(ang[i] * 1.7 + seed[i] * 9) * dt * 2.2; vel[j + 1] *= f; vel[j + 2] = vel[j + 2] * f + Math.cos(ang[i] * 1.3) * dt * 2.2; }      // (a leaf is mostly held up by the air, and swings from side to side as it comes down)
       pos[j] += vel[j] * dt; pos[j + 1] += vel[j + 1] * dt; pos[j + 2] += vel[j + 2] * dt; if (!down) ang[i] += spin[i] * dt;
-      if (pos[j + 1] < 0.02) { pos[j + 1] = 0.02; vel[j + 1] *= leaf ? 0 : -0.3; vel[j] *= 0.5; vel[j + 2] *= 0.5; spin[i] *= 0.6; }
+      if (pos[j + 1] < low[i] + 0.02) { pos[j + 1] = low[i] + 0.02; vel[j + 1] *= leaf ? 0 : -0.3; vel[j] *= 0.5; vel[j + 2] *= 0.5; spin[i] *= 0.6; }
     }
     if (!write()) mesh.visible = false;
   }
   function clear() { if (!mesh.visible) return; life.fill(0); F.show(0); mesh.visible = false; }
-  return { burst, update, clear, live: () => { let n = 0; for (let i = 0; i < N; i++) if (life[i] > 0) n++; return n; } };
+  function shift(o) { for (let j = 0; j < N * 3; j += 3) { pos[j] -= o.dx; pos[j + 2] += o.dz; } }      // the towns have changed places on the road (88_roads.js): everything keeps its place round the car
+  return { burst, update, clear, shift, live: () => { let n = 0; for (let i = 0; i < N; i++) if (life[i] > 0) n++; return n; } };
 })();
 
 // Tire marks. Where a tire slides it leaves rubber on the ground: a dark band as wide as the tire, laid down in short pieces behind each wheel that is sliding (the
@@ -136,7 +137,7 @@ void main() {
     for (let i = 0; i < ws.length && i < 4; i++) {
       const w = ws[i], q = W[i], k = MODE !== 'drive' || w.wx === undefined ? 0 : w.front ? (c.lock ? 0 : clamp((c.skid - 0.4) * 0.9, 0, 0.42)) : clamp(c.skid * 0.95, 0, 0.64);   // (the front tires mark only in a hard slide, and not when it is the handbrake that has the rear ones locked)
       if (k < 0.06) { q.on = false; continue; }
-      const y = (w.g || 0) + 0.022; if (!q.on || Math.abs(w.wx - q.x) + Math.abs(w.wz - q.z) > 4) { q.on = true; q.has = false; q.x = w.wx; q.z = w.wz; q.y = y; q.k = 0; q.s = i * 7.3; continue; }
+      const y = (w.g || 0) + LINKS.y(w.wx, w.wz) + 0.022; if (!q.on || Math.abs(w.wx - q.x) + Math.abs(w.wz - q.z) > 4) { q.on = true; q.has = false; q.x = w.wx; q.z = w.wz; q.y = y; q.k = 0; q.s = i * 7.3; continue; }
       const dx = w.wx - q.x, dz = w.wz - q.z, d = Math.hypot(dx, dz); if (d < seg) continue;
       const nx = -dz / d * 0.112, nz = dx / d * 0.112, b = [w.wx - nx, w.wz - nz, w.wx + nx, w.wz + nz], a = q.has ? q.e : [q.x - nx, q.z - nz, q.x + nx, q.z + nz], soft = (w.g || 0) > 0.05 && !onRoad(w.wx, w.wz) && onGrass(w.wx, w.wz) ? -1 : 1;
       quad(a, b, q.y, y, Math.abs(q.k) * soft, k * soft, q.s, q.s + d); q.e = b; q.has = true; q.x = w.wx; q.z = w.wz; q.y = y; q.k = k; q.s += d;
@@ -144,10 +145,11 @@ void main() {
   }
   function update(dt) { T += dt; mat.uniforms.uT.value = T; mesh.visible = world.visible && T - lastT < LIFE; }
   function clear() { if (lastT < -1e8) return; inf.fill(-1e9); g.attributes.inf.needsUpdate = true; lastT = -1e9; mesh.visible = false; for (const q of W) q.on = false; }
-  return { lay, update, clear, mesh, live: () => { let n = 0; for (let i = 0; i < N; i++) if (T - inf[i * 24] < LIFE) n++; return n; } };
+  function shift(o) { for (let j = 0; j < pos.length; j += 3) { pos[j] -= o.dx; pos[j + 2] += o.dz; } g.attributes.position.needsUpdate = true; for (const q of W) { q.x += o.dx; q.z += o.dz; q.e = [q.e[0] + o.dx, q.e[1] + o.dz, q.e[2] + o.dx, q.e[3] + o.dz]; } }
+  return { lay, update, clear, shift, mesh, live: () => { let n = 0; for (let i = 0; i < N; i++) if (T - inf[i * 24] < LIFE) n++; return n; } };
 })();
 onSkid = (c, sp) => SKID.lay(c, sp);
-TOWN_HOOKS.push(() => SKID.clear());   // another town: its streets are clean
+TOWN_HOOKS.push((t, was, over) => { if (over) SKID.shift(over); else SKID.clear(); });   // another town: its streets are clean (over: the car has driven there, and is still on the same road)
 
 // Tire smoke. In a hard slide (well sideways, or the rear wheels locked at speed) the rear tires give off gray-white smoke: soft puffs that start small at the tire,
 // get carried a little the way the car was going, rise, spread out and thin away over two to three seconds. The harder the slide, the more and the thicker.
@@ -160,7 +162,7 @@ attribute vec2 cor; attribute vec4 iP, iQ; varying vec2 vP, vQ, vL2; varying vec
 void main() {
  vec4 mv = viewMatrix * vec4( iP.xyz, 1.0 ); float c = cos( iQ.w ), s = sin( iQ.w ); mat2 R = mat2( c, s, - s, c ); vP = cor; vQ = R * cor; vL = mat3( viewMatrix ) * uSunV; vL2 = R * vL.xy; vUp = mat3( viewMatrix ) * vec3( 0.0, 1.0, 0.0 );
  vI = vec4( iQ.x, iQ.y * smoothstep( 1.2, 4.2, - mv.z ), iQ.z, 0.0 );      // (thinned right in front of the camera, so that it never fogs the whole picture)
- vec3 o = ( cor.x * vec3( viewMatrix[ 0 ][ 0 ], viewMatrix[ 1 ][ 0 ], viewMatrix[ 2 ][ 0 ] ) + cor.y * vec3( viewMatrix[ 0 ][ 1 ], viewMatrix[ 1 ][ 1 ], viewMatrix[ 2 ][ 1 ] ) ) * iP.w, p = iP.xyz + o * 0.6; p.y = max( p.y, 0.15 ); vH = iP.y + o.y;
+ vec3 o = ( cor.x * vec3( viewMatrix[ 0 ][ 0 ], viewMatrix[ 1 ][ 0 ], viewMatrix[ 2 ][ 0 ] ) + cor.y * vec3( viewMatrix[ 0 ][ 1 ], viewMatrix[ 1 ][ 1 ], viewMatrix[ 2 ][ 1 ] ) ) * iP.w, p = iP.xyz + o * 0.6; p.y = max( p.y, uFloor + 0.15 ); vH = iP.y + o.y - uFloor;
  vec4 t = townAt( p ); vec3 q = p - uTail.xyz; vS = uSunC * sunAt( p ); vA = skyAll() * t.a; vE = t.rgb * 0.19 + beamAt( p ) * 0.40 + vec3( 1.0, 0.035, 0.02 ) * uTail.w * 0.75 / ( 0.35 + dot( q, q ) );
  vF = 1.6 * pow( max( dot( normalize( p - cameraPosition ), uSunV ), 0.0 ), 7.0 ); mv.xy += cor * iP.w; gl_Position = projectionMatrix * mv;
 }`,
@@ -191,7 +193,7 @@ void main() {
       if (k > 0.02 && sp > 4) {
         const s = Math.sin(P.h), c = Math.cos(P.h), vx = s * P.v + c * P.kl, vz = c * P.v - s * P.kl; let j = 0;
         for (const w of hero.wheels) { if (w.front || w.wx === undefined || j > 1) continue;
-          acc[j] += dt * 36 * k; while (acc[j] >= 1) { acc[j] -= 1; puff(w.wx, w.g || 0, w.wz, vx, vz, k); } j++; }
+          acc[j] += dt * 36 * k; while (acc[j] >= 1) { acc[j] -= 1; puff(w.wx, (w.g || 0) + LINKS.y(w.wx, w.wz), w.wz, vx, vz, k); } j++; }
       } else acc[0] = acc[1] = 0;
     }
     const live = T - lastT < 3.5; mesh.visible = live && world.visible; if (!live) return;
@@ -205,7 +207,8 @@ void main() {
     AIRLIGHT.sync(); F.show(order.length);
   }
   function clear() { if (lastT < -1e8) return; born.fill(-1e9); F.show(0); lastT = -1e9; mesh.visible = false; }
-  function burst(x, z, vx, vz, k) { const n = Math.round(4 + 10 * k); for (let i = 0; i < n; i++) puff(x + (Math.random() - 0.5) * 1.2, 0.1, z + (Math.random() - 0.5) * 1.2, vx * 1.6, vz * 1.6, k * 0.8); }   // a hard crash throws up a cloud of dust and grit where the cars met
-  return { update, clear, burst, live: () => { let n = 0; for (let i = 0; i < N; i++) if (T - born[i] <= life[i]) n++; return n; }, mesh };
+  function shift(o) { for (let j = 0; j < N * 3; j += 3) { pos[j] -= o.dx; pos[j + 2] += o.dz; } }
+  function burst(x, z, vx, vz, k) { const n = Math.round(4 + 10 * k); for (let i = 0; i < n; i++) puff(x + (Math.random() - 0.5) * 1.2, 0.1 + LINKS.y(x, z), z + (Math.random() - 0.5) * 1.2, vx * 1.6, vz * 1.6, k * 0.8); }   // a hard crash throws up a cloud of dust and grit where the cars met
+  return { update, clear, shift, burst, live: () => { let n = 0; for (let i = 0; i < N; i++) if (T - born[i] <= life[i]) n++; return n; }, mesh };
 })();
-TOWN_HOOKS.push(() => SMOKE.clear());
+TOWN_HOOKS.push((t, was, over) => { if (over) { SMOKE.shift(over); DEBRIS.shift(over); } else SMOKE.clear(); });
