@@ -9,10 +9,10 @@ from garments.racks import shade, rail, pile, doll
 ROOM = dict(w=9.0, d=12.5, h=3.6, front=dict(glass=[-2.9, 2.9], sill=0.15, head=2.85, door=[1.45, 2.45], hinge='r'), seed=11)
 
 LOOKS = [
-    dict(id='court', suits=['sneakers', 'sport'], wall='#c9c6c0', wall2='#3a3d40', wood='#d8b98e', panel='#d9622b', cloth='#5d6063', metal='#1d1e20', seat='#d8b98e', tile='#d9622b', lamp='#f4f6ff'),
-    dict(id='trail', suits=['outdoor'], wall='#d6d2c6', wall2='#33443a', wood='#c39a6c', panel='#2f4a3c', cloth='#6b5a45', metal='#23241f', seat='#c39a6c', tile='#c9a64a', lamp='#fff1df'),
-    dict(id='mono', suits=['sneakers', 'modern'], wall='#e6e5e2', wall2='#1f2022', wood='#e2d3ba', panel='#1f2022', cloth='#2c2d30', metal='#1a1b1c', seat='#e2d3ba', tile='#1f2022', lamp='#ffffff'),
-    dict(id='volt', suits=['sport'], wall='#5b5e62', wall2='#232528', wood='#b9b3a8', panel='#b7cc3a', cloth='#34373b', metal='#151617', seat='#b9b3a8', tile='#b7cc3a', lamp='#eef4ff'),
+    dict(id='court', suits=['sneakers', 'sport'], wall='#c9c6c0', wall2='#3a3d40', wood='#d8b98e', panel='#d9622b', cloth='#5d6063', metal='#1d1e20', seat='#d8b98e', tile='#d9622b', lamp='#f4f6ff', swap={'in other stores': 'hung_shirt_side', ' ': 'hung_knit_side', '  ': 'hung_coat_side', '   ': 'hung_trousers_side', '    ': 'hung_jeans_side', '     ': 'hung_joggers_side', '      ': 'hung_flannel_side', '       ': 'hung_blazer_side', '        ': 'hung_dress_side'}),      # (what hangs in the place of the rest goes by what the store sells: STOCK in 87_wares.js. It has to be at hand)
+    dict(id='trail', suits=['outdoor'], wall='#d6d2c6', ceiling='#3b3f36', wall2='#33443a', wood='#c39a6c', panel='#2f4a3c', cloth='#6b5a45', metal='#23241f', seat='#c39a6c', tile='#c9a64a', lamp='#fff1df'),
+    dict(id='mono', suits=['sneakers', 'modern'], wall='#e6e5e2', ceiling='#2a2b2d', wall2='#1f2022', wood='#e2d3ba', panel='#1f2022', cloth='#2c2d30', metal='#1a1b1c', seat='#e2d3ba', tile='#1f2022', lamp='#ffffff'),
+    dict(id='volt', suits=['sport'], wall='#5b5e62', ceiling='#2b2d30', wall2='#232528', wood='#b9b3a8', panel='#b7cc3a', cloth='#34373b', metal='#151617', seat='#b9b3a8', tile='#b7cc3a', lamp='#eef4ff'),
 ]
 SIZES = dict(stool_try=(0.45, 0.45, 0.44), stool_low=(0.36, 0.36, 0.46), plant_snake=(0.4, 0.4, 0.9), till_shop=(0.32, 0.28, 0.32), card_reader=(0.08, 0.16, 0.06), bag_paper=(0.32, 0.12, 0.36), extinguisher=(0.17, 0.2, 0.52), boxes=(0.6, 0.45, 0.5), steamer=(0.35, 0.35, 1.5), candle_jar=(0.09, 0.09, 0.1), magazine=(0.3, 0.26, 0.02))
 GRAY, DARK, WARM, COOL, LOUD = ['#d9d7d2', '#a3a5a7', '#6c6f73'], ['#3a3c40', '#232427', '#17181b'], ['#c9b28c', '#9a6a3a', '#7a3f28'], ['#6f8fb3', '#3d5f8f', '#1f2a40'], ['#d0632a', '#e58fb0', '#b7cc3a', '#1f5a5c', '#a32a2c']
@@ -20,7 +20,7 @@ GRAY, DARK, WARM, COOL, LOUD = ['#d9d7d2', '#a3a5a7', '#6c6f73'], ['#3a3c40', '#
 
 def build(K):
     w, d, h = K.w / 2, K.d, K.h; f = P.fixtures(K); P.ghosts(K, SIZES); T = At(K)
-    m = dict(K=K, T=T, f=f, w=w, d=d, h=h, r=K.rnd, conc=K.mat('concrete_wall', tint='#c9c6c0', slot='wall'), floor=K.mat('concrete_floor', tint='#b3b1ac', rough=0.9), dark=K.paint('#3a3d40', 0.62, slot='wall2'), ceil=K.paint('#54575a', 0.9, slot='wall2'), ply=K.mat('wood_ply', tint='#d8b98e', slot='wood'), hue=K.paint('#d9622b', 0.5, slot='panel'), line=K.paint('#d9622b', 0.55, slot='tile'), steel=K.paint('#1d1e20', 0.42, 0.7, slot='metal'), zinc=K.paint('#a9adb0', 0.42, 1.0), white=K.paint('#eceae6', 0.7), light=K.glow('#f4f6ff', 9.0, slot='lamp'), soft=K.glow('#f4f6ff', 5.0, slot='lamp'), curtain=K.mat('canvas', tint='#5d6063', slot='cloth'), mirror=K.paint('#eef0f0', 0.02, 1.0), lens=K.glow('#ffffff', 9.0), black=K.paint('#17181a', 0.6))
+    m = dict(K=K, T=T, f=f, w=w, d=d, h=h, r=K.rnd, conc=K.mat('concrete_wall', tint='#c9c6c0', slot='wall'), floor=K.mat('concrete_floor', tint='#b3b1ac', slot='floor', rough=0.9), dark=K.paint('#3a3d40', 0.62, slot='wall2'), ceil=K.paint('#54575a', 0.9, slot='ceiling'), ply=K.mat('wood_ply', tint='#d8b98e', slot='wood'), hue=K.paint('#d9622b', 0.5, slot='panel'), line=K.paint('#d9622b', 0.55, slot='tile'), steel=K.paint('#1d1e20', 0.42, 0.7, slot='metal'), zinc=K.paint('#a9adb0', 0.42, 1.0), white=K.paint('#eceae6', 0.7), light=K.glow('#f4f6ff', 9.0, slot='lamp'), soft=K.glow('#f4f6ff', 5.0, slot='lamp'), curtain=K.mat('canvas', tint='#5d6063', slot='cloth'), mirror=K.paint('#eef0f0', 0.02, 1.0), lens=K.glow('#ffffff', 9.0), black=K.paint('#17181a', 0.6))
     for part in (shell, court, shoes, rails, steps, tables, back, window, overhead): part(**m)
     ways(K)
     K.cam('a', (1.95, 0.30, 1.62), (-1.1, 7.6, 1.15), 19); K.cam('b', (0.9, 9.6, 1.62), (-0.9, 0.8, 1.05), 19); K.cam('c', (0.3, 3.3, 1.6), (-4.3, 5.4, 1.25), 22); K.cam('d', (-1.9, 3.9, 1.6), (4.3, 5.0, 1.15), 22); K.cam('e', (-0.6, 8.3, 1.6), (1.4, 12.5, 1.2), 21); K.cam('t', (0.1, 1.35, 1.45), (-0.6, 3.2, 0.8), 30); K.cam('r', (2.35, 1.35, 1.55), (4.1, 3.3, 1.25), 28)
@@ -84,7 +84,7 @@ def tables(K, T, r, ply, steel, **_):      # a long table of folded jeans and T-
     for x in (x0 + 0.10, x1 - 0.10): [T.box('leg', x - 0.015, y - 0.015, 0, x + 0.015, y + 0.015, z - 0.04, steel, 0.002) for y in (y0 + 0.10, y1 - 0.10)]; T.box('bar', x - 0.012, y0 + 0.10, 0.10, x + 0.012, y1 - 0.10, 0.125, steel, 0.002)
     T.box('low', x0 + 0.09, y0 + 0.09, 0.125, x1 - 0.09, y1 - 0.09, 0.15, ply, 0.002, 0); K.block(x0, y0, x1, y1, z); hold = []
     for k, (n, i, j, m, c) in enumerate((('fold_jeans', 0, 0, 5, COOL[1]), ('fold_jeans', 1, 0, 4, COOL[0]), ('fold_jeans', 2, 0, 6, DARK[1]), ('fold_tee', 3, 0, 5, GRAY[0]), ('fold_tee', 4, 0, 4, WARM[2]), ('fold_tee', 0, 1, 6, DARK[2]), ('fold_tee', 1, 1, 4, LOUD[3]), ('fold_tee', 2, 1, 5, GRAY[1]), ('fold_jeans', 3, 1, 5, COOL[2]), ('fold_jeans', 4, 1, 3, COOL[0]))): x, y = x0 + 0.24 + i * 0.405, y0 + (0.24 if j == 0 else 0.66); pile(K, 'T1', k, x, y, z + 0.001, 180, m, c, n, 0.040 if n == 'fold_jeans' else 0.030); hold.append(['jeans' if n == 'fold_jeans' else 'tee', round(x, 3), round(y, 3), z + 0.2, c])
-    for k in range(4): pile(K, 'X', k, x0 + 0.36 + k * 0.46, (y0 + y1) / 2, 0.151, 180, (5, 3, 6, 4)[k], (DARK[1], COOL[1], GRAY[1], COOL[2])[k], 'fold_jeans', 0.040)
+    for k in range(4): pile(K, 'X', k, x0 + 0.36 + k * 0.46, (y0 + y1) / 2, 0.151, 180, (5, 3, 6, 4)[k], (DARK[1], COOL[1], GRAY[1], COOL[2])[k], 'fold_jeans', 0.040, fine=False)
     K.mark('rack', (x0 + x1) / 2, (y0 + y1) / 2, z, 0, id='T1', sort='table', w=2.1, holds=hold)
 
 

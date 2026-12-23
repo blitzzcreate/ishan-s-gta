@@ -23,6 +23,7 @@ MAKE = {      # name in the library: (what, function, settings, color it is show
     'hung_hoodie': ('hoodie on a hanger', P.hoodie, {}, '#8c8d8e'), 'hung_hoodie_side': ('the same, one of many', P.hoodie, S, '#8c8d8e'), 'hung_jacket': ('zipped jacket on a hanger', P.jacket, {}, '#36495c'), 'hung_jacket_side': ('the same, one of many', P.jacket, S, '#36495c'),
     'hung_puffer': ('down jacket on a hanger', P.puffer, {}, '#d0632a'), 'hung_puffer_side': ('the same, one of many', P.puffer, S, '#d0632a'), 'hung_joggers': ('sweatpants on a clip hanger', P.trousers, dict(kind='jersey', seed=16, fabric='jersey', jeans=True), '#8c8d8e'),
     'fold_cable': ('folded cable sweater', P.folded, dict(fabric='cable', high=0.064, seed=21), '#e9dfc9'), 'fold_cable_side': ('the same, one of a pile', P.folded, dict(fabric='cable', high=0.064, seed=21, side=True), '#e9dfc9'),
+    'ware_scarf': ('folded wool scarf', P.folded, dict(fabric='coating', w=0.205, d=0.265, high=0.044, neck=0, seed=31), '#b08a5e'),
     'fold_knit': ('folded sweater', P.folded, {}, '#cbb79c'), 'fold_knit_side': ('the same, one of a pile', P.folded, S, '#cbb79c'),
     'fold_jeans': ('folded jeans', P.folded, JEANS, '#3d5676'), 'fold_jeans_side': ('the same, one of a pile', P.folded, dict(JEANS, side=True), '#3d5676'), 'fold_tee': ('folded T-shirt', P.folded, TEE, '#d9d7d2'), 'fold_tee_side': ('the same, one of a pile', P.folded, dict(TEE, side=True), '#d9d7d2'),
 }
@@ -33,7 +34,7 @@ def one(name, pics=True):
     if 'fabric' in a: a['cloth'] = K.mat(a.pop('fabric'), slot='tint')
     o = f(K, **a); me = o.data
     if not a.get('side') and name.startswith('hung'): [m.__setitem__('room', json.dumps(dict(q, two=1))) for m, q in ((m, json.loads(m['room'])) for m in me.materials if m and 'room' in m) if q.get('slot') == 'tint']      # (one looks into its neck and its sleeves)
-    side = a.get('side'); lying = name.startswith('fold'); cloth.shade(K, o, between=0.040 if side else 0); me.calc_loop_triangles(); tris = len(me.loop_triangles); d = LIB / 'props' / name; d.mkdir(parents=True, exist_ok=True); o.name = 'prop'; o.location = (0, 0, 0)
+    side = a.get('side'); lying = not name.startswith('hung'); cloth.shade(K, o, between=0.040 if side else 0); me.calc_loop_triangles(); tris = len(me.loop_triangles); d = LIB / 'props' / name; d.mkdir(parents=True, exist_ok=True); o.name = 'prop'; o.location = (0, 0, 0)
     c = [v.co for v in me.vertices]; lo, hi = [min(p[i] for p in c) for i in range(3)], [max(p[i] for p in c) for i in range(3)]; size = [round(b - a_, 3) for a_, b in zip(lo, hi)]
     for q in list(o.keys()): del o[q]
     bpy.data.libraries.write(str(d / 'prop.blend'), {o}, fake_user=True, compress=True); (d / 'meta.json').write_text(json.dumps(dict(what=what, size=size, z=[round(lo[2], 3), round(hi[2], 3)], solid=[], tris=tris, source='own', hangs=not lying)))

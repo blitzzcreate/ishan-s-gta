@@ -57,11 +57,14 @@ def meld(parts, name, layers=('uv',)):      # parts: [(arrays, [materials]), ...
     [me.materials.append(m) for m in mats]; me.update(calc_edges=True); me.polygons.foreach_set('use_smooth', np.ones(len(N), bool)); me.normals_split_custom_set(X); return me
 
 
+def named(names): return ([n for n in names if n == 'prop'] or [n for n in names if n.split('.')[0] == 'prop'])[:1]      # the one object of a prop.blend (Blender may have made it 'prop.001')
+
+
 class Kit:
-    def __init__(K, name, w, d, h, front=None, seed=1, panes=None, suns=None):
+    def __init__(K, name, w, d, h, front=None, seed=1, panes=None, suns=None, outline=None):
         # front: the opening in the front wall. glass: [x0, x1] from the first pane to the last, with the door in it; sill, head: from what height to what height the panes go (a door goes to the floor); door: [x0, x1]; hinge: 'l' or 'r'
-        # panes: all glazed openings, if there are others than the front: [dict(a=[x, y], b=[x, y], z0=, z1=), ...], a and b its left and right end as seen from inside. suns: [[heading, height], ...] in degrees: where the sun stands for this room by day and at sunset (180: it shines straight in through the front), if that is known
-        bpy.ops.wm.read_factory_settings(use_empty=True); K.name, K.w, K.d, K.h = name, w, d, h; K.rnd = random.Random(seed); K.panes, K.suns = panes, suns
+        # panes: all glazed openings, if there are others than the front: [dict(a=[x, y], b=[x, y], z0=, z1=), ...], a and b its left and right end as seen from inside. suns: [[heading, height], ...] in degrees: where the sun stands for this room by day and at sunset (180: it shines straight in through the front), if that is known. outline: [[x, y], ...] of the floor, if the room is no plain box
+        bpy.ops.wm.read_factory_settings(use_empty=True); K.name, K.w, K.d, K.h = name, w, d, h; K.rnd = random.Random(seed); K.panes, K.suns, K.outline = panes, suns, outline
         K.front = dict(glass=[-2.9, 2.9], sill=0.45, head=2.85, door=[1.45, 2.45], hinge='r', wall=0.24); K.front.update(front or {})
         K.sc = bpy.context.scene; K.marks, K.solid, K.cams, K.lamps, K.slots = [], [], {}, [], {}; K.mats = {}; K.lost = set(); K.kept = {}
         K.col = {};
@@ -110,7 +113,7 @@ class Kit:
             me.materials[i] = K.mats[key]
         return o
 
-    # a plain color. slot: a name under which the game may put another color in some places ('wall', 'wood', 'seat'...), so that no two places with the same room look the same
+    # a plain color. slot: a name under which the game may put another color in some places ('wall', 'wood', 'seat'...), so that no two places with the same room look the same; 'front|wood': the front, which goes with the wood where nothing is said of it
     def paint(K, color, rough=0.55, metal=0.0, slot=None, coat=0.0, name=None):
         key = ('paint', str(color), rough, metal, slot, coat);
         if key in K.mats: return K.mats[key]
@@ -233,7 +236,8 @@ class Kit:
         d = LIB / 'props' / name; key = 'prop:' + name
         if key not in K.kept:
             if (d / 'prop.blend').exists():
-                with bpy.data.libraries.load(str(d / 'prop.blend')) as (src, dst): dst.objects = [n for n in src.objects if n == 'prop']
+                with bpy.data.libraries.load(str(d / 'prop.blend')) as (src, dst): dst.objects = named(src.objects)
+                if not dst.objects: raise SystemExit('props/%s/prop.blend has no object called "prop" (it may just be written anew: try again)' % name)
                 K.kept[key] = (K.one(dst.objects[0].data, name), json.loads((d / 'meta.json').read_text()))
             else:
                 if name not in K.lost: K.lost.add(name); print('(no "%s" in the library yet: a gray box)' % name)

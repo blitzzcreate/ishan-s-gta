@@ -1,12 +1,21 @@
 # What the smaller restaurants have in common (izakaya, lotus, spice, grill, scoop): wood with its grain the right way, cushions, cloth, slats, tables with their seats, a kitchen behind a pass,
 # and the small fittings that hang on every wall and ceiling. Every function takes the kit K first; lengths in meters, headings as in the kit (0 into the room, 90 to the right, 180 to the street).
-import bpy, bmesh, math, json
+import bpy, bmesh, kit, math, json
 from mathutils import Vector, noise
 
 D2R = math.pi / 180
 def fwd(h): return math.sin(h * D2R), math.cos(h * D2R)      # the way a heading looks, on the plan
 def side(h): return math.cos(h * D2R), -math.sin(h * D2R)      # to the right of it
 def to(x, y, h, f=0.0, r=0.0): a, b = fwd(h), side(h); return x + a[0] * f + b[0] * r, y + a[1] * f + b[1] * r      # f ahead of a point and r to its right
+
+
+# Slots that all rooms of this kind have, so that a look can give a place its own: floor wall wall2 ceil (ceiling) front, top (of the counter or bar) table (tops) wood (all other joinery) tiles seat accent (metal trim)
+# panel (the color the room is known by) lamp; tile and metal are the crockery and the steel of the library's things. A look need not name them all: same says which other slot a missing one goes with
+def looks(L, **same):
+    for l in L:
+        for a, b in same.items():
+            if a not in l and b in l: l[a] = l[b]
+    return L
 
 
 # ------------------------------------------------------------------------- pictures on things
@@ -106,7 +115,7 @@ def partition(K, name, a, b, t, holes, front, back=None, reveal=None, z0=0.0, z1
 # ------------------------------------------------------------------------- lamps
 def paper(K, name, r, h, ribs=14, shape=2.0, mouth=0.09, color='#ffcf9a', strength=2.6, frame=None, n=40, low=0.0):
     # a paper lamp as a prop: round (shape 2), or flatter (3) and boxier (5); mouth: how wide it is open at top and bottom; its origin is the middle. The paper is brightest round the bulb and darker on the ribs and toward the rims
-    frame = frame or K.paint('#1a1816', 0.6); glow = K.glow(color, strength)
+    frame = frame or K.paint('#1a1816', 0.6); glow = K.glow(color, strength, slot='lamp')
     def build(K):
         P = []
         for i in range(ribs * 2 + 1):
@@ -119,8 +128,8 @@ def paper(K, name, r, h, ribs=14, shape=2.0, mouth=0.09, color='#ffcf9a', streng
     return K.own(name, build)
 
 
-def hang(K, name, x, y, z, up, lm=700, k=2700, r=0.09, cord=None, group='main', drop=0.0, **tag):      # a lamp of the kind above at height z on its cord from the ceiling, with the light that belongs to it. It throws no shadow of its own: its light goes through it
-    o = K.put(name, x, y, z, solid=False, h=K.rnd.uniform(0, 360), **tag); o.visible_shadow = False; cord = cord or K.paint('#141313', 0.6); K.pipe('cord', [(x, y, K.h), (x, y, z + up)], 0.0032, cord, 6, res=1); K.turn('rose', [[0.05, K.h - 0.022], [0.052, K.h - 0.004], [0.052, K.h]], x, y, 0, cord, 20)
+def hang(K, name, x, y, z, up, lm=700, k=2700, r=0.09, cord=None, group='main', drop=0.0, **tag):      # a lamp of the kind above at height z on its cord from the ceiling, with the light that belongs to it. (The cord goes on into the shade: in some looks a lamp of another height hangs there)
+    o = K.put(name, x, y, z, solid=False, h=K.rnd.uniform(0, 360), **tag); o.visible_shadow = False; cord = cord or K.paint('#141313', 0.6); K.pipe('cord', [(x, y, K.h), (x, y, z + min(up, 0.05))], 0.0032, cord, 6, res=1); K.turn('rose', [[0.05, K.h - 0.022], [0.052, K.h - 0.004], [0.052, K.h]], x, y, 0, cord, 20)
     K.lamp('bulb', x, y, z - drop, lm=lm, k=k, r=r, group=group); return o
 
 
@@ -239,7 +248,7 @@ def lattice(K, name, w, h, mat, cells=(4, 7), bar=0.016, deep=0.028, frame=0.034
 
 
 def drum(K, name, r, h, frame, color='#ffd6a6', strength=2.2, rods=40, taper=1.0, n=40, inner=0.86):      # a lamp shade as a prop: a glowing drum of silk inside a cage of thin upright rods between two rings; its origin is the middle
-    glow = K.glow(color, strength)
+    glow = K.glow(color, strength, slot='lamp')
     def build(K):
         q = r * inner; P = [[q * (1 + (taper - 1) * (0.5 - i / 10)), -h / 2 + 0.012 + (h - 0.024) * i / 10] for i in range(11)]; o = K.turn('silk', P, 0, 0, 0, glow, n); b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.delete(b, geom=[f for f in b.faces if len(f.verts) > 4 and f.calc_center_median().z > 0], context='FACES'); b.to_mesh(o.data); b.free()
         K.tone(o, lambda x, y, z: (0.5 + 0.5 * math.exp(-(z / (0.36 * h)) ** 2)) * (0.9 if math.hypot(x, y) < q * 0.5 else 1))
@@ -324,6 +333,9 @@ def shelf_of(K, x, y0, y1, z, h, things, top=9.0, gap=(0.03, 0.1), deep=0.0):   
 
 def on(K, x, y, z, h, *items):      # small things on a table or counter, as seen by somebody who looks along h: (prop, to the right, away from them, turned by), a little out of line
     for n, a, b, *t in items: q = to(x, y, h, b, a); K.put(n, q[0] + K.rnd.uniform(-.008, .008), q[1] + K.rnd.uniform(-.008, .008), z, h=h + 180 + (t[0] if t else 0) + K.rnd.uniform(-6, 6), solid=False); n in ('candle_lamp', 'candle_votive') and K.lamp('bulb', q[0], q[1], z + (0.19 if n == 'candle_lamp' else 0.05), lm=70 if n == 'candle_lamp' else 14, k=2400, r=0.02)
+
+
+def have(n): return (kit.LIB / 'props' / n / 'prop.blend').exists()      # is it in the library already? Food for the cases comes from there, a room makes something simpler of its own until it is
 
 
 # ------------------------------------------------------------------------- crockery for shelves that nobody comes near: few points, the right outline

@@ -7,19 +7,20 @@ ROOM = dict(w=9.0, d=12.5, h=3.5, front=dict(glass=[-2.9, 2.9], sill=0.45, head=
 LOOKS = [
     dict(id='saffron', suits=['indian', 'pakistani', 'nepalese', 'bangladeshi'], wall='#e8cfb0', panel='#6e2d45', wood={'lib': 'wood_walnut', 'tint': '#c9a88a'}, seat='#1f5d63', tiles='#2f7a80', cement={'lib': 'tile_pattern', 'tint': '#dfe6d6'}, accent='#c9994f', cloth='#a63a2e', floor='#d9b49c', art1='arches', art2='blocks', art3='stars', art5='restroom', letters=5, nameInk='#f3dcae'),
     dict(id='turquoise', suits=['persian', 'arab', 'lebanese', 'middle_eastern', 'mediterranean', 'afghan'], wall='#f0e9dc', panel='#1d7078', wood={'lib': 'wood_walnut', 'tint': '#b99676'}, seat='#7c2b33', tiles='#2a5f94', cement={'lib': 'tile_pattern_blue', 'tint': '#efe6d8'}, accent='#c49a55', cloth='#1d7078', floor='#cfc4b4', art1='stars', art2='inkhills', art3='blocks', art5='restroom', letters=3, nameInk='#f0dfb8'),
-    dict(id='kilim', suits=['turkish', 'afghan', 'kebab', 'arab', 'mediterranean', 'moroccan', 'hookah'], wall='#d9c5a8', panel='#5b2f24', wood={'lib': 'wood_walnut', 'tint': '#a5856a'}, seat='#97402f', tiles='#b3572f', accent='#b9774a', cloth='#97402f', floor='#c79f88', art1='blocks', art2='stars', art3='dunes', art5='restroom', letters=0, nameInk='#f2dcb0'),
+    dict(id='kilim', front={'lib': 'wood_walnut', 'tint': '#a5856a'}, suits=['turkish', 'afghan', 'kebab', 'arab', 'mediterranean', 'moroccan', 'hookah'], wall='#d9c5a8', panel='#5b2f24', wood={'lib': 'wood_walnut', 'tint': '#a5856a'}, seat='#97402f', tiles='#b3572f', accent='#b9774a', cloth='#97402f', floor='#c79f88', art1='blocks', art2='stars', art3='dunes', art5='restroom', letters=0, nameInk='#f2dcb0'),
     dict(id='casa', suits=['mexican', 'latin', 'tex-mex', 'spanish', 'southwestern'], wall='#f3e8d6', panel='#c9583a', wood={'lib': 'wood_oak', 'tint': '#a8743f'}, seat='#2c6a5a', tiles={'lib': 'tile_white', 'tint': '#5f93a8'}, accent='#8f8a80', cloth='#d0567a', floor='#e2a98c', art1='agave', art2='dunes', art3='arches', art5='restroom', letters=1, nameInk='#fff0d4', cement={'lib': 'tile_pattern_blue', 'tint': '#f3ead8'}, swap={'chair_velvet': 'chair_cane', 'mortar': 'tortilla_press'}),
-    dict(id='andes', suits=['peruvian', 'latin', 'mexican', 'southwestern', 'brazilian'], wall='#e8dcc6', panel='#2c4d48', wood={'lib': 'wood_oak', 'tint': '#b88a55'}, seat='#bf7f35', tiles='#dcd2bc', accent='#b98b52', cloth='#bf7f35', floor='#cbb9a4', art1='dunes', art2='agave', art3='patches', art5='restroom', letters=1, nameInk='#f6e6c2', swap={'chair_velvet': 'chair_leather'}),
+    dict(id='andes', front={'lib': 'wood_oak', 'tint': '#a87f50'}, suits=['peruvian', 'latin', 'mexican', 'southwestern', 'brazilian'], wall='#e8dcc6', panel='#2c4d48', wood={'lib': 'wood_oak', 'tint': '#b88a55'}, seat='#bf7f35', tiles='#dcd2bc', accent='#b98b52', cloth='#bf7f35', floor='#cbb9a4', art1='dunes', art2='agave', art3='patches', art5='restroom', letters=1, nameInk='#f6e6c2', swap={'chair_velvet': 'chair_leather'}),
 ]
+D.looks(LOOKS, top='wood', table='wood', wall2='wall', front='cement', floor2='cement')
 
 def build(K):
     L = LOOKS[0]; W, H, r = K.w / 2, K.h, K.rnd; P_ = D.plank
-    wall = K.mat('plaster_lime', tint='#dcc3a6', slot='wall'); wood = K.mat('wood_walnut', tint='#c9a88a', slot='wood'); tile = K.mat('tile_glazed', tint='#5c8286', slot='tiles'); pattern = K.mat('tile_pattern', tint='#efe3d2', slot='cement'); cotto = K.mat('tile_cotto', tint='#e0c0ae', slot='floor'); seat = K.mat('velvet', tint='#4f6a6c', slot='seat')
+    wall = K.mat('plaster_lime', tint='#dcc3a6', slot='wall'); wood = K.mat('wood_walnut', tint='#c9a88a', slot='wood'); tile = K.mat('tile_glazed', tint='#5c8286', slot='tiles'); pattern = K.mat('tile_pattern', tint='#efe3d2', slot='floor2'); front = K.mat('tile_pattern', tint='#efe3d2', slot='front'); top = K.mat('wood_walnut', tint='#c9a88a', slot='top'); tab = K.mat('wood_walnut', tint='#c9a88a', slot='table'); inside = K.mat('plaster_lime', tint='#dcc3a6', slot='wall2'); cotto = K.mat('tile_cotto', tint='#e0c0ae', slot='floor'); seat = K.mat('velvet', tint='#4f6a6c', slot='seat')
     black = K.mat('steel_black'); steel = K.mat('steel_brushed'); brass = K.mat('brass', tint='#d8b06a', slot='accent'); copper = K.mat('copper', tint='#e0a37c'); deep = K.paint('#6a5650', 0.7, slot='panel'); quarry = K.mat('tile_quarry'); subway = K.mat('tile_glazed', tint='#efe9dd'); warm = K.glow('#ffc78a', 5); soot = K.paint('#1d1a18', 0.9)
     D.crockery(K, ('#d9c7a6', '#2f6f74', '#8f3b34', '#c9853a')); AX, RY = -3.75, 9.9      # the face of the arches, the wall with the fire
 
     # ---- the shell, wooden beams under the ceiling
-    K.room(cotto, wall, K.paint('#efe6d6', 0.9), None, rear=subway); K.box('kfloor', -W, RY + 0.1, 0, W, K.d, 0.005, quarry)
+    K.room(cotto, wall, K.paint('#efe6d6', 0.9, slot='ceil'), None, rear=subway, left=inside); K.box('kfloor', -W, RY + 0.1, 0, W, K.d, 0.005, quarry)
     D.floor(K, cotto, y1=RY + 0.1, lanes=[([[1.8, 0], [1.75, 9.5]], 0.36), ([[1.7, 9.4], [-2.05, 9.4], [-2.05, 1.3], [1.7, 1.2]], 0.3)]); D.floor(K, pattern, -1.72, 1.75, 1.18, 9.05, 0.004, lanes=[([[1.6, 0], [1.6, 9]], 0.3)], edge=0.05, name='carpet')
     for a, b in (((-1.76, 1.71), (1.22, 1.75)), ((-1.76, 9.05), (1.22, 9.09)), ((-1.76, 1.75), (-1.72, 9.05)), ((1.18, 1.75), (1.22, 9.05))): K.box('edge', *a, 0, *b, 0.005, K.paint('#2a2320', 0.4))
     for i in range(7): y = 0.75 + i * 1.4; P_(K, 'beam', -W, y - 0.07, H - 0.2, W, y + 0.07, H, wood, 0.012, 2)
@@ -32,15 +33,15 @@ def build(K):
     def ibench(K):      # the bench in an arch: a wall of plaster with a wooden seat, thick cushions, loose pillows
         h = NW / 2; K.box('mass', -h + 0.002, -0.56, 0, h - 0.002, 0, 0.33, wall); P_(K, 'lip', -h + 0.002, -0.58, 0.33, h - 0.002, 0, 0.36, wood, 0.004); D.soft(K, 'pad', -h + 0.01, -0.57, 0.36, h - 0.01, -0.02, 0.46, seat, 0.03, (0, 0.01, 0.02), [(0, 0.0, 0.012)], n=8, wob=0.005); D.soft(K, 'back', -h + 0.01, -0.1, 0.5, h - 0.01, 0.0, 0.93, seat, 0.03, (0, 0.016, 0.006), [(0, x, 0.014) for x in (-0.52, -0.17, 0.17, 0.52)], n=10, wob=0.004)
     K.own('sp_bench', ibench)
-    def ptable(K): P_(K, 'top', -0.4, -0.58, 0.705, 0.4, 0.58, 0.745, wood, 0.008, 3); K.turn('foot', [[0.24, 0], [0.24, 0.012], [0.05, 0.03], [0.036, 0.06], [0.036, 0.66], [0.1, 0.705]], 0, 0, 0, black, 24)
+    def ptable(K): P_(K, 'top', -0.4, -0.58, 0.705, 0.4, 0.58, 0.745, tab, 0.008, 3); K.turn('foot', [[0.24, 0], [0.24, 0.012], [0.05, 0.03], [0.036, 0.06], [0.036, 0.66], [0.1, 0.705]], 0, 0, 0, black, 24)
     K.own('sp_table', ptable, solid=[[-0.4, -0.58, 0.4, 0.58, 0.75]])
     def pillow(K): D.soft(K, 'p', -0.2, -0.06, 0, 0.2, 0.06, 0.38, K.mat('linen', slot='tint'), 0.05, (0.0, 0.05, 0.0), n=5, wob=0.012)
     K.own('sp_pillow', pillow)
     for i, (c, A) in enumerate(paths):
-        D.hoop(K, 'soffit', A, AX, -W, lambda u, v, w: (w, u, v), wall, False); q = [[(u - c) * 1.055 + c, SP + (v - SP) * 1.055 if v > SP else v] for u, v in A]; D.hoop(K, 'trim', q, AX + 0.016, AX, lambda u, v, w: (w, u, v), wall, False, 'out'); D.sheet(K, 'trim_f', q + A[::-1], [], lambda u, v: (AX + 0.016, u, v), wall, (1, 0, 0)); K.block(-W, c - NP / 2 - 0.02, AX, c - NW / 2, H); K.block(-W, c + NW / 2, AX, c + NP / 2 + 0.02, H); K.block(-W, c - NW / 2, -W + 0.6, c + NW / 2, 0.95)
+        D.hoop(K, 'soffit', A, AX, -W, lambda u, v, w: (w, u, v), inside, False); q = [[(u - c) * 1.055 + c, SP + (v - SP) * 1.055 if v > SP else v] for u, v in A]; D.hoop(K, 'trim', q, AX + 0.016, AX, lambda u, v, w: (w, u, v), wall, False, 'out'); D.sheet(K, 'trim_f', q + A[::-1], [], lambda u, v: (AX + 0.016, u, v), wall, (1, 0, 0)); K.block(-W, c - NP / 2 - 0.02, AX, c - NW / 2, H); K.block(-W, c + NW / 2, AX, c + NP / 2 + 0.02, H); K.block(-W, c - NW / 2, -W + 0.6, c + NW / 2, 0.95)
         K.box('ntile', -W + 0.001, c - NW / 2, 0.9, -W + 0.012, c + NW / 2, SP + 0.02, tile); K.put('sp_bench', -W + 0.012, c, h=90, solid=False)
         t = 'n%d' % i; K.put('sp_table', -3.45, c); K.mark('table', -3.45, c, 0.745, id=t, w=0.8, d=1.16)
-        for d in (-0.29, 0.29): K.mark('seat', -4.12, c + d, 0.47, 90, table=t, sort='bench', at=[-2.95, round(c + (0.82 if d > 0 else -0.82), 3)], plate=[-3.66, round(c + d, 3)]); D.seat(K, 'chair_velvet', -3.05, c + d, 270, t, 0.22, at=[-2.3, c + d], by=0.03, deg=6)
+        for d in (-0.29, 0.29): K.mark('seat', -4.12, c + d, 0.47, 90, table=t, sort='bench', at=[-2.95, round(c + (0.82 if d > 0 else -0.82), 3)], plate=[-3.66, round(c + d, 3)]); D.seat(K, 'chair_velvet', -3.05, c + d, 270, t, 0.22, at=[-2.3, c + d], by=0.03, deg=6, out={(0, 1): (0.13, 18), (2, 0): (0.17, -24), (3, 1): (0.07, 12)}.get((i, int(d > 0))))
         K.lamp('panel', AX - 0.12, c, SP + NW / 2 - 0.02, lm=1000, k=2800, w=0.03, d=0.7, aim=(-W + 0.1, c, 0.9)); K.box('led', AX - 0.16, c - 0.35, SP + NW / 2 * 1.02 + 0.02, AX - 0.13, c + 0.35, SP + NW / 2 * 1.02 + 0.028, warm)
         for d, col, a in ((-0.62, '#c9803a', 14), (0.55, '#8f3b34', -10), (0.25, '#d9c08a', 5) if i % 2 else (-0.3, '#3f6b63', 8)): o = K.put('sp_pillow', -W + 0.24, c + d, 0.475, h=90 + a, solid=False, tint=col); o.rotation_euler[0] = -0.25
 
@@ -59,9 +60,9 @@ def build(K):
     D.door(K, 3.9, RY, 180, 0.7, 2.0, leaf=wood, frame=wood, metal=brass, sign=K.slot('art5', 0.15, 0.15)); K.put('exit_sign', 2.7, RY - 0.01, 2.62, h=180, solid=False)
 
     # ---- the bar: tile in front, a thick wooden top, three lit arches behind it
-    B0, B1 = 4.35, 9.0; P_(K, 'btop', 2.78, B0 - 0.06, 1.03, 3.42, B1 + 0.04, 1.085, wood, 0.014, 3); K.box('bfront', 3.02, B0, 0.12, 3.08, B1, 1.03, pattern); K.box('btoe', 3.08, B0 + 0.03, 0, 3.12, B1, 0.12, black); K.box('bback', 3.34, B0, 0, 3.38, B1, 1.03, wood); [K.box('bend', 3.02, y, 0, 3.38, y + 0.05, 1.03, tile) for y in (B0, B1 - 0.05)]; K.block(2.8, B0 - 0.06, 3.42, B1, 1.09)
+    B0, B1 = 4.35, 9.0; P_(K, 'btop', 2.78, B0 - 0.06, 1.03, 3.42, B1 + 0.04, 1.085, top, 0.014, 3); K.box('bfront', 3.02, B0, 0.12, 3.08, B1, 1.03, front); K.box('btoe', 3.08, B0 + 0.03, 0, 3.12, B1, 0.12, black); K.box('bback', 3.34, B0, 0, 3.38, B1, 1.03, wood); [K.box('bend', 3.02, y, 0, 3.38, y + 0.05, 1.03, tile) for y in (B0, B1 - 0.05)]; K.block(2.8, B0 - 0.06, 3.42, B1, 1.09)
     K.pipe('brail', [(2.82, B0 + 0.05, 0.2), (2.82, B1 - 0.05, 0.2)], 0.018, brass, 12, res=1); [K.pipe('brk', [(2.82, y, 0.2), (3.02, y, 0.2)], 0.009, brass, 6, res=1) for y in (4.7, 6.1, 7.4, 8.7)]; K.lamp('panel', 2.96, (B0 + B1) / 2, 1.02, lm=700, k=2900, w=0.02, d=B1 - B0 - 0.2, aim=(3.03, (B0 + B1) / 2, 0.4)); K.box('bled', 2.94, B0 + 0.05, 1.022, 2.965, B1 - 0.05, 1.03, warm)
-    for i in range(6): y = B0 + 0.42 + i * 0.75; D.seat(K, 'stool_leather', 2.78, y, 90, 'bar', 0.22, 0.75, 'stool', at=[1.98, y], by=0.025, deg=8, plate=0.2)
+    for i in range(6): y = B0 + 0.42 + i * 0.75; D.seat(K, 'stool_leather', 2.78, y, 90, 'bar', 0.22, 0.75, 'stool', at=[1.98, y], by=0.025, deg=8, plate=0.2, out={1: (0.13, 26), 4: (0.09, -34)}.get(i))
     K.mark('table', 3.05, (B0 + B1) / 2, 1.085, id='bar', w=0.55, d=B1 - B0); BB = 4.14; q = [D.arch(4.5 + i * 1.5, 5.82 + i * 1.5, 1.95, n=16, foot=1.0, rise=0.62, point=0.16) for i in range(3)]; D.sheet(K, 'bbf', [[B0, 0], [B1, 0], [B1, H], [B0, H]], q, lambda u, v: (BB, u, v), wall, (-1, 0, 0)); [K.add('bb_e', [(BB, y, 0), (W, y, 0), (W, y, H), (BB, y, H)], [(0, 1, 2, 3)], wall) for y in (B0, B1)]; K.block(BB - 0.02, B0, W, B1, H); P_(K, 'bbtop', BB - 0.02, B0, 0.96, BB + 0.02, B1, 1.0, wood, 0.003)
     for i, p in enumerate(q):
         D.hoop(K, 'bb_r', p, BB, W, lambda u, v, w: (w, u, v), deep); D.sheet(K, 'bb_b', p, [], lambda u, v: (W - 0.01, u, v), deep, (-1, 0, 0)); y0, y1 = p[0][0], p[-1][0]
@@ -86,10 +87,10 @@ def build(K):
     # ---- tables in the middle, on the carpet of tiles, and by the window
     for i, (x, y, p, a, four) in enumerate(((-0.45, 2.75, 'sp_table', 0, 1), (0.15, 4.62, 'table_round', 65, 0), (-0.5, 6.35, 'sp_table', 0, 1), (0.2, 8.2, 'table_round', 70, 0))):
         t = 'm%d' % i; K.put(p, x, y, h=180); K.mark('table', x, y, 0.745, id=t, **(dict(w=0.8, d=1.16) if four else dict(r=0.375)))
-        for h, d in (((90, -0.29), (90, 0.29), (270, -0.29), (270, 0.29)) if four else ((a, 0), (a + 180, 0))): e = D.to(x, y + (d if four else 0), h, -0.4 if four else -0.375); D.seat(K, 'chair_velvet', e[0], e[1], h, t, 0.22, at=D.to(e[0], e[1], h, -0.72), by=0.035, deg=8)
+        for k, (h, d) in enumerate(((90, -0.29), (90, 0.29), (270, -0.29), (270, 0.29)) if four else ((a, 0), (a + 180, 0))): e = D.to(x, y + (d if four else 0), h, -0.4 if four else -0.375); D.seat(K, 'chair_velvet', e[0], e[1], h, t, 0.22, at=D.to(e[0], e[1], h, -0.72), by=0.035, deg=8, out={(0, 2): (0.13, 20), (1, 0): (0.08, 16), (2, 1): (0.17, -20), (3, 1): (0.10, 26)}.get((i, k)))
     for i, (x, y) in enumerate(((-2.35, 0.75), (-0.75, 0.72))):
         t = 'w%d' % i; K.put('table_round', x, y); K.mark('table', x, y, 0.74, id=t, r=0.375)
-        for h in (90, 270): e = D.to(x, y, h, -0.375); D.seat(K, 'chair_velvet', e[0], e[1], h, t, 0.22, at=D.to(x, y, h, -0.6, 0.55 if h > 180 else -0.55), by=0.03, deg=9)
+        for h in (90, 270): e = D.to(x, y, h, -0.375); D.seat(K, 'chair_velvet', e[0], e[1], h, t, 0.22, at=D.to(x, y, h, -0.6, 0.55 if h > 180 else -0.55), by=0.03, deg=9, out=(0.12, -22) if i and h == 270 else None)
 
     # ---- the lamps
     s = lambda q, k=1.0: [[a * q, (b - 0.5) * q * k] for a, b in [[0.10, 0.0], [0.36, 0.09], [0.5, 0.27], [0.5, 0.5], [0.42, 0.68], [0.26, 0.86], [0.12, 0.98], [0.09, 1.05]]]
@@ -109,6 +110,8 @@ def build(K):
     for x, y in ((-0.45, 2.75), (-0.5, 6.35)): D.on(K, x, y, 0.745, 0, ('candle_votive', 0.0, 0.1), ('salt_pepper', 0.08, -0.05), ('vase_brass_d', -0.1, -0.02))
     for x, y in ((0.15, 4.62), (0.2, 8.2), (-2.35, 0.75), (-0.75, 0.72)): D.on(K, x, y, 0.745, 30, ('candle_votive', 0.02, 0.05), ('salt_pepper', -0.08, 0.0))
     D.on(K, 3.2, 4.65, 1.085, 90, ('vase_branch', 0.0, 0.0)); D.on(K, 3.2, 7.1, 1.085, 90, ('spice_bowls', 0.0, 0.05), ('mortar', 0.36, 0.02)); D.on(K, 3.2, 8.75, 1.085, 90, ('till', 0.0, 0.0, 180)); [D.on(K, 3.0, 4.77 + i * 0.75, 1.085, 90, ('napkin', 0.2, 0.0)) for i in (0, 2, 3, 5)]
+    # what people have put down
+    K.put('ware_handbag', -4.22, paths[1][0] + 0.7, 0.475, h=78, solid=False); K.put('ware_tote', -4.3, paths[3][0] - 0.72, 0.475, h=96, solid=False, tint='#8a7350'); K.put('umbrella_stand', 2.55, 0.32); D.on(K, 3.0, 5.52, 1.085, 90, ('napkin_crumpled', 0.1, 0.05, 30))
 
     # ---- the small things
     D.fittings(K, [('exit', 1.95, 0.0, 0, 3.02), ('switch', 3.2, 0.0, 0, 1.14, 3), ('thermostat', 3.2, 0.0, 0, 1.5), ('notice', 3.55, 0.0, 0, 1.35, 0.21, 0.28), ('notice', 3.82, 0.0, 0, 1.42, 0.15, 0.21), ('extinguisher', W, 0.5, 270, 0.95), ('outlet', W, 2.7, 270), ('outlet', -3.4, 0.0, 0), ('outlet', -3.4, RY, 180), ('switch', 3.36, RY, 180, 1.14), ('vent', -3.6, RY, 180, 2.95, 0.6, 0.2), ('vent', 3.9, RY, 180, 2.95, 0.6, 0.2), ('speaker', AX, 1.27, 90, 2.75), ('speaker', AX, 9.75, 90, 2.75), ('hooks', W, 3.0, 270, 1.6, 3)],

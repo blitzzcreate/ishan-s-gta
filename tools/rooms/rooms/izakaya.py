@@ -6,22 +6,23 @@ import dining as D
 ROOM = dict(w=9.2, d=13.0, h=3.45, front=dict(glass=[-2.9, 2.9], sill=0.45, head=2.85, door=[1.45, 2.45], hinge='r'))
 LOOKS = [
     dict(id='ash', tile='#7f9a9b', suits=['sushi', 'japanese', 'seafood'], wall='#ddd5c8', wood='#dfc297', seat='#3a4a66', tiles='#3f7478', panel='#2a2a2d', cloth='#2b3a57', accent='#d2aa62', floor='#cfcac2', art6='noren_wave', art1='wave', art2='koi', art5='restroom', letters=1, nameInk='#e9d6ae'),
-    dict(id='cedar', tile='#4a5654', suits=['sushi', 'japanese', 'steak_house', 'omakase'], wall='#a9aca2', wall2={'lib': 'plaster_lime', 'tint': '#454c46'}, wood={'lib': 'wood_walnut', 'tint': '#c4a78c'}, seat={'lib': 'leather', 'tint': '#8a5a38'}, tiles='#2c3836', panel='#202422', cloth='#dfd6c2', accent='#c79a56', floor={'lib': 'wood_floor', 'tint': '#6e5644'}, art6='noren_ring', art1='circle', art2='inkhills', art5='restroom', letters=3, nameInk='#e6dcc6', swap={'stool_wood': 'stool_leather', 'chair_curve': 'chair_leather'}),
+    dict(id='cedar', front={'lib': 'wood_walnut', 'tint': '#b0917a'}, tile='#4a5654', suits=['sushi', 'japanese', 'steak_house', 'omakase'], wall='#a9aca2', wall2={'lib': 'plaster_lime', 'tint': '#454c46'}, wood={'lib': 'wood_walnut', 'tint': '#c4a78c'}, seat={'lib': 'leather', 'tint': '#8a5a38'}, tiles='#2c3836', panel='#202422', cloth='#dfd6c2', accent='#c79a56', floor={'lib': 'wood_floor', 'tint': '#6e5644'}, art6='noren_ring', art1='circle', art2='inkhills', art5='restroom', letters=3, nameInk='#e6dcc6', swap={'stool_wood': 'stool_leather', 'chair_curve': 'chair_leather'}),
     dict(id='noodle', tile='#e6e0d2', suits=['ramen', 'noodle', 'japanese', 'udon'], wall='#d9cfbd', wall2={'lib': 'planks_white', 'tint': '#8e3829'}, wood='#c4955f', seat='#2b2d32', tiles='#ebe6da', panel='#26231f', cloth='#b0402c', accent='#a8a9a8', floor='#aaa49b', art6='noren_bowl', art1='steam', art2='wave', art5='restroom', letters=1, nameInk='#f0dcb4', swap={'stool_wood': 'stool_metal', 'chair_curve': 'stool_metal_low'}),
-    dict(id='harbor', tile='#e9e4d8', suits=['sushi', 'teriyaki', 'asian', 'japanese', 'seafood'], wall='#f1ece0', wall2={'lib': 'planks_white', 'tint': '#dfe3dc'}, wood='#ecd5ad', seat='#c65535', tiles='#d4694a', panel='#cfcbc1', cloth='#c65535', accent='#c9a25c', floor={'lib': 'wood_floor', 'tint': '#d4b083'}, art6='noren_fish', art1='koi', art2='one_bowl', art5='restroom', letters=1, nameInk='#fff3dc'),
-    dict(id='stone', tile='#bccabf', suits=['korean', 'chicken', 'korean_bbq', 'asian'], wall={'lib': 'concrete_wall', 'tint': '#e6e3dd'}, wall2={'lib': 'concrete_wall', 'tint': '#8f8d89'}, wood='#a98d6d', seat='#74332f', tiles='#93b5a6', panel='#303133', cloth='#e6e0d2', accent='#b4b6b6', floor='#dedbd5', art6='noren', art1='jar', art2='patches', art5='restroom', letters=3, nameInk='#efe9dc', swap={'stool_wood': 'stool_wire', 'chair_curve': 'chair_metal'}),
+    dict(id='harbor', ceil='#ece6d9', tile='#e9e4d8', suits=['sushi', 'teriyaki', 'asian', 'japanese', 'seafood'], wall='#f1ece0', wall2={'lib': 'planks_white', 'tint': '#dfe3dc'}, wood='#ecd5ad', seat='#c65535', tiles='#d4694a', panel='#cfcbc1', cloth='#c65535', accent='#c9a25c', floor={'lib': 'wood_floor', 'tint': '#d4b083'}, art6='noren_fish', art1='koi', art2='one_bowl', art5='restroom', letters=1, nameInk='#fff3dc'),
+    dict(id='stone', front={'lib': 'wood_black', 'tint': '#cdbfb2'}, tile='#bccabf', suits=['korean', 'chicken', 'korean_bbq', 'asian'], wall={'lib': 'concrete_wall', 'tint': '#e6e3dd'}, wall2={'lib': 'concrete_wall', 'tint': '#8f8d89'}, wood='#a98d6d', seat='#74332f', tiles='#93b5a6', panel='#303133', cloth='#e6e0d2', accent='#b4b6b6', floor='#dedbd5', art6='noren', art1='jar', art2='patches', art5='restroom', letters=3, nameInk='#efe9dc', swap={'stool_wood': 'stool_wire', 'chair_curve': 'chair_metal'}),
 ]
+D.looks(LOOKS, ceil='panel', front='tiles', top='wood', table='wood')
 
 def build(K):
     L = LOOKS[0]
     W, H, r = K.w / 2, K.h, K.rnd; P_ = D.plank
-    ash = K.mat('wood_ash', tint=L['wood'], slot='wood'); boards = K.mat('wood_black', slot='wall2', tint='#e6ddd4'); clay = K.mat('plaster_lime', tint=L['wall'], slot='wall'); char = K.paint(L['panel'], 0.85, slot='panel')
+    ash = K.mat('wood_ash', tint=L['wood'], slot='wood'); boards = K.mat('wood_black', slot='wall2', tint='#e6ddd4'); clay = K.mat('plaster_lime', tint=L['wall'], slot='wall'); char = K.paint(L['panel'], 0.85, slot='panel'); ceil = K.paint(L['ceil'], 0.86, slot='ceil'); top = K.mat('wood_ash', tint=L['top'], slot='top'); tab = K.mat('wood_ash', tint=L['table'], slot='table'); front = K.mat('tile_glazed', tint=L['front'], slot='front')
     floor = K.mat('concrete_floor', tint=L['floor'], slot='floor'); slate = K.mat('tile_slate', tint='#dedcd8'); quarry = K.mat('tile_quarry'); subway = K.mat('tile_glazed', tint='#f1efe8'); tile = K.mat('tile_glazed', tint=L['tiles'], slot='tiles')
     black = K.mat('steel_black'); steel = K.mat('steel_brushed'); brass = K.mat('brass', tint=L['accent'], slot='accent'); seat = K.mat('cloth', tint=L['seat'], slot='seat'); dark = K.mat('wood_black', tint='#8f8780')
     Y0, P, BX, KY = 2.95, 1.74, -3.2, 10.5      # the first post of the booths and how far apart they are; the line of the posts; where the kitchen begins
 
     # ---- the shell
-    K.room(floor, clay, char, None, rear=subway, front=clay, left=clay, right=clay)
+    K.room(floor, clay, ceil, None, rear=subway, front=clay, left=clay, right=clay)
     K.box('entry', 0.62, 0.001, 0, W, 3.0, 0.005, slate); K.box('entry_edge', 0.61, 0.001, 0, 0.62, 3.0, 0.0055, brass); K.box('kfloor', -W, KY + 0.06, 0, W, K.d, 0.005, quarry)
     D.floor(K, floor, y1=KY + 0.1, lanes=[([[1.8, 0], [1.4, 2.8], [0.75, 4.2], [0.75, 9.9]], 0.34), ([[0.75, 9.8], [-2.62, 9.95], [-2.62, 2.4], [1.4, 1.9]], 0.3)], rough=[(-0.85 + s * 0.75, 4.4 + i * 0.68, 0.3) for s in (-1, 1) for i in range(5)], slabs=3.1)
     K.box('deckb', 1.40, 3.0, 0, 2.42, 9.05, 0.006, K.mat('wood_black', tint='#b7aca2')); K.box('deck_e', 1.388, 3.0, 0, 1.40, 9.05, 0.0065, brass)      # black boards under the stools
@@ -34,7 +35,7 @@ def build(K):
         K.box('toe', -0.62, -0.36, 0, 0.62, 0.02, 0.07, black); P_(K, 'base', -0.64, -0.43, 0.07, 0.64, 0.03, 0.35, ash, 0.004); D.soft(K, 'pad', -0.635, -0.47, 0.35, 0.635, 0.0, 0.455, seat, 0.028, (0.0, 0.008, 0.016), [(0, 0.0, 0.010)], n=6, wob=0.004)
         D.soft(K, 'back', -0.635, -0.035, 0.50, 0.635, 0.035, 0.97, seat, 0.028, (0, 0.012, 0.004), [(0, -0.32, 0.010), (0, 0.0, 0.010), (0, 0.32, 0.010)], n=6); P_(K, 'cap', -0.65, -0.05, 0.975, 0.65, 0.045, 1.01, ash, 0.004)
     K.own('iz_bench', bench, solid=[[-0.65, -0.46, 0.65, 0.05, 1.0]]); D.slats(K, 'iz_screen', 1.3, 1.0, 2.16, ash, 0.062)
-    def btable(K): P_(K, 'top', -0.61, -0.36, 0.70, 0.61, 0.36, 0.742, ash, 0.007, 3); K.box('foot', -0.12, -0.24, 0, 0.12, 0.24, 0.015, black, 0.003); K.box('leg', -0.03, -0.03, 0.015, 0.03, 0.03, 0.69, black, 0.004); K.box('head', -0.3, -0.2, 0.69, 0.3, 0.2, 0.70, black)
+    def btable(K): P_(K, 'top', -0.61, -0.36, 0.70, 0.61, 0.36, 0.742, tab, 0.007, 3); K.box('foot', -0.12, -0.24, 0, 0.12, 0.24, 0.015, black, 0.003); K.box('leg', -0.03, -0.03, 0.015, 0.03, 0.03, 0.69, black, 0.004); K.box('head', -0.3, -0.2, 0.69, 0.3, 0.2, 0.70, black)
     K.own('iz_table_booth', btable, solid=[[-0.61, -0.36, 0.61, 0.36, 0.74]])
     for i in range(5):
         y = Y0 + i * P; P_(K, 'post', BX - 0.045, y - 0.045, 0, BX + 0.045, y + 0.045, 2.5, ash, 0.004); P_(K, 'joist', -W, y - 0.03, 2.42, BX - 0.045, y + 0.03, 2.5, ash, 0.003); K.block(BX - 0.05, y - 0.05, BX + 0.05, y + 0.05, 2.5)
@@ -53,9 +54,9 @@ def build(K):
 
     # ---- the counter: tile in front, a thick board on top, cold cases for the fish, a cook's bench behind. Its end by the door is where one is greeted and pays
     B0, B1 = 3.0, 9.0
-    P_(K, 'bartop', 2.18, B0 - 0.02, 1.0, 2.70, B1, 1.062, ash, 0.012, 3); K.box('barfront', 2.42, B0 + 0.06, 0.10, 2.47, B1, 1.0, tile); K.box('bartoe', 2.47, B0 + 0.04, 0, 2.5, B1, 0.10, black); K.box('barback', 3.16, B0 + 0.4, 0, 3.2, B1, 0.88, steel); K.box('barend', 2.42, B1 - 0.03, 0, 3.2, B1, 0.88, ash)
+    P_(K, 'bartop', 2.18, B0 - 0.02, 1.0, 2.70, B1, 1.062, top, 0.012, 3); K.box('barfront', 2.42, B0 + 0.06, 0.10, 2.47, B1, 1.0, front); K.box('bartoe', 2.47, B0 + 0.04, 0, 2.5, B1, 0.10, black); K.box('barback', 3.16, B0 + 0.4, 0, 3.2, B1, 0.88, steel); K.box('barend', 2.42, B1 - 0.03, 0, 3.2, B1, 0.88, ash)
     K.box('bench', 2.70, B0 + 0.4, 0.88, 3.22, B1, 0.905, steel, 0.003); P_(K, 'curb', 2.66, B0 + 0.4, 1.0, 2.74, B1, 1.10, ash, 0.004); K.block(2.2, B0, 3.22, B1, 1.1)
-    P_(K, 'endtop', 2.70, B0 - 0.02, 1.0, W, B0 + 0.42, 1.062, ash, 0.012, 3); K.box('endfront', 2.42, B0 + 0.03, 0.10, W, B0 + 0.08, 1.0, tile); K.box('endtoe', 2.47, B0 + 0.08, 0, W, B0 + 0.11, 0.10, black); K.box('endback', 3.22, B0 + 0.36, 0, 4.02, B0 + 0.4, 1.0, ash); K.block(2.2, B0, W, B0 + 0.42, 1.1)
+    P_(K, 'endtop', 2.70, B0 - 0.02, 1.0, W, B0 + 0.42, 1.062, top, 0.012, 3); K.box('endfront', 2.42, B0 + 0.03, 0.10, W, B0 + 0.08, 1.0, front); K.box('endtoe', 2.47, B0 + 0.08, 0, W, B0 + 0.11, 0.10, black); K.box('endback', 3.22, B0 + 0.36, 0, 4.02, B0 + 0.4, 1.0, ash); K.block(2.2, B0, W, B0 + 0.42, 1.1)
     K.pipe('rail', [(2.22, B0 + 0.3, 0.2), (2.22, B1 - 0.1, 0.2)], 0.019, brass, 14, res=1)
     for i in range(6): y = B0 + 0.5 + i * (B1 - B0 - 0.9) / 5; K.pipe('bracket', [(2.22, y, 0.2), (2.42, y, 0.2)], 0.009, brass, 8, res=1)
     K.lamp('panel', 2.46, (B0 + B1) / 2, 0.09, lm=700, k=2900, w=0.02, d=B1 - B0 - 0.3, aim=(2.1, (B0 + B1) / 2, 0)); K.lamp('panel', 2.35, (B0 + B1) / 2, 0.985, lm=900, k=3000, w=0.02, d=B1 - B0 - 0.3, aim=(2.43, (B0 + B1) / 2, 0.4)); K.box('noseled', 2.335, B0 + 0.12, 0.992, 2.36, B1 - 0.05, 0.9995, K.glow('#ffd9a8', 5)); K.box('toeglow', 2.462, B0 + 0.12, 0.085, 2.472, B1 - 0.05, 0.098, K.glow('#ffc98c', 4))
@@ -64,6 +65,7 @@ def build(K):
         K.box('tray', -0.7, -0.13, 0, 0.7, 0.13, 0.03, steel, 0.003); arc = [(-0.13, 0.03), (-0.13, 0.17), (-0.118, 0.215), (-0.085, 0.24), (0.02, 0.25)]; V = [(x, a, b) for x in (-0.7, 0.7) for a, b in arc]; n = len(arc); K.add('pane', V, [(i, i + 1, n + i + 1, n + i) for i in range(n - 1)], glass, smooth=True)
         K.box('lid', -0.7, 0.02, 0.244, 0.7, 0.13, 0.256, steel, 0.002); K.box('led', -0.68, 0.03, 0.238, 0.68, 0.045, 0.244, K.glow('#fff1dc', 7))
         for s in (-1, 1): K.add('cheek', [(s * 0.7, a, b) for a, b in arc + [(0.13, 0.25), (0.13, 0.03)]], [tuple(range(7))[::-s]], glass); K.box('edge', s * 0.7 - 0.004, 0.122, 0.03, s * 0.7 + 0.004, 0.13, 0.25, steel)
+        if D.have('case_sushi'): return
         wet = lambda c: K.paint(c, 0.30, coat=0.5); K.box('leaf', -0.68, -0.11, 0.031, 0.68, 0.1, 0.035, K.paint('#34502f', 0.55))
         def cut(x, w, h, c, c2=None, f=None, n=(12, 4, 2), deep=0.085):      # a block of fish, its fat in a second color
             o = D.soft(K, 'fish', x - w / 2, -0.095, 0.036, x + w / 2, -0.095 + deep * 2, 0.036 + h, wet(c), 0.011, (0.002, 0.002, 0.005), n=n, s=1, wob=0.004); c2 and D.stripes(o, wet(c2), f); return o
@@ -73,7 +75,7 @@ def build(K):
             y = -0.075 + i * 0.035; P = [(0.435 + 0.026 * k, y + 0.004 * math.sin(k * 1.3 + i), 0.046 + 0.012 * math.sin(math.pi * k / 5)) for k in range(6)]; D.stripes(K.pipe('ebi', P, 0.0115, wet('#e8764a'), 8, res=2), wet('#f6e6d8'), lambda x, y, z: ((x - 0.43) / 0.021) % 1 < 0.45)
         K.box('ikura', 0.60, -0.09, 0.036, 0.68, 0.03, 0.058, K.paint('#1c1a19', 0.3), 0.003, 1); D.soft(K, 'roe', 0.606, -0.084, 0.05, 0.674, 0.024, 0.066, wet('#d8501f'), 0.006, (0, 0, 0.004), n=(5, 7, 1), s=1, wob=0.014)
     K.own('iz_case', case)
-    for y in (4.45, 6.05, 7.65): K.put('iz_case', 2.88, y, 1.10, h=270, solid=False); K.lamp('panel', 2.92, y, 1.33, lm=130, k=4000, w=0.02, d=1.3)
+    for i, y in enumerate((4.45, 6.05, 7.65)): K.put('iz_case', 2.88, y, 1.10, h=270, solid=False); D.have('case_sushi') and K.put('case_sushi_b' if i == 1 and D.have('case_sushi_b') else 'case_sushi', 2.88, y, 1.131, h=270, solid=False); K.lamp('panel', 2.92, y, 1.33, lm=130, k=4000, w=0.02, d=1.3)
     for i in range(8): y = B0 + 0.78 + i * 0.69; D.seat(K, 'stool_wood', 2.18, y, 90, 'bar', 0.24, 0.75, 'stool', at=[1.36, y], by=0.04, deg=12, plate=0.22, out={2: (0.17, 24), 5: (0.11, -35), 6: (0.05, 60)}.get(i))
     K.mark('table', 2.43, (B0 + B1) / 2, 1.062, id='bar', w=0.5, d=B1 - B0)
     # the canopy over it, hung from the ceiling; the name of the place on the end one sees on coming in
@@ -102,8 +104,8 @@ def build(K):
         for z in {a if i % 2 else (b or 2.47), 2.47}: K.lamp('panel', x0 + 0.05, y + w / 2, z - 0.012, lm=230, k=2900, w=0.02, d=w - 0.1); K.box('led', x0 + 0.04, y + 0.05, z - 0.008, x0 + 0.055, y + w - 0.05, z - 0.0005, led)
         y += w
     P_(K, 'upright', x0, S1 - 0.014, 1.28, W, S1 + 0.014, 2.47, ash, 0.002)
-    D.crockery(K); things = [(n, *dict(iz_sake=(0.6, 0.39), dn_bowls=(0.16, 0.17), dn_bowls_b=(0.18, 0.16), dn_plates=(0.24, 0.1), dn_plates_b=(0.2, 0.08), tea_pot=(0.2, 0.18), vase_a=(0.21, 0.4), sake_set=(0.16, 0.14), vase_c=(0.12, 0.42), bottles_plain=(0.5, 0.39), bowl_wood=(0.32, 0.1), tea_cups=(0.2, 0.07), jug=(0.2, 0.22), vase_d=(0.19, 0.35), vase_b=(0.23, 0.32), tea_pot_white=(0.26, 0.16))[n]) for n in
-              ('iz_sake', 'dn_bowls', 'tea_pot', 'iz_sake', 'vase_a', 'dn_plates_b', 'sake_set', 'bottles_plain', 'dn_bowls_b', 'dn_bowls', 'iz_sake', 'vase_c', 'dn_plates', 'dn_bowls', 'iz_sake', 'dn_bowls_b', 'dn_plates', 'dn_bowls', 'bottles_plain', 'dn_bowls_b', 'dn_plates_b', 'iz_sake', 'vase_d', 'tea_pot_white', 'dn_bowls', 'iz_sake', 'dn_bowls_b', 'vase_b', 'sake_set', 'dn_plates', 'bottles_plain', 'dn_bowls')]
+    D.crockery(K); things = [(n, *dict(iz_sake=(0.6, 0.39), dn_bowls=(0.16, 0.17), dn_bowls_b=(0.18, 0.16), dn_plates=(0.24, 0.1), dn_plates_b=(0.2, 0.08), tea_pot=(0.2, 0.18), vase_a=(0.21, 0.4), sake_set=(0.16, 0.14), liquor_row=(0.97, 0.335), wine_row=(0.78, 0.33), liquor_a=(0.1, 0.315), liquor_f=(0.13, 0.24), liquor_k=(0.12, 0.235), wine_bottle_b=(0.1, 0.3), vase_b=(0.23, 0.32))[n]) for n in
+              ('iz_sake', 'dn_bowls', 'tea_pot', 'liquor_row', 'vase_a', 'dn_plates_b', 'liquor_a', 'liquor_f', 'liquor_a', 'dn_bowls_b', 'wine_row', 'dn_bowls', 'sake_set', 'iz_sake', 'dn_plates', 'liquor_k', 'liquor_k', 'liquor_a', 'dn_bowls', 'dn_bowls_b', 'dn_plates', 'dn_bowls', 'liquor_row', 'dn_bowls_b', 'dn_plates_b', 'wine_bottle_b', 'wine_bottle_b', 'liquor_f', 'dn_bowls', 'iz_sake', 'dn_bowls_b', 'vase_b', 'sake_set', 'dn_plates', 'wine_row', 'dn_bowls')]
     def sake(K):      # big sake bottles side by side, each with its paper label, nothing written on it
         for i in range(5):
             c = ('#1c3a2a', '#3b2413', '#16293f', '#2a4a35', '#d9ddd6')[i]; x = -0.24 + i * 0.12; s = (1, 0.96, 1, 0.8, 0.9)[i]; g = K.paint(c, 0.08, coat=1.0); K.turn('b', [[0.001, 0], [0.047, 0], [0.051, 0.008], [0.0515, 0.2 * s], [0.046, 0.245 * s], [0.02, 0.3 * s], [0.0155, 0.335 * s], [0.0155, 0.372 * s]], x, 0, 0, g, 18)
@@ -120,7 +122,7 @@ def build(K):
 
     # ---- the long table, its lamps, and black battens over the middle of the room that catch their light
     def longtable(K):
-        P_(K, 'top', -0.43, -1.7, 0.69, 0.43, 1.7, 0.745, ash, 0.008, 3)
+        P_(K, 'top', -0.43, -1.7, 0.69, 0.43, 1.7, 0.745, tab, 0.008, 3)
         for s in (-1, 1): P_(K, 'leg', -0.34, s * 1.15 - 0.035, 0, 0.34, s * 1.15 + 0.035, 0.69, ash, 0.005, axis=2)
         P_(K, 'tie', -0.03, -1.12, 0.2, 0.03, 1.12, 0.3, ash, 0.004)
     K.own('iz_table_long', longtable, solid=[[-0.43, -1.7, 0.43, 1.7, 0.75]])
@@ -152,7 +154,7 @@ def build(K):
 
     # ---- pictures: two in the booths, a large one by the window with a plant under it
     for i, s, w, h in ((0, 'art2', 0.56, 0.72), (2, 'art1', 0.62, 0.62)): y = Y0 + (i + 0.5) * P + (0.12 if i else -0.1); D.picture(K, s, s, (-W + 0.018, y - w / 2), (-W + 0.018, y + w / 2), 1.28, 1.28 + h, 0.012, frame=ash, wide=0.018)
-    D.picture(K, 'art1b', 'art1', (-W, 1.05), (-W, 2.15), 1.12, 2.62, 0.02, frame=black, wide=0.022, deep=0.035); K.lamp('spot', -2.9, 1.6, H - 0.12, lm=620, k=3000, deg=40, soft=0.7, r=0.025, aim=(-W, 1.6, 1.85)); K.put('track_lamp', -2.9, 1.6, H - 0.05, h=270, solid=False); K.put('plant_rubber', -4.15, 0.45); K.put('umbrella_stand', 2.78, 0.3); K.put('backpack', -1.62, 1.78, h=150, solid=False); K.put('ware_handbag', 0.12, 0.30, 0.455, h=175, solid=False)
+    D.picture(K, 'art1b', 'art1', (-W, 1.05), (-W, 2.15), 1.12, 2.62, 0.02, frame=black, wide=0.022, deep=0.035); K.lamp('spot', -2.9, 1.6, H - 0.12, lm=620, k=3000, deg=40, soft=0.7, r=0.025, aim=(-W, 1.6, 1.85)); K.put('track_lamp', -2.9, 1.6, H - 0.05, h=270, solid=False); K.put('plant_rubber', -4.15, 0.45); K.put('umbrella_stand', 2.78, 0.3); K.put('hung_coat', W - 0.15, 2.47, 1.70, h=268, solid=False, tint='#6a5a48'); K.put('backpack', -1.62, 1.78, h=150, solid=False); K.put('ware_handbag', 0.12, 0.30, 0.455, h=175, solid=False)
 
     # ---- by the door: the host in front of a screen, a bench to wait on, the name on the wall
     D.slats(K, 'iz_fence', 1.3, 0.05, 2.25, ash, 0.08, 0.02, 0.045, solid=[[-0.65, -0.04, 0.65, 0.04, 2.2]]); K.put('iz_fence', -0.52, 3.5, h=180); [P_(K, 'fpost', x - 0.03, 3.47, 0, x + 0.03, 3.53, 2.93, ash, 0.003) for x in (-1.2, 0.16)]
@@ -184,7 +186,7 @@ def build(K):
     for i in range(3): K.put('heat_lamp', -2.0 + i * 0.85, KY + 0.34, 2.56, h=180, solid=False); K.lamp('spot', -2.0 + i * 0.85, KY + 0.1, 1.7, lm=260, k=2600, deg=80, soft=0.6, r=0.03)
 
     # ---- the small things
-    D.fittings(K, [('switch', 0.62, KY, 180, 1.14, 3), ('thermostat', 0.62, KY, 180, 1.5), ('exit', 1.45, KY, 180, 2.44), ('exit', 1.95, 0.0, 0, 3.03), ('outlet', -W, 1.1, 90), ('outlet', -W, 2.5, 90), ('outlet', 3.3, 0.0, 0), ('switch', 3.05, 0.0, 0, 1.14, 2), ('notice', 3.55, 0.0, 0, 1.35, 0.21, 0.28), ('notice', 3.82, 0.0, 0, 1.42, 0.15, 0.21), ('extinguisher', W, 2.62, 270, 0.95), ('hooks', W, 2.45, 270, 1.62, 3), ('vent', -W, 1.6, 90, 3.05, 0.6, 0.2), ('outlet', -3.05, KY, 180), ('vent', 2.9, KY, 180, 2.75, 0.6, 0.2), ('speaker', -W, 0.35, 90, 2.75), ('speaker', W, 10.2, 270, 2.75)],
+    D.fittings(K, [('switch', 0.62, KY, 180, 1.14, 3), ('thermostat', 0.62, KY, 180, 1.5), ('exit', 1.45, KY, 180, 2.44), ('exit', 1.95, 0.0, 0, 3.03), ('outlet', -W, 1.1, 90), ('outlet', -W, 2.5, 90), ('outlet', 3.3, 0.0, 0), ('switch', 3.05, 0.0, 0, 1.14, 2), ('notice', 3.55, 0.0, 0, 1.35, 0.21, 0.28), ('notice', 3.82, 0.0, 0, 1.42, 0.15, 0.21), ('extinguisher', W, 2.83, 270, 0.95), ('hooks', W, 2.45, 270, 1.66, 3), ('vent', -W, 1.6, 90, 3.05, 0.6, 0.2), ('outlet', -3.05, KY, 180), ('vent', 2.9, KY, 180, 2.75, 0.6, 0.2), ('speaker', -W, 0.35, 90, 2.75), ('speaker', W, 10.2, 270, 2.75)],
         [('sprinkler', -2.0, 1.7), ('sprinkler', 1.0, 1.8), ('sprinkler', 3.6, 1.2), ('sprinkler', 1.5, 5.2), ('sprinkler', 1.5, 8.4), ('sprinkler', -3.6, 5.6, 2.5), ('sprinkler', -3.6, 9.0, 2.5), ('smoke', 0.4, 2.4), ('smoke', 1.6, 6.9), ('camera', 1.2, 2.9), ('vent', -3.6, 1.6), ('vent', 1.55, 3.9), ('vent', 1.55, 9.3), ('speaker', 0.2, 1.2)])
 
     # ---- who stands and walks where

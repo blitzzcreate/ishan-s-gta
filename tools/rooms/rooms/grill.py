@@ -7,17 +7,18 @@ ROOM = dict(w=9.0, d=12.0, h=3.7, front=dict(glass=[-2.9, 2.9], sill=0.45, head=
 LOOKS = [      # (panel is the box of color. The script itself paints it gray, so that its light on the walls round it fits every one of them)
     dict(id='diner', suits=['burger', 'hot_dog', 'american', 'fries'], panel='#c4402d', seat='#a33227', wood='#e2c497', tiles='#f6f4ee', wall='#f2efe8', floor='#ece8e1', art1='wall_burger', art5='restroom', letters=1, nameInk='#fff4dc'),
     dict(id='hen', suits=['chicken', 'wings'], panel='#e6a628', seat='#2c2c2e', wood='#d8b078', tiles='#2d2d30', wall={'lib': 'brick_white', 'tint': '#f1eee6'}, floor='#cfcbc4', art1='wall_chicken', art5='restroom', letters=1, nameInk='#1d1b19'),
-    dict(id='bowl', suits=['hawaiian', 'poke', 'seafood', 'sushi'], panel='#2f7f7c', seat='#dd9a78', wood='#ead2aa', tiles='#e4eeea', wall='#f4f1ea', floor={'lib': 'terrazzo'}, art1='wall_bowls', art5='restroom', letters=3, nameInk='#fdf6e6', swap={'chair_shell': 'chair_curve'}),
-    dict(id='leaf', suits=['salad', 'healthy', 'mediterranean', 'lebanese', 'vegetarian', 'greek'], panel='#4b6d43', seat='#c7b18a', wood='#e2c497', tiles='#dfe8da', wall='#f3f1e8', floor='#efebe3', art1='wall_greens', art5='restroom', letters=0, nameInk='#fbf6e4', swap={'chair_shell': 'chair_wood'}),
-    dict(id='deli', suits=['sandwich', 'deli', 'bagel', 'pretzel'], panel='#27435f', seat={'lib': 'leather', 'tint': '#8f5735'}, wood={'lib': 'wood_oak', 'tint': '#c49a66'}, tiles='#f3f0e8', wall={'lib': 'brick', 'tint': '#e8d8cc'}, floor={'lib': 'tile_hex'}, art1='wall_subs', art5='restroom', letters=4, nameInk='#f6e9cf', swap={'chair_shell': 'chair_metal'}),
+    dict(id='bowl', front={'lib': 'wood_ash', 'tint': '#e3c79c'}, suits=['hawaiian', 'poke', 'seafood', 'sushi'], panel='#2f7f7c', seat='#dd9a78', wood='#ead2aa', tiles='#e4eeea', wall='#f4f1ea', floor={'lib': 'terrazzo'}, art1='wall_bowls', art5='restroom', letters=3, nameInk='#fdf6e6', swap={'chair_shell': 'chair_curve'}),
+    dict(id='leaf', front={'lib': 'wood_oak', 'tint': '#cda673'}, suits=['salad', 'healthy', 'mediterranean', 'lebanese', 'vegetarian', 'greek'], panel='#4b6d43', seat='#c7b18a', wood='#e2c497', tiles='#dfe8da', wall='#f3f1e8', floor='#efebe3', art1='wall_greens', art5='restroom', letters=0, nameInk='#fbf6e4', swap={'chair_shell': 'chair_wood'}),
+    dict(id='deli', front={'lib': 'wood_oak', 'tint': '#a87f52'}, suits=['sandwich', 'deli', 'bagel', 'pretzel'], panel='#27435f', seat={'lib': 'leather', 'tint': '#8f5735'}, wood={'lib': 'wood_oak', 'tint': '#c49a66'}, tiles='#f3f0e8', wall={'lib': 'brick', 'tint': '#e8d8cc'}, floor={'lib': 'tile_hex'}, art1='wall_subs', art5='restroom', letters=4, nameInk='#f6e9cf', swap={'chair_shell': 'chair_metal'}),
     dict(id='slice', suits=['pizza', 'italian'], panel='#21493b', seat='#a93528', wood={'lib': 'wood_oak', 'tint': '#b98a56'}, tiles='#f4efe2', wall='#f3ead8', floor={'lib': 'tile_check'}, art1='wall_slices', art5='restroom', letters=5, nameInk='#f7ecd2', swap={'chair_shell': 'chair_cafe'}),
     dict(id='cantina', suits=['mexican', 'tex-mex', 'latin'], panel='#cf6a3d', seat='#2f8a84', wood='#c99a62', tiles={'lib': 'tile_pattern'}, wall='#f7f0e2', floor={'lib': 'tile_cotto', 'tint': '#e9cdbb'}, art1='wall_tacos', art5='restroom', letters=1, nameInk='#fff2da', swap={'chair_shell': 'chair_metal'}),
 ]
+D.looks(LOOKS, front='tiles', top='wood', table='wood', wall2='wood')
 
 def build(K):
     L = LOOKS[0]
     W, H, r = K.w / 2, K.h, K.rnd; P_ = D.plank
-    floor = K.mat('concrete_floor', tint=L['floor'], slot='floor'); wall = K.mat('plaster', tint=L['wall'], slot='wall'); ply = K.mat('wood_ash', tint=L['wood'], slot='wood'); tile = K.mat('tile_glazed', tint=L['tiles'], slot='tiles'); dip = K.paint('#a8a39c', 0.6, slot='panel'); deck = K.paint('#e4e2dc', 0.8); quarry = K.mat('tile_quarry')
+    floor = K.mat('concrete_floor', tint=L['floor'], slot='floor'); wall = K.mat('plaster', tint=L['wall'], slot='wall'); ply = K.mat('wood_ash', tint=L['wood'], slot='wood'); tile = K.mat('tile_glazed', tint=L['tiles'], slot='tiles'); dip = K.paint('#a8a39c', 0.6, slot='panel'); deck = K.paint('#e4e2dc', 0.8, slot='ceil'); top = K.mat('wood_ash', tint=L['top'], slot='top'); tab = K.mat('wood_ash', tint=L['table'], slot='table'); wains = K.mat('wood_ash', tint=L['wall2'], slot='wall2'); front = K.mat('tile_glazed', tint=L['front'], slot='front'); quarry = K.mat('tile_quarry')
     black = K.mat('steel_black'); steel = K.mat('steel_brushed'); vinyl = K.mat('leather', tint='#8f8a84', slot='seat'); zinc = K.mat('steel_brushed', tint='#d2d4d4', rough=1.25); white = K.paint('#efeeea', 0.45)
     X0, Y0, RY, Z0 = -1.7, 6.3, 9.7, 2.86      # the box of color: its left side, where it begins, the wall of the kitchen, its ceiling
 
@@ -45,14 +46,16 @@ def build(K):
     D.ribbon(K, 'sprk', [(1.35, 0.1, H - 0.42), (1.35, Y0, H - 0.42)], 0.017, white); [D.fittings(K, [], [('sprinkler', 1.35, y, H - 0.43) for y in (1.6, 4.4)])]
 
     # ---- where one orders: counter, tills, a glass guard over the toppings, boards on a black frame
-    CY = 7.62; P_(K, 'ctop', X0 + 0.02, CY - 0.05, 0.94, 3.5, CY + 0.66, 0.985, ply, 0.006, 2); K.box('cfront', X0, CY, 0.1, 3.44, CY + 0.05, 0.94, tile); K.box('ctoe', X0, CY + 0.05, 0, 3.4, CY + 0.08, 0.1, black); K.box('cback', X0, CY + 0.56, 0, 3.44, CY + 0.6, 0.94, steel); K.box('cend', 3.40, CY, 0.1, 3.45, CY + 0.6, 0.94, tile); K.block(X0, CY - 0.05, 3.5, CY + 0.66, 1.0)
+    CY = 7.62; P_(K, 'ctop', X0 + 0.02, CY - 0.05, 0.94, 3.5, CY + 0.66, 0.985, top, 0.006, 2); K.box('cfront', X0, CY, 0.1, 3.44, CY + 0.05, 0.94, front); K.box('ctoe', X0, CY + 0.05, 0, 3.4, CY + 0.08, 0.1, black); K.box('cback', X0, CY + 0.56, 0, 3.44, CY + 0.6, 0.94, steel); K.box('cend', 3.40, CY, 0.1, 3.45, CY + 0.6, 0.94, front); K.block(X0, CY - 0.05, 3.5, CY + 0.66, 1.0)
     glass = K.glass(); K.box('well', X0 + 0.15, CY + 0.12, 0.94, 0.45, CY + 0.6, 0.99, steel, 0.003)
     for i in range(7):      # the tubs of toppings
-        x = X0 + 0.32 + i * 0.27; c = ('#7da044', '#c4412f', '#e8dfc6', '#d99a3a', '#5d7d3a', '#8f3b54', '#e9e3d2')[i]; K.box('tub', x - 0.12, CY + 0.2, 0.955, x + 0.12, CY + 0.55, 0.992, steel, 0.002, 1); D.soft(K, 'fill', x - 0.105, CY + 0.215, 0.95, x + 0.105, CY + 0.535, 0.997, K.paint(c, 0.6), 0.015, (0, 0, 0.02), n=5, wob=0.02)
+        x = X0 + 0.32 + i * 0.27; c = ('#7da044', '#c4412f', '#e8dfc6', '#d99a3a', '#5d7d3a', '#8f3b54', '#e9e3d2')[i]; K.box('tub', x - 0.12, CY + 0.2, 0.955, x + 0.12, CY + 0.55, 0.992, steel, 0.002, 1); t = 'topping_' + ('lettuce', 'tomato', 'onion', 'cheese', 'pickle', 'olive', 'corn')[i]
+        if D.have(t): K.put(t, x, CY + 0.375, 0.992, h=180, solid=False)
+        else: D.soft(K, 'fill', x - 0.105, CY + 0.215, 0.95, x + 0.105, CY + 0.535, 0.997, K.paint(c, 0.6), 0.015, (0, 0, 0.02), n=5, wob=0.02)
     K.add('guard', [(X0 + 0.1, CY + 0.06, 0.985), (0.5, CY + 0.06, 0.985), (0.5, CY + 0.02, 1.28), (X0 + 0.1, CY + 0.02, 1.28), (0.5, CY + 0.34, 1.36), (X0 + 0.1, CY + 0.34, 1.36)], [(0, 1, 2, 3), (3, 2, 4, 5)], glass)
     for x in (X0 + 0.12, -0.6, 0.48): D.ribbon(K, 'gpost', [(x, CY + 0.07, 0.985), (x, CY + 0.03, 1.28), (x, CY + 0.34, 1.355)], 0.008, steel)
     for x in (1.35, 2.55): K.put('till', x, CY + 0.3, 0.985, h=0, solid=False); K.put('card_reader', x - 0.02, CY + 0.08, 0.985, h=180, solid=False)
-    K.put('stack_paper_cups', 1.92, CY + 0.42, 0.985, solid=False); K.put('napkin_dispenser', 0.85, CY + 0.2, 0.985, h=180, solid=False); K.put('tip_jar', 2.12, CY + 0.12, 0.985, solid=False); K.put('menu_clipboards', 2.98, CY + 0.12, 0.985, h=180, solid=False); K.put('bags_paper', 3.1, CY + 0.3, 0.985, h=180, solid=False)
+    K.put('stack_paper_cups', 1.92, CY + 0.42, 0.985, solid=False); K.put('napkin_dispenser', 0.85, CY + 0.2, 0.985, h=180, solid=False); K.put('tip_jar', 2.12, CY + 0.12, 0.985, solid=False); K.put('menu_clipboards', 2.98, CY + 0.12, 0.985, h=180, solid=False); K.put('bag_paper', 3.02, CY + 0.36, 0.985, h=172, solid=False); K.put('bag_paper', 3.28, CY + 0.3, 0.985, h=196, solid=False)
     K.box('gantry', X0 + 0.1, CY + 0.2, 2.74, 4.3, CY + 0.24, 2.78, black); K.box('gantry', X0 + 0.1, CY + 0.2, 2.02, 4.3, CY + 0.24, 2.05, black)
     for i in range(4):
         x = X0 + 0.16 + i * 1.47; K.box('bback', x, CY + 0.18, 2.06, x + 1.42, CY + 0.215, 2.73, black, 0.003, 1); D.picture(K, 'board', 'board', (x + 0.012, CY + 0.18), (x + 1.408, CY + 0.18), 2.072, 2.718, 0.002, glow=1.6); K.lamp('panel', x + 0.71, CY + 0.15, 2.4, lm=210, k=4600, w=1.3, d=0.55, aim=(x + 0.71, CY - 2, 2.2))
@@ -64,7 +67,7 @@ def build(K):
 
     # ---- booths under the painted wall
     D.bench(K, 'gr_bench', 1.24, vinyl, ply, black, 1.08, 0.155, ply); B0, P = 1.15, 1.72
-    def btable(K): P_(K, 'top', -0.6, -0.36, 0.715, 0.6, 0.36, 0.745, ply, 0.004, 2); K.box('foot', -0.13, -0.25, 0, 0.13, 0.25, 0.012, black, 0.003, 1); K.box('leg', -0.03, -0.03, 0.012, 0.03, 0.03, 0.71, black, 0.004, 1); K.box('head', -0.3, -0.2, 0.705, 0.3, 0.2, 0.715, black)
+    def btable(K): P_(K, 'top', -0.6, -0.36, 0.715, 0.6, 0.36, 0.745, tab, 0.004, 2); K.box('foot', -0.13, -0.25, 0, 0.13, 0.25, 0.012, black, 0.003, 1); K.box('leg', -0.03, -0.03, 0.012, 0.03, 0.03, 0.71, black, 0.004, 1); K.box('head', -0.3, -0.2, 0.705, 0.3, 0.2, 0.715, black)
     K.own('gr_table', btable, solid=[[-0.6, -0.36, 0.6, 0.36, 0.74]])
     for i in range(4):
         y = B0 + i * P
@@ -76,13 +79,13 @@ def build(K):
         for h, s in ((0, -1), (180, 1)):
             for x in (-4.16, -3.58): K.mark('seat', x, y + s * 0.6, 0.46, h, table=t, sort='booth', at=[-2.8, round(y + s * 0.34, 3)], plate=[x, round(y + s * 0.17, 3)])
         D.pendant(K, 'pendant_cone', -3.86, y, 1.72, lm=700, k=3100)
-    K.box('wains', -W, B0, 0, -W + 0.012, B0 + 3 * P, 1.2, ply); D.picture(K, 'mural', 'art1', (-W, B0), (-W, B0 + 3 * P), 1.35, 3.0, 0.004)
+    K.box('wains', -W, B0, 0, -W + 0.012, B0 + 3 * P, 1.2, wains); D.picture(K, 'mural', 'art1', (-W, B0), (-W, B0 + 3 * P), 1.35, 3.0, 0.004)
     for i in range(4): y = B0 + 0.65 + i * 1.29; K.lamp('spot', -3.3, y, H - 0.42, lm=900, k=3400, deg=64, soft=0.8, r=0.03, aim=(-W, y, 2.1)); K.put('track_lamp', -3.3, y, H - 0.35, h=270, solid=False)
     D.ribbon(K, 'track', [(-3.3, 0.9, H - 0.345), (-3.3, 6.1, H - 0.345)], 0.014, black, 4)
 
     # ---- the high table, two small ones, the bar along the window
     def high(K):
-        P_(K, 'top', -0.38, -1.2, 1.0, 0.38, 1.2, 1.045, ply, 0.005, 2)
+        P_(K, 'top', -0.38, -1.2, 1.0, 0.38, 1.2, 1.045, tab, 0.005, 2)
         for s in (-1, 1):
             for x in (-0.33, 0.33): K.box('leg', x - 0.02, s * 1.08 - 0.02, 0, x + 0.02, s * 1.08 + 0.02, 1.0, black, 0.002, 1)
             K.box('cross', -0.33, s * 1.08 - 0.012, 0.24, 0.33, s * 1.08 + 0.012, 0.265, black, 0.002, 1); K.box('cross', -0.33, s * 1.08 - 0.02, 0.96, 0.33, s * 1.08 + 0.02, 1.0, black)
@@ -93,7 +96,7 @@ def build(K):
     for i, (x, y, a) in enumerate(((0.92, 2.45, 0), (0.95, 4.4, 0), (-1.0, 5.75, 90))):
         t = 's%d' % i; K.put('table_square', x, y, h=180 + a); K.mark('table', x, y, 0.74, id=t, w=0.7, d=0.7)
         for h in ((0, 180) if not a else (90, 270)): q = D.to(x, y, h, -0.35); f = D.to(x, y, h, -0.62, 0.62 if h < 180 else -0.62); D.seat(K, 'chair_shell', q[0], q[1], h, t, 0.24, at=f, by=0.04, deg=10, out={(0, 180): (0.16, 28), (1, 0): (0.10, -16)}.get((i, h)))
-    P_(K, 'wbar', -2.86, 0.03, 1.0, 1.3, 0.38, 1.04, ply, 0.005, 2); K.block(-2.86, 0, 1.3, 0.38, 1.05); [K.box('wleg', x - 0.02, 0.05, 0, x + 0.02, 0.09, 1.0, black, 0.002, 1) for x in (-2.7, -0.78, 1.14)]; [K.box('wbr', x - 0.015, 0.05, 0.97, x + 0.015, 0.34, 1.0, black) for x in (-2.7, -0.78, 1.14)]
+    P_(K, 'wbar', -2.86, 0.03, 1.0, 1.3, 0.38, 1.04, tab, 0.005, 2); K.block(-2.86, 0, 1.3, 0.38, 1.05); [K.box('wleg', x - 0.02, 0.05, 0, x + 0.02, 0.09, 1.0, black, 0.002, 1) for x in (-2.7, -0.78, 1.14)]; [K.box('wbr', x - 0.015, 0.05, 0.97, x + 0.015, 0.34, 1.0, black) for x in (-2.7, -0.78, 1.14)]
     K.mark('table', -0.78, 0.2, 1.04, id='win', w=4.1, d=0.35)
     for i in range(6): x = -2.45 + i * 0.68; D.seat(K, 'stool_metal', x, 0.38, 180, 'win', 0.18, 0.75, 'stool', at=[x, 1.12], by=0.05, deg=30, plate=0.17, out={1: (0.12, 40), 4: (0.18, -25)}.get(i))
 

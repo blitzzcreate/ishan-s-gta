@@ -1,0 +1,123 @@
+# What each one is, for the index of the library. A dish comes in stages: whole, _b half eaten, _c finished, _bite what is in the hand or on the fork
+latte | latte with a leaf poured on top, in a wide cup; the liquid can be lowered
+latte_saucer | its saucer
+mug | black coffee in a mug
+espresso | espresso with its crema
+espresso_saucer | its saucer
+tea | tea in a cup
+tea_saucer | its saucer
+tea_pot | a small pot of tea with its lid
+matcha | whisked green tea in a bowl for both hands
+sake | sake in a small clay cup
+togo | coffee to go: paper cup, sleeve, lid
+iced | iced coffee with a straw
+soda | cola over ice, a straw
+sparkling | clear soda over ice, lime on the rim
+juice | orange juice
+lassi | mango lassi
+water | a glass of water
+beer | a pint with its head of foam
+wine_red | red wine
+wine_white | white wine
+cocktail | old fashioned: one big block of ice, orange peel, a cherry
+boba | milk tea with pearls, sealed cup, wide straw
+croissant | croissant on a side plate
+muffin | blueberry muffin on a plate
+cinnamon | cinnamon roll on a plate
+donut | doughnut with pink icing and sprinkles
+bagel | seeded bagel, cream cheese, smoked salmon, onion, capers, its lid beside it
+cake | a slice of chocolate layer cake
+cheesecake | a slice of cheesecake with berries
+cone | two scoops in a waffle cone
+cup | two scoops in a small dish, a rolled wafer
+mango | mango with sticky rice in coconut milk
+eggs | fried eggs, bacon, toast, roast potatoes
+pancakes | a pile of pancakes, butter, syrup, berries
+burger | burger with cheese, lettuce, tomato and bacon, fries, ketchup
+sandwich | club sandwich in quarters, chips
+wrap | meat from the spit in thin bread, brown paper, garlic sauce
+burrito | burrito cut in two, silver paper, salsa
+tacos | three tacos, lime, radish
+hotdog | hot dog with mustard
+chicken | fried chicken
+fishchips | fish and chips, lemon, tartar sauce
+pretzel | soft pretzel, mustard
+pizza | pizza margherita, cut in six
+pepperoni | pizza with cheese and pepperoni, cut in six
+pasta | spaghetti with tomato sauce, basil, cheese
+steak | ribeye, sliced, potatoes, greens, butter
+salmon | seared salmon on mashed potatoes, asparagus, lemon
+salad | green salad, tomato, cucumber, olives, feta
+soup | tomato soup with cream and croutons, toast
+hummus | hummus with oil and chickpeas, falafel, pita
+kebab | kebab and saffron chicken on rice, grilled tomato
+curry | curry in a copper bowl, rice, naan
+biryani | biryani with lamb, fried onions, mint
+tapas | ham, cheese, sausage, olives, bread on a board
+guac | guacamole in a stone bowl, tortilla chips
+springrolls | crisp spring rolls, chili sauce
+dumplings | soup dumplings in a steamer
+ramen | ramen with pork, egg, seaweed
+pho | noodle soup with beef and herbs
+noodles | wok noodles with beef and vegetables
+padthai | pad thai with shrimp, peanuts, lime
+friedrice | fried rice with egg, shrimp and peas
+teriyaki | glazed chicken on rice, broccoli
+poke | raw salmon and tuna on rice, avocado, cucumber
+sushi | nigiri and rolls on a slate, soy sauce, ginger, wasabi
+tempura | shrimp and vegetables in batter, a dip
+hotpot | hot pot for one: beef, tofu, mushrooms, greens
+used_cup | an empty coffee cup, foam dried in it, spoon on the saucer
+used_plate | a plate with crumbs, a stain, a paper napkin, the fork
+used_glass | an empty beer glass, lace in it
+tw_cup | coffee cup and saucer, empty
+tw_mug | mug, empty
+tw_espresso | espresso cup and saucer, empty
+tw_teacup | tea cup and saucer, empty
+tw_yunomi | tea cup without a handle, green
+tw_water | water glass, empty
+tw_wine | red wine glass, empty
+tw_wine_white | white wine glass, empty
+tw_pint | beer glass, empty
+tw_rocks | short glass, empty
+tw_tall | tall glass, empty
+tw_plate | dinner plate
+tw_plate_side | side plate
+tw_plate_dark | dinner plate, dark gray
+tw_bowl | pasta plate
+tw_bowl_ramen | large soup bowl
+tw_bowl_rice | rice bowl
+tw_bowl_small | small bowl
+tw_plates | eight dinner plates on each other
+tw_plates_side | eight side plates on each other
+tw_bowls | five bowls on each other
+pastry_croissant | croissant for the pastry case
+pastry_muffin | blueberry muffin for the case
+pastry_cookie | chocolate chip cookie for the case
+pastry_bagel | bagel for the case
+pastry_donut | iced doughnut for the case
+pastry_donut_choc | chocolate doughnut for the case
+pastry_cinnamon | cinnamon roll for the case
+pastry_danish | danish with fruit for the case
+pastry_loaf | loaf of bread
+pastry_loaf_cut | loaf of bread, cut
+pastry_cake | whole chocolate cake
+pastry_cake_carrot | ring cake with icing
+case_sushi | what lies in one glass case at a sushi bar: blocks of fish on ice, shrimp, omelet, roe (1.30 x 0.18)
+case_sushi_b | the same, arranged otherwise
+gelato_vanilla | ice cream for one tub (0.21 x 0.25), origin at the middle of its rim: vanilla
+gelato_choc | the same, chocolate
+gelato_berry | the same, strawberry
+gelato_pistachio | the same, pistachio
+gelato_mint | the same, mint
+gelato_mango | the same, mango
+gelato_coffee | the same, coffee
+gelato_lemon | the same, lemon
+topping_lettuce | a heap for a steel pan (0.22 x 0.31), origin at the middle of its rim: cut lettuce
+topping_tomato | the same: diced tomato
+topping_onion | the same: red onion in rings
+topping_cheese | the same: grated cheese
+topping_olive | the same: black olives in rings
+topping_corn | the same: corn
+topping_beans | the same: black beans
+topping_pickle | the same: pickles in slices

@@ -71,7 +71,7 @@ void surf( vec2 u, out vec3 col, out float h, out float ro ) {
  float v = mix( 0.60, 0.94, t ) * ( 0.80 + 0.36 * n ) * ( 1.0 - 0.38 * dark ) + ( g - 0.5 ) * 0.07; col = vec3( mix( 0.74 + ( n - 0.5 ) * 0.25, v, in1 ) ); h = in1 * ( 0.72 + 0.2 * t ) + 0.10 * n; ro = mix( 0.96, 0.84 + 0.1 * n, in1 ); }`); TX.make();
   // ---- the kinds of bay. r: the opening, in parts of the bay (left, bottom, right, top); d: how far it is set back (m); f: frame (width m, color); pn: panes across, up; mw: glazing bar (m);
   // room: 1 home, 2 office, 3 shop, 4 lobby, 5 parking deck; lit: whether somebody is in; bl: blinds down so far, cu: curtains; tr: a bar across at this height; bulk: solid panel at the foot (m); door: [left, right, top m, leaves]; sp: a band at the bottom that hides the floor (m)
-  const W = { stucco: 0, brick: 1, boards: 2, conc: 3, panel: 4, dark: 5 }, FILL = { glass: 1, louver: 2, door: 3, open: 4 }, names = {}, rows = [], N = 8;
+  const W = { stucco: 0, brick: 1, boards: 2, conc: 3, panel: 4, dark: 5, front: 6 }, FILL = { glass: 1, louver: 2, door: 3, open: 4 }, names = {}, rows = [], N = 8;
   const DK = 0x23262a, WHITE = 0xe9e7e0, BRZ = 0x3a332c, ST = 0xc9c4b8;
   function kind(name, o = {}) {
     const c = C(o.f ? o.f[1] : DK), g = o.g || [0.062, 0.066, 0.07], d = o.door || [0, 0, 0, 0], r = o.r || [0, 0, 0, 0]; names[name] = rows.length;
@@ -101,7 +101,7 @@ void surf( vec2 u, out vec3 col, out float h, out float ro ) {
   [{}, { lit: 1 }, {}, { lit: 1 }].forEach((v, k) => kind('tw_v' + k, K({ wall: 'panel', r: [0, 0.105, 1, 1], d: k > 1 ? 1.1 : 0.10, f: [0.04, 0x5c6268], pn: [3, 1], mw: 0.05, room: 1, tg: 1, lin: k > 1 ? 2 : 0, cu: k === 1 ? 1 : 0 }, v)));
   kind('tw_x', { wall: 'panel', r: [0, 0, 1, 1], fill: 'louver', d: 0.02, f: [0.04, 0x9ba2a7], pn: [2, 1], tg: 1 });
   // the front of a place that can be entered, as a flat picture: what is seen of it from farther off than somebody could go in (37_places.js). lit: 2: tables and people behind it, 3: clothes
-  for (const f of PLACES.FRONTS) for (const m of PLACES.FRAMES) { const w = f.glass[1] - f.glass[0], q = x => (x - f.glass[0]) / w; kind(PLACES.flatOf(f, m), { wall: 'dark', r: [0, 0, 1, 1], d: 0.10, f: [0.06, m.c], pn: m.id === 'steel' ? [8, 3] : [Math.round(w / 1.45), 1], mw: m.id === 'steel' ? 0.03 : 0.055, tr: m.id === 'steel' ? 0 : 2.2 / (f.head + 0.1), bulk: f.sill, room: 3, lit: f.sill < 0.3 ? 3 : 2, door: [q(f.door[0]), q(f.door[1]), 2.25, 1] }); }
+  PLACES.FRONTS.forEach((f, i) => { for (const m of PLACES.PANES) { const w = f.glass[1] - f.glass[0], q = x => (x - f.glass[0]) / w; kind('in_' + i + '_' + m, { wall: 'front', r: [0, 0, 1, 1], d: 0.10, f: [0.06, DK], pn: f.posts ? [f.posts.length + 1, 1 + (f.rails || []).length] : m === 'grid' ? [Math.round(w / 0.72), 3] : [Math.round(w / (m === 'tall' ? 1.0 : 1.45)), 1], mw: m === 'grid' ? 0.03 : m === 'tall' ? 0.04 : 0.055, tr: m === 'wide' && !f.posts ? 2.2 / (f.head + 0.1) : 0, bulk: f.sill, room: 3, lit: f.sill < 0.3 ? 3 : 2, door: [q(f.door[0]), q(f.door[1]), 2.25, f.leaves || 1] }); } });
   const H = rows.length, data = new Float32Array(N * 4 * H); rows.forEach((q, i) => data.set(q, i * N * 4));
   const tKind = new THREE.DataTexture(data, N, H, THREE.RGBAFormat, THREE.FloatType); tKind.minFilter = tKind.magFilter = THREE.NearestFilter; tKind.generateMipmaps = false; tKind.needsUpdate = true;
 
@@ -201,7 +201,7 @@ vec3 roomAt( vec2 q, vec2 par, float X, float ty, vec2 sz, vec2 wA, vec2 wB, flo
     vec3 rN = abs( ov.x ) * step( 1e-4, abs( ov.x ) ) / max( abs( par.x ), 1e-3 ) > abs( ov.y ) / max( abs( par.y ), 1e-3 ) ? vec3( - sign( ov.x ), 0.0, 0.25 ) : vec3( 0.0, - sign( ov.y ), 0.25 ), rC = ( k3.w > 0.0 ? vec3( 0.72 ) : wc ) * ( ov.y > 0.0 ? 0.45 : 0.72 );
     // the frame and its bars
     vec2 pn = k2.yz, g = ( qc - wA ) / S * pn, gi = floor( min( g, pn - 0.001 ) ), pa = S / pn, m = ( g - gi ) * pa, lo = mix( vec2( k2.w * 0.5 ), vec2( k2.x ), step( gi, vec2( 0.5 ) ) ), hi = mix( vec2( k2.w * 0.5 ), vec2( k2.x ), step( pn - 1.5, gi ) );
-    float glass = cov( m.x, lo.x, pa.x - hi.x, w.x ) * cov( m.y, lo.y, pa.y - hi.y, w.y ), solid = 0.0, metal = 0.0; vec3 fC = k3.rgb;
+    float glass = cov( m.x, lo.x, pa.x - hi.x, w.x ) * cov( m.y, lo.y, pa.y - hi.y, w.y ), solid = 0.0, metal = 0.0; vec3 fC = k0.x > 5.5 ? tint : k3.rgb;
     if ( k5.w > 0.0 ) { float ty = wA.y + k5.w * S.y; glass *= 1.0 - cov( qc.y, ty - k2.w * 0.5, ty + k2.w * 0.5, w.y ); if ( qc.y > ty ) gi.y += 1.0; }
     if ( k4.w > 0.0 ) solid = cov( qc.y, wA.y, wA.y + k4.w, w.y );
     if ( k6.w > 0.5 ) {                    // a door in it, of one leaf or two, with a bar to pull

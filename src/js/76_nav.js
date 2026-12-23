@@ -18,7 +18,7 @@ const NAV = (() => {
     return { name: p.name, id: town === 'kirkland' ? p.name : town + '/' + p.name, town, k: p.k, sub, key, words: key.split(/\s+/).filter(Boolean), x: p.x, z: p.z, h: p.h, poi: p, tgt: null, far: null, air: 0 };
   });
   // the door of a place that can be entered (37_places.js) -> where it is and which way it looks, or null
-  const doorOf = pl => { const L = pl && pl.poi && TOWNS[pl.town || TOWN.id] && TOWNS[pl.town || TOWN.id].x.OPENINGS, o = L && L.find(q => q.poi === pl.poi); if (!o) return null; const d = o.room.front.door, s = (d[0] + d[1]) / 2; return { x: o.x + o.dx * s, z: o.z + o.dz * s, h: o.h }; };
+  const doorOf = pl => { const L = pl && pl.poi && TOWNS[pl.town || TOWN.id] && TOWNS[pl.town || TOWN.id].x.OPENINGS, o = L && L.find(q => q.poi === pl.poi); if (!o) return null; const f = o.room.front, g = f.gate || { a: [f.door[0], 0], b: [f.door[1], 0] }, x = (g.a[0] + g.b[0]) / 2, y = (g.a[1] + g.b[1]) / 2; return { x: o.x + o.dx * x - o.dz * y, z: o.z + o.dz * x + o.dx * y, h: o.h - Math.atan2(g.b[1] - g.a[1], g.b[0] - g.a[0]) / D2R }; };      // (a door on a slant: 87_inside.js, gate)
   let places = TOWN.places = placesOf(D, TOWN.id);
   const GROUPS = [['food', 'Restaurants'], ['cafe', 'Coffee, tea and dessert'], ['bar', 'Bars and pubs'], ['away', 'Other towns']];
   const fmt = m => { const ft = m * 3.281; return ft < 500 ? Math.max(10, Math.round(ft / 10) * 10) + ' ft' : Math.max(0.1, m / 1609.34).toFixed(1) + ' mi'; };
@@ -255,7 +255,7 @@ const NAV = (() => {
     if (stop !== dest) { state = 'station'; planT = 1; clearRoute(); place(); banner('train', 'Take the 2 Line to ' + TOWN_INFO[stop.train].name, foot ? 'In here, and up to the platform' : 'Stop at the blue sign and press E'); return; }
     const f = [Math.sin(P.h), Math.cos(P.h)], dx = dest.x - P.x, dz = dest.z - P.z, walk = Math.hypot(dx, dz), side = f[0] * dz - f[1] * dx > 0 ? 'left' : 'right';
     state = 'arrived'; clearRoute(); if (dest.quiet) { el.nav.classList.remove('on', 'done'); shown = {}; return; }   // (a stop on a mission: the mission says what comes next)
-    const open = !!doorOf(dest) && INSIDE.can; if (open && foot) banner('pin', dest.name, 'The door is open. Walk right in.', true);
+    const open = INSIDE.opens(dest.poi); if (open && foot) banner('pin', dest.name, 'The door is open. Walk right in.', true);
     else banner('pin', 'You’ve arrived at ' + dest.name, (walk > 24 ? 'It’s about ' + fmt(walk) + ' away on foot. ' : 'It’s on your ' + side + '. ') + (open ? 'F gets you out, the door is open.' : walk > 24 ? 'Look for the pink pin.' : 'Press E to pick another place.'), true);
     toast('You’ve arrived at ' + dest.name, '#1f8a4c', 3.2); chime([784, 988, 1175]);
   }
@@ -334,7 +334,7 @@ const NAV = (() => {
       const h = document.createElement('h3'); h.textContent = title; el.list.appendChild(h);
       for (const pl of L) {
         const b = document.createElement('button'), n = document.createElement('span'), nb = document.createElement('b'), ns = document.createElement('small'), d = document.createElement('span');
-        b.type = 'button'; n.className = 'n'; d.className = 'd'; nb.textContent = pl.name; ns.textContent = pl.sub; d.textContent = pl.far !== null ? feet(pl.far) : pl.k === 'away' ? '' : 'about ' + feet(pl.air);
+        b.type = 'button'; n.className = 'n'; d.className = 'd'; nb.textContent = pl.name; ns.textContent = pl.sub + (pl.poi && INSIDE.opens(pl.poi) ? ' · open door' : ''); d.textContent = pl.far !== null ? feet(pl.far) : pl.k === 'away' ? '' : 'about ' + feet(pl.air);
         n.appendChild(nb); n.appendChild(ns); b.appendChild(n); const been = pl.poi ? DINE.been(pl.town, pl.name, pl.x, pl.z) : 0; if (been) { const m = document.createElement('span'); m.className = 'ate'; m.title = 'You have eaten here' + (been > 1 ? ' ' + been + ' times' : ''); m.innerHTML = ICON.fork; b.appendChild(m); } b.appendChild(d); b.addEventListener('click', () => choose(pl)); el.list.appendChild(b); rows.push(b);
       }
     }

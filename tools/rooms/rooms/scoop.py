@@ -7,16 +7,17 @@ ROOM = dict(w=6.0, d=9.0, h=3.3, front=dict(glass=[-2.2, 2.2], sill=0.45, head=2
 LOOKS = [      # (panel: below the wave)
     dict(id='sorbet', suits=['ice_cream', 'gelato', 'dessert', 'frozen_yogurt'], wall='#fbf3e6', panel='#eda3a4', wood='#e6c79c', seat='#c9565b', tiles='#f7efe4', accent='#d2aa62', floor={'lib': 'terrazzo'}, art1='drips', art2='one_cone', art3='one_berry', art5='restroom', letters=6, nameInk='#c9484f'),
     dict(id='mint', suits=['ice_cream', 'gelato', 'frozen_yogurt', 'dessert'], wall='#f7f4ea', panel='#8fc4b0', wood='#e6c79c', seat='#2f6f63', tiles='#e6f1ea', accent='#c9a25c', floor={'lib': 'terrazzo'}, art1='wall_cones', art2='one_cone', art3='one_citrus', art5='restroom', letters=1, nameInk='#2f6f63'),
-    dict(id='milktea', suits=['bubble_tea', 'tea', 'asian', 'dessert'], wall='#f4ead9', panel='#b98a63', wood={'lib': 'wood_oak', 'tint': '#c99f6e'}, seat='#5b3a29', tiles='#efe4d2', accent='#b5914f', floor='#e7ddcf', art1='pearls', art2='one_cup', art3='inkhills', art5='restroom', letters=1, nameInk='#5b3a29', swap={'stool_wire': 'stool_wood', 'chair_shell': 'chair_curve'}),
-    dict(id='matcha', suits=['bubble_tea', 'tea', 'dessert', 'japanese'], wall='#f3f0e2', panel='#7d9460', wood={'lib': 'wood_ash', 'tint': '#dcc197'}, seat='#4a5b38', tiles='#e9ebd9', accent='#b5914f', floor='#dcd8cc', art1='ginkgo', art2='bamboo', art3='one_cup', art5='restroom', letters=3, nameInk='#3e4d2f', swap={'chair_shell': 'chair_curve', 'stool_wire': 'stool_wood'}),
+    dict(id='milktea', suits=['bubble_tea', 'tea', 'asian', 'dessert'], wall='#f4ead9', panel='#b98a63', wood={'lib': 'wood_oak', 'tint': '#c99f6e'}, seat='#5b3a29', tiles='#efe4d2', accent='#b5914f', floor={'lib': 'concrete_floor', 'tint': '#dfd8cc'}, front={'lib': 'wood_oak', 'tint': '#c99f6e'}, art1='pearls', art2='one_cup', art3='inkhills', art5='restroom', letters=1, nameInk='#5b3a29', swap={'stool_wire': 'stool_wood', 'chair_shell': 'chair_curve'}),
+    dict(id='matcha', suits=['bubble_tea', 'tea', 'dessert', 'japanese'], wall='#f3f0e2', panel='#7d9460', wood={'lib': 'wood_ash', 'tint': '#dcc197'}, seat='#4a5b38', tiles='#e9ebd9', accent='#b5914f', floor={'lib': 'concrete_floor', 'tint': '#d9d6cd'}, front={'lib': 'wood_ash', 'tint': '#dcc197'}, art1='ginkgo', art2='bamboo', art3='one_cup', art5='restroom', letters=3, nameInk='#3e4d2f', swap={'chair_shell': 'chair_curve', 'stool_wire': 'stool_wood'}),
     dict(id='citrus', suits=['juice', 'smoothie', 'healthy', 'fast_food'], wall='#fbf5e2', panel='#f0a63a', wood='#e6c79c', seat='#3f7f4f', tiles='#fbf3dc', accent='#c9cac9', floor={'lib': 'terrazzo'}, art1='wall_fruit', art2='one_citrus', art3='one_avocado', art5='restroom', letters=1, nameInk='#d9572b'),
     dict(id='berry', suits=['dessert', 'donut', 'bakery', 'chocolate'], wall='#f6eef0', panel='#8c4a6b', wood={'lib': 'wood_walnut', 'tint': '#c9a88a'}, seat='#d98a9c', tiles='#f3e4e6', accent='#d2aa62', floor={'lib': 'tile_check'}, art1='drips', art2='one_berry', art3='one_cone', art5='restroom', letters=5, nameInk='#7a3557', swap={'chair_shell': 'chair_velvet'}),
 ]
+D.looks(LOOKS, front='tiles', table='tile')
 
 def build(K):
     L = LOOKS[0]; W, H, r = K.w / 2, K.h, K.rnd; P_ = D.plank
     wall = K.mat('plaster_smooth', tint='#f4efe4', slot='wall'); low = K.mat('plaster_smooth', tint='#c4b9ae', slot='panel'); oak = K.mat('wood_ash', tint=L['wood'], slot='wood'); tile = K.mat('tile_finger', tint=L['tiles'], slot='tiles'); floor = K.mat('terrazzo', slot='floor'); seat = K.mat('velvet', tint='#a08078', slot='seat')
-    black = K.mat('steel_black'); steel = K.mat('steel_brushed'); brass = K.mat('brass', tint=L['accent'], slot='accent'); stone = K.mat('terrazzo', tint='#fbf7ef'); white = K.paint('#f6f3ec', 0.8); glass = K.glass(); warm = K.glow('#ffe0b8', 6)
+    black = K.mat('steel_black'); steel = K.mat('steel_brushed'); brass = K.mat('brass', tint=L['accent'], slot='accent'); stone = K.mat('terrazzo', tint='#fbf7ef', slot='top'); white = K.paint('#f6f3ec', 0.8, slot='ceil'); front = K.mat('tile_finger', tint=L['front'], slot='front'); glass = K.glass(); warm = K.glow('#ffe0b8', 6)
     RY = 7.0      # the wall behind which things are made
 
     # ---- the shell: the wave runs round the room at the height of one's chest, higher toward the back
@@ -46,22 +47,22 @@ def build(K):
         for p in o.data.polygons:
             for li in p.loop_indices: vi = o.data.loops[li].vertex_index; u_[li].uv = (D_[vi // 2], V[vi][2])      # (the tiles go round the corner)
         return K.smooth(o, 60), P
-    run('cfront', 0.0, 0.1, 0.98, tile); run('ctoe', 0.05, 0, 0.1, black); _, T0 = run('cnose', -0.03, 0.98, 1.03, stone); D.sheet(K, 'ctop', T0 + [[W, C0 + 0.62], [CX + 0.62, C0 + 0.62 + 0.0], [CX + 0.62, C1 + 0.4]], [], lambda u, v: (u, v, 1.03), stone, (0, 0, 1)); D.sheet(K, 'cunder', T0 + [[W, C0 + 0.1], [CX + 0.1, C0 + 0.5], [CX + 0.1, C1 + 0.4]], [], lambda u, v: (u, v, 0.98), stone, (0, 0, -1))
+    run('cfront', 0.0, 0.1, 0.98, front); run('ctoe', 0.05, 0, 0.1, black); _, T0 = run('cnose', -0.03, 0.98, 1.03, stone); D.sheet(K, 'ctop', T0 + [[W, C0 + 0.62], [CX + 0.62, C0 + 0.62 + 0.0], [CX + 0.62, C1 + 0.4]], [], lambda u, v: (u, v, 1.03), stone, (0, 0, 1)); D.sheet(K, 'cunder', T0 + [[W, C0 + 0.1], [CX + 0.1, C0 + 0.5], [CX + 0.1, C1 + 0.4]], [], lambda u, v: (u, v, 0.98), stone, (0, 0, -1))
     K.box('cback', CX + 0.58, C0 + 0.6, 0, CX + 0.62, C1 + 0.4, 1.0, oak); K.box('cback2', CX + 0.62, C0 + 0.58, 0, W, C0 + 0.62, 1.0, oak); K.block(CX - 0.03, C0 - 0.03, CX + 0.62, C1 + 0.4, 1.03); K.block(CX, C0 - 0.03, W, C0 + 0.62, 1.03)
     for a, b, w, d in ((CX - 0.02, (C0 + R + C1 + 0.4) / 2, 0.02, C1 - C0 - 0.2), ((CX + R + W) / 2, C0 - 0.02, W - CX - R - 0.1, 0.02)): K.lamp('panel', a, b, 0.965, lm=520, k=3100, w=w, d=d, aim=(a + (0.04 if w < d else 0), b + (0.04 if d < w else 0), 0.3))
     # the case: a bent pane, tubs in two rows, each with its own swirl
     S0, S1 = 3.55, 5.55; K.box('cbase', CX + 0.05, S0, 1.03, CX + 0.62, S1, 1.07, steel, 0.003); arc = [(CX + 0.05, 1.07), (CX + 0.04, 1.24), (CX + 0.07, 1.35), (CX + 0.15, 1.41), (CX + 0.5, 1.43)]; n = len(arc); K.add('cpane', [(a, y, z) for y in (S0, S1) for a, z in arc], [(i, i + 1, n + i + 1, n + i) for i in range(n - 1)], glass, smooth=True); K.box('clid', CX + 0.38, S0, 1.425, CX + 0.62, S1, 1.45, steel, 0.003)
     for y in (S0, S1): K.add('cheek', [(a, y, z) for a, z in arc + [(CX + 0.62, 1.43), (CX + 0.62, 1.07)]], [tuple(range(n + 2)) if y == S1 else tuple(range(n + 2))[::-1]], glass)
     K.box('cled', CX + 0.4, S0 + 0.03, 1.416, CX + 0.43, S1 - 0.03, 1.425, K.glow('#fff3e0', 9)); K.lamp('panel', CX + 0.36, (S0 + S1) / 2, 1.41, lm=620, k=3800, w=0.03, d=S1 - S0 - 0.1, aim=(CX + 0.26, (S0 + S1) / 2, 1.0))
-    flav = ['#f7ecd4', '#5a3424', '#e98a9a', '#a9cfa5', '#f2c65a', '#c98a55', '#f4b8a4', '#7d5a86', '#efe3c9', '#8f5f3f', '#d9576a', '#b9d3df', '#efd9a0', '#3f2a22']
+    flav = ['#f7ecd4', '#5a3424', '#e98a9a', '#a9cfa5', '#f2c65a', '#c98a55', '#f4b8a4', '#7d5a86', '#efe3c9', '#8f5f3f', '#d9576a', '#b9d3df', '#efd9a0', '#3f2a22']; sorts = ('vanilla', 'berry', 'pistachio', 'choc', 'mango', 'coffee', 'mint', 'lemon')
     for i in range(7):
         for j in range(2):
-            y, x = S0 + 0.16 + i * 0.28, CX + 0.2 + j * 0.24; c = K.paint(flav[(i * 2 + j * 5) % 14], 0.55); K.box('tub', x - 0.11, y - 0.13, 1.06, x + 0.11, y + 0.13, 1.135, steel, 0.003, 1); a0 = r.random() * 6; k = r.uniform(0.6, 1.1)
+            y, x = S0 + 0.16 + i * 0.28, CX + 0.2 + j * 0.24; c = K.paint(flav[(i * 2 + j * 5) % 14], 0.55); K.box('tub', x - 0.11, y - 0.13, 1.06, x + 0.11, y + 0.13, 1.135, steel, 0.003, 1); a0 = r.random() * 6; k = r.uniform(0.6, 1.1); j == 0 and K.box('tag', x - 0.03, y - 0.004, 1.15, x + 0.03, y - 0.002, 1.18, K.paint('#fbf8f0', 0.6)); ice = 'gelato_' + sorts[(i * 2 + j * 3) % 8]
+            if D.have(ice): K.put(ice, x, y, 1.135, h=270 if r.random() < 0.5 else 90, solid=False); continue
             o = D.soft(K, 'ice', x - 0.102, y - 0.122, 1.07, x + 0.102, y + 0.122, 1.13, c, 0.02, (0, 0, 0.03 + 0.02 * r.random()), n=13, s=1, wob=0.004); sg = 1 if r.random() < 0.5 else -1
             for v in o.data.vertices:      # drawn up with a spatula, in waves that lean to one side
                 if v.co.z > 1.12: u, w = (v.co.x - x) / 0.1, (v.co.y - y) / 0.12; e = max(0, 1 - u * u) * max(0, 1 - w * w); v.co.z += 0.013 * k * (1 - abs(math.sin(w * 4.2 + u * 1.3 * sg + a0))) ** 1.4 * e ** 0.5 + 0.012 * sg * u * e
             K.tone(o, lambda x_, y_, z_: 0.80 + 0.20 * min(1, max(0, (z_ - 1.13) / 0.045)))
-            K.box('tag', x - 0.03, y - 0.004, 1.15, x + 0.03, y - 0.002, 1.18, K.paint('#fbf8f0', 0.6)) if j == 0 else None
     K.put('till', 1.75, C0 + 0.3, 1.03, h=0, solid=False); K.put('card_reader', 1.78, C0 + 0.06, 1.03, h=180, solid=False); K.put('tip_jar', 2.2, C0 + 0.14, 1.03, solid=False); K.put('napkin_dispenser', 2.55, C0 + 0.2, 1.03, h=180, solid=False); K.put('straws', 1.3, C0 + 0.2, 1.03, solid=False); K.put('vase_flowers', 2.78, C0 + 0.35, 1.03, solid=False)
     # the bench behind, under the arches
     P_(K, 'btop', -0.6, RY - 0.6, 0.9, W, RY, 0.94, stone, 0.004); K.box('blow', -0.58, RY - 0.56, 0.08, W, RY, 0.9, oak); K.box('btoe', -0.55, RY - 0.5, 0, W, RY, 0.08, black); K.block(-0.6, RY - 0.6, W, RY, 0.94); [K.box('bgap', -0.58 + k * 0.6 - 0.002, RY - 0.563, 0.09, -0.58 + k * 0.6 + 0.002, RY - 0.557, 0.89, black) for k in range(1, 6)]

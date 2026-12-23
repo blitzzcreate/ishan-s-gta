@@ -23,8 +23,8 @@ def rail(K, id, x, y0, y1, z, pieces, step=0.042, h=180, out=None, gaps=2):     
     return at
 
 
-def pile(K, id, a, x, y, z, h, n, tone, kind='fold_knit', high=0.050):      # folded things one on the other, no two of them quite in line
-    r = K.rnd; [K.put(kind + ('' if b == n - 1 else '_side'), x + r.uniform(-0.007, 0.007), y + r.uniform(-0.007, 0.007), z + b * high, h + r.uniform(-3, 3) + (180 if b % 2 and r.random() < 0.2 else 0), s=r.uniform(0.98, 1.02), solid=False, tint=shade(tone, r.uniform(0.95, 1.05)), id=f'{id}_{a}_{b}') for b in range(n)]
+def pile(K, id, a, x, y, z, h, n, tone, kind='fold_knit', high=0.050, fine=True):      # folded things one on the other, no two of them quite in line
+    r = K.rnd; [K.put(kind + ('' if fine and b == n - 1 else '_side'), x + r.uniform(-0.007, 0.007), y + r.uniform(-0.007, 0.007), z + b * high, h + r.uniform(-3, 3) + (180 if b % 2 and r.random() < 0.2 else 0), s=r.uniform(0.98, 1.02), solid=False, tint=shade(tone, r.uniform(0.95, 1.05)), id=f'{id}_{a}_{b}') for b in range(n)]
 
 
 # what the mannequins wear: the goods (87_wares.js) by their name, and what that is in the wardrobe

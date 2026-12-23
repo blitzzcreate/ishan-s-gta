@@ -7,11 +7,11 @@ from parts import At
 
 ROOM = dict(w=8.8, d=13.4, h=3.6, front=dict(glass=[-2.9, 2.9], sill=0.45, head=2.85, door=[1.45, 2.45], hinge='r'), seed=7)
 LOOKS = [      # the first is what is written in the script
-    dict(id='fir', suits=['coffee_shop', 'breakfast', 'american'], wall='#f1ebe0', wall2='#55664f', panel='#6f8474', wood='#d2b28a', floor='#cdb08a', tile='#7fa393', metal='#1c1d1f', seat='#9c5f39', nameBack='#243029', nameInk='#f0e3c6', letters=1, art1='mountain', art2='cup', art3='leaf', art4='lake', art5='bird', art6='forest'),
-    dict(id='mill', suits=['bakery', 'bagel', 'french', 'donut', 'sandwich', 'belgian'], wall='#f5eddc', wall2='#8f4f39', panel='#526b80', wood='#c49c6c', floor='#d8c3a2', tile='#f1ebde', metal='#6f5a34', seat='#3f5468', nameBack='#f3e9d4', nameInk='#7a2f22', letters=0, art1='wheat', art2='bread', art3='arcs', art4='village', art5='cup', art6='field'),
-    dict(id='roast', suits=['coffee_shop', 'turkish', 'vietnamese'], wall='#cdc4b6', wall2='#2c2723', panel='#2f3533', wood='#8a6246', floor='#8f7052', tile='#42514f', metal='#19191a', seat='#6d402a', nameBack='#1d1c1b', nameInk='#d9a45c', letters=3, art1='beans', art2='arcs', art3='mill', art4='harbor', art5='letters', art6='mountain'),
-    dict(id='leaf', suits=['tea', 'dessert', 'asian', 'cafe'], wall='#f4f0e8', wall2='#c39c8e', panel='#b3bfa8', wood='#dcc4a2', floor='#e0d0b6', tile='#ebe4d4', metal='#a88a55', seat='#8b9879', nameBack='#e9e2d2', nameInk='#3f4a38', letters=5, art1='leaf', art2='bird', art3='moon', art4='hills', art5='flower', art6='garden'),
-    dict(id='harbor', suits=['coffee_shop', 'breakfast', 'sandwich', 'seafood'], wall='#f0efe9', wall2='#243a4d', panel='#304c63', wood='#c9a57a', floor='#c8b79e', tile='#dbe6e6', metal='#1f262d', seat='#7a4a2c', nameBack='#22384a', nameInk='#f2ead6', letters=2, art1='boat', art2='map', art3='gull', art4='harbor', art5='anchor', art6='lake')]
+    dict(id='fir', suits=['coffee_shop', 'breakfast', 'american'], wall='#f1ebe0', wall2='#55664f', panel='#6f8474', wood='#d2b28a', floor='#cdb08a', tile='#7fa393', metal='#1c1d1f', seat='#9c5f39', nameBack='#243029', nameInk='#f0e3c6', letters=1, ceil='#f0ece2', trim='#efe9dc', top='#ffffff', floor2='#ffffff', brass='#b08d4f', art1='mountain', art2='cup', art3='leaf', art4='lake', art5='bird', art6='forest'),
+    dict(id='mill', suits=['bakery', 'bagel', 'french', 'donut', 'sandwich', 'belgian'], wall='#f5eddc', wall2='#8f4f39', panel='#526b80', wood='#c49c6c', floor='#d8c3a2', tile='#f1ebde', metal='#6f5a34', seat='#3f5468', front='#e8dcc6', table='#b98d5e', top={'lib': 'marble_white', 'tint': '#ffffff', 'size': 0.48}, brass='#a9905a', swap={'cafe_globe': 'pendant_glass'}, nameBack='#f3e9d4', nameInk='#7a2f22', letters=0, art1='wheat', art2='bread', art3='arcs', art4='village', art5='cup', art6='field'),
+    dict(id='roast', suits=['coffee_shop', 'turkish', 'vietnamese'], wall='#cdc4b6', wall2='#2c2723', panel='#2f3533', wood='#8a6246', floor='#8f7052', tile='#42514f', metal='#19191a', seat='#6d402a', ceil='#3a3633', beam='#4a3426', front='#33291f', table='#7a5238', top={'lib': 'concrete_floor', 'tint': '#a39c92', 'size': 3.0}, brass='#7d6a4a', swap={'cafe_dome': 'pendant_industrial', 'cafe_globe': 'pendant_bulb'}, nameBack='#1d1c1b', nameInk='#d9a45c', letters=3, art1='beans', art2='arcs', art3='mill', art4='harbor', art5='letters', art6='mountain'),
+    dict(id='leaf', suits=['tea', 'dessert', 'asian', 'cafe'], wall='#f4f0e8', wall2='#c39c8e', panel='#b3bfa8', wood='#dcc4a2', floor='#e0d0b6', tile='#ebe4d4', metal='#a88a55', seat='#8b9879', front='#efe4d0', top={'lib': 'marble_white', 'tint': '#f6efe6', 'size': 0.48}, floor2={'lib': 'terrazzo', 'tint': '#f3e9e0', 'size': 1.0}, swap={'cafe_dome': 'pendant_rattan'}, nameBack='#e9e2d2', nameInk='#3f4a38', letters=5, art1='leaf', art2='bird', art3='moon', art4='hills', art5='flower', art6='garden'),
+    dict(id='harbor', suits=['coffee_shop', 'breakfast', 'sandwich', 'seafood'], wall='#f0efe9', wall2='#243a4d', panel='#304c63', wood='#c9a57a', floor='#c8b79e', tile='#dbe6e6', metal='#1f262d', seat='#7a4a2c', ceil={'lib': 'planks_white', 'tint': '#ffffff', 'size': 1.8}, front={'lib': 'planks_white', 'tint': '#4d6b82', 'size': 1.8}, table='#b98f62', top='#dfe4e2', swap={'cafe_globe': 'pendant_globe'}, nameBack='#22384a', nameInk='#f2ead6', letters=2, art1='boat', art2='map', art3='gull', art4='harbor', art5='anchor', art6='lake')]
 
 BACK = 10.0      # the wall between the guests and what lies behind: bakery, passage, book room
 BAR, FACE = -2.78, -1.95      # the bar from its back to its face
@@ -25,19 +25,19 @@ SIZES = dict(chair_cafe=(0.45, 0.48, 0.86), chair_spindle=(0.48, 0.5, 0.79), sto
 
 def build(K):
     w, d, h = K.w / 2, K.d, K.h; f = P.fixtures(K)
-    m = dict(K=K, T=At(K), f=f, w=w, d=d, h=h, rnd=K.rnd, wall=K.mat('plaster_smooth', tint='#f1ebe0', slot='wall'), wall2=K.mat('plaster_lime', tint='#55664f', slot='wall2'), panel=K.paint('#6f8474', 0.42, slot='panel', coat=0.15), wood=K.mat('wood_oak', tint='#d2b28a', slot='wood'), floor=K.mat('wood_floor', tint='#cdb08a', slot='floor'), hexa=K.mat('tile_hex'),
-        tile=K.mat('tile_glazed', tint='#7fa393', slot='tile'), top=K.mat('terrazzo'), black=K.paint('#1c1d1f', 0.42, 0.55, slot='metal'), brass=f['brass'], white=K.paint('#f0ece2', 0.85), cream=K.mat('wood_ash', plain=1, tint='#efe9dc'), steel=K.paint('#b5b7b9', 0.3, 1.0), dark=K.paint('#17181a', 0.7), seat=K.mat('leather', tint='#9c5f39', slot='seat'), gray=K.paint('#8b8881', 0.5), glow=K.glow('#ffd7a0', 5), strip=K.glow('#ffdcae', 7), glass=K.glass('#f4faf8', 0.0))
+    m = dict(K=K, T=At(K), f=f, w=w, d=d, h=h, rnd=K.rnd, wall=K.mat('plaster_smooth', tint='#f1ebe0', slot='wall'), wall2=K.mat('plaster_lime', tint='#55664f', slot='wall2'), panel=K.paint('#6f8474', 0.42, slot='panel', coat=0.15), wood=K.mat('wood_oak', tint='#d2b28a', slot='wood'), front=K.mat('wood_oak', tint='#d2b28a', slot='front|wood'), table=K.mat('wood_oak', tint='#d2b28a', slot='table|wood'), floor=K.mat('wood_floor', tint='#cdb08a', slot='floor'), hexa=K.mat('tile_hex', slot='floor2'), ceil=K.paint('#f0ece2', 0.85, slot='ceil'), beam=K.mat('wood_ash', plain=1, tint='#efe9dc', slot='beam|trim'),
+        tile=K.mat('tile_glazed', tint='#7fa393', slot='tile'), top=K.mat('terrazzo', slot='top'), black=K.paint('#1c1d1f', 0.42, 0.55, slot='metal'), brass=f['brass'], white=K.paint('#f0ece2', 0.85), cream=K.mat('wood_ash', plain=1, tint='#efe9dc', slot='trim'), steel=K.paint('#b5b7b9', 0.3, 1.0), dark=K.paint('#17181a', 0.7), seat=K.mat('leather', tint='#9c5f39', slot='seat'), gray=K.paint('#8b8881', 0.5), glow=K.glow('#ffd7a0', 5), strip=K.glow('#ffdcae', 7), glass=K.glass('#f4faf8', 0.0))
     P.ghosts(K, SIZES)
     for part in (shell, bar, window, middle, bench, nook, bakery, passage, overhead): part(**m)
     ways(K); P.wear(K); P.tidy(K)
     K.cam('a', (1.62, 0.5, 1.6), (-0.95, 7.2, 1.25), 19); K.cam('b', (0.95, 9.6, 1.6), (-0.6, 0.4, 1.15), 19); K.cam('c', (3.8, 3.5, 1.15), (-2.6, 5.7, 1.2), 22); K.cam('d', (-0.7, 5.0, 1.45), (-3.6, 6.9, 1.25), 30); K.cam('e', (2.3, 7.4, 1.5), (3.0, 13.0, 1.15), 22); K.cam('f', (-3.3, 9.3, 1.62), (-1.2, 1.2, 1.1), 19)
 
 
-def shell(K, T, w, d, h, wall, wall2, panel, wood, floor, hexa, tile, white, brass, gray, cream, black, **_):
+def shell(K, T, w, d, h, wall, wall2, panel, wood, floor, hexa, tile, white, brass, gray, cream, black, ceil, **_):
     e = -0.74      # where the oak floor ends and the tiles before the bar begin
     for n, x0, y0, x1, y1, mat in (('floor', e, 0, w, BACK, floor), ('floor', -w, 0, e, 2.7, floor), ('floor_tile', -w, 2.7, e, BACK, hexa), ('floor_nook', 1.6, BACK, w, d, floor), ('floor_way', -0.75, BACK, 0.35, d, hexa), ('floor_bakery', -w, BACK, -0.85, d, gray)): P.sheet(K, n, x0, y0, x1, y1, 0, mat)
     for q in ((e - 0.006, 2.7, e + 0.006, BACK), (-w, 2.694, e, 2.706)): T.box('strip', q[0], q[1], -0.002, q[2], q[3], 0.002, brass, 0)
-    for n, x0, y0, x1, y1, z in (('ceil', -w, 0, w, BACK, h), ('ceil_nook', 1.6, BACK, w, d, 2.95), ('ceil_way', -0.75, BACK, 0.35, d, 2.7), ('ceil_bakery', -w, BACK, -0.85, d, 3.0)): P.sheet(K, n, x0, y0, x1, y1, z, white, False)
+    for n, x0, y0, x1, y1, z in (('ceil', -w, 0, w, BACK, h), ('ceil_nook', 1.6, BACK, w, d, 2.95), ('ceil_way', -0.75, BACK, 0.35, d, 2.7), ('ceil_bakery', -w, BACK, -0.85, d, 3.0)): P.sheet(K, n, x0, y0, x1, y1, z, white if 'bakery' in n else ceil, False)
     P.front_wall(K, wall)
     # left: the wall of the bar, tiled as high as one reaches
     L = At(K, -w, 0, 90)      # (along a wall on the left the place's x is the room's y)
@@ -57,17 +57,17 @@ def shell(K, T, w, d, h, wall, wall2, panel, wood, floor, hexa, tile, white, bra
     T.box('mat', 1.3, 0.12, 0, 2.6, 1.02, 0.008, K.paint('#2a2a29', 0.95), 0.004)      # inside the door
 
 
-def bar(K, T, w, wood, top, tile, panel, black, brass, dark, steel, strip, rnd, **_):
+def bar(K, T, w, wood, front, top, tile, panel, black, brass, dark, steel, strip, rnd, **_):
     y0, y1 = 2.95, 9.2; F = At(K, FACE, 0, 90); deep = FACE - BAR; mid = (BAR + FACE) / 2
-    rods = P.own(K, 'bar_front', lambda A: P.tambour(A, -0.305, 0.305, 0.1, 0.985, wood))
+    rods = P.own(K, 'bar_front', lambda A: P.tambour(A, -0.305, 0.305, 0.1, 0.985, front))
     # the case with the pastry stands at the street end, then the bar itself
-    F.box('end', y0, 0.02, 0, y0 + 0.05, deep, 1.03, wood, 0.003, 2); K.put('pastry_case', mid - 0.02, y0 + 0.72, h=90); K.lamp('panel', FACE - 0.3, y0 + 0.72, 1.18, lm=900, k=3100, w=0.1, d=1.1); pastry(K, mid - 0.02, y0 + 0.72); s = y0 + 1.4
+    F.box('end', y0, 0.02, 0, y0 + 0.05, deep, 1.03, front, 0.003, 2); K.put('pastry_case', mid - 0.02, y0 + 0.72, h=90); K.lamp('panel', FACE - 0.3, y0 + 0.72, 1.18, lm=900, k=3100, w=0.1, d=1.1); pastry(K, mid - 0.02, y0 + 0.72); s = y0 + 1.4
     n = round((y1 - s) / 0.61); [K.put(rods, FACE, s + (i + 0.5) * (y1 - s) / n, h=90, solid=False) for i in range(n)]
-    F.box('toe', s, 0.06, 0, y1, 0.1, 0.1, dark, 0); F.box('back', s, deep - 0.03, 0.08, y1, deep, 0.985, panel, 0.002, 2); F.box('end', y1 - 0.02, 0, 0, y1 + 0.03, deep, 0.985, wood, 0.003, 2); F.box('end', s - 0.03, 0, 0, s, deep, 0.985, wood, 0.003, 2)
+    F.box('toe', s, 0.06, 0, y1, 0.1, 0.1, dark, 0); F.box('back', s, deep - 0.03, 0.08, y1, deep, 0.985, panel, 0.002, 2); F.box('end', y1 - 0.02, 0, 0, y1 + 0.03, deep, 0.985, front, 0.003, 2); F.box('end', s - 0.03, 0, 0, s, deep, 0.985, front, 0.003, 2)
     F.box('top', s - 0.05, -0.07, 0.985, y1 + 0.06, deep + 0.03, 1.03, top, 0.005); F.box('glow', s, -0.03, 0.978, y1, -0.018, 0.985, strip, 0); P.strip_light(F, s, y1, -0.045, 0.975, 170, 2800, n=3)
     T.block(BAR, y0, FACE + 0.05, y1, 1.03); T.block(BAR, y1, FACE - 0.05, BACK, 1.0)
-    G = At(K, FACE - 0.06, (y1 + BACK) / 2 + 0.015, 90); g = (BACK - y1) / 2 - 0.05; P.panels(G, -g, g, 0.12, 0.96, wood, 1, ((0.12, 0.88),), rail=0.1, thick=0.0175); P.panels(G.at(0, 0, 0), -g, g, 0.12, 0.96, wood, 1, ((0.12, 0.88),), rail=0.1, thick=0.0175)      # the little gate for the staff
-    G.box('edge', -g, -0.0175, 0.96, g, 0.0175, 0.965, wood, 0)
+    G = At(K, FACE - 0.06, (y1 + BACK) / 2 + 0.015, 90); g = (BACK - y1) / 2 - 0.05; P.panels(G, -g, g, 0.12, 0.96, front, 1, ((0.12, 0.88),), rail=0.1, thick=0.0175); P.panels(G.at(0, 0, 0), -g, g, 0.12, 0.96, front, 1, ((0.12, 0.88),), rail=0.1, thick=0.0175)      # the little gate for the staff
+    G.box('edge', -g, -0.0175, 0.96, g, 0.0175, 0.965, front, 0)
     z = 1.03
     for n, x, y, hh in (('till', mid + 0.02, 5.0, 270), ('card_reader', FACE - 0.12, 4.82, 80), ('tip_jar', FACE - 0.14, 5.28, 0), ('cake_stand', mid + 0.12, 4.55, 0), ('espresso_machine', mid - 0.04, 6.35, 270), ('coffee_grinder', mid - 0.02, 7.0, 270), ('coffee_grinder', mid - 0.03, 7.24, 265), ('drip_stand', mid + 0.1, 7.85, 90), ('kettle', mid - 0.2, 8.15, 200),
         ('stack_lids', FACE - 0.2, 8.95, 90), ('napkins', FACE - 0.16, 8.68, 84), ('stack_paper_cups', mid - 0.2, 5.62, 270)): K.put(n, x, y, z, h=hh, solid=False)
@@ -114,17 +114,17 @@ def pastry(K, x, y):      # on the three shelves of the case, on boards and plat
                 v = A.p(a, b, z + 0.008); W_.put(K, n, v.x, v.y, v.z, hh)
 
 
-def window(K, T, wood, black, **_):      # a ledge along the glass, and stools
-    z = 1.06; T.box('ledge', -4.32, 0.01, z - 0.045, 1.12, 0.38, z, wood, 0.004, 0)
+def window(K, T, table, black, **_):      # a ledge along the glass, and stools
+    z = 1.06; T.box('ledge', -4.32, 0.01, z - 0.045, 1.12, 0.38, z, table, 0.004, 0)
     leg = P.own(K, 'ledge_leg', lambda A: (A.pipe('leg', [(0, 0.3, 0), (0, 0.3, 1.01)], 0.017, black, 10, 1), A.pipe('leg', [(0, 0.3, 0.32), (0, 0.02, 0.32)], 0.009, black, 8, 1), A.turn('foot', [[0.05, 0], [0.05, 0.006], [0.02, 0.012]], 0, 0.3, 0, black, 14), A.box('arm', -0.012, 0.02, 0.99, 0.012, 0.33, 1.014, black, 0.002)))
     [K.put(leg, x, 0, h=180, solid=False) for x in (-4.15, -2.95, -1.3, -0.2, 1.0)]; T.block(-4.32, 0, 1.12, 0.36, z)
     for i, (x, hh, y) in enumerate(((-3.62, 182, 0.78), (-2.62, 176, 0.72), (-1.92, 196, 0.86), (-0.72, 180, 0.74), (0.26, 160, 0.9))): t = 'w%d' % (i + 1); K.mark('table', x, 0.2, z, 0, id=t, w=0.6, d=0.36); P.seat(K, 'stool_wood', x, y, hh, t, [x, 0.2], [x, y + 0.52], 'stool', 0.75, None, guest={1: 'cup', 3: 'laptop'}.get(i))
     [W_.put(K, *q) for q in (('cup', -2.62, 0.22, z, 200), ('newspaper', -2.2, 0.21, z, 172), ('laptop', -0.72, 0.2, z, 184), ('cup', -0.45, 0.15, z, 120), ('used_cup', 0.52, 0.2, z, 40), ('napkin_used', 0.62, 0.13, z, 0), ('water_ring', -1.75, 0.24, z, 0))]; P.scatter(K, 0, 0.12, z, [('plant_small_c', -4.08, 0.08), ('sugar_caddy', -1.2, 0, 178), ('napkin_holder', -3.12, 0.0, 180), ('plant_small_b', 0.9, 0.04)])
 
 
-def middle(K, T, wood, black, rnd, **_):      # the long table
+def middle(K, T, table, black, rnd, **_):      # the long table
     x, y, z = 0.42, 5.3, 0.75; n = 5; b = 0.9 / n
-    for i in range(n): T.box('board', x - 0.45 + i * b + 0.0015, y - 1.32 + rnd.uniform(-0.004, 0.004), z - 0.045, x - 0.45 + (i + 1) * b - 0.0015, y + 1.32 + rnd.uniform(-0.004, 0.004), z, wood, 0.003, 1)
+    for i in range(n): T.box('board', x - 0.45 + i * b + 0.0015, y - 1.32 + rnd.uniform(-0.004, 0.004), z - 0.045, x - 0.45 + (i + 1) * b - 0.0015, y + 1.32 + rnd.uniform(-0.004, 0.004), z, table, 0.003, 1)
     for s in (-1, 1): T.pipe('leg', [(x - 0.36, y + s, 0.0), (x - 0.3, y + s, z - 0.06), (x + 0.3, y + s, z - 0.06), (x + 0.36, y + s, 0.0)], 0.02, black, 8, 1); T.box('plate', x - 0.4, y + s - 0.03, z - 0.05, x + 0.4, y + s + 0.03, z - 0.044, black, 0.001)
     T.box('rail', x - 0.02, y - 1.0, z - 0.1, x + 0.02, y + 1.0, z - 0.062, black, 0.002); T.block(x - 0.45, y - 1.32, x + 0.45, y + 1.32, z); K.mark('table', x, y, z, 0, id='long', w=0.9, d=2.64)
     for s, ys in ((-1, (4.42, 5.28, 6.12)), (1, (4.5, 5.36, 6.2))):
@@ -201,16 +201,16 @@ def passage(K, d, wood, cream, black, brass, panel, f, rnd, **_):      # to the 
     for y in (11.0, 12.6): At(K, -0.2, y, 180, 2.7).turn('light', [[0.0, -0.002], [0.042, -0.002], [0.045, -0.006], [0.06, -0.004], [0.062, 0]], 0, 0, 0, K.glow('#ffe9cc', 6), 18); K.lamp('spot', -0.2, y, 2.66, lm=700, k=3200, deg=100, soft=0.8, aim=(-0.2, y, 0))
 
 
-def overhead(K, T, w, h, cream, white, black, brass, f, **_):
-    for i in range(9): y = 0.62 + i * 1.075; T.box('beam', -w, y - 0.055, h - 0.25, w, y + 0.055, h, cream, 0.006, 0, caps=(1, 0))
+def overhead(K, T, w, h, beam, white, black, brass, f, **_):
+    for i in range(9): y = 0.62 + i * 1.075; T.box('beam', -w, y - 0.055, h - 0.25, w, y + 0.055, h, beam, 0.006, 0, caps=(1, 0))
     zinc = K.paint('#d9d8d3', 0.38, 0.75); P.duct(T, [(1.62, BACK, 3.13), (1.62, 1.5, 3.13)], 0.165, zinc, black, hang=h, grilles=[(1.2, 'l'), (3.0, 'r'), (4.9, 'l'), (6.8, 'r')]); At(K, 1.62, 1.5, 180, 3.13).turn('cap', [[0.171, -0.03], [0.171, 0.003], [0.0, 0.005]], 0, 0, 0, zinc, 20, 1)
     lens = K.glow('#ffe6c4', 14); x = -1.25; P.track(K, [x, 3.0], [x, 9.3], 3.2, [(0.05, [FACE - 0.3, 3.5, 1.0], 0.8), (0.17, [-w, 4.1, 2.92], 1.0), (0.30, [-w, 5.35, 2.92], 1.0), (0.42, [-w, 6.5, 2.92], 0.9), (0.5, [FACE - 0.35, 6.3, 1.1], 0.8), (0.66, [-w, 7.6, 1.6], 0.8), (0.80, [-2.4, BACK, 2.9], 0.9), (0.9, [-1.2, BACK, 2.9], 0.9), (0.97, [FACE - 0.3, 8.7, 1.03], 0.7)], black, lens, lm=1700, k=3300, deg=44, top=h)
     x = 2.55; P.track(K, [x, 1.6], [x, 8.8], 3.2, [(0.06, [3.8, 0.8, 1.2], 0.9), (0.2, [w, 3.0, 1.95], 1.0), (0.36, [w, 4.14, 1.9], 0.8), (0.52, [3.35, 5.2, 0.7], 0.8), (0.6, [w, 5.95, 1.9], 1.0), (0.78, [w, 7.2, 2.1], 0.8), (0.95, [w - 0.3, 8.95, 0.9], 0.8)], black, lens, lm=1700, k=3300, deg=44, top=h)
-    ball = P.own(K, 'cafe_globe', lambda A: (A.turn('rose', [[0.0, -0.022], [0.05, -0.022], [0.055, -0.015], [0.055, 0]], 0, 0, 0, brass, 18), A.pipe('rod', [(0, 0, -0.02), (0, 0, -1.22)], 0.005, brass, 6, 1), A.turn('cap', [[0.03, -1.29], [0.034, -1.27], [0.02, -1.235], [0.006, -1.215]], 0, 0, 0, brass, 18), A.turn('globe', [[0.0, -1.523], [0.045, -1.517], [0.085, -1.494], [0.112, -1.457], [0.122, -1.41], [0.115, -1.362], [0.092, -1.322], [0.06, -1.296], [0.03, -1.287]], 0, 0, 0, K.glow('#ffe4bd', 3.4), 24)))
-    x = (BAR + FACE) / 2 + 0.05
-    for y in (5.35, 6.75, 8.1, 9.0): K.put(ball, x, y, h, solid=False); K.lamp('bulb', x, y, h - 1.41, lm=1100, k=3000, r=0.11)
-    dome = P.own(K, 'cafe_dome', lambda A: (A.turn('dome', [[0.225, 0.0], [0.228, 0.004], [0.215, 0.05], [0.185, 0.115], [0.135, 0.17], [0.075, 0.205], [0.034, 0.215], [0.03, 0.27], [0.012, 0.3]], 0, 0, 0, black, 32), A.turn('inside', [[0.225, 0.0], [0.211, 0.048], [0.181, 0.112], [0.131, 0.166], [0.07, 0.2], [0.0, 0.205]][::-1], 0, 0, 0, white, 32), A.turn('bulb', [[0.0, 0.075], [0.024, 0.082], [0.034, 0.105], [0.028, 0.135], [0.016, 0.16], [0.014, 0.2]], 0, 0, 0, K.glow('#ffe0b4', 12), 14)))      # enamel, black outside and white within
-    for y in (4.62, 5.98): x, z = 0.42, 1.78; T.pipe('cord', [(x, y, h), (x, y, z + 0.3)], 0.004, black, 6, 1); K.put(dome, x, y, z, solid=False); K.lamp('spot', x, y, z + 0.11, lm=1300, k=3000, deg=128, soft=0.6, r=0.05)
+    ball = lambda A: (A.turn('cap', [[0.03, 0.233], [0.034, 0.253], [0.02, 0.288], [0.006, 0.308]], 0, 0, 0, brass, 18), A.turn('globe', [[0.0, 0.0], [0.045, 0.006], [0.085, 0.029], [0.112, 0.066], [0.122, 0.113], [0.115, 0.161], [0.092, 0.201], [0.06, 0.227], [0.03, 0.236]], 0, 0, 0, K.glow('#ffe4bd', 3.4), 24))
+    x, z = (BAR + FACE) / 2 + 0.05, h - 1.523
+    for y in (5.35, 6.75, 8.1, 9.0): P.pendant(K, 'cafe_globe', ball, x, y, z, h, brass, 0.005); K.lamp('bulb', x, y, z + 0.113, lm=1100, k=3000, r=0.11)
+    dome = lambda A: (A.turn('dome', [[0.225, 0.0], [0.228, 0.004], [0.215, 0.05], [0.185, 0.115], [0.135, 0.17], [0.075, 0.205], [0.034, 0.215], [0.03, 0.27], [0.012, 0.3]], 0, 0, 0, black, 32), A.turn('inside', [[0.225, 0.0], [0.211, 0.048], [0.181, 0.112], [0.131, 0.166], [0.07, 0.2], [0.0, 0.205]][::-1], 0, 0, 0, white, 32), A.turn('bulb', [[0.0, 0.075], [0.024, 0.082], [0.034, 0.105], [0.028, 0.135], [0.016, 0.16], [0.014, 0.2]], 0, 0, 0, K.glow('#ffe0b4', 12), 14))      # enamel, black outside and white within
+    for y in (4.62, 5.98): x, z = 0.42, 1.78; P.pendant(K, 'cafe_dome', dome, x, y, z, h, black); K.lamp('spot', x, y, z + 0.11, lm=1300, k=3000, deg=128, soft=0.6, r=0.05)
     # what nobody looks at and everybody would miss
     [P.sprinkler(K, f, x, y, h) for x, y in ((-2.9, 1.7), (0.2, 2.2), (3.2, 2.2), (-0.4, 5.9), (3.2, 5.9), (-3.3, 6.6), (0.4, 9.1), (3.1, 9.1))]; P.smoke(K, f, 0.9, 3.35, h); P.smoke(K, f, -3.0, 9.55, h); P.camera(K, f, -3.3, 4.9, h); A, R = At(K, 0, BACK), At(K, w - 0.012, 0, 270)
     P.speaker(A, f, 0.95, 3.0); P.speaker(At(K, 0, 0, 0), f, -3.3, 3.05); P.exit_sign(A, f, -0.2, 2.62); P.thermostat(A, f, 0.62, 1.46); P.switch(A, f, 0.62, 1.15, 3); P.outlet(A, f, 1.2); A.put('extinguisher', 0.62, 0, 0.92, 180, solid=False); [P.outlet(R, f, u, 0.72) for u in (-8.05, -1.66)]; P.vent(A, f, 1.0, 3.32, 0.55, 0.16); K.put('clock', 1.12, BACK, 2.35, h=180, solid=False)
@@ -219,6 +219,6 @@ def overhead(K, T, w, h, cream, white, black, brass, f, **_):
 
 def ways(K):
     W = lambda *p, **k: K.mark('way', 0, 0, pts=[list(q) for q in p], **k); right, back, bar, gate = (2.02, 9.0), (-0.2, 9.5), (-1.1, 9.55), (-3.26, 9.7); x = 2.02
-    W((1.95, 0.4), (1.95, 1.6), (x, 2.93), (x, 4.15), (x, 6.22), (x, 7.47), right); [W((x, y), (3.39, y)) for y in (2.93, 4.15, 6.22, 7.47)]; W((1.95, 1.6), (0.28, 1.68), (-0.95, 1.72), (-1.9, 1.56), (-2.62, 1.5), (-3.62, 1.5)); W((-0.95, 1.72), (-1.3, 2.6), (-1.35, 4.2), (-1.4, 5.0), (-1.2, 6.4), (-1.15, 7.3), (-1.1, 8.75), bar)
-    W(bar, back, (0.9, 9.0), right); W(back, (-0.2, 11.0), (-0.2, 12.4)); W((-1.3, 2.6), (0.42, 3.4), (x, 2.93)); W((-1.15, 7.3), (0.5, 7.4), (x, 7.47)); W(right, (3.0, 9.65), (3.0, 10.6), (3.12, 11.0)); W((3.0, 10.6), (2.78, 10.95), (2.62, 11.86), (2.7, 12.6), (3.14, 12.72))
+    W((1.95, 0.4), (1.95, 1.6), (x, 2.93), (x, 4.15), (x, 6.22), (x, 7.53), right); [W((x, y), (3.39, y)) for y in (2.93, 4.15, 6.22, 7.53)]; W((1.95, 1.6), (0.28, 1.68), (-0.95, 1.72), (-1.9, 1.56), (-2.62, 1.5), (-3.62, 1.5)); W((-0.95, 1.72), (-1.3, 2.6), (-1.35, 4.2), (-1.4, 5.0), (-1.2, 6.4), (-1.15, 7.3), (-1.1, 8.75), bar)
+    W(bar, back, (0.9, 9.0), right); W(back, (-0.2, 11.0), (-0.2, 12.4)); W((-1.3, 2.6), (0.42, 3.4), (x, 2.93)); W((-1.15, 7.3), (0.5, 7.4), (x, 7.53)); W(right, (3.0, 9.65), (3.0, 10.6), (3.12, 11.0)); W((3.0, 10.6), (2.78, 10.95), (2.62, 11.86), (2.7, 12.6), (3.14, 12.72))
     W(bar, (-2.4, 9.62), gate, (-3.26, 8.2), (-3.26, 6.5), (-3.26, 5.0), (-3.26, 3.3), staff=1); W(gate, (-3.3, 10.6), (-3.35, 12.0), (-2.8, 12.2), (-2.05, 12.2), staff=1)      # (staff: only those who work here)

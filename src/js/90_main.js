@@ -30,7 +30,7 @@ if (TEST.cam) $('bCam').firstChild.textContent = 'Camera: ' + CAM_NAMES[camMode]
     const p = camera.position; let s = 0; if (world.visible && p.y < 20) for (const q of [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6]]) s += woodsAt(-p.x + q[0], p.z + q[1]) / 5;
     s = clamp((s - 0.24) / 0.3, 0, 1) * clamp((20 - p.y) / 10, 0, 1); woodK += (s - woodK) * (p.distanceTo(woodP) > 30 ? 1 : Math.min(1, dt * 1.5)); woodP.copy(p);
   }
-  const draw = () => { INSIDE.glass(); INSIDE.hide(); POST.render(scene, camera, INTERIOR.view({ sun: sunDir, gain: (1 + 0.32 * homeK) * (1 + 1.1 * woodK), focus: DINE.frame() })); INSIDE.show(); };
+  const draw = () => { AROUND.frame(); INSIDE.glass(); INSIDE.hide(); POST.render(scene, camera, INTERIOR.view({ sun: sunDir, gain: (1 + 0.32 * homeK) * (1 + 1.1 * woodK), focus: DINE.frame() })); INSIDE.show(); };
   // The town the car stands in is built by now. The rest is made behind the loading screen (89_ready.js), so that nothing on the way to another town has to wait (a test page has the roads and only the town it starts in: it builds another when the car gets there)
   if (window.TEST && !TEST.warm) { while (ROADSIDE.build()); ROADSIDE.show(TOWN.id); } else READY.plan(() => { updateEnv(0, simT, -P.x, P.z); draw(); });
   const made = POST.ahead(scene, camera);      // (what the graphics driver has to make ready: asked for all at once, and the page stays awake while it works)
@@ -38,7 +38,7 @@ if (TEST.cam) $('bCam').firstChild.textContent = 'Camera: ' + CAM_NAMES[camMode]
     if (!frames && !made.ready()) { READY.step(now, true); last = now; return; }      // (meanwhile the other towns get on)
     if (!opened && frames >= 3 && !READY.step(now)) { last = now; return; }
     const raw = (now - last) / 1000; last = now; const dt = Math.min(0.05, Math.max(0.001, raw)); frames++; LRT.rest(dt);
-    if (MODE === 'garage') { GARAGE.update(dt, now / 1000); FX.garage(dt); audioUpdate(); GU.uHeadP.value.w = 0; GU.uWet.value = 0; GU.uLampK.value.set(0, 0, 0, 0); POST.render(GARAGE.scene, GARAGE.camera, GARAGE.look); }
+    if (MODE === 'garage') { INSIDE.away(); GARAGE.update(dt, now / 1000); FX.garage(dt); audioUpdate(); GU.uHeadP.value.w = 0; GU.uWet.value = 0; GU.uLampK.value.set(0, 0, 0, 0); POST.render(GARAGE.scene, GARAGE.camera, GARAGE.look); }
     else {
       step(dt); if (LRT.on()) LRT.frame(Math.min(0.1, Math.max(0.001, raw))); else { if (MODE === 'home' || (MODE === 'race' && RACE.done())) HOME.view(dt * FX.spin()); else updateCamera(dt); FX.cam(Math.min(0.1, Math.max(0.001, raw))); } if (MODE === 'race') RACE.tags();   // the flight in, and the ride on the train, keep real time on slow machines
       if (TEST.eye) { const e = TEST.eye; camera.position.set(-e[0], e[1], e[2]); camera.lookAt(-e[3], e[4], e[5]); camera.fov = e[6] || 40; camera.updateProjectionMatrix(); }

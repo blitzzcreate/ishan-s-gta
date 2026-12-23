@@ -11,7 +11,7 @@ from garments.racks import shade, rail, pile, doll
 ROOM = dict(w=8.8, d=12.4, h=3.5, front=dict(glass=[-2.9, 2.9], sill=0.15, head=2.85, door=[1.45, 2.45], hinge='r'), seed=7)
 
 LOOKS = [
-    dict(id='sand', suits=['women', 'boutique'], wall='#f4efe6', wall2='#e6d9c6', wood='#d6bf9f', panel='#b89e80', cloth='#8c4a32', metal='#b3925a', seat='#ece5d8', tile='#ddd2c1', lamp='#ffe9cf'),
+    dict(id='sand', suits=['women', 'boutique'], wall='#f4efe6', wall2='#e6d9c6', wood='#d6bf9f', panel='#b89e80', cloth='#8c4a32', metal='#b3925a', seat='#ece5d8', tile='#ddd2c1', lamp='#ffe9cf', swap={'in a store of jeans or sport': 'hung_jeans_side', ' ': 'hung_tee_side', '  ': 'hung_hoodie_side', '   ': 'hung_flannel_side', '    ': 'hung_jacket_side', '     ': 'hung_puffer_side', '      ': 'hung_joggers_side', '       ': 'hung_knit_side', '        ': 'hung_shirt_side', '         ': 'hung_coat_side'}),      # (what hangs in the place of the rest goes by what the store sells: STOCK in 87_wares.js. It has to be at hand)
     dict(id='moss', suits=['home', 'boutique'], wall='#46594a', wall2='#31412f', wood='#cfae84', panel='#7a5637', cloth='#a9803f', metal='#b3925a', seat='#d9cfb8', tile='#e6dfcf', lamp='#ffe9cf'),
     dict(id='chalk', suits=['modern', 'boutique'], wall='#f3f2ee', wall2='#e9e7e2', wood='#6e665c', panel='#26272a', cloth='#2c2d30', metal='#1d1d1f', seat='#b9b5ad', tile='#2f2f31', lamp='#fff3e4'),
     dict(id='rose', suits=['dress', 'women'], wall='#ecdad0', wall2='#dbb5a6', wood='#c9a27a', panel='#cfa191', cloth='#6d2a35', metal='#c29a62', seat='#ecdcd2', tile='#e4d1c6', lamp='#ffe6cf'),
@@ -52,14 +52,14 @@ def slab(A, name, pts, z0, z1, mat, e=0.006, top=None):      # it lies flat; its
 
 def build(K):
     w, d, h = K.w / 2, K.d, K.h; f = P.fixtures(K); P.ghosts(K, SIZES); T = At(K)
-    m = dict(K=K, T=T, f=f, w=w, d=d, h=h, r=K.rnd, lime=K.mat('plaster_lime', tint="#f4efe6", slot="wall", bump=0.6), niche=K.mat('plaster_lime', tint='#e6d9c6', slot='wall2'), white=K.paint('#f3efe7', 0.88), oak=K.mat('wood_herringbone', tint='#d6bf9f', slot='wood', rough=0.9), panel=K.mat('wood_oak', tint='#b89e80', slot='panel'), brass=K.paint('#b3925a', 0.24, 1.0, slot='metal'), stone=K.mat('terrazzo', tint='#ddd2c1', slot='tile', rough=0.85), velvet=K.mat('plush', tint='#8c4a32', slot='cloth'), black=K.paint('#1b1a19', 0.5), skirt=K.paint('#ece4d6', 0.55, slot='wall'), line=K.glow('#ffe2bd', 6.0, slot='lamp'), mirror=K.paint('#eef0f0', 0.02, 1.0), lens=K.glow('#fff0dc', 9.0), dark=K.paint('#2a2623', 0.7))
+    m = dict(K=K, T=T, f=f, w=w, d=d, h=h, r=K.rnd, lime=K.mat('plaster_lime', tint="#f4efe6", slot="wall", bump=0.6), niche=K.mat('plaster_lime', tint='#e6d9c6', slot='wall2'), white=K.paint('#f3efe7', 0.88), ceil=K.paint('#f3efe7', 0.88, slot='ceiling'), oak=K.mat('wood_herringbone', tint='#d6bf9f', slot='wood', rough=0.9), panel=K.mat('wood_oak', tint='#b89e80', slot='panel'), brass=K.paint('#b3925a', 0.24, 1.0, slot='metal'), stone=K.mat('terrazzo', tint='#ddd2c1', slot='tile', rough=0.85), velvet=K.mat('plush', tint='#8c4a32', slot='cloth'), black=K.paint('#1b1a19', 0.5), skirt=K.paint('#ece4d6', 0.55, slot='wall'), line=K.glow('#ffe2bd', 6.0, slot='lamp'), mirror=K.paint('#eef0f0', 0.02, 1.0), lens=K.glow('#fff0dc', 9.0), dark=K.paint('#2a2623', 0.7))
     for part in (shell, alcoves, shelves, coats, fitting, till, middle, window, overhead, waiting): part(**m)
     ways(K)
     K.cam('a', (1.95, 0.30, 1.62), (-1.15, 7.4, 1.18), 19); K.cam('b', (1.55, 9.5, 1.62), (-1.6, 1.0, 1.05), 19); K.cam('c', (0.1, 5.0, 1.6), (-4.2, 3.9, 1.2), 24); K.cam('d', (-1.5, 5.4, 1.6), (4.2, 3.9, 1.05), 22); K.cam('e', (0.2, 6.6, 1.6), (-0.4, 12.4, 1.2), 21); K.cam('t', (-0.75, 2.15, 1.40), (0.10, 3.50, 0.80), 34); K.cam('r', (-2.35, 1.55, 1.52), (-4.0, 3.1, 1.22), 30); K.cam('f', (-0.98, 10.75, 1.55), (-1.50, 12.4, 1.15), 20); K.cam('w', (0.3, -2.6, 1.6), (-0.9, 1.6, 1.15), 26)
 
 
-def shell(K, T, w, d, h, oak, lime, white, skirt, stone, brass, f, **_):
-    P.sheet(K, 'floor', -w, 0, w, d, 0, oak); P.sheet(K, 'ceil', -w, 0, w, d, h, white, False); P.front_wall(K, lime); At(K, -w, 0, 90).face('left', 0, 0, d, h, 0, lime); At(K, w, 0, 270).face('right', -d, 0, 0, h, 0, lime); R = At(K, 0, d); R.face('rear', -w, 0, w, h, 0, lime)
+def shell(K, T, w, d, h, oak, lime, ceil, skirt, stone, brass, f, **_):
+    P.sheet(K, 'floor', -w, 0, w, d, 0, oak); P.sheet(K, 'ceil', -w, 0, w, d, h, ceil, False); P.front_wall(K, lime); At(K, -w, 0, 90).face('left', 0, 0, d, h, 0, lime); At(K, w, 0, 270).face('right', -d, 0, 0, h, 0, lime); R = At(K, 0, d); R.face('rear', -w, 0, w, h, 0, lime)
     K.wall([(2.45, 0), (w, 0), (w, d), (-w, d), (-w, 0), (1.45, 0)]); G = At(K, 0, 0, 0); P.along(G, 'skirt', -w, -2.45, 0, P.SKIRT, skirt); P.along(G, 'skirt', -1.45, w, 0, P.SKIRT, skirt)
     T.box('mat', 1.32, 0.10, 0, 2.58, 1.00, 0.009, K.paint('#33302d', 0.95), 0.004); T.box('edge', 1.31, 0.09, 0, 2.59, 1.01, 0.004, brass, 0.001)
 
@@ -98,8 +98,8 @@ def shelves(K, T, w, r, panel, brass, line, stone, black, **_):
     for k, (n, t, tone, a) in enumerate((('tote', 0.03, EARTH[1], 8), ('handbag', 0.17, INK[3], -10), ('handbag', 0.30, WINE[2], 14), ('messenger', 0.45, EARTH[2], -6))): ware('S1', k, n, t, zs[2], tone, a); at['S1'].append([n, round(w - 0.40, 3), round(y(t), 3), zs[2], tone])
     for k, (t, z, tone, m) in enumerate(((0.62, 1, PALE[1], 4), (0.75, 1, EARTH[0], 5), (0.88, 1, MOSS[2], 3), (0.10, 1, WINE[2], 4), (0.24, 1, SEA[2], 5), (0.38, 1, PALE[3], 3))): pile(K, 'S2', k, w - 0.20, y(t), zs[z], 270, m, tone); at['S2'].append(['knit', round(w - 0.40, 3), round(y(t), 3), zs[z] + 0.1, tone])
     at['S3'] = []
-    for k, (n, t, z, tone) in enumerate((('hat_wide', 0.60, 3, EARTH[1]), ('hat_fedora', 0.74, 3, INK[2]), ('hat_beret', 0.88, 3, WINE[2]), ('loafers', 0.62, 2, EARTH[2]), ('heels', 0.74, 2, INK[3]), ('ankle', 0.88, 2, EARTH[2]))): ware('S3', k, n, t, zs[z], tone, r.uniform(-12, 12)); at['S3'].append([n, round(w - 0.40, 3), round(y(t), 3), zs[z], tone])
-    for k, t in enumerate((0.05, 0.20, 0.36, 0.52, 0.68, 0.84, 0.97)): pile(K, 'X1', k, w - 0.20, y(t), zs[0], 270, (3, 5, 4, 2, 5, 3, 4)[k], (INK[1], PALE[0], EARTH[3], SEA[3], PALE[2], INK[2], MOSS[1])[k])
+    for k, (n, t, z, tone) in enumerate((('hat_wide', 0.60, 3, EARTH[1]), ('hat_fedora', 0.74, 3, INK[2]), ('hat_beret', 0.86, 3, WINE[2]), ('scarf', 0.96, 3, EARTH[0]), ('loafers', 0.62, 2, EARTH[2]), ('heels', 0.74, 2, INK[3]), ('ankle', 0.88, 2, EARTH[2]))): ware('S3', k, n, t, zs[z], tone, r.uniform(-12, 12)); at['S3'].append([n, round(w - 0.40, 3), round(y(t), 3), zs[z], tone])
+    for k, t in enumerate((0.05, 0.20, 0.36, 0.52, 0.68, 0.84, 0.97)): pile(K, 'X1', k, w - 0.20, y(t), zs[0], 270, (3, 5, 4, 2, 5, 3, 4)[k], (INK[1], PALE[0], EARTH[3], SEA[3], PALE[2], INK[2], MOSS[1])[k], fine=False)
     for k, (n, t) in enumerate((('tall', 0.08), ('ankle', 0.24), ('loafers', 0.40), ('chunky', 0.56), ('oxfords', 0.72), ('heels', 0.88))): K.put('ware_' + n, w - 0.22, y(t), 0.092, 270 + r.uniform(-10, 10), solid=False, tint=(INK[3], EARTH[1], WINE[2], INK[3], EARTH[2], PALE[2])[k], id=f'X2_{k}_0')
     K.put('vase_small', w - 0.17, y(0.46), zs[3], solid=False); K.put('books_stack', w - 0.18, y(0.10), zs[3], h=275, solid=False); K.put('candle_jar', w - 0.20, y(0.22), zs[3], solid=False)
     K.mark('rack', w - 0.38, y(0.24), zs[2], 90, id='S1', sort='shelf', w=1.9, holds=at['S1']); K.mark('rack', w - 0.38, y(0.76), zs[2], 90, id='S3', sort='shelf', w=1.5, holds=at['S3']); K.mark('rack', w - 0.38, y(0.24), zs[1], 90, id='S2', sort='shelf', w=0.6, holds=at['S2'])
@@ -161,7 +161,7 @@ def middle(K, T, w, r, stone, brass, lime, panel, **_):
     K.put('vase_branch', x + 0.02, y + 0.02, 0.757, solid=False); K.mark('rack', x, y, 0.756, 0, id='T1', sort='table', w=1.36, holds=hold)
     # a rail that hangs from the ceiling, and a low stone with shoes and a bag
     x, y0, y1, z = 0.42, 5.55, 7.35, 1.70; [K.pipe('rod', [(x, q, z), (x, q, 3.28)], 0.0085, brass, 10, res=1) for q in (y0 + 0.12, y1 - 0.12)]; [T.turn('rose', [[0.0, -0.014], [0.034, -0.012], [0.036, 0]], x, q, 3.28, brass, 20) for q in (y0 + 0.12, y1 - 0.12)]; K.pipe('rail', [(x, y0, z), (x, y1, z)], 0.0125, brass, 12, res=1); [K.turn('end', [[0.0, -0.016], [0.014, -0.010], [0.016, 0], [0.014, 0.010], [0, 0.016]], x, q, z, brass, 14) for q in (y0, y1)]
-    K.mark('rack', x, (y0 + y1) / 2, z, 270, id='R5', sort='rail', w=y1 - y0, holds=rail(K, 'R5', x, y0 + 0.03, y1 - 0.03, z, [('knit', 3, WINE[1]), ('blouse', 4, PALE[0]), ('slip', 3, INK[3]), ('skirt', 3, EARTH[1]), ('roll', 4, INK[3]), ('shirt', 3, PALE[3])], 0.050, out=(3, 270))); K.block(x - 0.26, y0, x + 0.26, y1, 1.75)
+    K.mark('rack', x, (y0 + y1) / 2, z, 270, id='R5', sort='rail', both=1, w=y1 - y0, holds=rail(K, 'R5', x, y0 + 0.03, y1 - 0.03, z, [('knit', 3, WINE[1]), ('blouse', 4, PALE[0]), ('slip', 3, INK[3]), ('skirt', 3, EARTH[1]), ('roll', 4, INK[3]), ('shirt', 3, PALE[3])], 0.050, out=(3, 270))); K.block(x - 0.26, y0, x + 0.26, y1, 1.75)
     px, py = 0.42, 8.08; slab(T, 'plinth', oval(px, py, 0.98, 0.50, 0.25, 16), 0, 0.38, stone, 0.008); K.block(px - 0.46, py - 0.24, px + 0.46, py + 0.24, 0.38); hold = []
     for k, (n, dx, dy, a, tone) in enumerate((('heels', -0.30, 0.02, 200, WINE[2]), ('tote', 0.02, 0.08, 168, EARTH[1]), ('loafers', 0.31, -0.02, 160, INK[3]))): K.put('ware_' + n, px + dx, py + dy, 0.381, a, solid=False, tint=tone, id=f'P1_{k}_0'); hold.append([n, round(px + dx, 3), round(py - 0.1, 3), 0.44, tone])
     K.mark('rack', px, py, 0.38, 0, id='P1', sort='table', w=0.95, holds=hold)
@@ -172,7 +172,7 @@ def window(K, T, w, stone, **_):      # mannequins on a low stone behind the gla
     doll(K, 'M1', 'doll_a', -2.36, 0.80, 0.131, 168, (WINE[2], WINE[3], INK[3])); doll(K, 'M2', 'doll_b', -0.60, 0.96, 0.131, 188, (EARTH[0], PALE[0], INK[2], INK[3])); doll(K, 'M3', 'doll_c', 0.30, 0.78, 0.131, 207, (SEA[3], PALE[0], PALE[1], EARTH[2]))
     T.box('cube', -1.74, 0.86, 0.13, -1.26, 1.30, 0.13 + 0.418, stone, 0.006); doll(K, 'M5', 'doll_g', -1.50, 0.98, 0.131, 176, (MOSS[2], PALE[2], INK[3]))      # one of them sits
     doll(K, 'M6', 'doll_h', 3.62, 0.78, 0.0, 205, (MOSS[3], PALE[0], EARTH[3]))      # and a tailor's dummy beside the door
-    K.put('vase_branch', -2.62, 1.10, 0.131, h=40, s=1.15, solid=False); K.put('umbrella_stand', 2.72, 0.32)
+    K.put('umbrella_stand', 2.72, 0.32)
 
 
 def waiting(K, T, w, r, **_):      # where somebody waits, looking toward the curtains
@@ -181,8 +181,8 @@ def waiting(K, T, w, r, **_):      # where somebody waits, looking toward the cu
     doll(K, 'M4', 'doll_d', -1.42, 4.05, 0.0, 128, (PALE[1], EARTH[2], INK[3]))      # one mannequin stands in the room
 
 
-def overhead(K, T, w, d, h, white, f, black, lens, lime, brass, **_):
-    cx, cy, a, b, z = 0.28, 5.55, 5.9, 8.1, h - 0.27; pts = oval(cx, cy, a, b, 0.55, 12); n = len(pts); T.mesh('raft', [(*p, z) for p in pts] + [(*p, z + 0.07) for p in pts], [tuple(reversed(range(n)))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], white, smooth=True, sharp=40)      # a lowered ceiling; the light that lies on it shines up past its edge
+def overhead(K, T, w, d, h, ceil, f, black, lens, lime, brass, **_):
+    cx, cy, a, b, z = 0.28, 5.55, 5.9, 8.1, h - 0.27; pts = oval(cx, cy, a, b, 0.55, 12); n = len(pts); T.mesh('raft', [(*p, z) for p in pts] + [(*p, z + 0.07) for p in pts], [tuple(reversed(range(n)))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], ceil, smooth=True, sharp=40)      # a lowered ceiling; the light that lies on it shines up past its edge
     for x, y, p, q in ((cx, cy - b / 2 + 0.07, a - 1.3, 0.04), (cx, cy + b / 2 - 0.07, a - 1.3, 0.04), (cx - a / 2 + 0.07, cy, 0.04, b - 1.3), (cx + a / 2 - 0.07, cy, 0.04, b - 1.3)): K.lamp('panel', x, y, z + 0.085, lm=950 * max(p, q), k=3200, w=p, d=q, aim=(x + (x - cx) * 0.06, y + (y - cy) * 0.06, h + 0.6))
     zt = z - 0.03; A = lambda x, y, zz, k=1.0, g=36: None
     P.track(K, (-1.95, 1.75), (-1.95, 9.25), zt, [(0.02, (-4.10, 2.30, 1.25), 1.1), (0.13, (-4.10, 2.95, 1.0), 1.0), (0.22, (-4.1, 3.4, 1.2), 0.8), (0.36, (-4.10, 4.75, 1.15), 1.1), (0.48, (-4.10, 5.45, 0.9), 1.0), (0.57, (-4.1, 5.95, 1.2), 0.8), (0.70, (-4.10, 7.25, 1.05), 1.1), (0.81, (-4.10, 7.95, 0.9), 1.0), (0.93, (-1.2, 9.0, 0.5), 0.8, 44)], black, lens, 1750, 3300, 33)

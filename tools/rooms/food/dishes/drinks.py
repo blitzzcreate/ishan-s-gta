@@ -1,0 +1,58 @@
+# What there is to drink besides the milk coffee, the beer and the wine (they have files of their own).
+from larder import *; from wares import *
+CREAM, CLAY = '#eeeae1', '#cfc6b6'
+
+def face(D, C, level, base, light, art=None, ring_='#c99a63', name='foam', size=1.0, bubbles=0.5, rough=0.28, stages='', tint=('foam', '#ffffff'), weight=1.0):      # the face of a coffee or tea with its crema
+    R = C.R * MM; V, F, q, a = disc(R + 0.0002, 200, 0.0); d = q * C.R; V[:, 2] = level * MM + (0.9 * smooth(C.R - 2.2, C.R, d) + 0.08 * noise(V, 10 * MM, 3)) * MM; s = Surf(name); n = s.noise(6, 5, 0.6, dist=1.3); f = s.noise(1.2, 3, seed=2); m = s.attr('rim'); k = s.cells(1.4, seed=4); b = k.step(0.25, 0.18) * s.noise(8, 2, seed=5).step(0.50, 0.62) * bubbles; c = s.mix(base, light, n.step(0.3, 0.8) * 0.8 + f.step(0.5, 0.85) * 0.2); c = s.mix(c, ring_, m * 0.75); c = s.mix(c, base, b); s.out(c, rough - b * 0.1 + f * 0.06, bump=f * 0.03 - b * 0.1, sss=0.4, depth=1.0, tint=(1, 0.7, 0.45)); o = D.hi(name, (V, F), s.m, stages=stages, rim=smooth(C.R - 2.8, C.R - 0.8, d)); L = lathe(np.array([[r, z] for r, z in ((0, level), (C.R * 0.5, level), (C.R - 2.2, level), (C.R, level + 0.9))])[::-1] * MM, 36); D.lo(name, L, src=o, out=1.0, deep=2.0, U=L[0][L[1]][..., :2], back=True, tint=tint, stages=stages, weight=weight)
+
+def cup_of(D, kind, level, liquid, col=CREAM, handle=None, n=32, rough=0.05, top=True, dz=0.0): W = paint(col, 0.13); C = Cup(D, kind, W, level, liquid, n=n, top=top, rough=rough); ear(D, 'ear', *handle, W, '') if handle else None; return C
+
+def mug(): D = Dish('mug', 256, 1); C = cup_of(D, 'mug', 80, '#2a1307', '#7d8f86', ((42.8, 78), (42.0, 24), 27)); D.meta.update(eat='drink', grip=0.042, handle=[0.066, 0, 0.05], steam=[0, 0, 0.09]); return D
+
+def espresso(): D = Dish('espresso', 256, 2); C = cup_of(D, 'espresso', 33, '#3a1a08', CREAM, ((31.4, 44), (28, 18), 18), top=False); face(D, C, 33, '#96551f', '#c98a45', bubbles=0.3); D.meta.update(eat='drink', grip=0.03, handle=[0.046, 0, 0.032], steam=[0, 0, 0.045]); return D
+
+def tea(): D = Dish('tea', 256, 3); C = cup_of(D, 'tea', 44, '#a8581a', CREAM, ((49, 46), (41, 19), 23)); D.meta.update(eat='drink', grip=0.045, handle=[0.07, 0, 0.034], steam=[0, 0, 0.055]); return D
+
+def matcha():      # in a bowl one holds with both hands
+    D = Dish('matcha', 256, 4); W = paint('#4d5552', 0.35); q = dict(inner=[[0, 8], [26, 8.6], [44, 15], [54, 30], [57, 52], [57.6, 68]], outer=[[59, 69.6], [61.6, 68], [61, 50], [58, 27], [48, 10], [30, 6], [28.4, 5], [28, 0.6], [26.6, 0], [25, 0.4], [24, 2.6], [0, 3]]); CUPS['chawan'] = q; C = Cup(D, 'chawan', W, 40, '#6f9a34', n=40, top=False); face(D, C, 40, '#6d9a2e', '#a3c455', ring_='#86ad42', bubbles=0.8, rough=0.36, tint=('foam', '#ffffff')); D.meta.update(eat='drink', grip=0.058, steam=[0, 0, 0.06]); return D
+
+def sake(): D = Dish('sake', 64, 5); q = dict(inner=[[0, 5], [12, 5.6], [20, 11], [23.6, 22], [24.6, 38]], outer=[[25.6, 39.2], [27, 38], [26, 22], [22.4, 9.4], [15, 4], [13.6, 3], [13.4, 0.4], [12.4, 0], [11, 0.4], [10.4, 2], [0, 2.2]]); CUPS['ochoko'] = q; Cup(D, 'ochoko', paint('#e9e6dd', 0.18), 31, '#eef0e2', n=24, rough=0.03, clear=True); D.meta.update(eat='drink', grip=0.026); return D
+
+def saucer_of(name, R, col=CREAM, spoon=True):
+    D = Dish(name, 64, 6); W = paint(col, 0.13); D.ware('saucer', lathe(np.array([[0, 2.6], [R * 0.36, 2.8], [R * 0.40, 0.2], [R * 0.46, 0], [R * 0.50, 2.4], [R * 0.80, 7.6], [R, 12.6], [R - 0.8, 14.0], [R * 0.80, 10.2], [R * 0.52, 6.2], [R * 0.40, 6.0], [0, 6.4]]) * MM, 36), W, '', sharp=45); D.meta.update(top=0.0064, plate=R * MM); return D
+def latte_saucer(): return saucer_of('latte_saucer', 78)
+def espresso_saucer(): return saucer_of('espresso_saucer', 58)
+def tea_saucer(): return saucer_of('tea_saucer', 76)
+def tea_pot():      # a small round pot with its lid; the handle to the eater's right, the spout to the left
+    D = Dish('tea_pot', 64, 15); W = paint(CREAM, 0.13); D.ware('pot', lathe(np.array([[0, 1.6], [27, 1.8], [28.6, 0], [30.4, 0], [31.6, 3], [44, 12], [53, 27], [56, 42], [53.5, 57], [45, 69], [35, 75.4], [33.6, 77.6], [31.6, 77.8], [31.0, 75]]) * MM, 34), W, '', sharp=50); D.ware('lid', lathe(np.array([[33.2, 75.6], [33.8, 78.0], [30, 82.4], [20, 87.0], [9, 89.6], [5.2, 91.6], [4.8, 94], [7.6, 97], [9.0, 100.6], [7.2, 104.2], [3.4, 105.8], [0, 106.2]]) * MM, 30), W, '', sharp=60)
+    P = arc([[-46, 0, 26], [-60, 0, 31], [-70, 0, 46], [-77, 0, 64], [-86, 0, 74]], 4); t = np.linspace(0, 1, len(P)); R = 11.5 - 5.6 * t ** 0.8; V, F = tube(P * MM, R * MM, 14, cap=False); D.ware('spout', (V, F), W, '', sharp=None); V, F = tube(P * MM, (R - 1.8) * MM, 12, cap=False); D.ware('spout_in', (V, F[:, ::-1]), paint('#b9a98c', 0.4), '', sharp=None); a = np.linspace(-1.28, 1.28, 17); Q = np.stack([50 + 31 * np.cos(a) - 7, 0 * a, 45 + 28 * np.sin(a)], 1); k = np.arange(12) / 12 * TAU; D.ware('ear', tube(Q * MM, 1 + 0.25 * np.abs(a / 1.28) ** 5, 12, np.stack([np.cos(k) * 3.6, np.sin(k) * 5.4], 1) * MM, up=(0, 1, 0)), W, '', sharp=None); D.meta.update(grip=0.004, handle=[0.074, 0, 0.045], spout=[-0.088, 0, 0.075]); return D
+
+def togo():      # a paper cup with a sleeve and a lid
+    D = Dish('togo', 64, 7); white, brown, lid = paint('#f2efe8', 0.55), paint('#a97b4c', 0.8), paint('#26201c', 0.35); D.ware('cup', lathe(np.array([[0, 6], [28.6, 6], [29, 0], [30, 0], [31, 6], [41.4, 111], [42.4, 112.6], [41.6, 114]]) * MM, 40), white, '', sharp=40); D.ware('sleeve', lathe(np.array([[34.1, 33], [34.9, 32.8], [40.2, 84], [39.4, 84.2]]) * MM, 40), brown, '', sharp=40)
+    D.ware('lid', lathe(np.array([[41.0, 108], [43.4, 108.4], [44.2, 110.6], [43.2, 113.4], [41.8, 114.4], [40.6, 121.5], [39.2, 123.2], [37.2, 122.6], [35.8, 118.6], [20, 117.6], [0, 117.4]]) * MM, 40), lid, '', sharp=40); a = np.linspace(-0.22, 0.22, 7); S = tube(np.stack([-37.6 * np.cos(a), 37.6 * np.sin(a), 0 * a + 122.9], 1) * MM, 1.1 * MM, 6); D.ware('hole', (S[0] * [1, 1, 1], S[1]), paint('#080605', 0.6), '', sharp=None); D.meta.update(eat='drink', grip=0.036, hold=0.06, hot=1); return D
+
+def rocks_of(r, C, k, level, size=21, seed=1, low=3):      # blocks of ice that float at the top
+    T = []; 
+    for i in range(k * 30):
+        if len(T) >= k: break
+        z = level - size * 0.12 - (len(T) // 3) * size * 0.86 + r.normal(0, 1.5); R = C.r(max(z - size * 0.4, 12)) - size * 0.70; a, q = r.uniform(0, TAU), R * math.sqrt(r.uniform(0.25, 1)); p = np.array([q * math.cos(a), q * math.sin(a), z])
+        if all(np.linalg.norm(p - t) > size * 0.92 for t in T): T.append(p)
+    if not T: return None
+    S = [cube(size * r.uniform(0.9, 1.08), seed + i, low) for i in range(len(T))]; return merge(*[((V @ euler(r.normal(0, 0.35), r.normal(0, 0.35), r.uniform(0, 6)).T + p) * MM, F) for (V, F), p in zip(S, T)])[:2]
+def icy_(): m = glass('#eef5f7', 0.12); m.name = 'ice'; return m
+def straw_of(D, x0, lean, z1, r_=3.0, col='#2b2b2b', stages=''): P = np.array([[-x0, 0, 11], [-x0 + lean, -4, z1]]); m = paint(col, 0.4); D.ware('straw', tube(P * MM, r_ * MM, 10, cap=False), m, stages, sharp=None); V, F = tube(P * MM, (r_ - 0.4) * MM, 10, cap=False); D.ware('straw_in', (V, F[:, ::-1]), m, stages, sharp=None); D.meta['straw'] = [round(float(q) * MM, 4) for q in P[1]]
+
+def iced(): D = Dish('iced', 64, 8); C = Cup(D, 'tall', glass(), 128, '#9a6a44', n=34, rough=0.06); D.ware('ice', rocks_of(D.r, C, 5, 134, 22), icy_(), '', sharp=60); straw_of(D, 18, 38, 196); D.meta.update(eat='drink', grip=0.035, hold=0.07); return D
+def soda(): D = Dish('soda', 64, 9); C = Cup(D, 'tall', glass(), 130, '#3b1606', n=34, rough=0.03); D.ware('ice', rocks_of(D.r, C, 6, 137, 21, 5), icy_(), '', sharp=60); straw_of(D, 17, 36, 194, 2.8, '#c23b2e'); D.meta.update(eat='drink', grip=0.035, hold=0.07); return D
+def sparkling():      # clear and cold: ice, bubbles on the glass, a wheel of lime on the rim
+    D = Dish('sparkling', 256, 14); r = D.r; C = Cup(D, 'tall', glass(), 130, '#eaf3f0', n=32, rough=0.03, clear=True); D.ware('ice', rocks_of(r, C, 5, 137, 21, 9), icy_(), '', sharp=60); B = ball(1); P = []
+    for i in range(64): z = r.uniform(16, 126); a = r.uniform(0, TAU); q = (C.r(z) - 1.1) * (1 if r.random() < 0.8 else r.random() ** 0.5); P.append((q * math.cos(a), q * math.sin(a), z))
+    V, F, _ = many((B[0] * 0.75 * MM, B[1]), np.repeat(np.eye(3)[None], len(P), 0), np.array(P) * MM, r.uniform(0.6, 1.5, len(P))); D.ware('bubbles', (V, F), glass('#ffffff', 0.05), '', sharp=None); L = sliced('limewheel', 0.36, 0.14, sss=0.6, depth=2.0, tint=(0.8, 1, 0.35), bump=0.04, coat=0.3); V, F, q, a = disc(23 * MM, 120, 0.0, 3); s = (a / TAU * 9) % 1; rd = q * 23; wall = np.maximum(smooth(0.9, 0.4, np.minimum(s, 1 - s) * TAU / 9 * rd), smooth(3.0, 1.2, rd)); c = mixc(lin('#a9c94e'), lin('#c9dd84'), smooth(-0.4, 0.6, noise(np.stack([rd / 4, a * 14, 0 * a], 1), 1, 3))); c = mixc(c, lin('#eef2cf'), np.maximum(wall, smooth(0.84, 0.90, q))); c = mixc(c, lin('#4f8a22'), smooth(0.95, 0.985, q)); T = thick(V, F, 3.6 * MM); R = euler(0, 0, 0.5) @ euler(math.pi / 2, 0, 0); at = np.array([C.r(148) * math.cos(-0.9), C.r(148) * math.sin(-0.9), 150.0]) * MM; o = D.hi('lime', (T[0] @ R.T + at, T[1]), L, col=np.tile(c, (2, 1)), wet=np.zeros(2 * len(V))); lo = lathe(np.array([[0, -3.8], [23, -3.8], [23.2, 0.2], [0, 0.2]]) * MM, 18); D.lo('lime', (lo[0] @ R.T + at, lo[1]), src=o, out=1.5, deep=4, back=True, sharp=50); straw_of(D, 17, 36, 194, 2.8, '#e8e6df'); D.meta.update(eat='drink', grip=0.035, hold=0.07); return D
+def juice(): D = Dish('juice', 64, 10); C = Cup(D, 'tumbler', glass(), 100, '#f39a1f', n=34, rough=0.12); D.meta.update(eat='drink', grip=0.034, hold=0.06); return D
+def lassi(): D = Dish('lassi', 64, 11); C = Cup(D, 'tall', glass(), 134, '#f2b04a', n=34, rough=0.2); D.meta.update(eat='drink', grip=0.035, hold=0.07); return D
+def wine_white(): D = Dish('wine_white', 64, 12); Cup(D, 'white', glass(), 138, '#efe0a0', n=32, meniscus=0.5, rough=0.02, clear=True); D.meta.update(eat='drink', grip=0.004, hold=0.06); return D
+
+def cocktail():      # an old fashioned: one big block of ice, a strip of orange peel, a cherry
+    D = Dish('cocktail', 256, 13); C = Cup(D, 'rocks', glass(), 44, '#c8752a', n=32, rough=0.03, clear=True); V, F = cube(44, 3, 4, 0.1); D.ware('ice', ((V @ euler(0.05, 0.08, 0.5).T + [3, 2, 37]) * MM, F), icy_(), '', sharp=60)
+    t = np.linspace(0, 1, 60); a = -0.6 + t * 4.4; P = np.stack([16 * np.cos(a) - 4, 16 * np.sin(a) * 0.9 - 6, 62 + 16 * t + 5 * np.sin(t * 6)], 1); s = Surf('peel'); n = s.cells(1.3); pe = s.out(s.mix('#e87f12', '#f6a532', n.step(0.1, 0.5)), 0.35, bump=-n.step(0.4, 0.1) * 0.25, sss=0.5, depth=1.0, tint=(1, 0.6, 0.2), coat=0.2); q = np.linspace(-1, 1, 9); sec = np.concatenate([np.stack([0.9 - 0.35 * np.abs(q) ** 3, q * 7.5], 1), np.stack([-0.9 + 0.35 * np.abs(q[::-1]) ** 3, q[::-1] * 7.5], 1)]); S = tube(P * MM, MM * (1 - 0.5 * np.abs(2 * t - 1) ** 6), len(sec), sec, up=(0, 0, 1), twist=0.9 + 1.6 * t); o = D.hi('peel', S, pe); k = np.linspace(0, 59, 13).astype(int); s4 = np.array([[1.0, -7.5], [1.0, 7.5], [-1.0, 7.5], [-1.0, -7.5]]); L = tube(P[k] * MM, MM * (1 - 0.5 * np.abs(2 * t[k] - 1) ** 6), 4, s4, up=(0, 0, 1), twist=0.9 + 1.6 * t[k]); D.lo('peel', L, src=o, out=1.5, deep=3, back=True, sharp=50)
+    s = Surf('cherry'); ch = s.out(s.mix('#3a0610', '#5e0b18', s.noise(5, 3)), 0.12, sss=0.2, coat=0.4); V, F = ball(10); V = V * [1, 0.97, 0.92] * 9.5; V[:, 2] -= 2.0 * np.exp(-(V[:, 0] ** 2 + V[:, 1] ** 2) / 12) * (V[:, 2] > 0); o = D.hi('cherry', ((V + [-14, -12, 47.5]) * MM, F), ch); v, f = ball(3); D.lo('cherry', ((v * 9.6 + [-14, -12, 47.3]) * MM, f), src=o, out=1.5, deep=3, back=True); D.meta.update(eat='drink', grip=0.041, hold=0.045); return D

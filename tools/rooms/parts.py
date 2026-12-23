@@ -276,7 +276,7 @@ def beam(K, x0, y0, x1, y1, z0, z1, mat, e=0.008):      # a beam along x or y
 
 
 # ----------------------------------------------------------------------------- small fixtures. m: their materials (fixtures(K))
-def fixtures(K): return dict(white=K.paint('#e9e7e0', 0.42, name='plastic'), dark=K.paint('#26272a', 0.45, name='plastic_dark'), steel=K.paint('#b9bcbf', 0.32, 1.0, name='steel'), brass=K.paint('#b08d4f', 0.3, 1.0, name='brass_small'), hole=K.paint('#0c0c0d', 0.8, name='hole'), red=K.paint('#a81e1c', 0.35, name='red'), green=K.glow('#5cff8d', 2.2), exit=K.glow('#ff4a35', 5.0))
+def fixtures(K): return dict(white=K.paint('#e9e7e0', 0.42, name='plastic'), dark=K.paint('#26272a', 0.45, name='plastic_dark'), steel=K.paint('#b9bcbf', 0.32, 1.0, name='steel'), brass=K.paint('#b08d4f', 0.3, 1.0, slot='brass', name='brass_small'), hole=K.paint('#0c0c0d', 0.8, name='hole'), red=K.paint('#a81e1c', 0.35, name='red'), green=K.glow('#5cff8d', 2.2), exit=K.glow('#ff4a35', 5.0))
 
 def outlet(A, m, a=0, c=0.32):
     A.box('plate', a - 0.035, -0.006, c - 0.057, a + 0.035, 0, c + 0.057, m['white'], 0.002)
@@ -325,6 +325,46 @@ def rack(A, mat, w=1.2, d=0.46, h=1.86, zs=(0.18, 0.72, 1.25, 1.76), wires=7):  
         for i in range(wires): y = -0.06 - i * (d - 0.12) / (wires - 1); A.box('wire', -w / 2, y - 0.004, z - 0.008, w / 2, y + 0.004, z, mat, 0, 0)
         for x in (-w / 2, -w / 6, w / 6, w / 2): A.box('wire', x - 0.004, -d + 0.02, z - 0.016, x + 0.004, -0.02, z - 0.006, mat, 0, 0)
     A.block(-w / 2, -d, w / 2, 0, h)
+
+UP = 0.9
+def pendant(K, name, make, x, y, z, h, cord, r=0.004):      # a lamp on its cord: its lower edge at z, the ceiling at h. make(A) builds it with that edge at 0. The thing hangs from a point 0.9 m over the edge, for so long are the library's pendants: a look can put one of those in its place (swap)
+    own(K, name, lambda A: (make(A.at(0, 0, 180, -UP)), A.pipe('cord', [(0, 0, 0), (0, 0, 0.3 - UP)], r, cord, 5, 1))); K.put(name, x, y, z + UP, solid=False)
+    if h - z - UP > 0.01: At(K, x, y).pipe('cord', [(0, 0, h), (0, 0, z + UP)], r, cord, 5, 1)
+    At(K, x, y, 180, h).turn('rose', [[0.0, -0.024], [0.045, -0.024], [0.052, -0.016], [0.052, 0]], 0, 0, 0, cord, 14)
+
+def planks(A, name, u0, v0, u1, v1, b, mats, wide=0.11, long=(0.45, 1.5), up=False, look='front', holes=(), tones=(0.62, 1.08), back=None, seed=1):
+    # boards laid one by one, each with a tone and a piece of grain of its own, joints here and there: a wall that looks to the front (u aside, v up, b how deep), or look 'down' (a ceiling) or 'up' (a floor): u aside, v into the room, b its height.
+    # up: they run along v instead of u. holes: [(u0, v0, u1, v1), ...] left open. mats: one of them for each board
+    r = __import__('random').Random(seed); s0, s1, t0, t1 = (v0, v1, u0, u1) if up else (u0, u1, v0, v1); n = max(1, round((t1 - t0) / wide)); w = (t1 - t0) / n; G = [([], [], [], []) for _ in mats]; H = [(q[1], q[0], q[3], q[2]) if up else q for q in holes]
+    put = (lambda s, t: (t, b, s) if up else (s, b, t)) if look == 'front' else (lambda s, t: (t, s, b) if up else (s, t, b)); flip = up != (look == 'down')
+    for i in range(n):
+        a, z = t0 + i * w + 0.001, t0 + (i + 1) * w - 0.001; m = (a + z) / 2; s = s0 - r.uniform(0, long[1])
+        while s < s1:
+            e = s + r.uniform(*long); cut = [(max(s, s0) + 0.001, min(e, s1) - 0.001)]; s = e
+            for h0, k0, h1, k1 in H:
+                if k0 < m < k1: cut = [q for p, d in cut for q in ((p, min(d, h0)), (max(p, h1), d)) if q[1] > q[0]]
+            for p, d in cut:
+                if d - p < 0.015: continue
+                V, F, T, U = G[r.randrange(len(mats))]; k = len(V); q = [(p, a), (d, a), (d, z), (p, z)]; V += [put(*c) for c in q]; F.append(tuple(k + j for j in ((3, 2, 1, 0) if flip else (0, 1, 2, 3)))); T += [r.uniform(*tones)] * 4; x, y = r.uniform(0, 9), r.uniform(0, 9); U += [(c[1] - a + x, c[0] - p + y) for c in q]
+    if back and not holes:      # what one sees in the joints
+        c = 0.004 * (-1 if look == 'up' else 1); q = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]; A.quad(name + '_back', [(x, b + c, y) if look == 'front' else (x, y, b + c) for x, y in (q[::-1] if look == 'down' else q)], back)
+    return [A.mesh(name, V, F, m, uv=U, tone=T) for m, (V, F, T, U) in zip(mats, G) if V]
+
+def slab(A, name, x0, y0, x1, y1, z0, z1, mat, seed=1, live=0.012, burnt=0.75, along=0, step=(0.028, 0.16)):      # a thick piece of wood with an edge as it grew, darker and lighter in streaks along its grain (along: 0 x, 1 y), burnt black here and there (burnt: how much)
+    r = __import__('random').Random(seed); ph = [r.uniform(0, 6.28) for _ in range(9)]; L, W = (x1 - x0, y1 - y0) if not along else (y1 - y0, x1 - x0); n, m = max(3, round(L / step[1])), max(4, round(W / step[0])); mid = ((x0 + x1) / 2, (y0 + y1) / 2)
+    def edge(s, q): return live * (math.sin(s * 9 + ph[q]) + 0.6 * math.sin(s * 23 + ph[q + 1]) + 0.4 * math.sin(s * 51 + ph[q + 2]))
+    def tone(s, t): k = 0.5 + 0.5 * math.sin(t * 46 + 2.4 * math.sin(s * 2.3 + ph[6]) + ph[7]); k2 = 0.5 + 0.5 * math.sin(t * 131 + 1.7 * math.sin(s * 5.1 + ph[8])); d = min(1, max(0, (0.5 - abs(t / W)) / 0.10)) * min(1, max(0, (0.5 - abs(s / L)) / 0.07)); return max(0.12, (1.08 - burnt * (k ** 2.2) * 0.75 - 0.16 * k2) * (0.45 + 0.55 * d))
+    put = lambda s, t, z: (mid[0] + (t if along else s), mid[1] + (s if along else t), z); V, T, F = [], [], []; flip = bool(along)
+    for i in range(n + 1):
+        s = (i / n - 0.5) * L
+        for j in range(m + 1): t = (j / m - 0.5) * W; t += (edge(s, 0) if j == 0 else edge(s, 3) if j == m else 0); V.append(put(s, t, z1)); T.append(tone(s, t))
+    add = lambda f: F.append(tuple(reversed(f)) if flip else f); c = m + 1
+    for i in range(n):
+        for j in range(m): add((i * c + j, (i + 1) * c + j, (i + 1) * c + j + 1, i * c + j + 1))
+    rim = [i * c for i in range(n + 1)] + [n * c + j for j in range(1, m + 1)] + [i * c + m for i in range(n - 1, -1, -1)] + [j for j in range(m - 1, 0, -1)]; k = len(V)
+    for q in rim: x, y, _ = V[q]; V += [(x, y, z1), (x + (mid[0] - x) * 0.012, y + (mid[1] - y) * 0.012, z0)]; T += [T[q] * 0.9, T[q] * 0.55]
+    for i in range(len(rim)): a, b = k + 2 * i, k + 2 * ((i + 1) % len(rim)); add((a, a + 1, b + 1, b))
+    return A.mesh(name, V, F, mat, grain=along, tone=T)
 
 def strip_light(A, a0, a1, b, c, lm, k=2800, down=True, n=None, aim=None, group='main'):      # the light of a glowing line: long thin lamps
     n = n or max(1, round((a1 - a0) / 1.6)); w = (a1 - a0) / n; t = A.deg(180)
@@ -479,8 +519,8 @@ def fire(K, x, y, z, h, wide=0.5, high=0.34):      # an open fire: flames of dif
 
 def laid(K, x, y, z, h, knife='tw_knife', glasses=('tw_wine', 'tw_water'), napkin=None):      # a place that waits for somebody who looks toward h: fork, knife and glasses round where the plate will stand
     A = At(K, x, y, (h + 180) % 360, z); r = K.rnd; w = lambda n, a, b, hh=180, t=3: A.put(n, a + r.uniform(-0.006, 0.006), b + r.uniform(-0.006, 0.006), 0, hh + r.uniform(-t, t), solid=False)
-    if napkin: w(napkin, -0.19, -0.02)
-    w('tw_fork', -0.175, 0.0); w(knife, 0.17, 0.0); [w(n, 0.16 - 0.085 * i, 0.185 + 0.025 * i, 0, 180) for i, n in enumerate(glasses)]
+    if napkin: w(napkin, 0.0, -0.02)
+    w('tw_fork', -0.16, -0.03); w(knife, 0.158, -0.03); [w(n, 0.13 - 0.078 * i, 0.155 + 0.03 * i, 0, 180) for i, n in enumerate(glasses)]      # (close to the plate and to the edge: at a table for four the knife of one lies beside the fork of the next)
 LAID = dict(tw_fork=(0.03, 0.2, 0.02), tw_knife=(0.02, 0.23, 0.01), tw_knife_steak=(0.02, 0.23, 0.01), tw_wine=(0.09, 0.09, 0.22), tw_water=(0.07, 0.07, 0.12), napkin=(0.1, 0.2, 0.02), used_plate=(0.27, 0.27, 0.05), used_glass=(0.08, 0.08, 0.2), used_cup=(0.14, 0.14, 0.07), tw_plate_side=(0.18, 0.18, 0.02), tw_pint=(0.09, 0.09, 0.15), tw_rocks=(0.08, 0.08, 0.09))      # (for ghosts)
 
 def scatter(K, x, y, z, items, solid=False):      # small things on a table: (name, dx, dy, heading)

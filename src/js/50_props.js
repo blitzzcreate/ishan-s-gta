@@ -236,7 +236,7 @@ NIGHT.hooks.push(t => { glowMat.emissiveIntensity = t.night >= 1 ? 3.2 : t.night
 PAINT.mesh(solidMat(), { sq: SQ, far: 300 }); yield; METAL.mesh(solidMat(), { sq: SQ, far: 420 }); TRIM.mesh(solidMat(), { sq: SQ, cell: 128, far: 700 }); yield; FINE.mesh(solidMat(), { sq: SQ, far: 230, small: true }); SEE.mesh(solidMat({ see: true }), { sq: SQ, far: 340, cast: false }); THREAD.mesh(wireMat(), { sq: SQ, far: 420, order: 1 }); GLOW.mesh(glowMat, { sq: SQ, cell: 192, cast: false, far: 700 });      // (far 700: from there on none of it can be made out any more)
 TS.qb.mesh(TS.mat, { cast: true }); TS.back.mesh(TS.backMat, { cast: false });
 {
-  const tex = texFrom(SGN.c, { aniso: 8, srgb: false }); SGN.qb.mesh(SGN.mat(tex, { roughness: 0.6 }), { cast: false }); CLOTH.qb.mesh(CLOTH.mat(), { cast: true });
+  const tex = SGN.tex = texFrom(SGN.c, { aniso: 8, srgb: false }); SGN.qb.mesh(SGN.mat(tex, { roughness: 0.6 }), { cast: false }); CLOTH.qb.mesh(CLOTH.mat(), { cast: true });
   const lm = SGN.mat(tex, { roughness: 0.4, emissive: new THREE.Color(1, 1, 1), emissiveIntensity: 0 }); SGN.lit.mesh(lm, { cast: false });
   NIGHT.hooks.push(t => { lm.emissiveIntensity = t.night >= 1 ? 0.85 : t.night > 0 ? 0.35 : 0; }); litWave(lm);
   { const m = DEC.qb.mesh(MT.decal, { order: 2 }); if (m) cutOut(m.geometry); }

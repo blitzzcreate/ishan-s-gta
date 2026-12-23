@@ -20,11 +20,13 @@ const GU = {
 };
 // The room the player is in or near (INTERIOR.volume, 53_interior.js), for everything in it that is not a part of it: people, food, whatever is carried. Its light on a grid of points in the air, its picture all round,
 // where it stands, the panes the sun comes through. uRoomE: from where the picture was taken; w: 0 while there is no room, which is nearly always, and then all of this costs next to nothing
-const ROOMY = renderer.capabilities.isWebGL2 && HDR_OK, NPANE = 8;
+const ROOMY = renderer.capabilities.isWebGL2 && HDR_OK, NPANE = 14;
 if (ROOMY) {
   const t = new THREE.DataTexture3D(new Uint8Array(4), 1, 1, 1); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.unpackAlignment = 1; t.needsUpdate = true; const v = () => ({ value: new THREE.Vector4() });
-  Object.assign(GU, { uRoomG: { value: t }, uRoomC: { value: null }, uRoomI: { value: new THREE.Matrix4() }, uRoomM: { value: new THREE.Matrix4() }, uRoomA: v(), uRoomB: v(), uRoomN: v(), uRoom0: v(), uRoom1: v(), uRoomE: v(), uRoomL: v(), uRoomT: { value: null }, uRoomS: { value: new THREE.Vector3(0, 1, 0) }, uPane: { value: new Float32Array(NPANE * 8) }, uPanes: { value: 0 } });
+  Object.assign(GU, { uRoomG: { value: t }, uRoomC: { value: null }, uRoomI: { value: new THREE.Matrix4() }, uRoomM: { value: new THREE.Matrix4() }, uRoomA: v(), uRoomB: v(), uRoomN: v(), uRoom0: v(), uRoom1: v(), uRoomE: v(), uRoomL: v(), uRoomT: { value: null }, uRoomS: { value: new THREE.Vector3(0, 1, 0) }, uRoomK: { value: new Float32Array(9) }, uPane: { value: new Float32Array(NPANE * 8) }, uPanes: { value: 0 } });
 }
+// The street about the player as shiny things in it mirror it (AROUND, 21_around.js). uStO: from where each side of the picture was taken; uStK: how strongly it shows, how far from there it still holds (m), -, 1 while it is being drawn
+const STREETY = renderer.capabilities.isWebGL2 && HDR_OK; if (STREETY) Object.assign(GU, { uStC: { value: null }, uStO: { value: new Float32Array(18) }, uStK: { value: new THREE.Vector4(0, 60, 0, 0) } });
 // whether the sun (toward s) gets to p through one of a room's panes, and where in it (q), with the soft edge that a frame's shadow has: the farther away the frame, the softer (w: how wide, m). A pane is two points on the
 // floor plan, left and right as seen from inside, then how low and how high it goes, and how much of the light it lets through
 const PANES_GLSL = `
@@ -111,7 +113,7 @@ uniform float uGlow;
 #ifndef OUTDOORS
 #define ROOMY
 #define ROOM_KEY 0.8
-uniform highp sampler3D uRoomG; uniform samplerCube uRoomC; uniform mat4 uRoomI, uRoomM; uniform vec4 uRoomA, uRoomB, uRoomN, uRoom0, uRoom1, uRoomE, uPane[ ${NPANE * 2} ]; uniform vec3 uRoomS; uniform int uPanes;
+uniform highp sampler3D uRoomG; uniform samplerCube uRoomC; uniform mat4 uRoomI, uRoomM; uniform vec4 uRoomA, uRoomB, uRoomN, uRoom0, uRoom1, uRoomE, uPane[ ${NPANE * 2} ]; uniform vec3 uRoomS, uRoomK[ 3 ]; uniform int uPanes;      // uRoomK: upright planes that cut a corner off the room: inside where x * its x + z * its y < its z
 float gRoom = 0.0; vec3 gRP = vec3( 0.0 );          // how much this spot belongs to the room (it changes over within the doorway), and where in the room it is
 ${PANES_GLSL}
 // what arrives on each of the six sides of a small cube there (+x -x +y -y +z -z: six blocks of the grid, one behind the other)
@@ -123,6 +125,20 @@ ivec4 roomNear( vec3 p, int j ) { ivec2 s = textureSize( uRoomT, 0 ); int n = ( 
 vec3 roomLamp( int q, vec3 p, out vec3 l, out float wide ) { vec4 P = texelFetch( uRoomT, ivec2( q, 0 ), 0 ), D = texelFetch( uRoomT, ivec2( q, 1 ), 0 ), C = texelFetch( uRoomT, ivec2( q, 2 ), 0 ); l = P.xyz - p; float d = max( length( l ), 0.05 ); l /= d; wide = min( P.w / d * 0.5, 0.5 ); return C.rgb * ( D.w < -1.0 ? 1.0 : smoothstep( D.w, D.w + C.w, - dot( l, D.xyz ) ) ) / max( d * d, 0.06 ); }      // (wide: how large the lamp looks from there)
 // what is mirrored: the picture of the room all round, looked up where the ray meets the walls
 vec3 roomMirror( vec3 p, vec3 r, float rough ) { vec3 t = max( ( uRoom1.xyz - p ) / r, ( uRoom0.xyz - p ) / r ); return textureLod( uRoomC, p + r * max( min( min( t.x, t.y ), t.z ), 0.0 ) - uRoomE.xyz, 5.5 * sqrt( clamp( rough, 0.0, 1.0 ) ) ).rgb; }
+#endif
+`;
+  // What of the street a ray from p toward r meets. a: how much of that is covered; the rest is sky. A first guess at how far the ray goes, then twice as far as the picture says that something stands there
+  if (STREETY) K.lights_physical_pars_fragment += `
+#ifndef LONE
+#define AROUND
+uniform samplerCube uStC; uniform vec3 uStO[ 6 ]; uniform vec4 uStK; float gAr = 0.0;      // gAr: how much of what is mirrored here comes from that picture
+int stSide( vec3 v ) { vec3 a = abs( v ); return a.x >= a.y && a.x >= a.z ? ( v.x > 0.0 ? 0 : 1 ) : a.y >= a.z ? ( v.y > 0.0 ? 2 : 3 ) : ( v.z > 0.0 ? 4 : 5 ); }
+vec4 stMirror( vec3 p, vec3 r, float rough ) {
+	vec3 q = r; float d = 16.0; for ( int i = 0; i < 3; i ++ ) {
+		vec3 o = p - uStO[ stSide( q ) ]; q = o + r * d; float a = textureLod( uStC, q, 0.0 ).a, D = a < 0.5 ? 50.0 : a > 0.995 ? 16.0 : 10.0 / max( 2.0 * a - 1.0, 0.02 ) - 10.0, b = dot( o, r ); d = max( sqrt( max( b * b - dot( o, o ) + D * D, 0.0 ) ) - b, 0.4 );
+	}
+	vec4 s = textureLod( uStC, p - uStO[ stSide( q ) ] + r * d, max( log2( max( rough * rough * 230.0, 1.0 ) ) + uStK.z, 0.0 ) ); s.a = min( s.a * 1.45, 1.0 ); return s;
+}
 #endif
 `;
   K.lights_physical_pars_fragment += `
@@ -137,7 +153,7 @@ float townL( vec2 p ) { return dot( texture2D( uTownMap, ( p - uTownBox.xy ) * u
     .replace(/(geometry\.viewDir = [^\n]*\n)/, '$1\n#ifndef LEAF_LIGHT\n{ float nv = dot( geometry.normal, geometry.viewDir ); if ( nv < 0.04 ) geometry.normal = normalize( geometry.normal + geometry.viewDir * ( 0.04 - nv ) ); }\n#endif\n')
     .replace('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )', `
 #if defined( STANDARD ) && defined( ROOMY )
-	if ( uRoomE.w > 0.0 ) { gRP = ( uRoomI * vec4( cameraPosition - vViewPosition * mat3( viewMatrix ), 1.0 ) ).xyz; vec3 rb = min( gRP - uRoom0.xyz, uRoom1.xyz - gRP ); gRoom = step( 0.0, min( rb.x, rb.y ) ) * step( 0.0, gRP.z - uRoom0.z ) * smoothstep( - 0.35, 0.15, uRoom1.z - gRP.z ); }
+	if ( uRoomE.w > 0.0 ) { gRP = ( uRoomI * vec4( cameraPosition - vViewPosition * mat3( viewMatrix ), 1.0 ) ).xyz; vec3 rb = min( gRP - uRoom0.xyz, uRoom1.xyz - gRP ); gRoom = step( 0.0, min( rb.x, rb.y ) ) * step( 0.0, gRP.z - uRoom0.z ) * smoothstep( - 0.35, 0.15, uRoom1.z - gRP.z ); for ( int i = 0; i < 3; i ++ ) gRoom *= smoothstep( - 0.35, 0.15, uRoomK[ i ].z - dot( gRP.xz, uRoomK[ i ].xy ) ); }
 #endif
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 2 && defined( RE_Direct )
 	getDirectionalDirectLightIrradiance( directionalLights[ 0 ], geometry, directLight );
@@ -256,6 +272,24 @@ float townL( vec2 p ) { return dot( texture2D( uTownMap, ( p - uTownBox.xy ) * u
     .replace('clearcoatRadiance += getLightProbeIndirectRadiance( geometry.viewDir, geometry.clearcoatNormal, material.clearcoatRoughness, maxMipLevel );', `
 		if ( gRoom < 1.0 ) clearcoatRadiance += getLightProbeIndirectRadiance( geometry.viewDir, geometry.clearcoatNormal, material.clearcoatRoughness, maxMipLevel ) * ( 1.0 - gRoom );
 		if ( gRoom > 0.0 ) clearcoatRadiance += roomMirror( gRP, inverseTransformDirection( reflect( - geometry.viewDir, geometry.clearcoatNormal ), viewMatrix ) * mat3( uRoomM ), material.clearcoatRoughness ) * gRoom;`) + '\n#else\n' + K.lights_fragment_maps + '\n#endif\n';
+  if (STREETY) {
+    K.lights_fragment_maps += `
+#if defined( AROUND ) && defined( STANDARD ) && defined( USE_ENVMAP ) && defined( RE_IndirectSpecular ) && ! defined( LEAF_LIGHT )
+	if ( uStK.x > 0.0 && material.specularRoughness < 0.62 ) {
+		vec3 sp = cameraPosition - vViewPosition * mat3( viewMatrix ); gAr = uStK.x * smoothstep( uStK.y, uStK.y * 0.6, distance( sp.xz, uStO[ 0 ].xz ) ) * smoothstep( 0.62, 0.45, material.specularRoughness );
+		#ifdef ROOMY
+		gAr *= 1.0 - gRoom;
+		#endif
+		if ( gAr > 0.0 ) {
+			vec4 s = stMirror( sp, inverseTransformDirection( reflect( - geometry.viewDir, geometry.normal ), viewMatrix ), material.specularRoughness ); radiance = radiance * ( 1.0 - s.a * gAr ) + s.rgb * gAr;
+			#ifdef CLEARCOAT
+			s = stMirror( sp, inverseTransformDirection( reflect( - geometry.viewDir, geometry.clearcoatNormal ), viewMatrix ), material.clearcoatRoughness ); clearcoatRadiance = clearcoatRadiance * ( 1.0 - s.a * gAr ) + s.rgb * gAr;
+			#endif
+		}
+	}
+#endif`;
+    K.dithering_fragment += '\n#if defined( AROUND ) && defined( STANDARD )\n if ( uStK.w > 0.5 ) gl_FragColor.a = 0.5 + 0.5 / ( 1.0 + length( vViewPosition ) * 0.1 );\n#endif';
+  }
   // ambient light and what is mirrored reach less into ground that is closed in
   K.lights_fragment_end += `
 #if defined( STANDARD ) && defined( RE_IndirectDiffuse )
@@ -278,7 +312,9 @@ const AHEAD = (() => {
     } }; open.push(o); return o;
   }
   function complain(p) { for (const s of [p.vertexShader, p.fragmentShader]) { const t = gl.getShaderInfoLog(s); if (t) console.error('THREE.WebGLProgram: shader error: ' + t + gl.getShaderSource(s).split('\n').map((l, i) => (i + 1) + ': ' + l).join('\n')); } if (!gl.getProgramInfoLog(p.program)) return; console.error('THREE.WebGLProgram: ' + gl.getProgramInfoLog(p.program)); }
-  return { ask, due: sc => { for (const o of open.slice()) if (o.sc === sc) o.take(); }, tidy: () => { for (const o of open.slice()) if (o.ready()) o.take(); }, open };
+  // (a test says so when a program wants more pictures at once than every graphics card can give it)
+  const told = new WeakSet(); function units() { for (const p of renderer.info.programs) if (p.program && !told.has(p)) { told.add(p); let n = 0; const u = gl.getProgramParameter(p.program, gl.ACTIVE_UNIFORMS), N = []; for (let i = 0; i < u; i++) { const a = gl.getActiveUniform(p.program, i); if ([gl.SAMPLER_2D, gl.SAMPLER_CUBE, gl.SAMPLER_3D, gl.SAMPLER_2D_ARRAY, gl.SAMPLER_2D_SHADOW].includes(a.type)) { n += a.size; N.push(a.name); } } if (n > 16) console.error('12_render: ' + n + ' pictures in one shader, more than the 16 there may be (' + p.name + '): ' + N.join(' ')); } }
+  return { units, ask, due: sc => { for (const o of open.slice()) if (o.sc === sc) o.take(); }, tidy: () => { for (const o of open.slice()) if (o.ready()) o.take(); }, open };
 })();
 
 // ----------------------------------------------------------------------------- drawing over the whole target
@@ -510,7 +546,7 @@ void main() {
     renderer.info.reset(); GU.uExpo.value = renderer.toneMappingExposure; clock += 0.37;
     if (!on) { renderer.setRenderTarget(null); renderer.render(sc, cam); return; }
     const g = o.grade || grade;
-    targets(); if (AHEAD.open.length) { AHEAD.due(sc); if (passes) passes.take(); } renderer.setRenderTarget(T.main); renderer.render(sc, cam);
+    targets(); if (AHEAD.open.length) { AHEAD.due(sc); if (passes) passes.take(); } renderer.setRenderTarget(T.main); renderer.render(sc, cam); if (window.TEST && !(nth++ % 10)) AHEAD.units();
     const depth = T.main.depthTexture, U = mFinal.uniforms;
     if (Q.ao) {
       same(mAO, cam, depth); mAO.uniforms.uE.value.set(1 / W, 1 / H); mAO.uniforms.uK.value = cam.projectionMatrix.elements[5] * 0.5; mAO.uniforms.uA.value = W / H; FSQ.draw(mAO, T.ao);
@@ -537,7 +573,7 @@ void main() {
     mScreen.uniforms.tA.value = last.texture; mScreen.uniforms.uE.value.set(1 / W, 1 / H); FSQ.draw(mScreen, null); renderer.setRenderTarget(null);      // (what is drawn after this without a target of its own goes to the screen)
   }
   // the programs for a scene, asked for before it is first drawn (AHEAD); with those of the passes over the picture the first time
-  let passes = null;
+  let passes = null, nth = 1;
   function ahead(sc, cam) { if (!on) return { ready: () => true, take() { } }; targets(); if (!passes) passes = FSQ.ask([mAO, mBlur, mSSR, mSmear, mDown, mUp, mSky, mShaft, mFinal, mBack, mLens, mSoft, mScreen], T.ldr); const o = AHEAD.ask(sc, cam, T.main); return { ready: () => passes.ready() && o.ready(), take: () => { passes.take(); o.take(); } }; }
   // a small picture of something with nothing behind it, for a menu: a canvas with the background left clear
   let mSnap = null;

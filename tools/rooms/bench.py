@@ -23,7 +23,7 @@ while todo:
     L[n] = p; todo += need(p)
 extra = [n for n in ('87_kitchens', '87_print') if (ROOT / f'src/js/{n}.js').exists()]      # what is written on menus and boards
 for p in (ROOT / 'src/data/rooms').glob('font_*.bin'): L[p.stem] = p
-game = '\n'.join(['window.TEST = Object.assign({ bake: 0.25 }, window.TEST);', 'const TOWN_DATA = {};', b.people_data(), 'let D = null, world = new THREE.Group(), TOWN = null; let ' + ', '.join(b.TOWN_EXPORTS) + ';', b.js(b.SHARED), b.js(extra), f'const BENCH_ROOM = {json.dumps(room)};', (HERE / 'bench.js').read_text(encoding='utf-8')]) + '\n'
+game = '\n'.join(['window.TEST = Object.assign({ bake: 0.25 }, window.TEST);', 'const TOWN_DATA = {};', b.people_data(), b.rooms() if hasattr(b, 'rooms') else 'const ROOM_OWN = {};', 'let D = null, world = new THREE.Group(), TOWN = null; let ' + ', '.join(b.TOWN_EXPORTS) + ';', b.js(b.SHARED), b.js(extra), f'const BENCH_ROOM = {json.dumps(room)};', (HERE / 'bench.js').read_text(encoding='utf-8')]) + '\n'
 packs = '\n'.join(f'<script type="text/plain" id="pack:{n}">{base64.b64encode(p.read_bytes()).decode()}</script>' for n, p in L.items()); page = b.read('page.html') + '\n'
 for mark, text in (('/*{{css}}*/', '\n'.join(b.read(f'css/{n}.css') for n in b.CSS)), ('//{{loaderror}}', b.read('js/00_loaderror.js')), ('//{{game}}', game), ('<!--{{packs}}-->', packs)): page = page.replace(mark, text)
 out.write_text(page, encoding='utf-8', newline='\n'); print(f'{out}: {len(L)} packs, {sum(p.stat().st_size for p in L.values()) / 1e3:.0f} kB')

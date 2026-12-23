@@ -33,6 +33,7 @@ Some things to know:
 
 - The game draws only the outer side of things. Blender's pictures show both, so a wall that is inside out looks fine there and is missing in the game.
 - `slot='wall'` and the like name what may look different from place to place. `LOOKS` in the room's file lists the sets of colors, surfaces and pictures. The first one is the room as it was built.
+- What has `o['part'] = 'front'` or `'door'` stands in the street, in front of the room. It takes the light of the town and none of the room's, and is written into a pack of its own as well (`room_<name>_front`), so that it can be there long before the room is.
 - `K.mark` tells the game what is where: seats, tables, where staff stand, where people walk. `K.wall` and `K.block` say what is solid. `check.py <room>` finds seats nobody can get to.
 - Something a room needs many times and nobody else needs at all (a booth, a screen) is made once with `K.own` and then put down like any other prop.
 
@@ -42,9 +43,9 @@ Some things to know:
 bl/bin/python tools/rooms/bake.py demo
 ```
 
-This is a draft. With `FULL=1` in front it is the bake that counts, finer and with less noise; that takes some two to five minutes with four processors to itself. It writes `src/data/rooms/room_demo.bin`, along with the surfaces and props the room needs. `--nolight` writes only the shapes and takes seconds.
+This is a draft. With `FULL=1 BL_THREADS=4` in front it is the bake that counts, finer and with less noise; that takes two to four minutes with four processors to itself. It writes `src/data/rooms/room_demo.bin`, along with the surfaces and props the room needs. `--nolight` writes only the shapes and takes seconds.
 
-The light is kept in a folder `baked` beside the library. If only marks, looks or names have changed since, it isn't worked out again.
+The light is kept in a folder `baked` beside the library. If only marks, looks or names have changed since, it isn't worked out again. `baked/look` has small pictures of the room with nothing but the mean color of each thing and its light, from the room's own cameras: the quickest way to see blotches, seams and places that are too dark.
 
 How it's done: everything in the room becomes one mesh, cut into pieces that are laid out flat, and Blender works out how much light reaches each dot of it. That happens three times: for the lamps, for the sky in the window, and for what the sun's patch on the floor throws back into the room. The game mixes the three by the time of day. The same is done for a net of points in the air, for people and anything else that moves, and for the six sides around each small thing. The noise a path tracer leaves is averaged away over the thing the light falls on: widely where the light changes slowly, narrowly at the edge of a shadow.
 
@@ -81,3 +82,7 @@ In the JSON, `[type, at, n, per]` stands for a run of numbers: `n` things of `pe
 - **Light.** `light.sets` has `lamps`, `sky` and `sun` (`sun2` for the sunset, in homes). Each is a few points on every piece, how bright (`y`) and what color (`k`), and a picture `f` that says how each dot differs from what lies between them. `blend()` in `53_pack.js` puts them together. `grid` and `cubes` hold what a white surface gives off that looks along +x, -x, up, down, to the street and into the room. The points of `grid` lie as `light.grid` says, those of the lamps as `net` says.
 
 ## Where the things come from
+
+Most of what stands in the rooms is built by the scripts in `props/`, `food/`, `garments/` and `homes/`. They write it into the library, each thing with a small picture of itself (`look.png`). The rest are models and photographed surfaces that others have given away: from [Poly Haven](https://polyhaven.com) (CC0), the [Amazon Berkeley Objects](https://amazon-berkeley-objects.s3.amazonaws.com/index.html) (CC BY 4.0) and the Amazon Lumberyard Bistro (CC BY 4.0). The lettering on menus and signs uses open fonts (SIL Open Font License), packed by `fonts.py`. `sources.json` lists every one of them, with its author, its license and what was changed. Anything new from outside needs a line there, and a license that allows it.
+
+When a thing in the library gets another shape, bake the rooms it stands in again. A new color or surface needs only `pack.py`.

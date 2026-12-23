@@ -335,5 +335,9 @@
 {"name": "photograph: Leadenhall Market", "from": "Poly Haven", "url": "https://polyhaven.com/a/leadenhall_market", "author": "Andreas Mischok", "license": "CC0 1.0", "changed": "a crop of the panorama, in black and white"},
 {"name": "photograph: Stadium 01", "from": "Poly Haven", "url": "https://polyhaven.com/a/stadium_01", "author": "Sergej Majboroda", "license": "CC0 1.0", "changed": "a crop of the panorama, in black and white"},
 {"name": "photograph: Hamburg Canal", "from": "Poly Haven", "url": "https://polyhaven.com/a/hamburg_canal", "author": "Greg Zaal", "license": "CC0 1.0", "changed": "a crop of the panorama, in black and white"},
-{"name": "photograph: Stone Alley 02", "from": "Poly Haven", "url": "https://polyhaven.com/a/stone_alley_02", "author": "Andreas Mischok", "license": "CC0 1.0", "changed": "a crop of the panorama, in black and white"}
+{"name": "photograph: Stone Alley 02", "from": "Poly Haven", "url": "https://polyhaven.com/a/stone_alley_02", "author": "Andreas Mischok", "license": "CC0 1.0", "changed": "a crop of the panorama, in black and white"},
+{"name": "model: Croissant", "from": "Poly Haven", "url": "https://polyhaven.com/a/croissant", "author": "Greg Zaal, Dario Barresi", "license": "CC0", "changed": "the crust of the croissant; made lighter, what is inside it is ours"},
+{"name": "model: Hamburger Buns", "from": "Poly Haven", "url": "https://polyhaven.com/a/hamburger_buns", "author": "Alexander Shulha", "license": "CC0", "changed": "the loaves of bread; larger, darker, lighter meshes"},
+{"name": "model: Strawberry Chocolate Cake", "from": "Poly Haven", "url": "https://polyhaven.com/a/strawberry_chocolate_cake", "author": "Kuutti Siitonen", "license": "CC0", "changed": "the whole cake in the pastry case; lighter mesh"},
+{"name": "model: Carrot Cake", "from": "Poly Haven", "url": "https://polyhaven.com/a/carrot_cake", "author": "Greg Zaal, James Ray Cock", "license": "CC0", "changed": "the ring cake in the pastry case; lighter mesh"}
 ]

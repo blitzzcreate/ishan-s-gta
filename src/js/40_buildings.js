@@ -5,62 +5,67 @@
 const PAINT = new PB('paint'), METAL = new PB('steel'), GLOW = new PB();
 const FAC = { names: FACADE.names, uv: i => i }, facB = new FACADE.Walls();      // the kinds of bay a wall is put together from, and the walls themselves (42_facade.js)
 // The places that can be entered (37_places.js). Where the front of one goes, the wall is left out: a flat picture of that front hangs in the gap until somebody comes near enough to go in (87_inside.js). What is left of a bay beside it is a bay of its own, or plain wall if there is little left, and so is what is over it
-const OPENINGS = TEST.nogate ? [] : PLACES.find(D, BLD, onRoad); for (const o of OPENINGS) (o.b.open || (o.b.open = [])).push(o);
+const OPENINGS = TEST.nogate ? [] : PLACES.find(D, BLD, onRoad, TOWN_ID); for (const o of OPENINGS) (o.b.open || (o.b.open = [])).push(o);
 const CALM = { sf_1: 'sf_0', ap_sfd: 'ap_sf0', og_door: 'og_glass' }; let CUTS = null;      // CUTS: the openings in the building whose walls are being put up
 function fq(a, b, y0, y1, kind, tint) {
   if (CUTS && y0 < 2) for (const o of CUTS) {
-    const u = (p, q) => (p[0] - o.a[0]) * o.dx * q + (p[1] - o.a[1]) * o.dz * q, off = p => Math.abs((p[0] - o.a[0]) * o.dz - (p[1] - o.a[1]) * o.dx), s = u(a, 1), e = u(b, 1), s0 = o.s - o.hw, s1 = o.s + o.hw; if (off(a) > 0.06 || off(b) > 0.06 || e <= s0 + 0.01 || s >= s1 - 0.01 || e <= s) continue;
-    const at = q => [lerp(a[0], b[0], (q - s) / (e - s)), lerp(a[1], b[1], (q - s) / (e - s))], name = FACADE.name[kind], glass = /^ap_sf/.test(name), bare = FAC.names[glass ? 'ap_blank' : STYLE[o.b.style][0]], side = (p, q) => { if (q - p > 0.02) fq(at(p), at(q), y0, y1, q - p < 1.3 || /door|lobby/.test(name) && !CALM[name] ? bare : CALM[name] ? FAC.names[CALM[name]] : kind, tint); };
-    side(s, Math.min(s0, e)); side(Math.max(s1, s), e); facB.quad(at(Math.max(s, s0)), at(Math.min(e, s1)), o.top, y1, bare, glass ? DARKB : tint); return;
+    const u = (p, q) => (p[0] - o.a[0]) * o.dx * q + (p[1] - o.a[1]) * o.dz * q, off = p => Math.abs((p[0] - o.a[0]) * o.dz - (p[1] - o.a[1]) * o.dx), s = u(a, 1), e = u(b, 1), own = PLACES.wallOf(o), k = own ? 0.45 : 0, s0 = o.s - o.hw - k, s1 = o.s + o.hw + k; if (off(a) > 0.06 || off(b) > 0.06 || e <= s0 + 0.01 || s >= s1 - 0.01 || e <= s) continue;
+    const at = q => [lerp(a[0], b[0], (q - s) / (e - s)), lerp(a[1], b[1], (q - s) / (e - s))], name = FACADE.name[kind], glass = /^ap_sf/.test(name), bare = FAC.names[own ? own.k : glass ? 'ap_blank' : STYLE[o.b.style][0]], side = (p, q) => { if (q - p > 0.02) fq(at(p), at(q), y0, y1, q - p < 1.3 || /door|lobby/.test(name) && !CALM[name] ? FAC.names[glass ? 'ap_blank' : STYLE[o.b.style][0]] : CALM[name] ? FAC.names[CALM[name]] : kind, tint); };
+    side(s, Math.min(s0, e)); side(Math.max(s1, s), e); const u0 = Math.max(s, s0), u1 = Math.min(e, s1), tc = own ? col(own.c) : glass ? DARKB : tint; facB.quad(at(u0), at(u1), o.top, y1, bare, tc); if (own) for (const [p, q] of [[u0, Math.min(u1, o.s - o.hw)], [Math.max(u0, o.s + o.hw), u1]]) if (q - p > 0.01) facB.quad(at(p), at(q), y0, o.top, bare, tc); return;      // (own: the color of the piece of wall it has to itself)
   }
   facB.quad(a, b, y0, y1, kind, tint);
 }
 const DARKB = col(0x24272a), inOpening = PLACES.inOpening; facB.told = new Map();
+const spill = (a, b, c) => { const x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2, w = Math.hypot(b[0] - a[0], b[1] - a[1]) / 2; if (!CUTS || !CUTS.some(o => Math.hypot(o.x - x, o.z - z) < o.hw + w - 0.6 && Math.abs((x - o.a[0]) * o.dz - (z - o.a[1]) * o.dx) < 0.1)) LMAP.spill(a, b, c); };      // the light a lit window throws on the sidewalk (a front throws its own)
 
 // ----------------------------------------------------------------------------- all the writing in the town, on one sheet
 // The sheet only says how much ink there is. Its red, green and blue are three pages of their own; a sign's two colors and its page are on the sign (uv.ink, QB).
 // px: how big the letters are, less in a town with a great many signs, so that all of them find room.
 const SGN = (() => {
-  const W = 4096, H = 2048, c = mkCanvas(W, H), g = c.getContext('2d'), PAGE = ['#f00', '#0f0', '#00f'], known = new Map(), few = Math.min(1, Math.sqrt(620 / (D.pois.length + D.bsigns.length * 1.6 + D.nums.length * 0.3 + D.blades.length)));
+  const W = 4096, H = 2048, c = mkCanvas(W, H), g = c.getContext('2d'), PAGE = ['#f00', '#0f0', '#00f'], known = new Map(), late = [], few = Math.min(1, Math.sqrt(620 / (D.pois.length + D.bsigns.length * 1.6 + D.nums.length * 0.3 + D.blades.length)));
   const rgb = q => { const k = new THREE.Color(q); return [k.r * 255, k.g * 255, k.b * 255].map(Math.round); }; let x = 0, y = 0, rowH = 0, page = 0; g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'lighter';
   function alloc(w, h) { if (x + w > W) { x = 0; y += rowH + 3; rowH = 0; } if (y + h > H) { if (page > 1) return null; page++; x = y = rowH = 0; } const rc = [x, y, w, h]; x += w + 3; rowH = Math.max(rowH, h); return rc; }
   function rr_(X, Y, w, h, r) { g.beginPath(); g.moveTo(X + r, Y); g.arcTo(X + w, Y, X + w, Y + h, r); g.arcTo(X + w, Y + h, X, Y + h, r); g.arcTo(X, Y + h, X, Y, r); g.arcTo(X, Y, X + w, Y, r); g.closePath(); }
   function text(lines, o = {}) {
-    if (!Array.isArray(lines)) lines = [lines]; const key = lines.join('|') + JSON.stringify(o), had = known.get(key); if (had) return had; const px = Math.round((o.px || 54) * few), fonts = lines.map((l, i) => `${o.weight || 'bold'} ${Math.round(px * (i ? (o.sub || 0.5) : 1))}px ${o.font || 'system-ui,-apple-system,Segoe UI,sans-serif'}`);
-    let tw = 0; lines.forEach((l, i) => { g.font = fonts[i]; tw = Math.max(tw, g.measureText(l).width); });
+    if (!Array.isArray(lines)) lines = [lines]; const key = lines.join('|') + JSON.stringify(o), had = known.get(key); if (had) return had; const px = Math.round((o.px || 54) * few), own = o.face, font = own ? q => PRINT.letters(PRINT.FACES[own] ? own : 'josefinB', q) : q => `${o.weight || 'bold'} ${q.toFixed(1)}px ${o.font || 'system-ui,-apple-system,Segoe UI,sans-serif'}`;
+    let tw = 0; lines.forEach((l, i) => { const q = px * (i ? o.sub || 0.5 : 1); if (own) tw = Math.max(tw, PLACES.wide(l, own) * q + (o.k || 0) * q * (l.length - 1)); else { g.font = font(q); tw = Math.max(tw, g.measureText(l).width + (o.k || 0) * q * (l.length - 1)); } });
     const pad = o.pad !== undefined ? Math.round(o.pad * few) : Math.round(px * 0.5), w = Math.min(o.maxPx || 1200, Math.ceil(tw) + pad * 2), h = Math.round(px * (1.5 + (lines.length - 1) * (o.sub || 0.5) * 1.25));
     const rc = alloc(w, h); if (!rc) return null;
-    g.save(); g.translate(rc[0], rc[1]); g.fillStyle = g.strokeStyle = PAGE[page];
+    const y0 = lines.length > 1 ? px * 0.78 : h / 2 + px * 0.04, how = { x: w / 2, y: y0, px, sub: o.sub, k: o.k, most: w - pad * 1.2, font }; g.save(); g.translate(rc[0], rc[1]); g.fillStyle = g.strokeStyle = PAGE[page];
     if (o.border) { g.lineWidth = (o.bw || 4) * few; rr_(4, 4, w - 8, h - 8, Math.max(2, (o.round !== undefined ? o.round : 8) - 3)); g.stroke(); }
-    g.textAlign = 'center'; g.textBaseline = 'middle'; let yy = lines.length > 1 ? px * 0.78 : h / 2 + px * 0.04;
-    lines.forEach((l, i) => { g.font = fonts[i]; g.fillText(l, w / 2, yy, w - pad * 1.2); yy += px * (i ? (o.sub || 0.5) * 1.2 : 0.62 + (o.sub || 0.5) * 0.62); });
+    if (!own || PLACES.lettered) PLACES.write(g, lines, how); else late.push([rc, page, lines, how]);      // (letters of a place's own come with the page, but after it: again)
     g.restore();
-    const uv = [(rc[0] + 0.5) / W, 1 - (rc[1] + h - 0.5) / H, (rc[0] + w - 0.5) / W, 1 - (rc[1] + 0.5) / H], out = { uv, aspect: w / h }; uv.ink = [...rgb(o.bg || '#000'), 255, ...rgb(o.fg || '#fff'), page * 127]; known.set(key, out); return out;
+    const uv = [(rc[0] + 0.5) / W, 1 - (rc[1] + h - 0.5) / H, (rc[0] + w - 0.5) / W, 1 - (rc[1] + 0.5) / H], out = { uv, aspect: w / h, lines, own, k: o.k, sub: o.sub, font, em: px / h, y0: y0 / h, most: how.most / w }; uv.ink = [...rgb(o.bg || '#000'), o.bare ? 0 : 255, ...rgb(o.fg || '#fff'), page * 127]; known.set(key, out); return out;
   }
-  function mat(tex, o) {           // a board with writing on it
+  // the names that had to wait for their lettering
+  function again() { if (!late.length || !PLACES.lettered) return; for (const [rc, k, lines, how] of late.splice(0)) { g.save(); g.translate(rc[0], rc[1]); g.fillStyle = PAGE[k]; PLACES.write(g, lines, how); g.restore(); } if (S.tex) S.tex.needsUpdate = true; }
+  function mat(tex, o) {           // a board with writing on it, or (where it has none: aBg.a) the writing by itself
     const m = std(o); m.onBeforeCompile = sh => {
-      withGU(sh); sh.uniforms.uInk = { value: tex }; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aBg, aFg; varying vec2 vIU; varying vec4 vI0, vI1;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vIU = uv; vI0 = vec4( pow( aBg.rgb, vec3( 2.2 ) ), 1.0 ); vI1 = vec4( pow( aFg.rgb, vec3( 2.2 ) ), aFg.a );');
+      withGU(sh); sh.uniforms.uInk = { value: tex }; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aBg, aFg; varying vec2 vIU; varying vec4 vI0, vI1;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vIU = uv; vI0 = vec4( pow( aBg.rgb, vec3( 2.2 ) ), aBg.a ); vI1 = vec4( pow( aFg.rgb, vec3( 2.2 ) ), aFg.a );');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uInk; varying vec2 vIU; varying vec4 vI0, vI1; float gInk;')
-        .replace('#include <color_fragment>', '{ vec3 k = texture2D( uInk, vIU ).rgb; float q = vI1.w < 0.25 ? k.r : vI1.w < 0.75 ? k.g : k.b, w = clamp( length( vec2( dFdx( vIU.x ), dFdy( vIU.x ) ) ) * 2900.0, 0.14, 0.5 ); gInk = smoothstep( 0.5 - w, 0.5 + w, q ); diffuseColor.rgb = mix( vI0.rgb, vI1.rgb, gInk ); }')
+        .replace('#include <color_fragment>', '{ vec3 k = texture2D( uInk, vIU ).rgb; float q = vI1.w < 0.25 ? k.r : vI1.w < 0.75 ? k.g : k.b, w = clamp( length( vec2( dFdx( vIU.x ), dFdy( vIU.x ) ) ) * 2900.0, 0.14, 0.5 ); gInk = smoothstep( 0.5 - w, 0.5 + w, q ); if ( vI0.w < 0.5 && gInk < 0.5 ) discard; diffuseColor.rgb = mix( vI0.rgb, vI1.rgb, gInk ); }')
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= diffuseColor.rgb * mix( 0.75, 1.2, gInk );\n#include <emissivemap_fragment>');
     }; m.customProgramCacheKey = () => 'ink'; return m;
   }
-  return { c, text, mat, qb: new QB(), lit: new QB() };
+  const S = { c, text, mat, again, tex: null, qb: new QB(), lit: new QB() }; return S;
 })();
 const STY = [['#1d2a3a', '#f4efe2', 'bold', 'Georgia,serif'], ['#f3efe6', '#22313f', 'bold', ''], ['#262626', '#f0c75e', 'bold', 'Georgia,serif'], ['#7a1f1f', '#fff4e0', 'bold', ''], ['#1f4d3a', '#f6f1e4', '600', '"Trebuchet MS",system-ui,sans-serif'],
 ['#ffffff', '#b3261e', 'bold', ''], ['#0f3d5c', '#ffffff', '600', ''], ['#3b2a20', '#f2e3c6', 'italic bold', 'Georgia,serif'], ['#e9e1cf', '#5a2d0c', 'bold', 'Georgia,serif'], ['#141414', '#ffffff', '500', ''], ['#4a2a55', '#f7eefc', 'bold', ''], ['#e8b923', '#1d1d1d', 'bold', '']];
 const placedSigns = [];
+// own: how the name of that place is really written, where that is known (37_likeness.js: sign): { face, k, up, color, board, h: how high its letters are (m), shape: 'round', lit, lamps }
 function wallSign(x, z, h, y, label, o = {}) {
-  const hs = hashStr(label + (o.salt || '')), st = o.sty || STY[Math.floor(hs * STY.length)];
-  const t = SGN.text(label, { px: o.px || 54, bg: st[0], fg: st[1], weight: st[2], font: st[3] || undefined, border: o.border, round: o.round }); if (!t) return null;
-  let hh = o.hh || 0.6, w = hh * t.aspect; if (w > (o.maxW || 4.4)) { w = o.maxW || 4.4; hh = w / t.aspect; }
+  const G = o.own, hs = hashStr(label + (o.salt || '')), st = G ? [G.board || '#000', G.color || '#f4efe2'] : o.sty || STY[Math.floor(hs * STY.length)], bare = !!G && !G.board, disc = !!G && G.shape === 'round'; if (G && G.up) label = label.toUpperCase();
+  const L = disc && label.length > 7 ? lined(label) : label, t = SGN.text(L, { px: o.px || 54, bg: st[0], fg: st[1], weight: st[2], font: st[3] || undefined, border: o.border, round: o.round, face: G ? G.face || 'josefinB' : undefined, k: G ? G.k : undefined, sub: disc ? 1 : undefined, bare: bare || disc || undefined }); if (!t) return null;
+  let hh = G ? (G.h || 0.40) * 1.36 / t.em : o.hh || 0.6, w = hh * t.aspect; if (w > (o.maxW || 4.4)) { w = o.maxW || 4.4; hh = w / t.aspect; }      // (capitals are 0.7 or so as high as the size of their letters)
   for (let k = 0; k < 4; k++) { if (!placedSigns.some(s => angDiff(s.h, h) < 30 && Math.hypot(s.x - x, s.z - z) < (s.w + w) / 2 + 0.25 && Math.abs(s.y - y) < (s.hh + hh) / 2 + 0.08)) break; y += 0.72; }
   placedSigns.push({ x, z, h, y, w, hh });
-  const n = fwd(h), ry = h * D2R, deep = o.thin ? 0.026 : 0.13 + (o.out || 0), off = o.thin ? 0.002 : 0.02, push = off + deep + (o.thin ? 0.006 : 0.015), bd = col(st[0]); FINE.as('pmetal').box(x + n[0] * (deep / 2 + off), y, z + n[1] * (deep / 2 + off), w + 0.07, hh + 0.07, deep, ry, shade(bd, 0.55 + 0.25 * hs));
-  (o.lit === false ? SGN.qb : SGN.lit).sign(x, y - hh / 2, z, h, w, hh, t.uv, push);
-  if (!o.thin && w > 1.4 && (st[3] || hs * 7 % 1 < 0.3)) { const k = w > 3 ? 3 : 2, rv = [n[1], -n[0]]; for (let i = 0; i < k; i++) { const s = (i - (k - 1) / 2) * w / k, P3 = (e, q) => [x + rv[0] * s + n[0] * e, q, z + rv[1] * s + n[1] * e], yt = y + hh / 2 + 0.06, g = P3(0.62, yt + 0.12); FINE.as('pmetal').pipe([P3(0.02, yt + 0.12), P3(0.2, yt + 0.3), P3(0.45, yt + 0.34), P3(0.6, yt + 0.24)], 0.013, TRIMC[1], 5); FINE.turn(g[0], g[1], g[2], [[0.12, 0], [0.05, 0.08], [0.025, 0.13]], TRIMC[1], 10); GLOW.sph(g[0], g[1] + 0.02, g[2], 0.042, col(0xffe2b0)); } }      // (swan-neck lamps over the name)
-  return { y, w, hh, uv: t.uv, aspect: t.aspect };
+  const n = fwd(h), ry = h * D2R, deep = o.thin ? 0.026 : 0.13 + (o.out || 0), off = o.thin ? 0.002 : 0.02, push = bare ? (o.out || 0) + 0.03 : off + deep + (o.thin ? 0.006 : 0.015), bd = col(st[0]), sc = shade(bd, 0.55 + 0.25 * hs);
+  if (disc && !bare) { const r = Math.hypot(w, hh) / 2 * 1.04, m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(Math.PI / 2, ry, 0, 'YXZ')).setPosition(x + n[0] * off, y, z + n[1] * off); FINE.as('pmetal').add(lathe([[r, 0], [r, deep - 0.012], [r - 0.012, deep]], 40), m, sc); FINE.add(lathe([[r - 0.012, deep], [0, deep + 0.001]], 40), m, bd); } else if (!bare) FINE.as('pmetal').box(x + n[0] * (deep / 2 + off), y, z + n[1] * (deep / 2 + off), w + 0.07, hh + 0.07, deep, ry, sc);
+  (o.lit === false || G && (G.lit === false || G.lit === 'halo') ? SGN.qb : SGN.lit).sign(x, y - hh / 2, z, h, w, hh, t.uv, push);
+  if (!o.thin && w > 1.4 && (G ? G.lamps : st[3] || hs * 7 % 1 < 0.3)) { const k = w > 3 ? 3 : 2, rv = [n[1], -n[0]]; for (let i = 0; i < k; i++) { const s = (i - (k - 1) / 2) * w / k, P3 = (e, q) => [x + rv[0] * s + n[0] * e, q, z + rv[1] * s + n[1] * e], yt = y + hh / 2 + 0.06, g = P3(0.62, yt + 0.12); FINE.as('pmetal').pipe([P3(0.02, yt + 0.12), P3(0.2, yt + 0.3), P3(0.45, yt + 0.34), P3(0.6, yt + 0.24)], 0.013, TRIMC[1], 5); FINE.turn(g[0], g[1], g[2], [[0.12, 0], [0.05, 0.08], [0.025, 0.13]], TRIMC[1], 10); GLOW.sph(g[0], g[1] + 0.02, g[2], 0.042, col(0xffe2b0)); } }      // (swan-neck lamps over the name)
+  return { y, w, hh, uv: t.uv, aspect: t.aspect, lines: t.lines, face: t.own, k: t.k, sub: t.sub, font: t.font, em: t.em * hh, y0: t.y0 * hh, most: t.most * w, fg: st[1], board: !bare, push, base: bare ? o.out || 0 : 0, lit: G ? G.lit === undefined ? 'face' : G.lit : 'face', side: G && G.side, halo: G && G.halo, deep: G && G.deep };
 }
+const lined = s => { const L = s.split(' '), n = Math.max(2, Math.min(3, L.length)), most = Math.max(s.length / n, ...L.map(q => q.length)) + 1, out = ['']; for (const q of L) { const l = out[out.length - 1]; if (l && (l + ' ' + q).length > most) out.push(q); else out[out.length - 1] = l ? l + ' ' + q : q; } return out; };      // (a name on a round board, in two or three lines)
 
 // ----------------------------------------------------------------------------- walls
 // Fired clay is never as loud as a color picked off a photograph taken in the sun: the redder that is, the more it is toned down
@@ -117,7 +122,7 @@ function modernWalls(b, r) {
           if (real) { const sc = (b.tintK || (b.tintK = {}))[tc.getHex()] || (b.tintK[tc.getHex()] = tc.clone().multiplyScalar(0.72)); balcony(w, L * (j + 0.5) / nb, o, y0 + 0.05, Math.min(bw - 0.7, 2.7), 1.15, sc, railC, b.rail !== 'g' && b.rail !== undefined || hashStr(b.id + 'rail') < 0.55); }      /* the slab takes the colour of its wall, a shade darker, so that from above the wall still reads as its own colour */
         }
         if (o && (f > 0 || base)) fq(qa, qb, y0, y1, N[name], tc); else fq(pa, pb, y0, y1, N[name], tc);
-        if (/ap_sf[0d]|sf_[012]/.test(name) && f === 0 && (name !== 'ap_sf1')) LMAP.spill(pa, pb, [0.62, 0.50, 0.36]);
+        if (/ap_sf[0d]|sf_[012]/.test(name) && f === 0 && (name !== 'ap_sf1')) spill(pa, pb, [0.62, 0.50, 0.36]);
       }
       const pc = garage ? c0 : topC || bc; if (o) {
         fq(qa, qb, b.h, b.h + 0.75, N.ap_blank, pc); if (!same(j, -1)) fq(pa, qa, yo, b.h + 0.75, N.ap_blank, bc); if (!same(j, 1)) fq(qb, pb, yo, b.h + 0.75, N.ap_blank, bc);
@@ -155,7 +160,7 @@ function towerWalls(b, r) {
         else if (pat === 'fins') { name = 'ap_s' + (r() < litP ? 1 : 0); tc = wall; }      /* piers of the wall colour, a strip of dark glass between each pair */
         else if (pat === 'resi') name = 'tw_v' + ((balc ? 2 : 0) + (r() < litP ? 1 : 0));
         else name = 'tw_g' + (r() < litP ? (r() < 0.6 ? 1 : 2) : 0);
-        fq(pa, pb, y0, y1, N[name], tc); if (f === 0 && !base && street && /og_|ap_sf0/.test(name)) LMAP.spill(pa, pb, [0.52, 0.44, 0.34]);
+        fq(pa, pb, y0, y1, N[name], tc); if (f === 0 && !base && street && /og_|ap_sf0/.test(name)) spill(pa, pb, [0.52, 0.44, 0.34]);
         if (name === 'og_door') doorway(name, pa, pb, b);
       }
       fq(pa, pb, b.h, b.h + 1.1, N.panelBlank, wall);
@@ -226,13 +231,13 @@ for (const b of BLD) {
         if (blank) name = st[0];
         else if (f === 0 && !base) name = (isFront && j === Math.floor(nb / 2)) ? gDoor : (!street && backSet) ? backSet[Math.floor(r() * backSet.length)] : gSet[Math.floor(r() * gSet.length)];
         else name = (!street && r() < 0.35) ? st[0] : uSet[Math.floor(r() * uSet.length)];
-        fq(pa, pb, y0, y1, N[name], tint); if (f === 0 && !base) { if (/sf_[012]|cg_lobby|og_/.test(name)) LMAP.spill(pa, pb, name === 'cg_lobby' ? [0.42, 0.34, 0.24] : [0.62, 0.50, 0.36]); if (/hs_door|hall_door|cg_lobby|og_door/.test(name)) doorway(name, pa, pb, b); }
+        fq(pa, pb, y0, y1, N[name], tint); if (f === 0 && !base) { if (/sf_[012]|cg_lobby|og_/.test(name)) spill(pa, pb, name === 'cg_lobby' ? [0.42, 0.34, 0.24] : [0.62, 0.50, 0.36]); if (/hs_door|hall_door|cg_lobby|og_door/.test(name)) doorway(name, pa, pb, b); }
       }
       if (b.c && lv === 1 && b.h > base + gf + 0.3) fq(pa, pb, base + gf, b.h, N[st[0]], tint);      /* a tall single storey: plain wall above the shop fronts */
       if (flat) fq(pa, pb, b.h, b.h + 0.5, N[st[0]], tint);
     }
   }
-  CUTS = null; for (const o of b.open || []) { const p = q => [o.a[0] + o.dx * q, o.a[1] + o.dz * q], k = facB.n; facB.quad(p(o.s - o.hw), p(o.s + o.hw), o.up - 0.02, o.top, N[o.kindN], b.wallC || tint); o.flat = null; facB.told.set(k, (m, i) => { o.flat = [m, i]; }); LMAP.spill(p(o.s - o.hw), p(o.s + o.hw), [0.62, 0.50, 0.36]); for (const q of [-2, 0, 2]) DOORS.push(p(o.s + q)); }
+  CUTS = null; for (const o of b.open || []) { const p = q => [o.a[0] + o.dx * q, o.a[1] + o.dz * q], k = facB.n; facB.quad(p(o.s - o.hw), p(o.s + o.hw), o.up - 0.02, o.top, N[o.kindN], C(o.frame.c)); o.flat = null; facB.told.set(k, (m, i) => { o.flat = [m, i]; }); LMAP.spill(p(o.s - o.hw), p(o.s + o.hw), [0.62, 0.50, 0.36]); for (const q of [-2, 0, 2]) DOORS.push(p(o.s + q)); }
   if (TOWER[b.style]) b.tint = b.wallC;      /* (what is built on its roof is of its wall, not its glass) */
   if (mall) mallFront(b, tint);
   if (flat && !TOWER[b.style] && !MODERN[b.style]) trims(b, tint, st_);
@@ -299,13 +304,14 @@ yield;
     const hs = hashStr(p.name), awn = b.aw === undefined && (b.style === 'store' || b.style === 'brick' || b.style === 'mixed') && hs < 0.58 && gf >= 3.8;
     const sty = p.k === 'bank' ? ['#0f3d5c', '#ffffff', 'bold', ''] : undefined;
     const o = OPENINGS.find(q => q.poi === p), X = o ? o.x : p.x, Z = o ? o.z : p.z, H = o ? o.h : p.h;      // (over its own front, where it has one)
-    const s = wallSign(X, Z, H, o ? Math.max(gf - 0.52, o.top + 0.44) : gf - 0.52, p.name, { hh: 0.62, sty, out: b.wallC ? 0.18 : 0 });      // (out: a deeper box where piers stand between the bays, so that none of them hides a letter)
-    if (s && hashStr(p.name + 'b') < 0.4 && gf >= 3.4) {      // the name again on a small board that hangs out over the pavement, to be read along the street
+    const F = o && o.like && o.like.front || {}, G = F.sign, s = wallSign(X, Z, H, o ? Math.max(gf - 0.52, o.top + 0.44) : gf - 0.52, G && G.text || p.name, { hh: 0.62, sty, out: G && !G.board ? b.band || 0 : b.wallC ? 0.18 : 0, own: G }); if (o) o.sign = s;      // (out: a deeper box where piers stand between the bays, so that none of them hides a letter)
+    if (s && (G ? G.blade : hashStr(p.name + 'b') < 0.4) && gf >= 3.4) {      // the name again on a small board that hangs out over the pavement, to be read along the street
       const f = fwd(H), rv = [f[1], -f[0]], sd = hashStr(p.name + 'c') < 0.5 ? 1 : -1, q = s.w / 2 + 0.45, x = X + rv[0] * sd * q, z = Z + rv[1] * sd * q, w = Math.min(1.0, 0.36 * s.aspect), h = Math.max(0.26, w / s.aspect), y = Math.min(gf - 0.62, 3.35), cx = x + f[0] * (0.16 + w / 2), cz = z + f[1] * (0.16 + w / 2);
       FINE.as('pmetal').box(cx, y, cz, w + 0.07, h + 0.07, 0.06, (H + 90) * D2R, TRIMC[1]); for (const a of [90, -90]) SGN.lit.sign(cx, y - h / 2, cz, (H + a + 360) % 360, w, h, s.uv, 0.034);
       const yb = y + h / 2 + 0.14; FINE.pipe([[x, yb, z], [x + f[0] * (w + 0.3), yb, z + f[1] * (w + 0.3)]], 0.014, TRIMC[1], 5); FINE.pipe([[x, yb + 0.3, z], [x + f[0] * 0.3, yb + 0.02, z + f[1] * 0.3]], 0.01, TRIMC[1], 4); for (const k of [0.25, w]) FINE.pipe([[x + f[0] * k, yb, z + f[1] * k], [x + f[0] * k, y + h / 2 + 0.03, z + f[1] * k]], 0.008, TRIMC[1], 4);
     }
-    if (!s || !awn || s.y > gf) continue;
+    if (F.awning) { const n = fwd(H); awning(X, Z, n[0], n[1], (o.hw + 0.12) * 2, Math.max(gf - 1.0, o.up + 2.95), col(PLACES.hex(F.awning.color || 0x222222)), 1.15, F.awning.stripe ? col(PLACES.hex(F.awning.stripe)) : null); continue; }
+    if (F.awning === false || !s || !awn || s.y > gf) continue;
     const n = fwd(H), aw = clamp(s.w + 0.7, 2.4, 4.6), c = col(AW[Math.floor(hs * 97) % AW.length]); awning(X, Z, n[0], n[1], aw, gf - 1.0, c);
   }
   for (const s of D.bsigns) wallSign(s.x, s.z, s.h, s.y, s.name, { hh: 0.85, maxW: 7.5, sty: ['#39322a', '#efe6d2', 'bold', 'Georgia,serif'], px: 64, push: 0.1 });

@@ -1,0 +1,138 @@
+# The outside of a true copy (rooms/x_*.py): window bays, doors, letters, tiles, all that stands in the street. The page draws what is made here with the light of the street (parts 'front', 'door_l', 'door_r' of the room);
+# what one sees of a window from inside belongs to the room and gets its baked light. So a bay is made in two halves that meet at the glass.
+#   wall_at(K, p, q)      a place along a wall whose outer face runs from p to q (as seen from the street, left to right): a along it, b from the outer face inward, z up, like every At of parts.py
+#   bay(A, ...)           one window with its bars and glass, its sill and its reveal, the casing inside. It is also one of the panes the sky and the sun come in by
+#   leaves(A, ...)        a door of one or two leaves; letters(A, 'NAME', ...) a sign in a real typeface; roof(A, ...) a strip of clay tiles; props(K, ...) things of the library that stand outside
+#   finish(K)             at the end of build(K): puts all of it together
+import bpy, math, os, random
+from pathlib import Path
+from mathutils import Vector, Matrix
+import kit, parts as P
+from parts import At
+TAU = math.pi * 2
+
+
+class Out:      # what is made inside of `with Out(K):` stands in the street
+    def __init__(o, K, part='front'): o.K, o.part = K, part
+    def __enter__(o): o.had = set(o.K.col['shell'].objects); return o
+    def __exit__(o, *_): o.K.kept.setdefault('street', {}).setdefault(o.part, []).extend(q for q in o.K.col['shell'].objects if q not in o.had)
+
+
+def wall_at(K, p, q, z=0.0): d = Vector((q[0] - p[0], q[1] - p[1])); A = At(K, p[0], p[1], 180 - math.degrees(math.atan2(d.y, d.x)), z); A.long = d.length; return A
+def inner(A, T): B = A.at(0, T, 0); B.long = getattr(A, 'long', 0); return B      # the same wall as seen from the room: its a runs the other way (a room's a = minus the street's), its front looks inward
+
+
+# One bay. a0, a1, z0, z1: the opening in the wall. T: how thick the wall is, set: how far behind its outer face the glass lies. cols, rows: how the window is divided: a number, or the places of the bars (parts of the width, of the height).
+# mat: the frame outside, mat_in: inside; wall: what the reveal is made of outside, wall_in: inside. frame, bar, deep: how wide and deep they are. sill: (how far it stands out, how high, what of) or None; case: how wide the casing inside is, stool: how deep the board inside is
+def bay(A, a0, a1, z0, z1, T=0.3, set=0.12, cols=1, rows=1, mat=None, mat_in=None, wall=None, wall_in=None, frame=0.06, bar=0.045, deep=0.05, sill=None, case=0.085, stool=0.0, glass=None, pane=True, k=None):
+    K = A.K; mat_in = mat_in or mat; wall = wall or mat; wall_in = wall_in or mat_in; I = inner(A, T); g = T - set; glass = glass or K.glass('#f2f7f5', 0.0); c = lambda n: [i / n for i in range(1, n)] if isinstance(n, int) else list(n)
+    def half(B, s, m, w):      # s: 1 the outer half (b from the glass outward), -1 the inner one
+        x0, x1 = (a0, a1) if s > 0 else (-a1, -a0); y = set if s > 0 else g; f0, f1 = y - deep, y - 0.002      # (b of its front, b of its back)
+        q = [(x0, 0, z0), (x0, y, z0), (x0, y, z1), (x0, 0, z1)]; B.quad('reveal', q, w); B.quad('reveal', [(x1, b, z) for _, b, z in q][::-1], w); B.quad('reveal', [(x0, 0, z1), (x0, y, z1), (x1, y, z1), (x1, 0, z1)], w); B.quad('reveal', [(x0, 0, z0), (x0, y, z0), (x1, y, z0), (x1, 0, z0)][::-1], w)
+        for u0, v0, u1, v1 in ((x0, z0, x1, z0 + frame), (x0, z1 - frame, x1, z1), (x0, z0 + frame, x0 + frame, z1 - frame), (x1 - frame, z0 + frame, x1, z1 - frame)): B.box('frame', u0, f0, v0, u1, f1, v1, m, 0.004, caps=(1, 1))
+        for u in c(cols): x = x0 + (x1 - x0) * (u if s > 0 else 1 - u); B.box('bar', x - bar / 2, f0 + 0.004, z0 + frame, x + bar / 2, f1, z1 - frame, m, 0.004, caps=(0, 0))
+        for v in c(rows): z = z0 + (z1 - z0) * v; B.box('bar', x0 + frame, f0 + 0.006, z - bar / 2, x1 - frame, f1, z + bar / 2, m, 0.004)
+    with Out(K):
+        half(A, 1, mat, wall); A.face('pane', a0 + frame * 0.6, z0 + frame * 0.6, a1 - frame * 0.6, z1 - frame * 0.6, set, glass)
+        if sill: out, high, ms = sill; A.prism('sill', 0, [(-out, z0 - high), (-out, z0 - high * 0.35), (set - deep, z0 + 0.004), (set - deep, z0 - high)], a0 - 0.05, a1 + 0.05, ms, 0.006)
+    half(I, -1, mat_in, wall_in)
+    if case: I.mold('casing', [(-a0, 0, z0), (-a0, 0, z1), (-a1, 0, z1), (-a1, 0, z0)], (0, -1, 0), [[-s, t] for s, t in ((0, 0), (0, 0.016), (0.006, 0.02), (case - 0.006, 0.02), (case, 0.014), (case, 0))], mat_in, closed=not stool)
+    if stool: I.box('stool', -a1 - case - 0.02, -stool, z0 - 0.034, -a0 + case + 0.02, g - deep, z0 - 0.002, mat_in, 0.005, 0); I.box('apron', -a1 - case, -0.016, z0 - 0.034 - case, -a0 + case, 0, z0 - 0.034, mat_in, 0.004, 0)
+    if pane: a, b = I.xy(-a1 + 0.03, g - deep - 0.01), I.xy(-a0 - 0.03, g - deep - 0.01); q = dict(a=a, b=b, z0=round(z0 + 0.03, 3), z1=round(z1 - 0.03, 3)); k and q.update(k=k); K.kept.setdefault('panes', []).append(q)
+    return I
+
+
+# small lights over a big window: n0, n1, ... thin bars between the thick ones: thins(A, ...) after bay(...)
+def thins(A, a0, a1, z0, z1, at, T, set, mat, mat_in=None, thin=0.024, frame=0.06):
+    I = inner(A, T); g = T - set
+    with Out(A.K): [A.box('muntin', a0 + (a1 - a0) * u - thin / 2, set - 0.022, z0 + frame, a0 + (a1 - a0) * u + thin / 2, set - 0.002, z1 - frame, mat, 0.003, caps=(0, 0)) for u in at]
+    [I.box('muntin', -(a0 + (a1 - a0) * u) - thin / 2, g - 0.022, z0 + frame, -(a0 + (a1 - a0) * u) + thin / 2, g - 0.002, z1 - frame, mat_in or mat, 0.003, caps=(0, 0)) for u in at]
+
+
+# A door of one leaf ('door') or two ('door_l', 'door_r' as seen from the street), its glass with a round top if rise: how much higher its middle is than its sides. a0, a1: from post to post, z1: its head; b: how far behind the outer face its middle lies
+def leaves(A, a0, a1, z1, b, mat, mat_in, metal, two=True, stile=0.11, foot=0.30, top=0.14, rise=0.0, thick=0.046, glass=None, pull='bar', lock=0.0, panel=None):
+    K = A.K; glass = glass or K.glass('#eef4f2', 0.0); w = (a1 - a0) / (2 if two else 1); g = 0.004; m = (a0 + a1) / 2; full = (a1 - a0) / 2 - stile
+    arch = lambda x: z1 - top - rise * min(1.0, abs(x - m) / full) ** 2      # the lower edge of the top rail
+    for side in ((-1, 1) if two else (1,)):
+        name = ('door_l' if side < 0 else 'door_r') if two else 'door'; l, r = (a0, m) if side < 0 else (m if two else a0, a1); l, r = l + g, r - g; n = 10; xs = [l + stile + (r - l - 2 * stile) * i / n for i in range(n + 1)]
+        with Out(K, name):
+            for B, s, mt in ((A.at(0, b - thick / 2), 1, mat), (A.at(0, b + thick / 2, 0), -1, mat_in)):      # each side of the leaf has a color of its own
+                X = (lambda x: x) if s > 0 else (lambda x: -x); bx = lambda x0, z0, x1, z2, d=0.0, mm=mt, e=0.004: B.box('leaf', min(X(x0), X(x1)), d, z0, max(X(x0), X(x1)), thick / 2, z2, mm, e)
+                bx(l, 0.012, l + stile, z1 - g); bx(r - stile, 0.012, r, z1 - g); bx(l + stile, 0.012, r - stile, foot)
+                if panel: B.box('panel', min(X(l + stile + 0.05), X(r - stile - 0.05)), -0.006, 0.09, max(X(l + stile + 0.05), X(r - stile - 0.05)), 0.004, foot - 0.06, mt, 0.008)
+                if lock: bx(l + stile, lock - 0.05, r - stile, lock + 0.05)
+                V = [(X(x), 0, arch(x)) for x in xs] + [(X(x), 0, z1 - g) for x in xs]; F = [(i, i + 1, n + 2 + i, n + 1 + i) for i in range(n)]; B.mesh('leaf', V, F if s > 0 else [f[::-1] for f in F], mt, grain=0)
+                V = [(X(x), d, arch(x)) for x in xs for d in (0, thick / 2)]; F = [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(n)]; B.mesh('leaf', V, F if s > 0 else [f[::-1] for f in F], mt)
+                for x0, x1, z0, z2 in ((l + stile, l + stile + 0.012, foot, arch(l + stile)), (r - stile - 0.012, r - stile, foot, arch(r - stile)), (l + stile, r - stile, foot, foot + 0.012)): bx(x0, z0, x1, z2, 0.009, mt, 0.002)      # the bead that holds the glass
+                h = (r - stile / 2) if side < 0 else (l + stile / 2)      # the handle by the edge that opens
+                if pull == 'bar': B.pipe('pull', [(X(h), -0.052, 0.92), (X(h), -0.052, 1.38)], 0.0125, metal, 10, 1); [B.pipe('arm', [(X(h), 0, z), (X(h), -0.052, z)], 0.008, metal, 8, 1) for z in (0.98, 1.32)]
+                elif pull == 'thumb': B.box('plate', X(h) - 0.03, -0.004, 0.92, X(h) + 0.03, 0, 1.26, metal, 0.0015); B.pipe('pull', [(X(h), -0.002, 0.95), (X(h), -0.05, 0.98), (X(h), -0.056, 1.07), (X(h), -0.05, 1.16), (X(h), -0.002, 1.19)], 0.010, metal, 8, 4)
+                if s > 0 and side > 0: B.turn('lock', [[0.0, 0.007], [0.014, 0.006], [0.0165, 0.003], [0.0165, 0]], X(h), 0, 0.86, metal, 16, 1)
+            V = [(x, b, foot) for x in xs] + [(x, b, arch(x)) for x in xs]; A.mesh('pane', V, [(i, i + 1, n + 2 + i, n + 1 + i) for i in range(n)], glass); hx = l - g if side < 0 or not two else r + g
+            for z in (0.24, z1 * 0.5, z1 - 0.24): A.turn('hinge', [[0.0, 0], [0.007, 0], [0.007, 0.1], [0.0, 0.1]], hx, b - thick / 2 - 0.004, z - 0.05, metal, 8)
+        K.kept.setdefault('hinges', {})[name] = tuple(A.p(hx, b, 0))
+
+
+FACES = {}
+def face_of(name):      # a typeface of the game (src/data/rooms/font_*.bin) or a file, as Blender takes it
+    if name in FACES and FACES[name].name in bpy.data.fonts: return FACES[name]
+    f = Path(name)
+    if not f.exists():
+        f = kit.LIB / 'src' / 'type' / (name + '.ttf')
+        if not f.exists(): from fontTools.ttLib import TTFont; f.parent.mkdir(parents=True, exist_ok=True); t = TTFont(str(Path(__file__).resolve().parents[2] / 'src/data/rooms' / ('font_%s.bin' % name))); t.flavor = None; t.save(str(f))
+    FACES[name] = bpy.data.fonts.load(str(f)); return FACES[name]
+
+
+# Letters that stand on a wall: text, a, c: the middle of the line and its foot; high: of the capitals; deep: how thick; face: a name of fonts.py; k: how far apart; arc: the radius of the circle they stand on (over it), if they do; b: where their back is; side: another material for their edges
+def letters(A, text, a, c, high, mat, face='mont_700', deep=0.03, k=0.0, arc=None, b=0.0, side=None, res=3, bevel=0.0, wide=None, fill=True):
+    K = A.K; f = face_of(face); size = high / 0.7; glyphs, x = [], 0.0
+    def body(s, extrude=0.0):
+        cu = bpy.data.curves.new('letter', 'FONT'); cu.body = s; cu.font = f; cu.size = size; cu.extrude = extrude; cu.resolution_u = res; cu.fill_mode = 'BOTH' if fill else 'NONE'; o = bpy.data.objects.new('letter', cu); K.sc.collection.objects.link(o); dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); bpy.data.objects.remove(o); bpy.data.curves.remove(cu); return me
+    def width(s): me = body(s); w = (min(v.co.x for v in me.vertices), max(v.co.x for v in me.vertices)) if len(me.vertices) else (0, size * 0.28); bpy.data.meshes.remove(me); return w
+    lone = {ch: width(ch) for ch in set(text) if ch != ' '}; gap = {}
+    for i, ch in enumerate(text):
+        if ch == ' ': x += size * 0.30 + k * high; continue
+        if i and text[i - 1] != ' ': pair = text[i - 1] + ch; gap[pair] = gap.get(pair) or width(pair)[1] - (lone[ch][1] - lone[ch][0]); x += gap[pair] - lone[text[i - 1]][1] + k * high      # (kerned as the typeface wants it)
+        glyphs.append((ch, x)); x += lone[ch][1] - lone[ch][0]
+    total = x; s = min(1.0, wide / total) if wide else 1.0
+    for ch, x in glyphs:
+        me = body(ch, deep / 2); mid = (lone[ch][0] + lone[ch][1]) / 2; V, F = [], []; at = (x + (lone[ch][1] - lone[ch][0]) / 2 - total / 2) * s
+        t = -at / arc if arc else 0; ox, oz = (arc * math.sin(-t), arc * math.cos(t) - arc) if arc else (at, 0); cs, sn = math.cos(t), math.sin(t)
+        for v in me.vertices: u, w = (v.co.x - mid) * s, v.co.y * s; V.append((a + ox + u * cs - w * sn, b - deep / 2 - v.co.z, c + oz + u * sn + w * cs))
+        F = [tuple(p.vertices) for p in me.polygons]; front = [abs(p.normal.z) > 0.5 for p in me.polygons]; bpy.data.meshes.remove(me); q = A.mesh('letter', V, F, [mat, side or mat])
+        for p, fr in zip(q.data.polygons, front): p.material_index = 0 if fr else 1
+    return total * s
+
+
+# A strip of clay barrel tiles that leans back: from the foot (b0, z0) to the top (b1, z1) of the slope, a0 to a1. mats: a few colors of clay; step: how far apart the rows of barrels are; skew: (left, right) how far the ends run in where the strip turns a corner (tangent of half the angle)
+def roof(A, a0, a1, b0, z0, b1, z1, mats, step=0.225, rows=4, r=0.078, rnd=None, skew=(0, 0)):
+    rnd = rnd or random.Random(4); n = max(2, round((a1 - a0) / step)); w = (a1 - a0) / n; L = math.hypot(b1 - b0, z1 - z0); ub, uz = (b1 - b0) / L, (z1 - z0) / L; nb, nz = -uz, ub; seg = 5; parts_ = {i: ([], []) for i in range(len(mats))}
+    def tile(x, s0, s1, rad, up, lift, m, dx=0.0):      # a half round tile along the slope: up 1: a cap (round side out), -1: a pan (hollow side out)
+        V, F = parts_[m]; k = len(V)
+        for s, rr, h in ((s0, rad * 1.06, lift), (s1, rad * 0.9, lift - 0.012)):
+            for j in range(seg + 1): t = math.pi * j / seg; u = -math.cos(t) * rr; d = math.sin(t) * rr * up * (1 if up > 0 else 0.55) + h; xx = x + u + dx; lim = (a0 + skew[0] * (s * abs(ub)), a1 - skew[1] * (s * abs(ub))); xx = min(max(xx, lim[0]), lim[1]); V.append((xx, b0 + ub * s + nb * d, z0 + uz * s + nz * d))
+        for j in range(seg): F.append((k + j, k + j + 1, k + seg + 2 + j, k + seg + 1 + j) if up > 0 else (k + j + 1, k + j, k + seg + 1 + j, k + seg + 2 + j))
+        if up > 0: k2 = len(V); [V.append((x + -math.cos(math.pi * j / seg) * rad * 0.86 + dx, *[(b0 + ub * s0 + nb * q, z0 + uz * s0 + nz * q) for q in [math.sin(math.pi * j / seg) * rad * 0.86 + lift]][0])) for j in range(seg + 1)]; F.extend((k + j + 1, k + j, k2 + j, k2 + j + 1) for j in range(seg))      # its thickness at the lower end
+    h = L / rows
+    for i in range(n + 1):
+        x = a0 + w * i
+        for j in range(rows):
+            s0, s1 = h * j - (0.05 if j == 0 else 0.03) + rnd.uniform(-0.012, 0.012), h * (j + 1) + 0.03; m = rnd.choices(range(len(mats)), [5, 4, 3, 2, 1.4, 1][:len(mats)])[0]
+            if i < n: tile(x + w / 2, s0 + 0.02, s1, w * 0.5, -1, 0.012 + 0.012, m)
+            tile(x, s0, s1, r, 1, 0.022, rnd.choices(range(len(mats)), [5, 4, 3, 2, 1.4, 1][:len(mats)])[0], rnd.uniform(-0.004, 0.004))
+    for i, (V, F) in parts_.items():
+        if F: A.mesh('tiles', V, F, mats[i], smooth=True, sharp=50)
+
+
+def props(K, *L):      # things of the library that stand in the street: (name, x, y, heading, z, size, tint)
+    for n, x, y, h, *m in L: K.put(n, x, y, m[0] if m else 0.0, h=h, s=m[1] if len(m) > 1 else 1.0, solid=len(m) < 4 or m[3], part='front', **(dict(tint=m[2]) if len(m) > 2 and m[2] else {}))
+
+
+def finish(K, extra=()):      # everything of the street as one mesh for each part, the doors on their hinges; the panes
+    for part, L in K.kept.get('street', {}).items():
+        L = [o for o in L if o.name in bpy.data.objects]
+        if not L: continue
+        me = K.join(L, part); o = bpy.data.objects.new(part, me); K.col['shell'].objects.link(o); o['part'] = part; h = K.kept.get('hinges', {}).get(part)
+        if h: me.transform(Matrix.Translation(-Vector(h))); o.location = h
+    if K.kept.get('panes') and not K.panes: K.panes = K.kept['panes'] + list(extra)
+    K.kept['front'] = 1      # (no other front for test pictures)

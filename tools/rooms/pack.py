@@ -3,7 +3,7 @@
 # pack.py prop_x mat_y ...     packs just these, changed or not. A room is packed by bake.py, which has it standing in Blender with its light worked out
 # Writes src/data/rooms/room_*.bin, prop_*.bin, mat_*.bin: small files that the page takes apart when the player comes near (53_pack.js). README.md says how they are made up.
 # Same input, same output.
-import sys, json, zlib, io, struct, math, time, hashlib, fnmatch
+import sys, json, zlib, io, struct, math, time, hashlib, fnmatch, re
 from pathlib import Path
 HERE = Path(__file__).resolve().parent; sys.path.insert(0, str(HERE)); import bpy, kit
 import numpy as np
@@ -12,7 +12,7 @@ OUT = HERE.parent.parent / 'src' / 'data' / 'rooms'
 AX = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], 'f8')      # the page's axes: x, up, toward the street
 R3, R4 = lambda v: [round(float(x), 3) + 0.0 for x in v], lambda v: [round(float(x), 4) + 0.0 for x in v]
 SMALL = 0.34      # meters: whatever is smaller has no tile in the light map, but light from six sides
-SAME = 4      # one more whenever packs come out differently from the same input: then all are made again
+SAME = 5      # one more whenever packs come out differently from the same input: then all are made again
 
 
 # ------------------------------------------------------------------------- a file
@@ -129,7 +129,7 @@ def info(m, F, extra=(), folder=None):      # -> what the pack says of a materia
     q = says(m)
     if not q:      # (somebody's own shader: at least its color)
         b = m and m.use_nodes and m.node_tree.nodes.get('Principled BSDF'); v = lambda k, d: b.inputs[k].default_value if b else d; q = dict(color=[screen(x) for x in v('Base Color', (0.5, 0.5, 0.5))[:3]], rough=round(v('Roughness', 0.6), 2), metal=round(v('Metallic', 0), 2)); print('(material "%s" of %s says nothing of itself: plain color)' % (m.name if m else 'none', F.name))
-    slot = q.get('slot'); d = {}; keep = lambda **k: d.update({a: (round(v, 3) if isinstance(v, float) else v) for a, (v, none) in k.items() if v is not None and v != none}); apart = slot if slot and slot != 'tint' and (extra is True or slot in extra) else None; bare = m.name.split('.')[0] if m else ''
+    slot = q.get('slot'); d = {}; keep = lambda **k: d.update({a: (round(v, 3) if isinstance(v, float) else v) for a, (v, none) in k.items() if v is not None and v != none}); apart = slot if slot and slot != 'tint' and (extra is True or any(k in extra for k in slot.split('|'))) else None; bare = m.name.split('.')[0] if m else ''
     if bare in ('ice', 'foam', 'steam', 'liquid'): d['name'] = bare
     if (sort := q.get('sort') or lib_meta(q.get('lib')).get('sort')): d['sort'] = sort      # cloth, leaf, shade: how light goes along it or through it
     if 'glass' in q: d.update(glass=1, color=hexa(q['color'])); keep(rough=(q.get('rough', 0), 0), slot=(slot, None)); return d, ('glass', bare if 'name' in d else 0)
@@ -166,7 +166,7 @@ def color(F, c, q, top=None):      # colors run on under the cut-out parts, so t
 
 
 def both(F, d, s, size=1):      # the pictures of a surface (color, nr) into a pack. A prop's meta.json may say how fine: "pics": {"color": [768, 66], "nr": [512, 64]} (dots, quality)
-    say = (json.loads((d / 'meta.json').read_text()) if (d / 'meta.json').exists() else {}).get('pics') if s else None; say = say if isinstance(say, dict) else {}; w = {k: say.get(k) or [1024 if s else fine(size), None] for k in ('color', 'nr')}; c = pics(d, s, w['color'][0])[0]; nr = pics(d, s, w['nr'][0])[1]; out = {}
+    say = (json.loads((d / 'meta.json').read_text()) if (d / 'meta.json').exists() else {}).get('pics') if s else None; say = say if isinstance(say, dict) else {}; right = lambda v: isinstance(v, list) and len(v) == 2 and all(isinstance(x, (int, float)) for x in v); w = {k: say[k] if right(say.get(k)) else [1024 if s else fine(size), None] for k in ('color', 'nr')}; c = pics(d, s, w['color'][0])[0]; nr = pics(d, s, w['nr'][0])[1]; out = {}
     if c is not None: q = w['color'][1]; out['color'] = color(F, c, q or 76, None if q else 45000 if s or size < 0.7 else 90000)
     if nr is not None: q = w['nr'][1]; out['nr'] = F.pic(nr, q or 72, top=None if q else 22000 if s or size < 0.7 else 50000)
     return out, c
@@ -252,12 +252,12 @@ def mesh(F, co, nor, uv, lm, tone, mi, used, step, key, piece, a0):
 
 
 # ------------------------------------------------------------------------- a prop
-PX = 26      # dots of light per meter on props
+PX = 22      # dots of light per meter on props
 KEPT = {}
 def tile(me, meta=None):      # how the light on a prop is laid out: a: its arrays, P: its pieces, wh: their size in dots; slot: the place each gets (crumbs share one), sw, at: size and place of these in a tile of W x H dots. how: 'tile'; what is small has light from six sides instead ('cube'), what is mostly leaves that of the air around it ('grid')
     k = me.name_full
     if k in KEPT: return KEPT[k]
-    a = whole(me); size = a['co'].max(0) - a['co'].min(0); two = np.array([bool(says(m).get('two') or says(m).get('alpha')) for m in me.materials] or [False]); lm = (meta or {}).get('lm')
+    a = whole(me); size = a['co'].max(0) - a['co'].min(0); two = np.array([bool(says(m).get('alpha') or (says(m).get('sort') or lib_meta(says(m).get('lib')).get('sort')) == 'leaf') for m in me.materials] or [False]); lm = (meta or {}).get('lm')
     if lm == 0 or lm is None and size.max() <= SMALL: r = dict(a=a, how='cube', W=0, H=0)
     elif lm is None and two[np.minimum(a['mi'], len(two) - 1)].mean() > 0.5: r = dict(a=a, how='grid', W=0, H=0)
     else: P = pieces(a); wh = rects(P, PX * (lm or 1)); slot, sw = share(P, wh); W = max(int(sw[:, 0].max()), int(math.ceil(math.sqrt(sw.prod(1).sum() * 1.08)))); at, H = lay(sw, W); lit(a, P, slot, sw, at, W, H); r = dict(a=a, how='tile', W=W, H=H, P=P, wh=wh, slot=slot, sw=sw, at=at)
@@ -273,7 +273,7 @@ def prop(F, me, meta, table=None, folder=None):      # a prop into a pack
 def pack_prop(name, out=OUT):
     d = kit.LIB / 'props' / name
     if not (d / 'prop.blend').exists(): print('(no "%s" in the library yet)' % name); return None
-    with bpy.data.libraries.load(str(d / 'prop.blend')) as (src, dst): dst.objects = [n for n in src.objects if n == 'prop']
+    with bpy.data.libraries.load(str(d / 'prop.blend')) as (src, dst): dst.objects = kit.named(src.objects)
     F = File('prop', name); F.J['src'] = stamp(d); F.J.update(prop(F, dst.objects[0].data, json.loads((d / 'meta.json').read_text()) if (d / 'meta.json').exists() else {}, folder=name)); return F.write(out)
 
 
@@ -298,34 +298,38 @@ def stamp(d, s=''): h = hashlib.sha1((str(SAME) + (json.dumps(json.loads((d / 'm
 def static(K): bpy.context.view_layer.update(); return [o for o in K.col['shell'].objects if o.type == 'MESH' and len(o.data.polygons)], [o for o in K.col['props'].objects if o.type == 'MESH']      # the shell's things, the copies of props
 
 
-def layout(K, px=22, wide=1024):      # where everything lies in the room's light map: shell: [things with their pieces], copies: [props with their tiles]
-    shell, props = static(K); S = []
+OUTER = ('front', 'door', 'door_l', 'door_r')      # parts that stand in the street: the light of the town falls on them, they have none of the room's
+def layout(K, px=22, wide=1024):      # where everything lies in the room's light map: shell: [things with their pieces], copies: [props with their tiles]; outer: what stands in the street
+    shell, props = static(K); S, X = [], []
     for o in shell:
+        if o.get('part') in OUTER: M = np.array(o.matrix_world); X.append(dict(o=o, a=dict(kit.shift(whole(o.data), M), part=o['part'], pivot=M[:3, 3].copy()))); continue
+        
         M = np.array(o.matrix_world); a = kit.shift(whole(o.data), M); P = pieces(a); w = rects(P, px); slot, sw = share(P, w); S.append(dict(o=o, a=a, P=P, wh=w, slot=slot, sw=sw))
         if o.get('part'): a['part'], a['pivot'] = o['part'], M[:3, 3].copy()
-    C = [dict(o=o, t=tile(*K.kept['prop:' + o['prop']])) for o in props]; wh = np.concatenate([s['sw'] for s in S] + [np.array([[c['t']['W'], c['t']['H']] for c in C if c['t']['W']], 'i8').reshape(-1, 2)]); at, H = lay(wh, wide); H = (H + 15) // 16 * 16; i = k = 0
+    C = [dict(o=o, t=dict(a=whole(o.data), W=0, H=0, how='street') if o.get('part') in OUTER else tile(*K.kept['prop:' + o['prop']])) for o in props]; a, b = np.concatenate([np.zeros((0, 2), 'i8')] + [s['sw'] for s in S]), np.array([[c['t']['W'], c['t']['H']] for c in C if c['t']['W']], 'i8').reshape(-1, 2); (p, H), (q, G) = lay(a, wide), lay(b, wide); H = (H + 15) // 16 * 16; at = np.concatenate([p, q + [0, H]]); H += (G + 15) // 16 * 16; wh = np.concatenate([a, b]); i = k = 0      # (the room above, the copies below, so that in the packed picture no color of theirs gets into its walls)
     for s in S: s['at'] = at[i:i + len(s['sw'])]; i += len(s['sw']); lit(s['a'], s['P'], s['slot'], s['sw'], s['at'], wide, H)
     for c in C:
         t = c['t']; c['say'] = {}
         if t['W']: c['at'] = at[i]; i += 1; c['say'] = dict(lm=[round(float(v), 6) for v in (c['at'][0] / wide, c['at'][1] / H, t['W'] / wide, t['H'] / H)])
         elif t['how'] == 'cube': c['say'] = dict(cube=k); k += 1
-    return dict(shell=S, copies=C, cubes=k, w=wide, h=int(H), fill=float(wh.prod(1).sum() / wide / H))
+    return dict(shell=S, outer=X, copies=C, cubes=k, w=wide, h=int(H), fill=float(wh.prod(1).sum() / wide / H))
 
 
-def pack_room(K, LOOKS=(), plan=None, light=None, out=OUT):      # light: a function that puts the light into the file (bake.py), or None
-    F = File('room', K.name); J = F.J; J.update(w=K.w, d=K.d, h=K.h, front=K.front, mats=[]); extra = {s for L in LOOKS for s, v in L.items() if isinstance(v, dict) and 'lib' in v}; plan = plan or layout(K); names, made = [], {}; props = [c['o'] for c in plan['copies']]
-    J['meshes'] = meshes(F, [(dict(a, co=a['co'] - a['pivot']) if a.get('part') else a, s['o'].data.materials) for s in plan['shell'] for a in [s['a']]], 0.00025, extra)
+def pack_room(K, LOOKS=(), plan=None, light=None, out=OUT, front=False):      # light: a function that puts the light into the file (bake.py), or None. front: only what stands in the street, as a pack of its own (room_<name>_front), so that it can be there long before the room
+    F = File('room', K.name + '_front' * front); J = F.J; J.update(w=K.w, d=K.d, h=K.h, front=K.front, mats=[]); extra = {s for L in LOOKS for s, v in L.items() if isinstance(v, dict) and 'lib' in v}; plan = plan or layout(K); names, made = [], {}; copies = [c for c in plan['copies'] if not front or c['t']['how'] == 'street']; props = [c['o'] for c in copies]; K.outline and J.update(outline=[R3(q) for q in K.outline])
+    J['meshes'] = meshes(F, [(dict(a, co=a['co'] - a['pivot']) if a.get('part') else a, s['o'].data.materials) for s in ([] if front else plan['shell']) + plan['outer'] for a in [s['a']]], 0.00025, extra)
     shell = list(F.rects); [names.append(o['prop']) for o in props if o['prop'] not in names]
     for n in names:
         me, meta = K.kept['prop:' + n]
         if meta.get('own') or not (kit.LIB / 'props' / n / 'prop.blend').exists(): made[n] = dict(mats=[]); made[n].update(prop(F, me, meta, made[n]['mats']))
         else: J['need'].append('prop_' + n)
     F.rects = shell; J.update(props=names, made=made, copies=[], fits=[fit(t) if (t := tile(*K.kept['prop:' + n]))['W'] and n not in made else None for n in names]); plain = lambda v: v.to_list() if hasattr(v, 'to_list') else v
-    for o, w in zip(props, plan['copies']):
+    for o, w in zip(props, copies):
         M = np.array(o.matrix_world); q = M[:3, :3]; s = np.linalg.norm(q, axis=0); rot = q / s; c = dict(p=names.index(o['prop']))
         if abs(rot[2, 2] - 1) < 1e-5 and np.ptp(s) < 1e-4 and np.linalg.det(q) > 0: c.update(at=R3(AX @ M[:3, 3]), h=round((180 - math.degrees(math.atan2(rot[1, 0], rot[0, 0]))) % 360, 2) + 0.0); abs(s[0] - 1) > 1e-4 and c.update(s=round(float(s[0]), 4))
         else: c['m'] = R4(np.hstack([AX @ q @ AX.T, (AX @ M[:3, 3])[:, None]]).ravel())
         c.update(w['say']); c.update({k: plain(v) for k, v in o.items() if k != 'prop' and k[0] != '_'}); J['copies'].append(c)
+    if front: K.panes and J.update(panes=K.panes); J['need'] = [q for q in J['need']]; return F.write(out)
     if light: light(F)
     J['lamps'] = [{k: v for k, v in dict(l, at=R3(AX @ np.array(l['at'])), aim=R3(AX @ np.array(l['aim'])) if l.get('aim') else None, color=R3(kit.kelvin(l['k']))).items() if v is not None} for l in K.lamps]; J.update(marks=K.marks, solid=K.solid, cams=K.cams, looks=list(LOOKS)); K.panes and J.update(panes=K.panes); K.suns and J.update(suns=K.suns)
     for L in LOOKS: J['need'] += ['mat_' + v['lib'] for v in L.values() if isinstance(v, dict) and 'lib' in v and home(v['lib'])[0]] + ['prop_' + n for n in L.get('swap', {}).values() if (kit.LIB / 'props' / n / 'prop.blend').exists()]
@@ -333,8 +337,8 @@ def pack_room(K, LOOKS=(), plan=None, light=None, out=OUT):      # light: a func
 
 
 # ------------------------------------------------------------------------- what there is, and what it costs
-def listed():      # wanted.txt: what the game itself asks for (dishes, cutlery), whatever stands in the rooms. A * stands for anything
-    L = [w for l in ((HERE / 'wanted.txt').read_text().splitlines() if (HERE / 'wanted.txt').exists() else []) for w in l.split('#')[0].split()]; have = sorted([f'prop_{p.parent.name}' for p in (kit.LIB / 'props').glob('*/prop.blend')] + [f'mat_{p.parent.name}' for p in (kit.LIB / 'mats').glob('*/meta.json')]); return [n for w in L for n in (fnmatch.filter(have, w) if '*' in w else [w])]
+def listed():      # wanted.txt: what the game itself asks for (dishes, cutlery), whatever stands in the rooms. A * stands for anything; @file: every name of the library that stands in quotes in that file
+    L = [w for l in ((HERE / 'wanted.txt').read_text().splitlines() if (HERE / 'wanted.txt').exists() else []) for w in l.split('#')[0].split()]; have = sorted([f'prop_{p.parent.name}' for p in (kit.LIB / 'props').glob('*/prop.blend')] + [f'mat_{p.parent.name}' for p in (kit.LIB / 'mats').glob('*/meta.json')]); quoted = lambda f: (lambda s: [n for n in have if n.split('_', 1)[1] in s])(set(re.findall(r'''['"]([a-z][a-z0-9_]+)['"]''', (HERE.parent.parent / f).read_text(encoding='utf-8')))) if (HERE.parent.parent / f).exists() else []; return [n for w in L for n in (quoted(w[1:]) if w[0] == '@' else fnmatch.filter(have, w) if '*' in w else [w])]
 
 
 def wanted(out=OUT):      # the names of all packs that some room, or wanted.txt, cannot do without
@@ -366,11 +370,11 @@ def table(out=OUT):
             draws, tris, old = len(J['meshes']), n(J), []
             for i, name in enumerate(J['props']):
                 q = J['made'].get(name) or (read(f)[0] if (f := out / f'prop_{name}.bin').exists() else {}); old += [name] * (name not in J['made'] and J.get('fits', [None] * 999)[i] != q.get('fit')); draws += len(q.get('meshes', [])); tris += n(q) * sum(c['p'] == i for c in J['copies'])
-            more = '%d triangles, %d draws, %d copies of %d props, %s' % (tris, draws, len(J['copies']), len(J['props']), 'light %d x %d' % (J['light']['w'], J['light']['h']) if 'light' in J else 'NO LIGHT') + '   OVER 450,000 TRIANGLES' * (tris > 450000) + '   OVER 160 DRAWS' * (draws > 160) + ('   BAKE IT AGAIN: other shapes of ' + ' '.join(old) if old and 'light' in J else '')
+            more = '%d triangles, %d draws, %d copies of %d props, %s' % (tris, draws, len(J['copies']), len(J['props']), 'light %d x %d' % (J['light']['w'], J['light']['h']) if 'light' in J else 'only a front' if p.stem.endswith('_front') else 'NO LIGHT') + '   OVER 450,000 TRIANGLES' * (tris > 450000) + '   OVER 160 DRAWS' * (draws > 160) + ('   BAKE IT AGAIN: other shapes of ' + ' '.join(old) if old and 'light' in J else '')
         elif k == 'prop': more = '%d triangles, %d draws, %s' % (n(J), len(J['meshes']), J['light'] + (' %d x %d' % tuple(J['tile']) if 'tile' in J else '')) + '   MANY TRIANGLES' * (n(J) > 8000)
         else: more = ', '.join('%s %d x %d' % (c, *J['pics'][J[c]][3:]) for c in ('color', 'nr') if c in J)
         print('%-26s %7.1f KB (numbers %.1f, pictures %.1f)  %s%s' % (p.stem, b / 1000, (b - len(pic)) / 1000, len(pic) / 1000, more, '   OVER %d KB' % top if b > top * 1000 else ''))
-    s = {k: sum(p.stat().st_size for p in out.glob(k + '_*.bin')) / 1e6 for k in ('room', 'prop', 'mat')}; print('together %.2f of 24 MB (rooms %.2f, props %.2f, surfaces %.2f), %.2f MB as text in the page%s' % (tot / 1e6, *s.values(), tot * 4 / 3e6, '   NEARLY FULL' if tot > 21e6 else ''))
+    s = {k: sum(p.stat().st_size for p in out.glob(k + '_*.bin')) / 1e6 for k in ('room', 'prop', 'mat')}; print('together %.2f of 27 MB (rooms %.2f, props %.2f, surfaces %.2f), %.2f MB as text in the page%s' % (tot / 1e6, *s.values(), tot * 4 / 3e6, '   NEARLY FULL' if tot > 24e6 else ''))
 
 
 if __name__ == '__main__':

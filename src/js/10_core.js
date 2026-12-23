@@ -336,6 +336,8 @@ class Squares {
     this.drawn = drawn; for (const p of this.parts) { const x = ox - p.x, z = oz + p.z; p.m.visible = Math.hypot(x - cam.position.x, z - cam.position.z) - p.r < p.far * K && !(no && no(p)) && !(veil && veil(x, z, p.r, p.top)); }
   }
 }
+// Another view that is taken of the town in the same picture (the street in a shop window: 87_inside_front.js): cars and people that are seen in it are drawn although the camera itself does not see them
+const ALSO = { fr: null, sees(x, y, z, r) { for (const p of this.fr.planes) if (x * p.normal.x + y * p.normal.y + z * p.normal.z + p.constant < -r) return false; return true; } };
 // what hides a town from somebody on the road out of it (88_skyline.js): look(camera) -> whether anything does from there; deep: whether it does so nearly all round; hides(x, z, r, top): whether all that stands within r of (x, z), in the scene's coordinates, and is no higher than top is out of sight
 Squares.veil = null;
 

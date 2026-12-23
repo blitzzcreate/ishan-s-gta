@@ -30,7 +30,7 @@ function trims(b, tint, st) {
   if (street && !base && lv > 1 && /store|brick|mixed|condo|apt_old/.test(s)) TRIM.as(s === 'brick' ? 'stone' : 'paint').ring(P, up_([[0, -0.07], [0.09, -0.03], [0.14, 0.04], [0.14, 0.11], [0, 0.17]], gf), tc, on);
   if (s === 'brick') for (let f = 2; f < lv; f++) TRIM.as('stone').ring(P, up_([[0, -0.05], [0.045, -0.04], [0.045, 0.07], [0, 0.10]], gf + up * (f - 1)), TRIMC[2], on);
   // the street floor: a pier between each pair of shop fronts, and a painted band over them that the names hang on
-  const shops = !base && /store|brick|mixed|mall|wood/.test(s) && b.gf <= 6.5, band = hs('f') < 0.55 && b.aw === undefined, bc = col([0x24323a, 0x3a2a24, 0xe6e0d2, 0x1f3a34, 0x2a2c30, 0x54483c][Math.floor(hs('g') * 6)]);
+  const shops = !base && /store|brick|mixed|mall|wood/.test(s) && b.gf <= 6.5, band = hs('f') < 0.55 && b.aw === undefined, bc = col([0x24323a, 0x3a2a24, 0xe6e0d2, 0x1f3a34, 0x2a2c30, 0x54483c][Math.floor(hs('g') * 6)]); if (shops && band && s !== 'mall') b.band = 0.05;      // (how far that band stands out: letters without a board are fixed to it, 40_buildings.js)
   for (let i = 0; i < n; i++) {
     const w = wallOf(P, i); if (w.L < 2.3) continue;
     if (st[i]) {
@@ -45,8 +45,9 @@ function trims(b, tint, st) {
   }
 }
 // A cloth awning over a shop window: strips of cloth sewn side by side (every second one white, on some), a scalloped edge hanging down in front, a bar and two arms that hold it out
-function awning(x, z, nx, nz, w, yT, c, dp = 1.15) {
-  const rx = nz, rz = -nx, yB = yT - 0.46, n = Math.max(4, Math.round(w / 0.3)), st = hashStr(x.toFixed(1) + z.toFixed(1)) < 0.4, wt = col(0xf0ece0), pt = (s, t, dy = 0) => [x + rx * (s - 0.5) * w + nx * (0.05 + dp * t), lerp(yT, yB, t) + dy, z + rz * (s - 0.5) * w + nz * (0.05 + dp * t)]; TRIM.as('cloth');
+function awning(x, z, nx, nz, w, yT, c, dp = 1.15, stripe) {      // stripe: the color of every second strip; null: none; left out: white on some
+ 
+  const rx = nz, rz = -nx, yB = yT - 0.46, n = Math.max(4, Math.round(w / 0.3)), st = stripe !== undefined ? !!stripe : hashStr(x.toFixed(1) + z.toFixed(1)) < 0.4, wt = stripe || col(0xf0ece0), pt = (s, t, dy = 0) => [x + rx * (s - 0.5) * w + nx * (0.05 + dp * t), lerp(yT, yB, t) + dy, z + rz * (s - 0.5) * w + nz * (0.05 + dp * t)]; TRIM.as('cloth');
   for (let i = 0; i < n; i++) { const k = st && i % 2 ? wt : c, a = i / n, e = (i + 1) / n; TRIM.quad(pt(a, 0), pt(e, 0), pt(e, 1), pt(a, 1), k); TRIM.quad(pt(a, 1), pt(e, 1), pt(e, 1, -0.17), pt(a, 1, -0.17), k); const m = [a + (e - a) * 0.25, a + (e - a) * 0.75]; TRIM.quad(pt(a, 1, -0.17), pt(e, 1, -0.17), pt(m[1], 1, -0.235), pt(m[0], 1, -0.235), k); }
   for (const s of [0, 1]) { TRIM.tri(pt(s, 0), pt(s, 1), pt(s, 0, yB - yT), c); }
   FINE.as('steel').pipe([pt(0, 1, -0.03), pt(1, 1, -0.03)], 0.016, TRIMC[3], 4); for (const s of [0.02, 0.98]) FINE.pipe([pt(s, 0, yB - yT - 0.03), pt(s, 1, -0.03)], 0.014, TRIMC[3], 4);

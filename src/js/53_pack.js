@@ -52,8 +52,14 @@ const PACKS = (() => {
       const q = run(b, m.n), N = q instanceof Int16Array ? q : Int16Array.from(q, v => Math.round(v / 127 * 32767)); m.P = P; m.N = N; m.U = m.uv ? run(b, m.uv) : new Uint16Array(n * 2); m.L = m.pc ? lay(b, m, p) : m.lm ? run(b, m.lm) : null; m.I = run(b, m.tri); m.n = n; m.t = m.tri[2] / 3;
       m.box = k.map((v, i) => m.at[i % 3] + m.step * v); for (const w of ['p', 'mi', 'tone', 'uv', 'lm', 'pc', 'pt', 'tri']) delete m[w]; return m;
     }
+    // a pack is text in the page: its length, a colon, and 13 bits to every two of 91 letters (text91 in tools/build.py); the bench writes base64
+    const D = new Uint8Array(128); for (let c = 33, i = 0; c < 127; c++) if (c !== 34 && c !== 60 && c !== 92) D[c] = i++;
+    function bytes(s) {
+      const c = s.slice(0, 12).indexOf(':'); if (c < 0) { const b = atob(s), o = new Uint8Array(b.length); for (let i = 0; i < o.length; i++) o[i] = b.charCodeAt(i); return o; }
+      const n = +s.slice(0, c), o = new Uint8Array(n); for (let i = c + 1, j = 0, v = 0, k = 0; j < n; i += 2) { v = v << 13 | D[s.charCodeAt(i)] * 91 + D[s.charCodeAt(i + 1)]; k += 13; while (k >= 8 && j < n) { k -= 8; o[j++] = v >> k & 255; } v &= (1 << k) - 1; } return o;
+    }
     async function take(text) {
-      const s = atob(text), f = new Uint8Array(s.length); for (let i = 0; i < f.length; i++) f[i] = s.charCodeAt(i); const v = new DataView(f.buffer); if (s.slice(0, 4) !== 'RP01') throw new Error('not a pack');
+      const f = bytes(text), v = new DataView(f.buffer); if (v.getUint32(0, true) !== 0x31305052) throw new Error('not a pack');
       const z = v.getUint32(4, true), raw = new Uint8Array(await new Response(new Blob([f.subarray(8, 8 + z)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), j = new DataView(raw.buffer).getUint32(0, true), o = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + j))), b = raw.subarray(4 + j), move = [];
       const keep = a => { move.push(a.buffer); return a; }, all = L => { for (const m of L || []) { mesh(b, m); keep(m.P); keep(m.N); keep(m.U); if (m.L) keep(m.L); keep(m.I); } }; all(o.meshes); for (const k in o.made || {}) all(o.made[k].meshes);
       if (o.light) for (const k in o.light.sets) { const s = o.light.sets[k]; for (const w of ['c', 'grid', 'cubes']) if (s[w]) s[w] = keep(run(b, s[w])); }
@@ -87,5 +93,5 @@ const PACKS = (() => {
   }
   function empty(o) { for (const k in o.with) drop(k); o.with = {}; for (const f of o.gone || []) f(); o.gone = null; for (const b of o.pics || []) if (b && b.close) b.close(); o.pics = []; }      // (o.gone: what others made of it and want to clear away as well)
   function drop(name) { const q = kept.get(name); if (!q || --q.n > 0) return; kept.delete(name); if (q.o) empty(q.o); }
-  return { on, there, has: name => !!tag(name), get, drop, names: () => [...document.querySelectorAll('script[id^="pack:"]')].map(s => s.id.slice(5)), kept };
+  return { on, there, has: name => !!tag(name), get, drop, open, names: () => [...document.querySelectorAll('script[id^="pack:"]')].map(s => s.id.slice(5)), kept };
 })();

@@ -4,14 +4,14 @@
 #
 # How: everything that stands in the room becomes one mesh, laid out flat in pieces (pack.pieces), and Cycles works out the light that reaches each dot of it, once for each set: the lamps, the sky in the windows, the sun's patch on the floor.
 # What light meets on its way throws it back evenly in its own color (no gloss: gloss makes noise and hardly changes how a room is lit); what it is worked out for counts as white, so that the game may paint the room anew.
-import sys, os, argparse, math, time, json, warnings, hashlib
+import sys, os, argparse, math, time, json, warnings, hashlib, io
 from pathlib import Path
 warnings.filterwarnings('ignore'); HERE = Path(__file__).resolve().parent; sys.path.insert(0, str(HERE)); import bpy, bmesh, kit, make, pack
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from PIL import Image
-NEW = 3      # one more whenever the same room would now be lit otherwise
+NEW = 4      # one more whenever the same room would now be lit otherwise
 GAP = 3      # empty dots round each piece while it is baked, so that the denoiser does not carry light from one to the next
 THREADS = int(os.environ.get('BL_THREADS', 2))
 cpu = lambda: sum(os.times()[:2])
@@ -78,13 +78,14 @@ class Bake:
             B.thing += [len(parts)] * len(s['wh'])
         for c in C:
             t, o = c['t'], c['o']; a = dict(t['a'])
+            if t['how'] == 'street': continue
             if t['W']:
                 c['ab'] = at[i]; i += 1; a['lb'] = (t['lb'] + c['ab']) / (B.w, B.h)
                 for (w, h), (x, y) in zip(t['wh'] + 2 * g, t['ab'] + c['ab']): B.ids[y:y + h, x:x + w] = n; n += 1
                 B.thing += [len(parts) + 1] * len(t['wh'])
             else: a['lb'] = np.full((len(a['v']), 2), -1.0)
             a = kit.shift(a, np.array(o.matrix_world)); c['box'] = (a['co'].min(0), a['co'].max(0)); parts.append((a, list(o.data.materials), o.color[:3], o['prop']))
-        B.thing = np.array(B.thing); B.fine, B.grid, P = points(K); places = []; e = 0.012; B.ng = len(P)
+        B.thing = np.array(B.thing); B.fine, B.grid, P = points(K); B.air_at = P; places = []; e = 0.012; B.ng = len(P)
         for c in C:
             if 'cube' in c['say']: (x0, y0, z0), (x1, y1, z1) = c['box']; x, y, z = (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2; places.append([(x1 + e, y, z), (x0 - e, y, z), (x, y, z1 + e), (x, y0 - e, z), (x, y0 - e, z), (x, y1 + e, z)])
         B.nc = len(places); a, b, c, B.hg = probes([[p] * 6 for p in P], 768, 2, 0); d, e, f, h = probes(places, 768, 4, B.hg); B.im = bpy.data.images.new('light', B.w, B.h, float_buffer=True, alpha=True); B.pim = bpy.data.images.new('air', 768, max(4, B.hg + h), float_buffer=True, alpha=True); B.solid(parts, np.concatenate([a, d]), np.concatenate([b, e]), np.concatenate([c, f]) / (768, B.pim.size[1]))
@@ -166,7 +167,9 @@ class Bake:
     def soft(B, L, nets, sharp=False):      # of the means over wider and wider areas the widest that agrees with the narrower ones, as far as noise lets one tell. sharp: down to the single dot (the edges of shadows)
         k = nets[0]['k']; q = L.reshape(-1, 3)[k]; m = B.mean(q, nets[2]) @ LUM; q = q * np.minimum(1, 10 * m / np.maximum(q @ LUM, 1e-9))[:, None]; M = ([q] if sharp else []) + [B.mean(q, n) for n in nets]; many = ([1.0] if sharp else []) + [n['many'] for n in nets]; Y = [m @ LUM for m in M]; y = q @ LUM; mid, wide = Y[-3], np.maximum(Y[-2], 1e-7)
         v = B.mean(((y - mid) ** 2)[:, None], nets[-2])[:, 0] / wide ** 2; g = np.median(v); v = np.clip(v, g / 3, g * 3); out, o = M[-1], Y[-1]      # (v: how noisy one dot is, in parts of its light)
-        for m, yy, n in list(zip(M, Y, many))[-2::-1]: s = (np.sqrt(v / n) + 0.004) * np.maximum(o, 1e-7); w = np.clip((np.abs(o - yy) / s - 2.5) / 2, 0, 1); out = out * (1 - w)[:, None] + m * w[:, None]; o = o * (1 - w) + yy * w
+        for m, yy, n in list(zip(M, Y, many))[-2::-1]:
+            e = np.sqrt(v / n); s = (e + 0.004) * np.maximum(o, 1e-7); w = np.clip((np.abs(o - yy) / s - 2.5) / 2, 0, 1) * np.clip(2 - e / 0.15, 0, 1);      # (a narrow mean counts only where enough paths stand behind it)
+            out = out * (1 - w)[:, None] + m * w[:, None]; o = o * (1 - w) + yy * w
         r = L.reshape(-1, 3).copy(); r[k] = out; return r.reshape(L.shape)
 
     def run(B, kind, spp, bounces=5, sun=None, part=None):      # part: DIRECT (straight from the lamp, or the sky) or INDIRECT (thrown back by the room) -> light on the pieces (h x w x 3), light in the air (points x 6 x 3)
@@ -183,7 +186,7 @@ class Bake:
             hit = c > 0
             if not hit.any(): break
             L[todo[hit]] = s[hit] / c[hit][:, None]; ok[todo[hit]] = True; todo = todo[~hit]
-        return L.reshape(B.h, w, 3)
+        B.known = ok.reshape(B.h, w); return L.reshape(B.h, w, 3)      # (known: the rest are pieces nobody ever sees)
 
     def narrow(B, L, none=0.0):      # out of the wide layout of the bake into that of the game
         p = B.plan; out = np.full((p['h'], p['w'], 3), none, 'f4')
@@ -194,6 +197,18 @@ class Bake:
         T, F = [], []
         for (w, h), (u, v), k in zip(t['wh'], ab + GAP, t['slot']): (W, H), (x, y) = t['sw'][k], t['at'][k]; a, b = np.meshgrid(np.arange(h), np.arange(w), indexing='ij'); F.append(np.stack([a.ravel() + v, b.ravel() + u])); T.append(np.stack([np.minimum(a.ravel(), H - 1) + y, np.minimum(b.ravel(), W - 1) + x]))
         T, F = np.concatenate(T, 1), np.concatenate(F, 1); o = np.lexsort((T[1], T[0])); T, F = T[:, o], F[:, o]; start = np.nonzero(np.concatenate([[True], (np.diff(T, axis=1) != 0).any(0)]))[0]; return T[:, start], F, start
+
+
+    def look(B, got, out, res=(640, 360)):      # what the page will show of it, but for pictures, gloss and glass: the mean color of each thing x its packed light, from the room's own cameras, by night and by day. Seconds; shows blotches, leaks and seams
+        K, sc, p = B.K, B.K.sc, B.plan; [setattr(o, 'hide_render', True) for o in [*K.col['lamps'].objects, *B.win]]; r = sc.render; r.resolution_x, r.resolution_y = res; r.image_settings.file_format = 'JPEG'; r.image_settings.quality = 88; cy = sc.cycles; cy.samples = 12; cy.max_bounces = 0; vs = sc.view_settings; vs.view_transform = 'AgX'; vs.look = 'AgX - Medium High Contrast'; vs.exposure = 0.7
+        m = bpy.data.materials.new('look'); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links; N.clear(); at, uv, tx, mu, em, o = [N.new('ShaderNode' + k) for k in ('Attribute', 'UVMap', 'TexImage', 'VectorMath', 'Emission', 'OutputMaterial')]; at.attribute_name, uv.uv_map, mu.operation, tx.image = 'alb', 'lb', 'MULTIPLY', B.im; B.im.colorspace_settings.name = 'Non-Color'
+        L.new(uv.outputs[0], tx.inputs[0]); L.new(tx.outputs[0], mu.inputs[0]); L.new(at.outputs['Color'], mu.inputs[1]); L.new(mu.outputs[0], em.inputs[0]); L.new(em.outputs[0], o.inputs[0]); [B.o.data.materials.__setitem__(i, m) for i in (0, 2)]; g = 0.42 / max(1e-6, float(np.array(B.eye) @ LUM)) / 2 ** 0.7; g = min(1.7, max(0.85, g ** 0.6))
+        for tod, w in (('night', dict(lamps=g)), ('day', dict(lamps=g, sky=0.93, sun=4.5))):
+            Q = sum(got[k] * v for k, v in w.items() if k in got); W, ok = np.zeros((B.h, B.w, 3), 'f4'), np.zeros((B.h, B.w), bool)
+            for go, (x, y), (u, v) in [(B.way(s, s['ab']), (0, 0), (0, 0)) for s in p['shell']] + [(c['t']['go'], c['at'], c['ab']) for c in p['copies'] if c['t']['W']]: to, fr, start = go; i = np.repeat(np.arange(len(start)), np.diff(np.append(start, fr.shape[1]))); W[fr[0] + v, fr[1] + u] = Q[(to[0] + y)[i], (to[1] + x)[i]]; ok[fr[0] + v, fr[1] + u] = True
+            a = np.ones((B.h, B.w, 4), 'f4'); a[..., :3] = B.fill(W, ok); B.im.pixels.foreach_set(a.ravel()); B.im.update()
+            for n, c in list(K.cams.items())[:4 if tod == 'night' else 2]:
+                cd = bpy.data.cameras.new(n); co = bpy.data.objects.new(n, cd); sc.collection.objects.link(co); cd.lens = c['lens']; cd.clip_start = 0.02; co.location = c['at']; co.rotation_euler = (Vector(c['look']) - Vector(c['at'])).to_track_quat('-Z', 'Y').to_euler(); sc.camera = co; r.filepath = str(out / f'{K.name}_{n}_{tod}.jpg'); bpy.ops.render.render(write_still=True)
 
 
 def denoise(a):      # the denoiser that comes with Blender, by way of its compositor
@@ -212,24 +227,41 @@ def hat(n):      # how much each point says at each dot; and the points that com
     return HAT[n]
 
 
-def points_of(L, rects, copies, color):      # -> how bright (in 64ths of a stop), of what color (red and blue against the whole, in 32nds), the picture, and the light as the page will put it together
-    h, w = L.shape[:2]; y = np.maximum(L @ LUM, 1e-7); ly, c = np.log2(y), np.log2(np.maximum(L[..., [0, 2]], 1e-9) / y[..., None]).clip(-3.9, 3.9); Y, C = [], []; f = np.full((h, w, 3), 128, 'f4'); out = np.zeros((h, w, 3), 'f4')
+def even(L, rects):      # one dot that stands out from all its neighbors, where these are alike, is what is left of a stray path
+    L = L.copy(); y = L @ LUM
+    for x0, y0, W, H in rects.tolist():
+        if W < 3 or H < 3: continue
+        s = np.s_[y0:y0 + H, x0:x0 + W]; q = y[s]; p = np.pad(q, 1, 'reflect'); n = np.stack([p[1 + a:H + 1 + a, 1 + b:W + 1 + b] for a in (-1, 0, 1) for b in (-1, 0, 1) if a or b]); hi, lo = n.max(0), n.min(0); odd = (hi < 1.5 * lo) & ((q > 1.04 * hi) | (q < 0.96 * lo))
+        if odd.any(): L[s] *= np.where(odd, np.median(n, 0) / np.maximum(q, 1e-9), 1)[..., None]
+    return L
+
+
+def points_of(L, rects, copies, color, known):      # -> how bright (in 64ths of a stop), of what color (red and blue against the whole, in 32nds), the picture, and the light as the page will put it together
+    h, w = L.shape[:2]; y = L @ LUM; mid = float(np.median(y[known])) if known.any() else 1.0; y = np.maximum(y, mid * 1e-4 + 1e-7); L = np.maximum(L, 0); dim = mid * 0.01; L = np.where((y < 4 * dim)[..., None], (L * y[..., None] + L[known].mean(0) / max(1e-9, float(L[known].mean(0) @ LUM)) * dim * y[..., None]) / (y + dim)[..., None], L); ly, c = np.log2(y), np.log2(np.maximum(L[..., [0, 2]], 1e-9) / y[..., None]).clip(-3.9, 3.9);      # (what is nearly dark has the color of the room, not that of a few stray paths)
+    Y, C = [], []; f = np.full((h, w, 3), 128, 'f4'); out = np.zeros((h, w, 3), 'f4')
     for i, (x0, y0, W, H) in enumerate(np.concatenate([rects, copies]).tolist()):
-        s = np.s_[y0:y0 + H, x0:x0 + W]
-        if i < len(rects): (au, pu), (av, pv) = hat(W), hat(H); Q = pv @ ly[s] @ pu.T; K = np.stack([pv @ c[s][..., j] @ pu.T for j in (0, 1)], -1)
-        else: au, av = np.ones((W, 1)), np.ones((H, 1)); m = y[s].ravel(); Q = np.array([[math.log2(max(m.mean(), 1e-7))]]); K = np.log2(np.maximum(L[s].reshape(-1, 3).sum(0)[[0, 2]] / m.sum(), 1e-6)).reshape(1, 1, 2)
-        top = float((ly[s] - av @ Q @ au.T).max()); Q = np.round((Q + max(0, top - 1.93)) * 64); K = np.round(K * 32).clip(-127, 127); Y.append(Q.ravel()); C.append(K.reshape(-1, 2)); b = 2 ** (av @ Q @ au.T / 64); g = 2 ** (np.stack([av @ K[..., j] @ au.T for j in (0, 1)], -1) / 32); g = np.stack([g[..., 0], np.maximum(0, 1 - 0.2126 * g[..., 0] - 0.0722 * g[..., 1]) / 0.7152, g[..., 1]], -1) * b[..., None]
-        r = np.round(128 * np.sqrt(L[s] / np.maximum(g, 1e-9) if color else np.repeat((y[s] / b)[..., None], 3, -1))).clip(0, 255); f[s] = r; out[s] = g * (r / 128) ** 2
+        s = np.s_[y0:y0 + H, x0:x0 + W]; k = known[s]
+        if not k.any(): n = spots(W) * spots(H) if i < len(rects) else 1; Y.append(np.full(n, Y[-1][-1] if Y else 0)); C.append(np.repeat(C[-1][-1:] if C else np.zeros((1, 2)), n, 0)); continue      # (nobody sees it: whatever costs least)
+        if i < len(rects): (au, pu), (av, pv) = hat(W), hat(H); t = np.maximum(ly[s], np.median(ly[s]) - 6); Q = pv @ t @ pu.T; K = np.stack([pv @ c[s][..., j] @ pu.T for j in (0, 1)], -1)
+        else: au, av = np.ones((W, 1)), np.ones((H, 1)); m = y[s][k]; Q = np.array([[math.log2(m.mean())]]); K = np.log2(np.maximum(L[s][k].sum(0)[[0, 2]] / m.sum(), 1e-6)).reshape(1, 1, 2)
+        for _ in range(6):      # no dot may be more than nearly four times what the points say: those near it go up
+            over = np.where(k, ly[s] - av @ Q @ au.T - 1.93, 0)
+            if over.max() <= 0.001: break
+            Q = Q + np.maximum(0, np.array([[over[np.ix_(av[:, a] > 0.02, au[:, b] > 0.02)].max(initial=0) for b in range(Q.shape[1])] for a in range(Q.shape[0])]))
+        Q = np.round(Q * 64); n = 1 if color else 2; K = np.round(K * 32 / n).clip(-126 // n, 126 // n) * n; Y.append(Q.ravel()); C.append(K.reshape(-1, 2)); b = 2 ** (av @ Q @ au.T / 64); g = 2 ** (np.stack([av @ K[..., j] @ au.T for j in (0, 1)], -1) / 32); g = np.stack([g[..., 0], np.maximum(0, 1 - 0.2126 * g[..., 0] - 0.0722 * g[..., 1]) / 0.7152, g[..., 1]], -1) * b[..., None]
+        q = np.repeat((y[s] / b)[..., None], 3, -1); q = np.clip(L[s] / np.maximum(g, 1e-9), q * 0.7, q * 1.4) if color and i >= len(rects) else q; r = np.round(128 * np.sqrt(q)).clip(0, 255);      # (only copies have color in the picture: they have but one point)
+        r = np.where(k[..., None], r, 128); f[s] = r; out[s] = g * (r / 128) ** 2
     return np.concatenate(Y).astype('i2'), np.concatenate(C).astype('i1'), f.astype('u1'), out
 
 
-def pack_light(p, fine, grid, sets, F, q=80):
+def pack_light(p, fine, grid, sets, known, F, got=None):
     rects = np.concatenate(F.rects).astype('i8').reshape(-1, 4); copies = np.array([(*c['at'], c['t']['W'], c['t']['H']) for c in p['copies'] if c['t']['W']], 'i8').reshape(-1, 4); J = F.J['light'] = dict(w=p['w'], h=p['h'], grid=grid, sets={})
     for k, (L, g, cubes) in sets.items():
-        gray = k != 'lamps'; a, c, f, out = points_of(L, rects, copies, not gray); v = np.concatenate([g.reshape(-1, 6, 3), cubes]); top = float(min(v.max(), 12 * v.mean())) + 1e-6; b = lambda x: (np.round(np.sqrt(np.clip(x / top, 0, 1)) * 127.5) * 2).clip(0, 254).reshape(-1, 18); g = g if k == 'lamps' else g[::2, ::2, ::2]; S = J['sets'][k] = dict(y=F.run('i16', a), k=F.run('i8', c, 2), f=F.pic(Image.fromarray(f[..., 0] if gray else f), q, flip=False), top=round(top, 5), grid=F.run('u8', b(g), 18))
+        gray = k != 'lamps'; a, c, f, out = points_of(even(L, rects), rects, copies, not gray, known); v = np.concatenate([g.reshape(-1, 6, 3), cubes]); top = float(min(v.max(), 12 * v.mean())) + 1e-6; b = lambda x: (np.round(np.sqrt(np.clip(x / top, 0, 1)) * 85) * 3).clip(0, 255).reshape(-1, 18); g = g if k == 'lamps' else g[::2, ::2, ::2]; S = J['sets'][k] = dict(y=F.run('i16', a), k=F.run('i8', c, 2), f=F.pic(Image.fromarray(f[..., 0] if gray else f), dict(lamps=76, sky=72).get(k, 66), flip=False), top=round(top, 5), grid=F.run('u8', b(g), 18))
         if k == 'lamps': S['net'] = fine      # (the lamps' own net of points: twice as fine as `grid`)
         if len(cubes): S['cubes'] = F.run('u8', b(cubes), 18)
-        on = out.max(2) > 0; e = np.abs(out - L)[on].mean(1) / (L[on].mean(1) + L[on].mean() * 0.1); print('  %-6s brightest %.2f, middle %.3f, in the air %.2f; %d points, picture %.1f KB, off by %.1f%% (one dot in a hundred by %.0f%%) before the picture is packed' % (k, L[on].max(), np.median(L[on]), top, len(a), len(F.pics[S['f']]) / 1000, 100 * e.mean(), 100 * np.percentile(e, 99)))
+        if got is not None: r = np.asarray(Image.open(io.BytesIO(F.pics[S['f']])).convert('RGB')).astype('f4'); got[k] = out * (r / np.maximum(f, 1)) ** 2
+        on = known & (out.max(2) > 0); e = np.abs(out - L)[on].mean(1) / (L[on].mean(1) + L[on].mean() * 0.1); print('  %-6s brightest %.2f, middle %.3f, in the air %.2f; %d points, picture %.1f KB, off by %.1f%% (one dot in a hundred by %.0f%%) before the picture is packed' % (k, L[on].max(), np.median(L[on]), top, len(a), len(F.pics[S['f']]) / 1000, 100 * e.mean(), 100 * np.percentile(e, 99)))
 
 
 # ------------------------------------------------------------------------- all of it
@@ -237,7 +269,7 @@ def light(K, plan, spp, px=22, sets=('lamps', 'sky', 'sun')):
     t = time.time(); B = Bake(K, plan); print('one mesh: %d triangles, %d pieces, %d + %d points in the air; %.1f s' % (B.tris, B.ids.max() + 1, B.ng, B.nc, time.time() - t), flush=True); f, inside, hit = B.hidden(); ok = hit & (f < 0.6); free = np.maximum(1 - f, 0.3)[..., None]; t = time.time(); B.join(ok); nets = [B.net(ok, r) for r in (1.6 / px, 4 / px, 9 / px, 20 / px)]; print('  %d dots to light, %d things; %.1f s' % (ok.sum(), len(set(B.thing.tolist())), time.time() - t), flush=True); res = {}
     for s in plan['shell']:      # said to whoever builds the room: things whose sides look inward
         n = sum((f[y:y + h, x:x + w] > 0.6).sum() for (w, h), (x, y) in zip(s['wh'], s['ab'] + GAP)); a = s['wh'].prod(1).sum(); a > 40 and n > 0.7 * a and print('  (inside something, or inside out: "%s")' % s['o'].name)
-    shape = (*B.fine['n'][::-1], 6); hole = inside[:B.ng].reshape(shape)
+    shape = (*B.fine['n'][::-1], 6); hole = inside[:B.ng].reshape(shape) | (~within(B.air_at, K.outline)).reshape(*shape[:3], 1)
     for k in sets:
         for i, sun in enumerate((K.suns or SUN) if k == 'sun' else [None]):
             L, a = B.run(k, spp, sun=sun, part='INDIRECT'); L = denoise(B.fill(B.soft(B.sparks(L / free, ok), nets), ok)); g = steady(whole(a[:B.ng].reshape(*shape, 3), hole)); c = a[B.ng:]
@@ -245,6 +277,12 @@ def light(K, plan, spp, px=22, sets=('lamps', 'sky', 'sun')):
             b = inside[B.ng:]; m = np.where(b[..., None], 0, c).sum(1) / np.maximum(1, (~b).sum(1))[:, None]; c[b] = np.repeat(m[:, None] * 0.4, 6, 1)[b]; res[k + (str(i + 1) if i else '')] = (B.narrow(L), g, c)
             if k == 'lamps': j = int(np.clip(round((1.6 - 0.22) / B.fine['step'][1]), 0, shape[1] - 1)); B.eye = [float(v) for v in g[:, j][~hole[:, j]].mean(0)]      # how bright the lamps make it at the height of the eyes
     B.done = res; return B
+
+
+def within(P, O):      # which points stand on the floor of the room
+    x, y = P[:, 0], P[:, 1]; r = np.zeros(len(P), bool)
+    for (x0, y0), (x1, y1) in zip(O or [], (O or [])[1:] + (O or [])[:1]): r ^= ((y0 > y) != (y1 > y)) & (x < (x1 - x0) * (y - y0) / ((y1 - y0) or 1e-9) + x0)
+    return r if O else ~r
 
 
 def whole(g, bad):      # points of the net that lie inside furniture take from those around them
@@ -268,16 +306,18 @@ def mark_of(K, plan, px):      # two rooms with the same mark are lit alike: wha
         k = id(a)
         if k not in seen: seen[k] = hashlib.sha1(b''.join(np.ascontiguousarray(a[q]).tobytes() for q in ('co', 'nor', 'v', 'tri', 'mi', 'tone') if q in a) + np.concatenate([[*albedo(m, name), solid(m), thin(m)] for m in ms or [None]]).round(4).tobytes()).digest()
         h.update(seen[k] + repr(more).encode())
-    [add(s['a'], list(s['o'].data.materials), None, s['at'].tolist()) for s in plan['shell']]; [add(c['t']['a'], list(c['o'].data.materials), c['o']['prop'], np.array(c['o'].matrix_world).round(4).tolist(), [round(v, 3) for v in c['o'].color], c['say']) for c in plan['copies']]; return h.hexdigest()
+    [add(s['a'], list(s['o'].data.materials), None, s['at'].tolist()) for s in plan['shell']]; [add(c['t']['a'], list(c['o'].data.materials), c['o']['prop'], np.array(c['o'].matrix_world).round(4).tolist(), [round(v, 3) for v in c['o'].color], c['say']) for c in plan['copies'] if c['t']['how'] != 'street']; return h.hexdigest()
 
 
 if __name__ == '__main__':
     full = bool(os.environ.get('FULL')); p = argparse.ArgumentParser(); p.add_argument('room'); p.add_argument('--px', type=float, default=28 if full else 18); p.add_argument('--spp', type=int, default=24 if full else 10); p.add_argument('--wide', type=int, default=1024); p.add_argument('--nolight', action='store_true'); p.add_argument('--again', action='store_true'); p.add_argument('-v', action='store_true'); a = p.parse_args(); t = time.time()
-    K = make.build(a.room); plan = pack.layout(K, a.px, a.wide); print('%s: %d triangles, light map %d x %d (%.0f%% used), %.1f s' % (a.room, K.count(), plan['w'], plan['h'], plan['fill'] * 100, time.time() - t), flush=True); put = None
+    K = make.build(a.room); plan = pack.layout(K, a.px, a.wide); print('%s: %d triangles, light map %d x %d (%.0f%% used), %.1f s' % (a.room, K.count(), plan['w'], plan['h'], plan['fill'] * 100, time.time() - t), flush=True); put = B = None; got = {}
     if not a.nolight:      # what was worked out is kept: when only marks, looks, names have changed, or the way of packing, it holds
         kept = kit.LIB.parent / 'baked'; kept.mkdir(exist_ok=True); f = kept / f'{a.room}.npz'; mark = mark_of(K, plan, a.px); z = np.load(f, allow_pickle=False) if f.exists() and not a.again else None
         if z is not None and str(z['mark']) == mark and int(z['spp']) >= a.spp: print('  (nothing that light depends on has changed since it was last worked out)')
         else:
-            B = light(K, plan, a.spp, a.px); np.savez(f, mark=mark, spp=a.spp, sets=list(B.done), **{k + s: v.astype('f2') for k, q in B.done.items() for s, v in zip(('', '_net', '_cubes'), q)}); (kept / f'{a.room}.json').write_text(json.dumps(dict(eye=B.eye))); z = np.load(f, allow_pickle=False)      # (eye: for test pictures, kit.shot)
-        sets = {str(k): tuple(z[str(k) + s].astype('f4') for s in ('', '_net', '_cubes')) for k in z['sets']}; put = lambda F: pack_light(plan, *points(K)[:2], sets, F)
-    f = pack.pack_room(K, getattr(K.mod, 'LOOKS', []), plan, put); new = pack.bring(pack.read(f)[0]['need']); a.v and pack.table(); print('%s: %.1f KB%s; %.1f s' % (f, f.stat().st_size / 1000, ', packed as well: ' + ', '.join(new) if new else '', time.time() - t))
+            B = light(K, plan, a.spp, a.px); np.savez(f, mark=mark, spp=a.spp, sets=list(B.done), known=B.narrow(np.repeat(B.known[..., None], 3, -1).astype('f4'))[..., 0] > 0.5, **{k + s: v.astype('f2') for k, q in B.done.items() for s, v in zip(('', '_net', '_cubes'), q)}); (kept / f'{a.room}.json').write_text(json.dumps(dict(eye=B.eye))); z = np.load(f, allow_pickle=False)      # (eye: for test pictures, kit.shot)
+        sets = {str(k): tuple(z[str(k) + s].astype('f4') for s in ('', '_net', '_cubes')) for k in z['sets']}; put = lambda F: pack_light(plan, *points(K)[:2], sets, z['known'], F, got if B else None)
+    f = pack.pack_room(K, getattr(K.mod, 'LOOKS', []), plan, put); (plan['outer'] or any(c['t']['how'] == 'street' for c in plan['copies'])) and pack.pack_room(K, getattr(K.mod, 'LOOKS', []), plan, front=True); new = pack.bring(pack.read(f)[0]['need']); a.v and pack.table()
+    if B: d = kept / 'look'; d.mkdir(exist_ok=True); B.look(got, d); print('  pictures of the light alone: %s/%s_*.jpg' % (d, a.room))
+    print('%s: %.1f KB%s; %.1f s' % (f, f.stat().st_size / 1000, ', packed as well: ' + ', '.join(new) if new else '', time.time() - t))

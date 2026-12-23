@@ -10,16 +10,21 @@
 // same axes are x, z and -y: the scene is a true right-handed world (its x is minus the x of the towns), so a room is only turned and moved into its place, never mirrored.
 // =====================================================================================
 const INSIDE = (() => {
-  const FETCH = 38, DROP = 62, MOST = 3;      // m: from where on a room is fetched, from where on it is let go; how many are there at once
+  const FETCH = 38, DROP = 62, most = () => POST.Q.level > 2 ? 3 : 2;      // m: from where on a room is fetched, from where on it is let go; how many are there at once
   const EAR = { open: [], close: [], enter: [], leave: [] }, tell = (what, p) => { for (const f of EAR[what]) try { f(p); } catch (e) { console.error(e); } }, on = (what, f) => { EAR[what].push(f); return f; };
   let at = null, lookT = 0; const near = [], hosted = [];
 
   class Place {
-    constructor(o) { Object.assign(this, { id: o.id, name: o.poi ? o.poi.name : o.name, poi: o.poi || null, kind: o.kind || o.room, town: o.town, o, bare: !!o.bare, room: null, G: null, front: null, site: null, state: 'far', locked: false });
+    constructor(o) { Object.assign(this, { id: o.id, name: o.poi ? o.poi.name : o.name, poi: o.poi || null, kind: o.kind || o.room, wish: o.wish || null, town: o.town, o, bare: !!o.bare, room: null, G: null, front: null, site: null, state: 'far', locked: false });
       const f = o.room && o.room.front, t = o.poi ? f.wall : 0, h = o.poi ? o.h * D2R : o.h + Math.PI; this.s = Math.sin(h); this.c = Math.cos(h); this.h = h; this.x0 = o.x - this.s * t; this.z0 = o.z - this.c * t; this.up = o.up || 0; }
     toWorld(x, y, z = 0) { return [this.x0 - this.c * x - this.s * y, this.z0 + this.s * x - this.c * y, this.up + z]; }
     toRoom(gx, gz) { const a = gx - this.x0, b = gz - this.z0; return [this.s * b - this.c * a, -this.s * a - this.c * b]; }
-    way() { const f = (this.room || this.o.room).front, d = (f.door[0] + f.door[1]) / 2, a = this.toWorld(d, 0.7), b = this.toWorld(d, -f.wall - 0.9); return [[a[0], a[1]], [b[0], b[1]]]; }      // just inside its door, and just outside
+    // Its door: the middle between the posts (x, y), which way it runs (ux, uy: to the right as seen from the street), half its width. Most lie in the front; one of a copied house may stand on a slant (front.gate)
+    get gate() { const f = (this.room || this.o.room).front, g = f.gate, a = g ? g.a : [f.door[0], 0], b = g ? g.b : [f.door[1], 0], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); return this._gate && this._gate.f === f ? this._gate : this._gate = { f, x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, ux: dx / l, uy: dy / l, half: l / 2, t: f.wall }; }
+    toDoor(gx, gz) { const g = this.gate, [x, y] = this.toRoom(gx, gz), a = x - g.x, b = y - g.y; return [a * g.ux + b * g.uy, b * g.ux - a * g.uy]; }      // u along it, v into the room: 0 on its inner side
+    fromDoor(u, v, z) { const g = this.gate; return this.toWorld(g.x + u * g.ux - v * g.uy, g.y + u * g.uy + v * g.ux, z); }
+    way() { const g = this.gate, a = this.fromDoor(0, 0.7), b = this.fromDoor(0, -g.t - 0.9); return [[a[0], a[1]], [b[0], b[1]]]; }      // just inside its door, and just outside
+    get out() { return this.h - Math.atan2(this.gate.uy, this.gate.ux); }      // which way its door looks
     heading(h) { return this.h + Math.PI + h * D2R; }
     marks(kind) { const M = this.room ? this.room.marks : []; return kind ? M.filter(m => m.kind === kind) : M; }
     part(n) { return this.room && this.room.part ? this.room.part(n) : null; }
@@ -45,24 +50,29 @@ const INSIDE = (() => {
   }
 
   // ----------------------------------------------------------------------------- what one walks on and into
+  const nearTo = (O, x, y) => { let d = 1e9; for (let i = 0, j = O.length - 1; i < O.length; j = i++) { const a = O[j], b = O[i], ux = b[0] - a[0], uy = b[1] - a[1], u = clamp(((x - a[0]) * ux + (y - a[1]) * uy) / (ux * ux + uy * uy || 1), 0, 1); d = Math.min(d, Math.hypot(x - a[0] - ux * u, y - a[1] - uy * u)); } return d; };      // how far it is to the edge of an outline
   function siteOf(p) {
-    const R = p.room, W = R.w / 2, t = p.bare ? 0 : R.front.wall, [d0, d1] = R.front ? R.front.door : [0, 0], walls = [], blocks = [], up = p.up, V = (x, y) => p.toWorld(x, y), D = 2.2; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+    const R = p.room, W = R.w / 2, t = p.bare ? 0 : R.front.wall, g = p.bare ? null : p.gate, half = g ? g.half : 0, O = R.outline, walls = [], blocks = [], up = p.up, V = (x, y) => p.toWorld(x, y), D = 2.2; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
     for (const [x, y] of [[-W, -t - 0.8], [W, -t - 0.8], [W, R.d], [-W, R.d]]) { const q = V(x, y); x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
     const wall = (a, b, y0, y1) => { const A = V(...a), B = V(...b); walls.push({ a: A, b: B, y0: up + y0, y1: up + y1 }); };
     for (const s of R.solid) {
       if (s.wall) { for (let i = 0; i + 1 < s.wall.length; i++) wall(s.wall[i], s.wall[i + 1], s.z0 || 0, s.z1 || R.h); continue; }
       const [ax, ay, bx, by, bz] = s.box, r = (180 - (s.h === undefined ? 180 : s.h)) * D2R, c = Math.cos(r), n = Math.sin(r), mx = (ax + bx) / 2, my = (ay + by) / 2, q = V((s.x || 0) + mx * c - my * n, (s.y || 0) + mx * n + my * c), a = p.heading(-r / D2R); blocks.push({ x: q[0], z: q[1], s: Math.sin(a), c: Math.cos(a), u: (bx - ax) / 2, v: (by - ay) / 2, y0: up + (s.z || 0), y1: up + (s.z || 0) + bz, hang: (s.z || 0) > 0.05 });
     }
-    if (!p.bare) { const w = p.o.hw + 0.6, n = walls.length; wall([-w, -t], [d0, -t], 0, 3); wall([d0, -t], [d0, 0], 0, 3); wall([d1, 0], [d1, -t], 0, 3); wall([d1, -t], [w, -t], 0, 3); for (const q of walls.slice(n)) q.r = 0.22; }      // (the front as one runs along it from outside, and round its corners into the door, where one makes oneself a little thinner)
-    const inDoor = (x, y, m) => x > d0 + m && x < d1 - m;
-    const S = { town: p.town, up, box: [x0 - 0.5, z0 - 0.5, x1 + 0.5, z1 + 0.5], ground: R.ground || 'wood', walls, blocks, place: p, lock: null,
-      y(x, z) { const [a, b] = p.toRoom(x, z); return b > -0.02 && b < R.d + 0.05 && a > -W - 0.05 && a < W + 0.05 ? up : !p.bare && b <= -0.02 && b > -t - 0.5 && inDoor(a, b, -0.4) ? up : null; },
-      holds(x, z) { const [a, b] = p.toRoom(x, z); return b > -t * 0.6 && b < R.d + 0.1 && a > -W - 0.1 && a < W + 0.1; },
-      bodies: () => (GUESTS && GUESTS.bodies && at === p ? GUESTS.bodies() : []).map(q => { const v = V(q.x, q.y); return [v[0], v[1], q.r]; }),
+    if (!p.bare) { const L = g.f.gate ? half + 0.35 : p.o.hw + 0.6 + g.x, M = g.f.gate ? half + 0.35 : p.o.hw + 0.6 - g.x, n = walls.length, Q = (u, v) => { const a = u, b = v; return [g.x + a * g.ux - b * g.uy, g.y + a * g.uy + b * g.ux]; }; wall(Q(-L, -t), Q(-half, -t), 0, 3); wall(Q(-half, -t), Q(-half, 0), 0, 3); wall(Q(half, 0), Q(half, -t), 0, 3); wall(Q(half, -t), Q(M, -t), 0, 3); for (const q of walls.slice(n)) q.r = 0.22; }      // (the front as one runs along it from outside, and round its corners into the door, where one makes oneself a little thinner)
+    // what hangs from the ceiling, for the camera: lamps, plants, a fan. [x, z, radius, from, to]
+    const hung = []; if (R.thing && R.pack) for (const c of R.pack.copies || []) { const T = R.thing(R.pack.props[c.p]); if (!T || !T.box) continue; const s = c.s || 1, at = c.m ? [c.m[3], c.m[7], c.m[11]] : c.at, lo = at[1] + T.box.min.y * s, hi = at[1] + T.box.max.y * s, r = Math.max(T.box.max.x - T.box.min.x, T.box.max.z - T.box.min.z) / 2 * s; if (lo < 1.25 || lo > 2.9 || r > 0.8 || r < 0.03) continue; const q = V(at[0], -at[2]); hung.push([q[0], q[1], r, up + Math.max(lo, 0), up + hi]); }
+    const inside = (a, b, m) => O ? inPoly(a, b, O) || m > 0 && nearTo(O, a, b) < m : b > -m && b < R.d + m && a > -W - m && a < W + m;      // in the room, or no farther from it than m
+    const S = { town: p.town, up, mid: p.bare ? null : V(g.x, g.y), deep: (x, z) => p.bare ? p.toRoom(x, z)[1] : p.toDoor(x, z)[1], box: [x0 - 0.5, z0 - 0.5, x1 + 0.5, z1 + 0.5], ground: R.ground || 'wood', walls, blocks, place: p, lock: null,
+      y(x, z) { const [a, b] = p.toRoom(x, z); if (inside(a, b, 0.03)) return up; if (p.bare) return null; const [u, v] = p.toDoor(x, z); return v < 0.1 && v > -t - 0.5 && Math.abs(u) < half + 0.4 ? up : null; },
+      holds(x, z) { const [a, b] = p.toRoom(x, z); if (inside(a, b, 0.1)) return true; if (p.bare) return false; const [u, v] = p.toDoor(x, z); return v < 0.2 && v > -t * 0.6 && Math.abs(u) < half + 0.1; },
+      bodies: all => (GUESTS && GUESTS.bodies && (all || at === p) ? GUESTS.bodies(p) || [] : []).map(q => { const v = V(q.x, q.y); return [v[0], v[1], q.r]; }),
       passes(x, y, z) {      // (for the camera: it keeps out of the walls, of what stands about and hangs down, and of people's heads; out into the street it goes through the door only)
-        const [a, b] = p.toRoom(x, z), h = y - up; if (b < -t - 0.1) return p.bare ? 0 : 2; if (b < 0.14) return !p.bare && inDoor(a, b, 0.1) && h > 0.2 && h < D - 0.08 ? 1 : 0; if (a < -W + 0.16 || a > W - 0.16 || b > R.d - 0.16 || h < 0.15 || h > R.h - 0.18) return 0;
+        const [a, b] = p.toRoom(x, z), [u, v] = p.bare ? [9, 9] : p.toDoor(x, z), h = y - up, F = p.front, two = g && g.f.leaves > 1; if (F && F.turn && h < 2.3 && Math.abs(v) < 1.6 && Math.abs(u) < half + 1.4) for (const m of two ? [1, -1] : [g.f.hinge === 'l' ? 1 : -1]) { const f = Math.abs(F.turn) * 1.48, hx = -m * half, lx = m * Math.cos(f), ly = -Math.sign(F.turn) * Math.sin(f), q = clamp((u - hx) * lx + (v + t / 2) * ly, 0, two ? half : half * 2); if (Math.hypot(u - hx - lx * q, v + t / 2 - ly * q) < 0.13) return 0; }      // (nor does it look through the open door)
+        if (!p.bare && v < 0.14 && v > -t - 0.1 && Math.abs(u) < half + 0.2) return Math.abs(u) < half - 0.1 && h > 0.2 && h < D - 0.08 ? 1 : 0; if (!inside(a, b, 0)) return p.bare || inside(a, b, t + 0.1) || !O && b > -t - 0.1 ? 0 : 2; if ((O ? nearTo(O, a, b) < 0.16 : a < -W + 0.16 || a > W - 0.16 || b > R.d - 0.16 || b < 0.14) || h < 0.15 || h > R.h - 0.18) return 0;
         for (const k of blocks) { if (y > k.y1 + 0.12 || y < k.y0 - 0.12) continue; const dx = x - k.x, dz = z - k.z; if (Math.abs(dx * k.c - dz * k.s) < k.u + 0.12 && Math.abs(dx * k.s + dz * k.c) < k.v + 0.12) return 0; }
         for (const w of walls) { if (y > w.y1 + 0.1 || y < w.y0 - 0.1) continue; const ux = w.b[0] - w.a[0], uz = w.b[1] - w.a[1], u = clamp(((x - w.a[0]) * ux + (z - w.a[1]) * uz) / (ux * ux + uz * uz || 1), 0, 1); if (Math.hypot(x - w.a[0] - ux * u, z - w.a[1] - uz * u) < 0.14) return 0; }
+        for (const q of hung) if (y > q[3] - 0.14 && y < q[4] + 0.1 && Math.hypot(q[0] - x, q[1] - z) < q[2] + 0.14) return 0;
         for (const q of S.bodies()) if (h < 1.95 && Math.hypot(q[0] - x, q[1] - z) < q[2] + 0.12) return 0; return 1;
       } };
     return FOOT.site(S);
@@ -70,15 +80,17 @@ const INSIDE = (() => {
 
   // ----------------------------------------------------------------------------- coming and going
   const host = new THREE.Group(); scene.add(host);      // (it stands outside the towns' groups, which are mirrored)
-  const pack = async p => { if (!INTERIOR.on) return null; await PACKS.there; const k = TEST.room || p.kind; return PACKS.has('room_' + k) ? INTERIOR.load(k) : null; };      // (TEST.room: the same one everywhere)
+  const pack = async p => { if (!INTERIOR.on) return null; await PACKS.there; const k = TEST.room || p.kind; return PACKS.has('room_' + k) ? INTERIOR.load(k, p.own || undefined) : null; };      // (TEST.room: the same one everywhere)
   // which of the looks a room can have it has here: one that suits the kitchen, and of those one by the name of the place
   function lookOf(q, p) { const L = q.looks || [], own = p.poi ? (p.poi.cu || '').split(';').concat(p.poi.am || '') : [], all = L.map((l, i) => i), fit = all.filter(i => (L[i].suits || []).some(s => own.includes(s))), from = fit.length ? fit : all; return from.length ? from[Math.floor(hashStr(p.name + 'look') * from.length)] : 0; }
+  // and where it is known what it looks like in there, a look of its own (37_likeness.js) -> null: nothing known (or it did not fit in there and got another room)
+  const ownLook = p => { if (!p.poi || p.kind !== p.wish || TEST.room && TEST.room !== p.kind) return null; try { return LIKENESS.look(p.town, p.poi, null) || null; } catch (e) { return null; } };
   async function put(p) {          // fetch it, build it, and when it can be drawn change it for the flat front
-    p.state = 'coming'; const k = p.stamp = {}, still = () => p.stamp === k;
+    p.state = 'coming'; const k = p.stamp = {}, still = () => p.stamp === k, own = p.own = ownLook(p);
     try {
-      const q = await pack(p); if (!still()) { if (q) INTERIOR.drop(q); return; } p.pack = q; const room = q ? INTERIOR.build(q, { look: lookOf(q, p), name: p.name, seed: Math.floor(hashStr(p.id) * 1e9), place: p }) : window.TEST ? plain(p.kind) : null; if (!room) { p.state = 'none'; return; }
-      if (q) for (const n of ['w', 'd', 'h', 'front', 'marks', 'solid']) if (room[n] === undefined) room[n] = q[n]; p.room = room; const g = p.G = room.G; g.position.set(-p.x0, p.up, p.z0); g.rotation.set(0, -p.h, 0); g.visible = false; host.add(g);
-      if (!p.bare) { p.front = SHOPFRONT.build(p.o, room.front); p.front.G.position.copy(g.position); p.front.G.rotation.copy(g.rotation); p.front.G.visible = false; host.add(p.front.G); if (room.panes) room.panes(p.front.sun); }
+      const q = await pack(p); if (!still()) { if (q) INTERIOR.drop(q, own || undefined); return; } p.pack = q; const room = q ? INTERIOR.build(q, { look: own || lookOf(q, p), name: p.name, seed: Math.floor(hashStr(p.id) * 1e9), place: p, poi: p.poi }) : window.TEST ? plain(p.kind) : null; if (!room) { p.state = 'none'; return; }
+      if (q) for (const n of ['w', 'd', 'h', 'front', 'marks', 'solid', 'outline']) if (room[n] === undefined) room[n] = q[n]; p.room = room; const g = p.G = room.G; g.position.set(-p.x0, p.up, p.z0); g.rotation.set(0, -p.h, 0); g.visible = false; host.add(g);
+      if (!p.bare) { p.front = SHOPFRONT.build(p.o, room.front, room); p.front.G.position.copy(g.position); p.front.G.rotation.copy(g.rotation); p.front.G.visible = false; host.add(p.front.G); await p.front.ready; if (!still()) return; if (room.panes && !(q && q.panes)) room.panes(p.front.sun); }
       if (room.ready) await room.ready; if (!still()) return; p.state = 'open'; if (p.o.flat) { const f = p.o.flat; FACADE.show(f[0], f[1], false); if (inPicture(p)) p.veil = { m: FACADE.one(f[0], f[1]), k: 1, to: 0 }; } p.site = siteOf(p); near.push(p); tell('open', p);
     } catch (e) { console.error('The room behind ' + p.name + ' could not be made', e); if (still()) { drop(p); p.state = 'none'; } }
   }
@@ -87,37 +99,57 @@ const INSIDE = (() => {
   function unveil(p) { const v = p.veil; if (!v) return; if (v.m.parent) v.m.parent.remove(v.m); v.m.geometry.dispose(); v.m.material.dispose(); p.veil = null; }
   function drop(p) {
     unveil(p); if (at === p) left(); const was = p.state; p.stamp = null; p.state = 'far'; const i = near.indexOf(p); if (i >= 0) near.splice(i, 1); if (was === 'open') tell('close', p);
-    if (p.site) p.site.free(); p.site = null; if (p.front) p.front.free(); p.front = null; if (p.o.flat) FACADE.show(p.o.flat[0], p.o.flat[1], true); if (p.room) { host.remove(p.room.G); p.room.free(); } if (p.pack) INTERIOR.drop(p.pack); p.pack = p.room = p.G = null; const h = hosted.indexOf(p); if (h >= 0) hosted.splice(h, 1);
+    if (p.site) p.site.free(); p.site = null; if (p.front) p.front.free(); p.front = null; if (p.o.flat) FACADE.show(p.o.flat[0], p.o.flat[1], true); if (p.room) { host.remove(p.room.G); p.room.free(); } if (p.pack) INTERIOR.drop(p.pack, p.own || undefined); p.pack = p.room = p.G = null; const h = hosted.indexOf(p); if (h >= 0) hosted.splice(h, 1);
   }
-  function came(p) { at = p; tell('enter', p); } function left() { const p = at; at = null; tell('leave', p); }
+  function came(p) { at = p; tell('enter', p); const n = STORE.d.inside || 0; if (n < 3 && FOOT.name() !== 'eyes' && !p.bare) { STORE.d.inside = n + 1; STORE.save(); FOOT.hint('<kbd>C</kbd>look through your own eyes', 7); } }      // (there is no finer way to see a room)
+  function left() { const p = at; at = null; tell('leave', p); }
   const flat = (a, b) => { const s = (p, o) => { const R = p.room || p.o.room, W = R.w / 2; return [[-W, 0], [W, 0], [W, R.d], [-W, R.d]].map(q => p.toWorld(...q)); }, A = s(a), B = s(b); for (const P of [A, B]) for (let i = 0; i < 2; i++) { const ux = P[i + 1][0] - P[i][0], uz = P[i + 1][1] - P[i][1], q = L => { let lo = 1e9, hi = -1e9; for (const v of L) { const d = v[0] * ux + v[1] * uz; lo = Math.min(lo, d); hi = Math.max(hi, d); } return [lo, hi]; }, x = q(A), y = q(B); if (x[1] <= y[0] + 0.01 || y[1] <= x[0] + 0.01) return false; } return true; };      // whether two rooms stand in one another: then only one of them can be there
-  function look() {                // which rooms are wanted just now
+  function look() {                // which rooms are wanted just now (behind the menu nothing changes). The one the arrows lead to is fetched while the player is still on the way
+    if (MODE === 'home') return;
     const L = of(TOWN.id), slow = AFOOT || Math.hypot(P.v, P.kl) < 3, seek = can && MODE === 'drive' && !LRT.on(), far = p => { const [x, y] = p.toRoom(P.x, P.z), W = p.o.hw || 0; return at === p ? 0 : Math.hypot(Math.max(0, Math.abs(x) - W), y); };
-    for (const p of L) p.off = far(p); for (const p of L) if (p.state !== 'far' && p.state !== 'none' && (!seek || p.off > DROP)) drop(p);
-    if (!seek || !slow) return; const want = L.filter(p => p.off < FETCH && p.state !== 'none').sort((a, b) => a.off - b.off).reduce((A, p) => { if (A.length < MOST && !A.some(q => flat(p, q))) A.push(p); return A; }, []);
+    const to = NAV.dest(), goal = to && to.poi && L.find(p => p.poi === to.poi), near1 = (p, d) => p.off < d || p === goal && p.off < d + 75;
+    for (const p of L) p.off = far(p); for (const p of L) if (p.state !== 'far' && p.state !== 'none' && (!seek || !near1(p, DROP))) drop(p);
+    if (!seek || !slow && !(goal && goal.state === 'far')) return; const want = L.filter(p => (slow ? near1(p, FETCH) : p === goal && near1(p, FETCH)) && able(p)).sort((a, b) => a.off - b.off).reduce((A, p) => { if (A.length < most() && !A.some(q => flat(p, q))) A.push(p); return A; }, []);
     const busy = L.some(p => p.state === 'coming'), have = L.filter(p => p.state === 'open' || p.state === 'coming'); if (busy) return; const next = want.find(p => p.state === 'far'); if (!next) return;
-    for (const p of have) if (flat(p, next) || (have.length >= MOST && p.off > next.off + 4 && !want.includes(p))) { part(p); return; } if (have.length < MOST) put(next);
+    for (const p of have) if (flat(p, next) || (have.length >= most() && p.off > next.off + 4 && !want.includes(p))) { part(p); return; } if (have.length < most()) put(next);
   }
   TOWN_HOOKS.push((t, was) => { for (const p of of(was.id)) if (p.state !== 'far') drop(p); for (const p of hosted.slice()) if (p.town === was.id) drop(p); });
 
   // ----------------------------------------------------------------------------- the door. It opens for whoever walks up to it, away from them, and falls shut behind them
   const wanted = () => CITY.wanted();
-  function doors(dt) {
-    for (const p of near) { const F = p.front; if (!F) continue; const f = p.room.front, dm = (f.door[0] + f.door[1]) / 2, [x, y] = p.toRoom(P.x, P.z), m = Math.abs(x - dm), foot = AFOOT && Math.abs(FOOT.feet - p.up) < 1, inn = y > -f.wall / 2; p.locked = !inn && wanted();
-      if (foot && !p.locked && m < 1.15 && y > -2.1 && y < 1.9) { const v = FOOT.ME.real, a = P.h - p.h, to = (inn ? 1 : -1) * Math.cos(a) * v; if (F.turn !== 0 || Math.abs(y + f.wall / 2) < 1.1 || to > 0.4 || v > 0.4) F.hold = Math.max(F.hold, 0.25); if (Math.abs(F.turn) < 0.02 && F.hold > 0) F.dir = inn ? 1 : -1; }
-      F.hold -= dt; const want = F.hold > 0 ? F.dir : 0, d = want - F.turn, r = want ? 3.4 : Math.abs(F.turn) > 0.12 ? 0.85 : 0.45; if (d) { const was = F.turn; F.set(Math.abs(d) < r * dt ? want : F.turn + Math.sign(d) * r * dt); if (!was && F.turn) FOOT.door(); }
-      const shut = p.locked && Math.abs(F.turn) < 0.1; if (shut !== !!p.site.lock) { if (shut) { const a = p.toWorld(f.door[0], -f.wall / 2), b = p.toWorld(f.door[1], -f.wall / 2); p.site.walls.push(p.site.lock = { a, b, y0: p.up, y1: p.up + 3 }); } else { p.site.walls.splice(p.site.walls.indexOf(p.site.lock), 1); p.site.lock = null; } }
-    }
+  // The door as it is heard: the latch and the air, the closer that brings it back, and in some shops a small bell over it
+  const BELL = { cafe: 0.5, boutique: 0.6, trattoria: 0.4, spice: 0.3 };
+  function hear(p, what) {
+    if (!AUD.on) return; const m = p.toDoor(P.x, P.z), k = 1 / (1 + Math.hypot(m[0], m[1]) ** 2 * 0.06); if (k < 0.05) return;
+    try {
+      const N = FOOT.noise; if (what === 'open') { N('bandpass', 1900, 5, 0.22 * k, 0.035); N('bandpass', 950, 3, 0.20 * k, 0.05, 0.02); N('lowpass', 420, 0.7, 0.5 * k, 0.45, 0.05); if (hashStr(p.name + 'bell') < (BELL[p.kind] || 0)) { const a = AUD.ctx, t = a.currentTime; for (const [at, f, g] of [[0.10, 2350, 0.05], [0.10, 6210, 0.018], [0.25, 2350, 0.028], [0.43, 2350, 0.016]]) { const o = a.createOscillator(), v = a.createGain(); o.frequency.value = f * (1 + 0.04 * hashStr(p.name)); v.gain.setValueAtTime(0.0001, t + at); v.gain.exponentialRampToValueAtTime(g * k, t + at + 0.004); v.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.9); o.connect(v); v.connect(AUD.master); o.start(t + at); o.stop(t + at + 1); } } }
+      else { N('lowpass', 210, 0.9, 1.5 * k, 0.16); N('bandpass', 700, 1.2, 0.35 * k, 0.07); N('bandpass', 2300, 5, 0.18 * k, 0.04, 0.03); }
+    } catch (e) { }
   }
+  function doors(dt) {
+    let hand = 0; for (const p of near) { const F = p.front; if (!F) continue; const f = p.room.front, g = p.gate, more = g.half - 0.5, face = p.out, [x, y] = p.toDoor(P.x, P.z), m = Math.max(0, Math.abs(x) - more), foot = AFOOT && Math.abs(FOOT.feet - p.up) < 1, inn = y > -f.wall / 2; p.locked = !inn && wanted();
+      if (foot && !p.locked && m < 1.15 && y > -2.1 && y < 1.9) { const v = FOOT.ME.real, a = P.h - face, to = (inn ? 1 : -1) * Math.cos(a) * v; if (F.turn !== 0 || Math.abs(y + f.wall / 2) < 1.1 || to > 0.4 || v > 0.4) F.hold = Math.max(F.hold, 0.25); if (Math.abs(F.turn) < 0.02 && F.hold > 0) F.dir = inn ? 1 : -1; }
+      if (GUESTS && GUESTS.bodies && F.turn === 0 || F.hold < 0.3) for (const b of p.site.bodies(true)) { const [bx, by] = p.toDoor(b[0], b[1]); if (Math.abs(bx) < 0.9 + more && by > -1.5 && by < 1.4) { F.hold = Math.max(F.hold, 0.4); if (!F.turn) F.dir = by > -f.wall / 2 ? 1 : -1; } }      // (guests come and go)
+      F.hold -= dt; const want = F.hold > 0 ? F.dir : 0, d = want - F.turn, r = want ? 3.4 : Math.abs(F.turn) > 0.12 ? 0.85 : 0.45; if (d) { const was = F.turn; F.set(Math.abs(d) < r * dt ? want : F.turn + Math.sign(d) * r * dt); if (!was && F.turn) hear(p, 'open'); else if (was && !F.turn) hear(p, 'shut'); }
+      if (foot && !p.locked && m < 0.8 && F.turn) { const z = inn ? y + 0.1 : -y - f.wall + 0.1; if (Math.cos(P.h - face) * (inn ? 1 : -1) > 0.3 && FOOT.ME.real > 0.3) hand = Math.max(hand, clamp((1.35 - z) / 0.45, 0, 1) * clamp((z + 0.05) / 0.3, 0, 1)); }
+      const shut = p.locked && Math.abs(F.turn) < 0.1; if (shut !== !!p.site.lock) { if (shut) { const a = p.fromDoor(-g.half, -f.wall / 2), b = p.fromDoor(g.half, -f.wall / 2); p.site.walls.push(p.site.lock = { a, b, y0: p.up, y1: p.up + 3 }); } else { p.site.walls.splice(p.site.walls.indexOf(p.site.lock), 1); p.site.lock = null; } }
+    }
+    FOOT.push += clamp(hand - FOOT.push, -dt * 4.5, dt * 5.5);
+  }
+  // Whoever stands in a building where no room is any more (which should not happen) is put out on the sidewalk, at the door they came in by
+  let adrift = 0; function astray() { adrift = AFOOT && !FOOT.room && !FOOT.riding() && FOOT.up < FOOT.HIGH && !onGroundS(P.x, P.z) && !FOOT.free(P.x, P.z) ? adrift + 1 : 0; if (adrift < 4) return; adrift = 0; const p = of(TOWN.id).slice().sort((a, b) => Math.hypot(a.x0 - P.x, a.z0 - P.z) - Math.hypot(b.x0 - P.x, b.z0 - P.z))[0]; if (!p || Math.hypot(p.x0 - P.x, p.z0 - P.z) > 25) return; const [x, z] = p.way()[1]; FOOT.put(x, z, p.h); }
   function update(dt) {            // each step of the street
-    if ((lookT -= dt) <= 0) { lookT = 0.25; look(); } doors(dt); const s = FOOT.room, p = s ? s.place : null; if (p !== at) { if (at) left(); if (p) came(p); } if (GUESTS) GUESTS.update(dt);
+    SHOPFRONT.step(); if ((lookT -= dt) <= 0) { lookT = 0.25; look(); astray(); } doors(dt); const s = FOOT.room, p = s ? s.place : null; if (p !== at) { if (at) left(); if (p) came(p); } if (GUESTS) GUESTS.update(dt);
   }
   // Before a picture is drawn. A room is drawn only where something of it can be seen: from within, or through its front when that is turned this way and in the picture. Whose light falls on people: the room the player is in, else the nearest.
   // The eye gets used to a room within a second or two, and to the street again
   let used = 0, within = null; const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), ball = new THREE.Sphere();      // within: the room the camera is in
   // whether its front is turned to the camera and in the picture
-  const inPicture = p => { if (p.bare || !p.room) return false; const y = p.toRoom(-camera.position.x, camera.position.z)[1], f = p.room.front, m = p.toWorld((f.glass[0] + f.glass[1]) / 2, 0, f.head / 2); if (y > -f.wall + 0.05) return false; look3(); ball.center.set(-m[0], m[2], m[1]); ball.radius = Math.hypot(f.glass[1] - f.glass[0], f.head) / 2 + 0.4; return fr.intersectsSphere(ball); }, look3 = () => { camera.updateMatrixWorld(); fr.setFromProjectionMatrix(pm.multiplyMatrices(camera.projectionMatrix, crop.copy(camera.matrixWorld).invert())); };
-  const here = p => { const [x, y] = p.toRoom(-camera.position.x, camera.position.z), h = camera.position.y - p.up, R = p.room; return y > -0.12 && y < R.d && Math.abs(x) < R.w / 2 && h > -0.1 && h < R.h; };
+  const inPicture = p => { if (p.bare || !p.room) return false; const [x, y] = p.toRoom(-camera.position.x, camera.position.z), f = p.room.front, m = p.toWorld((f.glass[0] + f.glass[1]) / 2, 0, f.head / 2), P = f.own && p.room.pack && p.room.pack.panes; look3();
+    // (glass on more than one side: any of it that is turned to the camera. a, b: its left and right end as seen from inside)
+    if (P) return P.some(q => { const dx = q.b[0] - q.a[0], dy = q.b[1] - q.a[1], l = Math.hypot(dx, dy); if (((y - q.a[1]) * dx - (x - q.a[0]) * dy) / l < 0.05) return false; const c = p.toWorld((q.a[0] + q.b[0]) / 2, (q.a[1] + q.b[1]) / 2, (q.z0 + q.z1) / 2); ball.center.set(-c[0], c[2], c[1]); ball.radius = Math.hypot(l, q.z1 - q.z0) / 2 + 0.4; return fr.intersectsSphere(ball); });
+    if (y > -f.wall + 0.05) return false; ball.center.set(-m[0], m[2], m[1]); ball.radius = Math.hypot(f.glass[1] - f.glass[0], f.head) / 2 + 0.4; return fr.intersectsSphere(ball); }, look3 = () => { camera.updateMatrixWorld(); fr.setFromProjectionMatrix(pm.multiplyMatrices(camera.projectionMatrix, crop.copy(camera.matrixWorld).invert())); };
+  const here = p => { const [x, y] = p.toRoom(-camera.position.x, camera.position.z), h = camera.position.y - p.up, R = p.room; return h > -0.1 && h < R.h && (R.outline ? inPoly(x, y, R.outline) || nearTo(R.outline, x, y) < 0.12 : y > -0.12 && y < R.d && Math.abs(x) < R.w / 2); };
   function frame(dt) {
     host.visible = world.visible && (MODE === 'drive' || MODE === 'home'); within = null; if (host.visible) for (const p of near.slice()) {
       let see = here(p); if (see) within = p; else see = inPicture(p); p.G.visible = see; if (p.front) p.front.G.visible = see;
@@ -125,39 +157,49 @@ const INSIDE = (() => {
     }
     const want = within && !within.room.plain ? 1 : 0; used += (want - used) * (1 - Math.exp(-dt * (want ? 1.9 : 2.6))); if (Math.abs(want - used) < 0.004) used = want; INTERIOR.eye(used);
     if (GUESTS && host.visible) GUESTS.frame(dt);
-    const lit = at || within || near.filter(p => !p.bare).sort((a, b) => a.off - b.off)[0]; INTERIOR.volume(lit && !lit.room.plain ? lit.room : null); INTERIOR.frame(dt, camera); SHOPFRONT.step();
+    const lit = !host.visible ? null : at || within || near.filter(p => !p.bare).sort((a, b) => a.off - b.off)[0]; INTERIOR.volume(lit && !lit.room.plain ? lit.room : null); FOOT.whole(() => INTERIOR.frame(dt, camera));
   }
+  function away() { if (within || used) { within = null; used = 0; INTERIOR.eye(0); } INTERIOR.volume(null); INTERIOR.frame(0, camera); }      // (the garage has a scene of its own: nothing in there is lit by a room of the town)
   // the street in the window one walks up to: when the picture has been sorted, and before it is drawn. By night there is more light behind the glass than before it, and it mirrors next to nothing
   function glass() {
-    let p = null; if (!within && host.visible && MODE === 'drive' && !NIGHT.on) for (const q of near) if (q.front && q.G.visible && (!p || q.away < p.away)) { const [x, y] = q.toRoom(-camera.position.x, camera.position.z); q.away = Math.hypot(Math.max(0, Math.abs(x) - 2.9), y); if (!p || q.away < p.away) p = q; }
-    const k = p ? clamp((14 - p.away) / 5, 0, 1) : 0; if (!k) { SHOPFRONT.mirror(null); return; } const c = camera.position, L = [sky, backdrop]; for (const m of world.children) { if (!m.visible) continue; if (m.isMesh && m.frustumCulled && m.geometry.boundingSphere) { ball.copy(m.geometry.boundingSphere).applyMatrix4(m.matrixWorld); if (Math.hypot(ball.center.x - c.x, ball.center.z - c.z) - ball.radius > 70) continue; } if (m.isMesh) L.push(m); else if (Math.hypot(m.position.x + c.x, m.position.z - c.z) < 60 || m === FOOT.fig.root) m.traverse(q => { if (q.isMesh) L.push(q); }); }
-    FOOT.whole(() => SHOPFRONT.mirror(p.front, k, L));
+    let p = null; if (!within && host.visible && MODE === 'drive' && !NIGHT.on) for (const q of near) if (q.front && q.G.visible && (!p || q.away < p.away)) { const [x, y] = q.toRoom(-camera.position.x, camera.position.z); q.away = Math.hypot(Math.max(0, Math.abs(x) - q.o.hw), y); if (!p || q.away < p.away) p = q; }
+    const k = p ? clamp((14 - p.away) / 5, 0, 1) : 0; if (!k) { SHOPFRONT.mirror(null); return; } FOOT.whole(() => SHOPFRONT.mirror(p.front, k, about));
+  }
+  function about() {               // what can be told in a pane: what stands within 70 m
+    const c = camera.position, L = [sky, backdrop]; for (const m of world.children) { if (!m.visible) continue; if (m.isMesh && m.frustumCulled && m.geometry.boundingSphere) { ball.copy(m.geometry.boundingSphere).applyMatrix4(m.matrixWorld); if (Math.hypot(ball.center.x - c.x, ball.center.z - c.z) - ball.radius > 70) continue; } if (m.isMesh) L.push(m); else if (Math.hypot(m.position.x + c.x, m.position.z - c.z) < 60 || m === FOOT.fig.root) m.traverse(q => { if (q.isMesh) L.push(q); }); } return L;
   }
   // From within, nothing of the town is seen but what is behind the panes. through: the camera to sort the town by: the game's own, or one that sees only so much. What is outside of that is not drawn: hide, and show again when the picture is done
   const peep = new THREE.PerspectiveCamera(), crop = new THREE.Matrix4(), gone = [], _c = new THREE.Vector4(); peep.updateMatrixWorld = () => { };
   function through() {
-    if (!within) return camera; const p = within, L = p.bare ? (p.room.pack && p.room.pack.panes || []).map(q => [q.a, q.b, q.z0, q.z1]) : [...p.front.sun, [p.room.front.door[0], 0, p.room.front.door[1], 2.2]].map(q => [[q[0], 0], [q[2], 0], q[1], q[3]]); let x0 = 1, y0 = 1, x1 = -1, y1 = -1; pm.multiplyMatrices(camera.projectionMatrix, crop.copy(camera.matrixWorld).invert());
+    if (!within) return camera; const p = within, L = (p.room.pack && p.room.pack.panes || []).map(q => [q.a, q.b, q.z0, q.z1]), g = p.bare ? null : p.gate; if (g) { if (!L.length) for (const q of p.front.sun) L.push([[q[0], 0], [q[2], 0], q[1], q[3]]); L.push([[g.x - g.half * g.ux, g.y - g.half * g.uy], [g.x + g.half * g.ux, g.y + g.half * g.uy], 0, 2.4]); } let x0 = 1, y0 = 1, x1 = -1, y1 = -1; pm.multiplyMatrices(camera.projectionMatrix, crop.copy(camera.matrixWorld).invert());
     const put = (x, y, w) => { const u = clamp(x / w, -1, 1), v = clamp(y / w, -1, 1); x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v); }, W0 = 0.05;
     for (const [a, b, z0, z1] of L) { const P = [[a, z0], [b, z0], [b, z1], [a, z1]].map(([v, z]) => { const w = p.toWorld(v[0], v[1], z); _c.set(-w[0], w[2], w[1], 1).applyMatrix4(pm); return [_c.x, _c.y, _c.w]; }); for (let i = 0; i < 4; i++) { const A = P[i], B = P[(i + 1) % 4]; if (A[2] > W0) put(...A); if ((A[2] > W0) !== (B[2] > W0)) { const t = (W0 - A[2]) / (B[2] - A[2]); put(lerp(A[0], B[0], t), lerp(A[1], B[1], t), W0); } } }
     const blind = x1 - x0 < 0.004 || y1 - y0 < 0.004, w = blind ? 0.002 : x1 - x0 + 0.04, h = blind ? 0.002 : y1 - y0 + 0.04, mx = blind ? 0 : (x0 + x1) / 2, my = blind ? 0 : (y0 + y1) / 2; crop.set(2 / w, 0, 0, -2 * mx / w, 0, 2 / h, 0, -2 * my / h, 0, 0, 1, 0, 0, 0, 0, 1);
     peep.position.copy(camera.position); peep.quaternion.copy(camera.quaternion); peep.fov = camera.fov; peep.matrixWorld.copy(camera.matrixWorld); peep.matrixWorldInverse.copy(camera.matrixWorldInverse); peep.projectionMatrix.multiplyMatrices(crop, camera.projectionMatrix); peep.projectionMatrixInverse.copy(peep.projectionMatrix).invert(); peep.blind = blind; return peep;
   }
+  // With no window in the picture there is nothing of it to be drawn at all; the sun's shadow maps stay as they were, so that the light on the floor stays where it is (else they are made anew for every other picture: indoors nobody can tell)
+  let alt = 0; const off = [];
   function hide() {
-    if (!within) return; fr.setFromProjectionMatrix(pm.multiplyMatrices(peep.projectionMatrix, crop.copy(camera.matrixWorld).invert())); const cx = camera.position.x, cz = camera.position.z;
-    for (const m of world.children) { if (!m.visible || !m.isMesh || !m.frustumCulled || m.layers.mask !== 1) continue; const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); ball.copy(g.boundingSphere).applyMatrix4(m.matrixWorld); if (!peep.blind && (fr.intersectsSphere(ball) || m.castShadow && Math.hypot(ball.center.x - cx, ball.center.z - cz) < ball.radius + 40)) continue; m.layers.mask = 0; gone.push(m); }
+    if (!within) return; const blind = peep.blind, me = FOOT.fig.root, cx = camera.position.x, cz = camera.position.z; fr.setFromProjectionMatrix(pm.multiplyMatrices(peep.projectionMatrix, crop.copy(camera.matrixWorld).invert())); sunLight.shadow.autoUpdate = false; if (blind) sunFar.shadow.needsUpdate = false; else sunLight.shadow.needsUpdate = !!(alt ^= 1);
+    for (const m of world.children) {
+      if (!m.visible || m === me || m.position.x && Math.abs(m.position.x - P.x) < 1.5 && Math.abs(m.position.z - P.z) < 1.5) continue; if (!m.isMesh) {      // (the player, and the dark under their feet)
+        ball.center.set(-m.position.x, m.position.y, m.position.z); ball.radius = 9; if (blind || (m.children.length && Math.hypot(ball.center.x, ball.center.z) > 1 && !fr.intersectsSphere(ball))) { m.visible = false; off.push(m); } continue; }
+      if (m.layers.mask !== 1) continue; if (!blind) { if (!m.frustumCulled) continue; const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); ball.copy(g.boundingSphere).applyMatrix4(m.matrixWorld); if (fr.intersectsSphere(ball) || m.castShadow && Math.hypot(ball.center.x - cx, ball.center.z - cz) < ball.radius + 40) continue; }
+      m.layers.mask = 0; gone.push(m);
+    }
   }
-  function show() { for (const m of gone) m.layers.mask = 1; gone.length = 0; }
+  function show() { for (const m of gone) m.layers.mask = 1; for (const m of off) m.visible = true; gone.length = off.length = 0; sunLight.shadow.autoUpdate = true; }
   function open(o) {               // a room of somebody else's
     const p = new Place(Object.assign({ kind: o.room }, o, { room: null })); p.kind = o.room; p.o = o; p.bare = o.bare !== false; hosted.push(p); p.close = () => drop(p); p.ready = put(p); return p;
   }
   // on the little map, for somebody on foot: a small door at every place near by that can be entered
   const HUE = { food: '#d9622b', cafe: '#8a5a34', bar: '#6b3fa0' };
   function mini(g, W, cy, k) {
-    if (!AFOOT || !can) return; const c = Math.cos(P.h), s = Math.sin(P.h); for (const p of of(TOWN.id)) { const m = p.at0 || (p.at0 = p.toWorld((p.o.room.front.door[0] + p.o.room.front.door[1]) / 2, 0)); if (Math.abs(m[0] - P.x) > 75 || Math.abs(m[1] - P.z) > 75) continue; const dx = (MAPIMG.X(m[0]) - MAPIMG.X(P.x)) * k, dy = (MAPIMG.Y(m[1]) - MAPIMG.Y(P.z)) * k, x = W / 2 + dx * c + dy * s, y = cy - dx * s + dy * c; if (Math.hypot(x - W / 2, y - W / 2) > W / 2 - 16) continue;
+    if (!AFOOT || !can) return; const c = Math.cos(P.h), s = Math.sin(P.h); for (const p of of(TOWN.id)) { if (!able(p)) continue; const m = p.at0 || (p.at0 = p.toWorld((p.o.room.front.door[0] + p.o.room.front.door[1]) / 2, 0)); if (Math.abs(m[0] - P.x) > 75 || Math.abs(m[1] - P.z) > 75) continue; const dx = (MAPIMG.X(m[0]) - MAPIMG.X(P.x)) * k, dy = (MAPIMG.Y(m[1]) - MAPIMG.Y(P.z)) * k, x = W / 2 + dx * c + dy * s, y = cy - dx * s + dy * c; if (Math.hypot(x - W / 2, y - W / 2) > W / 2 - 16) continue;
       g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 9.5, 0, 6.283); g.fill(); g.fillStyle = HUE[p.poi.k] || '#1f7d86'; g.beginPath(); g.arc(x, y, 8, 0, 6.283); g.fill(); g.fillStyle = '#fff'; g.fillRect(x - 3.2, y - 5, 6.4, 10); g.fillStyle = HUE[p.poi.k] || '#1f7d86'; g.fillRect(x + 1, y - 0.6, 1.4, 1.6); }
   }
   // whether there are rooms at all on this computer (on a test page a plain one stands in where none has been made yet)
-  const can = !TEST.nogate && !TEST.noinside && (INTERIOR.on || !!window.TEST);
-  FOOT.offer(() => { if (!AFOOT) return null; const p = near.find(p => p.locked && Math.abs(p.toRoom(P.x, P.z)[1]) < 1.6 && Math.abs(p.toRoom(P.x, P.z)[0] - 1.9) < 1.4); return p ? { key: 'E', text: 'Lose the police first', no: true } : null; });
-  return { get at() { return at; }, get within() { return within; }, get used() { return used; }, through, hide, show, glass, get places() { return Object.keys(TOWNS).flatMap(of); }, near, get can() { return can; }, mini, on, open, update, frame, of, state: () => ({ at: at && at.name, near: near.map(p => p.name + (p.off === undefined ? '' : ' ' + p.off.toFixed(0))), coming: of(TOWN.id).filter(p => p.state === 'coming').map(p => p.name) }) };
+  const can = !TEST.nogate && !TEST.noinside && (INTERIOR.on || !!window.TEST), able = p => can && p.state !== 'none' && (!!window.TEST || PACKS.has('room_' + p.kind)), opens = poi => { const p = can && poi && Object.keys(TOWNS).flatMap(of).find(q => q.poi === poi); return !!p && able(p); };      // able: whether there is a room for this one
+  FOOT.offer(() => { if (!AFOOT) return null; const p = near.find(p => p.locked && Math.abs(p.toDoor(P.x, P.z)[1]) < 1.6 && Math.abs(p.toDoor(P.x, P.z)[0]) < 1.4); return p ? { key: 'E', text: 'Lose the police first', no: true } : null; });
+  return { get at() { return at; }, get within() { return within; }, get used() { return used; }, through, hide, show, glass, away, get places() { return Object.keys(TOWNS).flatMap(of); }, near, opens, mini, on, open, update, frame, of, state: () => ({ at: at && at.name, near: near.map(p => p.name + (p.off === undefined ? '' : ' ' + p.off.toFixed(0))), coming: of(TOWN.id).filter(p => p.state === 'coming').map(p => p.name) }) };
 })();
