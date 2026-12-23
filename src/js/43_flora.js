@@ -152,7 +152,7 @@ vec4 leafAt( sampler2D m, vec2 uv, out float a ) { vec4 t = texture2D( m, uv ); 
   function leafMat(k) {
    const mat = coverMat(std({ map: leafTex, roughness: 0.62, side: THREE.DoubleSide })), U = { uCrown: { value: k.crown }, uEdge: { value: k.edge } };
    mat.onBeforeCompile = sh => {
-    withGU(sh); Object.assign(sh.uniforms, UB, U); const V = 'varying vec4 vAx; varying float vThru; varying vec3 vSee; uniform vec4 uSee;\n';
+    withGU(sh, true); Object.assign(sh.uniforms, UB, U); const V = 'varying vec4 vAx; varying float vThru; varying vec3 vSee; uniform vec4 uSee;\n';
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 ax; uniform float uTime; uniform vec3 uSunV, uCrown;\n' + V).replace('#include <begin_vertex>', '#include <begin_vertex>\n vAx = ax; vThru = 0.0; vSee = ( viewMatrix * vec4( uSee.xyz, 1.0 ) ).xyz;\n#ifdef USE_INSTANCING\n if ( ax.z < 0.5 && ax.y < 0.95 ) vUv *= max( 1.0, floor( length( instanceMatrix[ 1 ].xyz ) / 6.5 + 0.5 ) );\n#endif' + GLSL_WIND).replace('#include <shadowmap_vertex>', '#include <shadowmap_vertex>' + GLSL_CROWN('worldPosition.xyz'));
     sh.fragmentShader = '#define LEAF_LIGHT ( vAx.z * ( 0.45 + 0.55 * vAx.x ) )\n#define OPEN_K 0.3\n#define SUN_K\n#define LAMP_DIR 1.0\n' + sh.fragmentShader.replace('#include <common>', '#include <common>\n' + V + 'uniform sampler2D tLeafN, tBark; uniform vec2 uEdge; float gSunK = 1.0;\n' + GLSL_LEAF + barkGLSL)
       .replace('#include <map_fragment>', ' float leafA = 1.0; if ( vAx.z > 0.5 ) { vec4 t = leafAt( map, vUv, leafA ); diffuseColor.rgb = t.rgb * t.rgb * ( 0.80 + 0.42 * vAx.y ); } else diffuseColor.rgb = barkC( vUv, vAx.y ); if ( vAx.z > 0.5 ) leafA *= smoothstep( uEdge.x, uEdge.y, abs( dot( normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) ), normalize( vViewPosition ) ) ) );\n { vec3 q = - vViewPosition; float d = length( q ), c2 = max( dot( vSee, vSee ), 0.01 ), t = dot( q, vSee ) / c2, k = 1.0 - max( vAx.z > 0.5 ? smoothstep( 2.4, 1.2, d ) : uSee.w * smoothstep( 1.8, 1.1, d ), uSee.w * step( c2, 256.0 ) * step( 0.0, t ) * step( t, 0.95 ) * smoothstep( 1.25, 0.75, length( q - vSee * t ) / ( mix( 0.8, 2.0, t ) * ( vAx.z > 0.5 ? 1.0 : 0.5 ) ) ) ); leafA *= uCut > 0.1 ? step( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ), k ) : k; }      /* (nothing hangs right in front of the camera, or between it and what it follows) */\n diffuseColor.a = leafA; gSunK = exp( - 0.85 * max( vThru - 0.15, 0.0 ) );')
@@ -186,7 +186,7 @@ vec4 leafAt( sampler2D m, vec2 uv, out float a ) { vec4 t = texture2D( m, uv ); 
   function farMat(k) {
     const m = coverMat(std({ roughness: 0.85, side: THREE.DoubleSide })), U = { uKind: { value: new THREE.Vector4(k.i % COLS, Math.floor(k.i / COLS), k.size, k.mid) }, uCrown: { value: k.crown } };
     m.onBeforeCompile = sh => {
-      withGU(sh); Object.assign(sh.uniforms, UF, U); const V = 'varying vec2 vFU; varying vec3 vX; varying vec3 vY; varying vec3 vZ; varying float vThru;\n';
+      withGU(sh, true); Object.assign(sh.uniforms, UF, U); const V = 'varying vec2 vFU; varying vec3 vX; varying vec3 vY; varying vec3 vZ; varying float vThru;\n';
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uKind; uniform vec3 uSunV, uCrown;\n' + V).replace('#include <begin_vertex>', `
  vec3 transformed = vec3( 0.0 ); vThru = 0.0;
  #ifdef USE_INSTANCING

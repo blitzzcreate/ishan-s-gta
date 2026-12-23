@@ -1,0 +1,266 @@
+// =====================================================================================
+// Clothes stores: what hangs on the racks, trying it on, buying it. And going through the clothes one has, in front of a mirror at home.
+//
+// What can be bought (GOODS) are pieces of the wardrobe (AVATAR.ITEMS) in the colors a store has them in. A room says with its marks where racks, shelves, mannequins, fitting rooms and the till are; which pieces are there
+// goes by the store's name, so that it has the same things every time. What hangs on the racks are copies of a few garments made for the room (tools/rooms/garments); they get the colors of what is for sale.
+//   A rack is looked through piece by piece: each comes off the rail to where it can be seen. What one likes is taken along to a fitting room, or bought there and then. What is not paid for stays in the store.
+//   In the story it costs what it would (CITY.spend), in free driving it is on the house. What was bought is kept in STORE.d.wares and can be worn anywhere from then on: pieces with shop: true only then.
+//
+//   WARES.dress({ from, title, see, turn, done })     goes through clothes, at the right of the screen, and puts them on the player as one goes -> { close(), wide }. from: 'mine' (all that the player has) or a list of pieces
+//                                  ({ g, c }); see(part): which part of the figure it is about; turn(rad): the player wants to see another side; done(changed): it was closed. The figure and the camera are the caller's.
+//                                  While it is open the keys are its own (WARES.dressing)
+//   WARES.has(field, id)           whether that piece of the wardrobe may be worn: all that no store sells, and what was bought. WARES.where(field, id): which stores have it, in words
+//   WARES.owned()                  what was bought, the newest first: [{ g, c }, ...]
+//   WARES.on                       the player is busy with clothes: '' 'look' 'fit'
+// =====================================================================================
+const WARES = (() => {
+  // ----------------------------------------------------------------------------- what there is
+  // Each: its name, which field of the character it is and which item, what it costs, how it hangs in the store (the name of a garment of the room, without 'hung_' or 'ware_'), which stores have it (b: the finer ones, s: sport and street),
+  // its colors ([name, color, second color, more to put on with it]), and what else goes with it
+  const GOODS = [], BYID = new Map(), C2 = { topC: 'top2', coatC: 'coat2', legsC: 'legs2', shoesC: 'shoes2', bagC: 'bag2', hatC: 'hat2', neckC: 'neck2' };
+  const white = ['White', 0xf4f2ec], cream = ['Cream', 0xe9dfc9], sand = ['Sand', 0xcdb899], camel = ['Camel', 0xb08a5e], tan = ['Tan', 0xa06b43], brown = ['Brown', 0x5b3d2a], rust = ['Rust', 0x9a4a2c], wine = ['Wine', 0x5e2230], rose = ['Rose', 0xc99a96], sky = ['Sky blue', 0xa9c0d6], blue = ['Blue', 0x3d5f8f], navy = ['Navy', 0x1f2a40], moss = ['Moss', 0x5d6b4a], pine = ['Dark green', 0x24382c], gray = ['Gray', 0x8c8d8e], coal = ['Charcoal', 0x35373b], black = ['Black', 0x17181b], gold = ['Ochre', 0xb98a32], teal = ['Teal', 0x1f5a5c], pink = ['Pink', 0xe58fb0], indigo = ['Indigo', 0x2b3f63], faded = ['Faded blue', 0x6f8fb3], stone = ['Stone', 0xb9b2a3], orange = ['Orange', 0xd0632a], lime = ['Lime', 0xb7cc3a];
+  function good(id, name, key, item, price, hang, at, cols, set) { if (!AVATAR.ITEMS[key] || !AVATAR.ITEMS[key][item]) return; const g = { id, name, key, item, price, hang, at, cols, set: set || {} }; GOODS.push(g); BYID.set(id, g); }
+  good('poplin', 'Poplin shirt', 'top', 'shirt', 95, 'shirt', 'b', [white, sky, rose, navy, coal]);
+  good('stripe', 'Striped shirt', 'top', 'shirt', 105, 'stripe', 'b', [['White and blue', 0xf0efe9, 0x5f7fa8], ['Sky and white', 0xa9c0d6, 0xf4f2ec]], { pattern: 'stripes' });
+  good('blouse', 'Silk blouse', 'top', 'blouse', 160, 'blouse', 'b', [cream, moss, wine, black, rose, teal]);
+  good('merino', 'Merino sweater', 'top', 'sweater', 130, 'knit', 'b', [cream, camel, navy, wine, gray, pine, rust]);
+  good('roll', 'Fine turtleneck', 'top', 'turtle', 120, 'roll', 'b', [black, cream, coal, camel, wine]);
+  good('cable', 'Cable sweater', 'top', 'cable', 185, 'cable', 'b', [cream, navy, stone, pine, rust]);
+  good('polo', 'Cotton polo', 'top', 'polo', 80, 'tee', 'bs', [white, navy, pine, wine]);
+  good('daydress', 'Day dress', 'top', 'dress', 190, 'dress', 'b', [navy, wine, moss, black, rust]);
+  good('slip', 'Silk slip dress', 'top', 'slip', 280, 'slip', 'b', [wine, ['Champagne', 0xd9c3a0], black, pine, rose]);
+  good('wrap', 'Wrap dress', 'top', 'wrap', 240, 'dress', 'b', [teal, rust, navy, black]);
+  good('longcoat', 'Long wool coat', 'coat', 'longcoat', 390, 'coat', 'b', [camel, black, gray, navy]);
+  good('overcoat', 'Double-breasted overcoat', 'coat', 'overcoat', 560, 'coat', 'b', [camel, navy, coal, stone]);
+  good('trench', 'Trench coat', 'coat', 'trench', 460, 'coat', 'b', [sand, stone, black, moss]);
+  good('peacoat', 'Pea coat', 'coat', 'peacoat', 340, 'coat', 'b', [navy, black, coal]);
+  good('teddy', 'Teddy coat', 'coat', 'teddy', 320, 'coat', 'b', [cream, camel, brown, rose]);
+  good('blazer', 'Wool blazer', 'coat', 'blazer', 320, 'blazer', 'b', [navy, coal, black, sand, moss, wine]);
+  good('tux', 'Dinner jacket', 'coat', 'tux', 620, 'blazer', 'b', [black, ['Midnight blue', 0x151c2e], ['Ivory', 0xe6dcc4], wine]);
+  good('suit', 'Suit trousers', 'legs', 'suit', 170, 'trousers', 'b', [navy, coal, black, gray, sand]);
+  good('chinos', 'Cotton chinos', 'legs', 'chinos', 95, 'trousers', 'b', [sand, moss, navy, stone, brown]);
+  good('palazzo', 'Wide pleated trousers', 'legs', 'palazzo', 190, 'trousers', 'b', [cream, black, camel, navy, pine]);
+  good('midi', 'Satin skirt', 'legs', 'midi', 150, 'skirt', 'b', [['Champagne', 0xd9c3a0], pine, wine, black, rust]);
+  good('pleated', 'Pleated skirt', 'legs', 'pleated', 130, 'skirt', 'b', [navy, wine, camel, black]);
+  good('mini', 'Short skirt', 'legs', 'mini', 85, 'skirt', 'b', [black, camel, wine, gray]);
+  good('leatherskirt', 'Leather skirt', 'legs', 'leatherskirt', 290, 'skirt', 'b', [black, brown, wine, tan]);
+  good('pencil', 'Pencil skirt', 'legs', 'pencil', 140, 'skirt', 'b', [black, navy, coal, camel]);
+  good('loafers', 'Leather loafers', 'shoes', 'loafers', 210, 'loafers', 'b', [['Brown', 0x4a2a1c, 0x1c1512], ['Black', 0x17181b, 0x17181b], ['Wine', 0x4d1f24, 0x1c1512]]);
+  good('oxfords', 'Oxford shoes', 'shoes', 'dress', 260, 'oxfords', 'b', [['Black', 0x17181b, 0x17181b], ['Dark brown', 0x3a2016, 0x1a1412], ['Tan', 0x8a5a34, 0x2a1c14]]);
+  good('ankle', 'Ankle boots', 'shoes', 'ankle', 240, 'ankle', 'b', [['Black', 0x17181b, 0x17181b], ['Brown', 0x4a2e1f, 0x1a1412], ['Suede sand', 0xa98b66, 0x2a211b]]);
+  good('flats', 'Ballet flats', 'shoes', 'flats', 130, 'flats', 'b', [['Black', 0x17181b, 0x17181b], ['Nude', 0xc9a284, 0x3a2a20], ['Wine', 0x5e2230, 0x2a1518]]);
+  good('heels', 'Pumps', 'shoes', 'heels', 270, 'heels', 'b', [['Black', 0x17181b, 0x17181b], ['Nude', 0xc9a284, 0x3a2a20], ['Red', 0x9a1f26, 0x17181b]]);
+  good('chunky', 'Lug-sole boots', 'shoes', 'chunky', 260, 'chunky', 'bs', [['Black', 0x17181b, 0x17181b], ['Brown', 0x4a2e1f, 0x1a1412], ['Cream', 0xe0d6c0, 0x2a2622]]);
+  good('tall', 'Tall boots', 'shoes', 'tall', 420, 'tall', 'b', [['Black', 0x17181b, 0x17181b], ['Brown', 0x4a2e1f, 0x1a1412]]);
+  good('tote', 'Leather tote', 'bag', 'tote', 230, 'tote', 'b', [tan, black, wine, pine]);
+  good('handbag', 'Top-handle bag', 'bag', 'handbag', 420, 'handbag', 'b', [black, tan, wine, cream]);
+  good('messenger', 'Messenger bag', 'bag', 'messenger', 180, 'messenger', 'b', [brown, black, moss]);
+  good('wide', 'Wide-brim hat', 'hat', 'wide', 110, 'hat_wide', 'b', [camel, black, stone]);
+  good('fedora', 'Felt fedora', 'hat', 'fedora', 130, 'hat_fedora', 'b', [coal, camel, brown, navy]);
+  good('beret', 'Wool beret', 'hat', 'beret', 55, 'hat_beret', 'b', [black, wine, cream, navy]);
+  good('flatcap', 'Flat cap', 'hat', 'flat', 65, 'hat_flat', 'b', [gray, brown, moss]);
+  good('scarf', 'Wool scarf', 'neck', 'scarf', 75, 'scarf', 'b', [camel, gray, wine, navy, cream]);
+  good('tie', 'Silk tie', 'neck', 'tie', 70, 'tie', 'b', [navy, wine, pine, gold]);
+  good('tee', 'Heavy T-shirt', 'top', 'tee', 35, 'tee', 's', [white, black, gray, navy, rust, moss]);
+  good('longtee', 'Long-sleeved T-shirt', 'top', 'longtee', 45, 'tee', 's', [white, black, moss, stone]);
+  good('hoodie', 'Hoodie', 'top', 'hoodie', 75, 'hoodie', 's', [gray, black, pink, navy, moss, cream]);
+  good('jersey', 'Team jersey', 'top', 'jersey', 90, 'tee', 's', [['Green and gold', 0x1f4f38, 0xd9b04a], ['Navy and white', 0x1f2a40, 0xf4f2ec]]);
+  good('flannel', 'Flannel shirt', 'top', 'flannel', 70, 'flannel', 's', [['Red and black', 0xa32a2c, 0x1c1d22], ['Green and navy', 0x2f5a44, 0x1f2a40]]);
+  good('tank', 'Running tank', 'top', 'tank', 32, 'tee', 's', [teal, black, lime, white]);
+  good('crop', 'Crop top', 'top', 'crop', 35, 'tee', 's', [black, white, pink]);
+  good('zip', 'Zip hoodie', 'coat', 'ziphoodie', 85, 'hoodie', 's', [gray, black, navy, pine]);
+  good('track', 'Track jacket', 'coat', 'track', 95, 'jacket', 's', [['Navy and white', 0x1f2a40, 0xf4f2ec], ['Black and white', 0x17181b, 0xf4f2ec], ['Green and cream', 0x24382c, 0xe9dfc9], ['Red and white', 0xa32a2c, 0xf4f2ec]]);
+  good('denim', 'Denim jacket', 'coat', 'denimjacket', 120, 'jacket', 's', [faded, indigo, black]);
+  good('bomber', 'Bomber jacket', 'coat', 'bomber', 150, 'jacket', 's', [moss, black, navy]);
+  good('puffer', 'Down jacket', 'coat', 'puffer', 220, 'puffer', 's', [black, orange, moss, blue]);
+  good('longpuffer', 'Long down coat', 'coat', 'longpuffer', 340, 'puffer', 's', [black, cream, moss]);
+  good('fleece', 'Fleece jacket', 'coat', 'fleece', 95, 'jacket', 's', [['Cream and teal', 0xe9dfc9, 0x1f5a5c], ['Gray and orange', 0x8c8d8e, 0xd0632a]]);
+  good('shell', 'Rain jacket', 'coat', 'raincoat', 160, 'jacket', 's', [['Yellow', 0xd3a531], teal, black]);
+  good('anorak', 'Anorak', 'coat', 'anorak', 170, 'jacket', 's', [['Rust and navy', 0x9a4a2c, 0x1f2a40], ['Teal and sand', 0x1f5a5c, 0xcdb899], ['Black and lime', 0x17181b, 0xb7cc3a]]);
+  good('leather', 'Leather jacket', 'coat', 'leather', 390, 'jacket', 'bs', [black, brown]);
+  good('jeans', 'Straight jeans', 'legs', 'jeans', 95, 'jeans', 's', [indigo, faded, black]);
+  good('slim', 'Slim jeans', 'legs', 'slim', 95, 'jeans', 's', [indigo, black, faded]);
+  good('widejeans', 'Wide jeans', 'legs', 'wide', 105, 'jeans', 's', [faded, indigo, cream]);
+  good('joggers', 'Joggers', 'legs', 'joggers', 65, 'joggers', 's', [gray, black, navy]);
+  good('cargo', 'Cargo trousers', 'legs', 'cargo', 85, 'joggers', 's', [moss, black, sand]);
+  good('leggings', 'Running tights', 'legs', 'leggings', 60, 'joggers', 's', [black, navy, wine]);
+  good('court', 'Court sneakers', 'shoes', 'sneakers', 95, 'sneakers', 's', [['White and green', 0xf4f2ec, 0x2f5a44], ['White and navy', 0xf4f2ec, 0x1f2a40], ['Black and white', 0x17181b, 0xf4f2ec], ['Pink and white', 0xe58fb0, 0xf4f2ec]]);
+  good('high', 'High-tops', 'shoes', 'hightops', 110, 'hightops', 's', [['White and red', 0xf4f2ec, 0xa32a2c], ['Black and white', 0x17181b, 0xf4f2ec], ['Navy and gold', 0x1f2a40, 0xb98a32]]);
+  good('runners', 'Running shoes', 'shoes', 'runners', 135, 'runners', 's', [['Gray and orange', 0x5d6672, 0xe06a3a], ['White and lime', 0xf4f2ec, 0xb7cc3a], ['Navy and pink', 0x1f2a40, 0xe58fb0]]);
+  good('skate', 'Skate shoes', 'shoes', 'skate', 75, 'skate', 's', [['Navy', 0x1f2a40, 0x17181b], ['Rust', 0x9a4a2c, 0x17181b], ['Black', 0x17181b, 0x17181b]]);
+  good('hikers', 'Hiking boots', 'shoes', 'hikers', 180, 'hikers', 's', [['Brown', 0x6b5640, 0x3c4650], ['Moss', 0x5d6b4a, 0x2f343a], ['Gray', 0x6a6d70, 0xa32a2c]]);
+  good('work', 'Work boots', 'shoes', 'boots', 170, 'boots', 's', [['Honey', 0x9a6a3a, 0x5b4630], ['Black', 0x17181b, 0x17181b]]);
+  good('platform', 'Platform sneakers', 'shoes', 'platform', 140, 'platform', 's', [['White', 0xf4f2ec, 0xf4f2ec], ['Black', 0x17181b, 0x17181b], ['Cream and pink', 0xe9dfc9, 0xe58fb0]]);
+  good('pack', 'Backpack', 'bag', 'backpack', 90, 'backpack', 's', [black, navy, moss, rust]);
+  good('sling', 'Sling bag', 'bag', 'sling', 55, 'sling', 's', [black, moss, teal]);
+  good('cap', 'Baseball cap', 'hat', 'cap', 32, 'hat_cap', 's', [navy, black, pine, cream]);
+  good('beanie', 'Beanie', 'hat', 'beanie', 28, 'hat_beanie', 's', [black, rust, gray, cream]);
+  good('bucket', 'Bucket hat', 'hat', 'bucket', 38, 'hat_bucket', 's', [black, sand, moss]);
+
+  const tone = q => q.g.cols[q.c] || q.g.cols[0], color = q => { const c = tone(q), k = q.g.key + 'C', o = Object.assign({ [q.g.key]: q.g.item }, q.g.set, c[3]); if (AVATAR.BY[k]) o[k] = c[1]; if (c[2] !== undefined && AVATAR.BY[C2[k]]) o[C2[k]] = c[2]; return o; };      // what putting it on changes in a character
+  const same = (a, b) => a.g === b.g && a.c === b.c, hex = v => '#' + v.toString(16).padStart(6, '0'), low = s => /^[A-Z]([A-Z]|-)/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1), SHOWN = { top: 'chest', coat: 'chest', legs: 'legs', shoes: 'feet', bag: 'body', hat: 'hair', neck: 'chest' };
+  const worn = q => { const o = color(q), m = AVATAR.me; for (const k in o) if (m[k] !== o[k]) return false; return true; }, long = q => q.g.key === 'top' && /dress|slip/.test(q.g.hang);
+
+  // ----------------------------------------------------------------------------- what the player has
+  const mine = () => STORE.d.wares || (STORE.d.wares = []), owned = () => mine().map(w => ({ g: BYID.get(w[0]), c: w[1] })).filter(q => q.g).reverse(), have = q => mine().some(w => w[0] === q.g.id && w[1] === q.c);
+  function clean(j) { const out = []; if (Array.isArray(j)) for (const w of j.slice(0, 400)) if (Array.isArray(w) && typeof w[0] === 'string' && /^[a-z]{2,16}$/.test(w[0]) && Number.isInteger(w[1]) && w[1] >= 0 && w[1] < 12 && !out.some(o => o[0] === w[0] && o[1] === w[1])) out.push([w[0], w[1]]); return out; }      // a saved list, whatever is in it (a piece this game does not know is kept: another one may)
+  const own = q => { if (!have(q)) { mine().push([q.g.id, q.c]); STORE.save(); for (const f of AVATAR.hooks) f(AVATAR.me); } };
+  const has = (key, id) => { const it = (AVATAR.ITEMS[key] || {})[id]; return !it || !it.shop || mine().some(w => { const g = BYID.get(w[0]); return g && g.key === key && g.item === id; }); };
+  const where = (key, id) => { const g = GOODS.find(g => g.key === key && g.item === id); return !g ? '' : g.at === 's' ? 'In the sneaker and sport stores' : g.at === 'bs' ? 'In any clothes store' : 'In the finer clothes stores'; };
+  const free = () => !isFinite(CITY.cash()), cost = n => free() ? 'On the house' : CITY.money(n), owe = L => L.reduce((s, q) => s + (have(q) ? 0 : q.g.price), 0);
+  function pay(list) { const L = list.filter(q => !have(q)); if (!L.length) return true; if (!CITY.spend(owe(L), L.length > 1 ? L.length + ' pieces of clothing' : L[0].g.name)) return false; for (const q of L) own(q); till(); return true; }
+
+  // ----------------------------------------------------------------------------- what is heard: hangers on a rail, cloth, a curtain, the till
+  const noise = (type, f, q, g0, dur, at = 0) => { if (!AUD.on || !AUD.nb) return; try { const c = AUD.ctx, t = c.currentTime + at, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = AUD.nb; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(g0, t + Math.min(0.02, dur * 0.3)); g.gain.exponentialRampToValueAtTime(0.0008, t + dur); s.connect(b); b.connect(g); g.connect(AUD.master); s.start(t, Math.random() * 1.6); s.stop(t + dur + 0.02); } catch (e) { } };
+  const ping = (f, g0, dur, at = 0) => { if (!AUD.on) return; try { const c = AUD.ctx, t = c.currentTime + at, o = c.createOscillator(), g = c.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(g0, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0006, t + dur); o.connect(g); g.connect(AUD.master); o.start(t); o.stop(t + dur + 0.02); } catch (e) { } };
+  const hanger = () => { noise('bandpass', 3100, 6, 0.10, 0.07); ping(2350, 0.018, 0.09, 0.03); noise('bandpass', 2300, 0.8, 0.05, 0.22, 0.04); }, rustle = (k = 1) => noise('bandpass', 2600, 0.7, 0.055 * k, 0.24), curtain = () => { for (let i = 0; i < 9; i++) noise('bandpass', 3400 + i * 90, 5, 0.05, 0.05, i * 0.055 + Math.random() * 0.02); noise('bandpass', 900, 0.6, 0.10, 0.6); }, till = () => { ping(1568, 0.05, 0.16); ping(2093, 0.05, 0.30, 0.09); };
+
+  // ----------------------------------------------------------------------------- a store: what is where in it
+  const SITES = new Map(); let site = null, on = '', hello = 0; const arm = [], MOST = 6;      // arm: what the player has taken along: [{ g, c }, ...]
+  // Every piece hangs there in a color (its place in `holds`), so that a rail goes well together. A store has of each piece the color it sells that comes closest; and which of the strong colors are where differs from store to store
+  const FAMILY = [[0xc2a27c, 0xa97f58, 0x7b553b, 0x93533a], [0xc3ced6, 0x8fa3b3, 0x4f6579, 0x222c3a], [0xc3c3aa, 0x8b936f, 0x5a6547, 0x2a3428], [0xdcbab2, 0xb36b66, 0x6d2a35, 0x3a1820]], RGB = v => [v >> 16 & 255, v >> 8 & 255, v & 255], apart = (a, b) => { const p = RGB(a), q = RGB(b), l = (p[0] * 0.3 + p[1] * 0.59 + p[2] * 0.11) - (q[0] * 0.3 + q[1] * 0.59 + q[2] * 0.11); return (Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) + Math.abs(l)) / 255; };
+  function stock(p) {              // as it opens: which pieces it has, on which rack, in which colors. (On a rail several copies of the same piece hang side by side: its sizes)
+    const r = mulberry(Math.floor(hashStr('wares ' + p.id) * 4294967296)), at = p.kind === 'street' ? 's' : 'b', all = GOODS.filter(g => g.at.includes(at)), used = new Map(), S = { p, racks: [] }, turn = [0, 1, 2, 3].map(v => [r(), v]).sort((a, b) => a[0] - b[0]).map(q => q[1]);
+    const moved = v => { for (let f = 0; f < 4; f++) { const i = FAMILY[f].indexOf(v); if (i >= 0) return FAMILY[turn[f]][i]; } return v; }, had = k => used.get(k) || 0;
+    const pick = (kind, want) => { const L = kind[0] === '#' ? [BYID.get(kind.slice(1))].filter(Boolean) : all.filter(g => g.hang === kind); let best = null, bd = 1e9; for (const g of L) g.cols.forEach((q, c) => { const d = (want === undefined ? 0 : apart(want, q[1])) + 0.10 * had(g.id) + 0.30 * had(g.id + c) + 0.12 * r(); if (d < bd) { bd = d; best = { g, c }; } }); if (best) { used.set(best.g.id, had(best.g.id) + 1); used.set(best.g.id + best.c, had(best.g.id + best.c) + 1); } return best; };
+    for (const m of p.marks('rack')) {
+      const R = { m, doll: m.sort === 'mannequin', list: [] }; (m.holds || (p.kind === 'street' ? ['tee', 'hoodie', 'jacket', 'jeans', 'flannel'] : ['shirt', 'knit', 'coat', 'trousers', 'dress'])).map(h => Array.isArray(h) ? h : [h]).forEach(([kind, x = m.x, y = m.y, z = m.z, tint], k) => {
+        const q = pick(kind, tint ? moved(parseInt(tint.slice(1), 16)) : undefined); if (!q) return; Object.assign(q, { x, y, z, kind, k, copies: [] }); if (p.room.copy) for (let n = 0; n < 12; n++) { const c = p.room.copy(m.id + '_' + k + '_' + n); if (!c) break; c.tint(hex(tone(q)[1])); q.copies.push(c); } R.list.push(q); });
+      if (R.list.length) S.racks.push(R);
+    }
+    S.fits = p.marks('fit'); S.till = p.marks('order')[0] || null; return S;
+  }
+  INSIDE.on('open', p => { if (p.kind === 'boutique' || p.kind === 'street') SITES.set(p.id, stock(p)); }); INSIDE.on('close', p => { SITES.delete(p.id); }); INSIDE.on('enter', p => { site = SITES.get(p.id) || null; arm.length = 0; hello = site ? 2.2 : 0; if (p.bare) carry(false); else load(); });
+  INSIDE.on('leave', () => { if (on) stop(); if (arm.length) { toast('What you had on your arm stays in the store', '#39424e', 3); arm.length = 0; } site = null; load(); });
+
+  // where the player stands, seen from a mark: [how far out from it, how far to the side]; a spot of the room as a place in the scene
+  const D = d => [Math.sin(d * D2R), Math.cos(d * D2R)], me = () => site.p.toRoom(P.x, P.z), from = m => { const [x, y] = me(), [a, b] = D(m.h), dx = x - m.x, dy = y - m.y; return [-(dx * a + dy * b), dx * b - dy * a]; }, spot = (x, y, z) => { const q = site.p.toWorld(x, y, z); return new THREE.Vector3(-q[0], q[2], q[1]); };
+  function nearest() {             // the rack somebody stands at
+    let best = null, bd = 9; for (const R of site.racks) {
+      const w = Math.max(0.3, (R.m.w || 1) / 2); let d; if (R.doll || R.m.sort === 'table') { const [x, y] = me(), a = R.m.at || [R.m.x, R.m.y]; d = Math.hypot(x - a[0], y - a[1]) - (R.doll ? 0.2 : w); if (d > 0.95) continue; } else { const [out, side] = from(R.m), more = Math.max(0, Math.abs(side) - w); d = Math.abs(out - 0.3) + more; if (out < -0.25 || out > 1.35 || more > 0.25) continue; } if (d < bd) { bd = d; best = R; }
+    } return best;
+  }
+  const NAMES = { shirt: 'shirts', stripe: 'shirts', flannel: 'shirts', blouse: 'blouses', knit: 'knitwear', cable: 'knitwear', roll: 'knitwear', dress: 'dresses', slip: 'dresses', coat: 'coats', blazer: 'jackets', trousers: 'trousers', skirt: 'skirts', tee: 'T-shirts', hoodie: 'hoodies', jacket: 'jackets', puffer: 'down jackets', jeans: 'jeans', joggers: 'sweatpants' }, BYKEY = { shoes: 'shoes', bag: 'bags', hat: 'hats' };
+  const kinds = R => { const L = [...new Set(R.list.map(q => NAMES[q.kind] || BYKEY[q.g.key] || 'accessories'))]; return L.length > 3 ? 'clothes' : L.length > 1 ? L.slice(0, -1).join(', ') + ' and ' + L[L.length - 1] : L[0]; };
+  FOOT.offer(() => {
+    if (!site || on || dressing || !AFOOT) return null; const [x, y] = me(), f = site.fits.find(m => Math.hypot(x - m.x, y - m.y) < 1.75);
+    if (f) return arm.length ? { key: 'E', text: 'Try on ' + (arm.length > 1 ? 'the ' + arm.length + ' pieces on your arm' : 'the ' + low(arm[0].g.name)), go: () => fit(f) } : { key: 'E', text: 'Take something along to try it on', no: true };
+    if (site.till && arm.length) { const [out, side] = from(site.till); if (out > -0.6 && out < 0.9 && Math.abs(side) < 1.1) { const n = arm.filter(q => !have(q)).length; return { key: 'E', text: (free() ? 'Take home ' : 'Buy ') + (n > 1 ? 'the ' + n + ' pieces' : 'the ' + low(arm[0].g.name)) + ' · ' + cost(owe(arm)), go: () => { if (pay(arm)) { say('Thank you. Enjoy!'); const n = arm.length; arm.length = 0; bagged(n, true); } } }; } }
+    const R = nearest(); return R ? { key: 'E', text: R.doll ? 'See what the mannequin is wearing' : 'Look through the ' + kinds(R), go: () => look(R) } : null;
+  });
+  function say(t) { const c = GUESTS && GUESTS.staff ? GUESTS.staff('clerk') : null; if (c && c.say) c.say(t); }
+  // what is bought at the till is carried out in a paper bag, until they get into a car, a train or home
+  let bagOf = false, k0 = 0; const carry = yes => { bagOf = !!yes; load(); }, load = () => { const w = arm.length && site && on !== 'fit' && AVATAR.ITEMS.bag.armful ? { bag: 'armful', bagC: tone(arm[arm.length - 1])[1] } : bagOf && AVATAR.ITEMS.bag.shopbag ? { bag: 'shopbag' } : null, was = FOOT.ME.with; if (JSON.stringify(was || null) === JSON.stringify(w)) return; FOOT.ME.with = w; if (w && w.bag === 'armful') FOOT.hands = hands; for (const f of AVATAR.hooks) f(AVATAR.me); };
+  // the left arm is bent while something lies over it
+  const HOLDS = [[7, -0.12], [10, 0.16], [11, 1.42], [25, 0.10], [29, -0.16]], hands = (fig, dt) => { const yes = !!FOOT.ME.with && FOOT.ME.with.bag === 'armful'; k0 = clamp(k0 + (yes ? 1 : -1) * dt / 0.35, 0, 1); const e = k0 * k0 * (3 - 2 * k0); for (const [i, v] of HOLDS) fig.v[i] += (v - fig.v[i]) * e; if (!yes && k0 <= 0 && FOOT.hands === hands) FOOT.hands = null; };
+  const bagged = (n, bag) => { toast(n > 1 ? 'They are yours. You find them in your wardrobe' : 'It is yours. You find it in your wardrobe', '#2c5a3a', 3.2); if (bag) carry(true); };
+
+  // ----------------------------------------------------------------------------- the camera, while it is ours: it glides from where it was
+  const eye = { p: new THREE.Vector3(), l: new THREE.Vector3(), f: 50 }, cur = { p: new THREE.Vector3(), l: new THREE.Vector3(), f: 50 }, _v = new THREE.Vector3(); let held = false;
+  function hold() { if (held) return; held = true; FOOT.hold(true); cur.p.copy(camera.position); cur.l.copy(camera.getWorldDirection(_v)).multiplyScalar(1.6).add(camera.position); cur.f = camera.fov; }
+  function letgo() { if (!held) return; held = false; FOOT.fig.show(true); FX.glide(0.7); FOOT.hold(false); }
+  const aim = (p, l, f) => { eye.p.copy(p); eye.l.copy(l); eye.f = f; };
+
+  // ----------------------------------------------------------------------------- looking through a rack
+  // What is looked at is a copy of its own of the garment (the fine one, 'hung_shirt'), taken from its place on the rail to where the player holds it up. It swings a little on its hook
+  const hand = { q: null, c: null, t: 0, sw: 0, v: 0 }, HOLD = { rail: [0.62, 1.74], shelf: [0.45, 1.62], table: [0.25, 1.74], shoes: [0.45, 1.25], mannequin: [0.55, 1.74] }, HUNG = /^(knit|cable|roll|shirt|stripe|flannel|blouse|dress|slip|coat|blazer|trousers|skirt|tee|hoodie|jacket|puffer|jeans|joggers)$/; let rack = null, at = 0, born = null, way = 0, stale = false;      // (born: the key that began it does nothing else; way: which way the player looks at it, in degrees of the room)
+  function look(R) { on = 'look'; born = window.event || null; rack = R; at = 0; const [x, y] = me(); let b = 1e9; R.list.forEach((q, i) => { const d = Math.hypot(q.x - x, q.y - y); if (d < b - 0.01) { b = d; at = i; } }); const a = R.m.at || [R.m.x, R.m.y]; way = R.doll || R.m.sort === 'table' ? Math.atan2(a[0] - x, a[1] - y) / D2R : R.m.h; hold(); show(); ui.open(true); }      // (at a table and at a mannequin from wherever they stand)
+  function show() {                // the piece at hand: it comes out, the last one goes back
+    const q = rack.list[at], R = site.p.room; back(); hanger(); Object.assign(hand, { q, c: null, t: 0, v: 1.6, sw: 0 }); if (R.prop) { const c = R.prop((HUNG.test(q.g.hang) ? 'hung_' : 'ware_') + q.g.hang); if (c) { hand.c = c; c.tint(hex(tone(q)[1])); if (q.copies[0] && !rack.doll) q.copies[0].show(false); } } ui.piece(q); place(0);
+  }
+  function back() { const q = hand.q; if (!q) return; if (q.copies[0]) q.copies[0].show(true); if (hand.c) hand.c.free(); hand.c = hand.q = null; }
+  function turnPiece(n) { const m = rack.list.length; if (!m) return; at = (at + n + m) % m; show(); }
+  function turnColor(n) { const q = hand.q, m = q ? q.g.cols.length : 0; if (m < 2) return; q.c = (q.c + n + m) % m; const h = hex(tone(q)[1]); if (hand.c) hand.c.tint(h); for (const c of q.copies) c.tint(h); hand.v += 0.5; rustle(0.7); ui.piece(q); }
+  function place(dt) {             // where it is just now, and where the camera is
+    const q = hand.q, m = rack.m, [dx, dy] = D(way), [far, high] = HOLD[m.sort] || HOLD.rail; hand.t = Math.min(1, hand.t + dt / 0.42); const k = 1 - Math.pow(1 - hand.t, 3), hung = HUNG.test(q.g.hang), h1 = hung ? high : Math.min(high, 1.30), x = q.x - dx * far * k, y = q.y - dy * far * k, z = lerp(hung && m.sort !== 'rail' ? h1 : q.z, h1, k), s = 0.16, turn = ((way % 360) + 360) % 360 > 180 ? way - 360 : way;      // (turn: from facing the street, as things hang on a rail, to facing the player)
+    hand.v += (-hand.sw * 42 - hand.v * 2.6) * dt; hand.sw += hand.v * dt; if (hand.c) { hand.c.position.set(x, z, -y); hand.c.rotation.set(0, -turn * k * D2R + hand.sw * 0.35, hung ? hand.sw * 0.05 : 0, 'YXZ'); }
+    aim(spot(q.x - dx * (far + 1.28) + dy * s, q.y - dy * (far + 1.28) - dx * s, 1.60), spot(q.x - dx * far + dy * s, q.y - dy * far - dx * s, h1 - (hung ? 0.50 : 0.02)), hung ? 46 : 38);
+  }
+  function take() { const q = hand.q; if (!q) return; const i = arm.findIndex(a => same(a, q)); if (i >= 0) arm.splice(i, 1); else if (arm.length >= MOST) { toast('Your arm is full. Try some of it on first', '#39424e', 2.4); return; } else arm.push({ g: q.g, c: q.c }); rustle(1.3); ui.piece(q); stale = true; }
+  function buy() { const q = hand.q; if (!q || have(q)) return; if (pay([q])) { const i = arm.findIndex(a => same(a, q)); if (i >= 0) arm.splice(i, 1); stale = true; bagged(1); } ui.piece(q); }
+  function stop() { back(); if (dressing && on === 'fit') dressing.close(); on = ''; rack = null; ui.open(false); letgo(); if (stale) { stale = false; load(); } }
+
+  // ----------------------------------------------------------------------------- the fitting room: in, the curtain shut, and before the mirror
+  const cabin = { m: null, k: 0, want: 0, part: null, there: false, was: null, turn: 0, see: 'body' };
+  const go = (list, h, then) => { const L = list.map(q => site.p.toWorld(q[0], q[1])); if (FOOT.lead) { FOOT.lead(L.map(q => [q[0], q[1]]), { h: site.p.heading(h), v: 1.3, then }); return; } [P.x, P.z] = L[L.length - 1]; P.h = FOOT.ME.way = site.p.heading(h); then(); };
+  function fit(m) {
+    const [dx, dy] = D(m.h), L = arm.map(q => ({ g: q.g, c: q.c })), out = [m.x - dx * 1.4, m.y - dy * 1.4]; on = 'fit'; load(); hold(); Object.assign(cabin, { m, k: 0, want: 0, there: false, turn: 0, see: 'body', part: m.curtain ? site.p.part(m.curtain) : null, was: Object.assign({}, AVATAR.me) });
+    const leave = () => { AVATAR.wear(cabin.was); STORE.d.me = AVATAR.me; STORE.save(); cabin.want = 0; cabin.there = false; curtain(); go([out], m.h + 180, () => { on = ''; letgo(); load(); }); };
+    go([out, [m.x, m.y]], m.h, () => { cabin.want = 1; cabin.there = true; curtain(); wear(L[0]); dress({ from: L, title: 'Fitting room', see: p => { cabin.see = p; }, turn: a => { cabin.turn += a; }, done: leave }); });
+  }
+  const SEE = { body: [1.45, 0.92, 50], chest: [1.50, 1.22, 34], face: [1.62, 1.58, 22], hair: [1.62, 1.60, 24], legs: [1.30, 0.62, 38], feet: [1.10, 0.16, 28], hands: [1.40, 0.90, 32], back: [1.50, 1.18, 36] };      // for each part: how high the camera is, how high it looks, how wide it sees
+  function before(dt) {            // the camera behind the player's shoulder, with them on one side and the mirror before both
+    const m = cabin.m, [dx, dy] = D(m.h); cabin.k += clamp(cabin.want - cabin.k, -dt / 0.7, dt / 0.7); const e = cabin.k * cabin.k * (3 - 2 * cabin.k), c = cabin.part; if (c) c.scale.x = lerp(1, m.shut || 3.1, e);
+    if (cabin.there) { const h = site.p.heading(m.h) + cabin.turn; P.h += Math.atan2(Math.sin(h - P.h), Math.cos(h - P.h)) * (1 - Math.exp(-dt * 8)); FOOT.ME.way = P.h; }
+    const S = SEE[cabin.see] || SEE.body, tall = FOOT.fig.tall || 1, wall = (m.d || 1.9) / 2, s = 0.46, b = 0.78; aim(spot(m.x + dy * s - dx * b, m.y - dx * s - dy * b, S[0]), spot(m.x + dx * wall - dy * 0.12, m.y + dy * wall + dx * 0.12, lerp(S[0], S[1] * tall, 0.62)), S[2]);
+  }
+
+  // ----------------------------------------------------------------------------- what is on the screen while looking through a rack: its name, what it costs, its colors, the keys
+  const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; if (tag === 'button') e.type = 'button'; return e; }, keyed = (k, t, fn, cls) => { const b = mk('button', cls); b.append(mk('kbd', '', k), document.createTextNode(t)); b.addEventListener('click', fn); return b; };
+  const dots = (list, is, fn) => { const d = mk('div', 'cols'); d.setAttribute('role', 'group'); d.setAttribute('aria-label', 'Colors'); list.forEach((k, i) => { const b = mk('button', is(k, i) ? 'on' : ''); b.style.setProperty('--c', hex(k[1])); if (typeof k[2] === 'number') b.style.setProperty('--d', hex(k[2])); b.title = k[0]; b.setAttribute('aria-label', k[0]); b.setAttribute('aria-pressed', !!is(k, i)); b.addEventListener('click', () => fn(k, i)); d.append(b); }); return d; };
+  const ui = (() => {
+    const el = mk('div'); el.id = 'wares'; document.body.appendChild(el); return {
+      open(yes) { el.classList.toggle('on', yes); document.body.classList.toggle('browsing', yes); },
+      piece(q) {
+        const got = have(q), taken = arm.some(a => same(a, q)), only = (AVATAR.ITEMS[q.g.key][q.g.item] || {}).shop, tag = mk('div', 'tag'), keys = mk('div', 'keys'), n = rack.list.length; el.textContent = ''; el.append(tag, keys);
+        tag.append(mk('h2', '', q.g.name), mk('p', '', tone(q)[0] + ' · ' + (got ? 'Yours' : cost(q.g.price)) + (only && !got ? ' · Only sold in stores' : '')), dots(q.g.cols, (k, i) => i === q.c, (k, i) => turnColor(i - q.c)));
+        if (n > 1) keys.append(keyed('A D', at + 1 + ' of ' + n, () => turnPiece(1))); if (q.g.cols.length > 1) keys.append(keyed('W S', 'Color', () => turnColor(1))); keys.append(keyed('E', taken ? 'Put it back' : arm.length ? 'Take it along (' + arm.length + ' on your arm)' : 'Take it along to try on', take)); if (!got) keys.append(keyed('B', free() ? 'Take it home' : 'Buy it', buy)); keys.append(keyed('Esc', 'Done', stop));
+      }
+    };
+  })();
+
+  // ----------------------------------------------------------------------------- going through clothes before a mirror
+  let dressing = null; const TITLES = { looks: 'Your looks', top: 'Tops', coat: 'Coats', legs: 'Bottoms', shoes: 'Shoes', bag: 'Bags', hat: 'Hats', neck: 'Neck' };
+  const change = (o, k = 1) => { AVATAR.wear(o); STORE.d.me = AVATAR.me; rustle(k); };
+  function wear(q) { if (q) change(color(q), 1.2); }
+  function wardrobe() {            // all that the player has, by kind: first what was bought, then what everybody has
+    const out = { looks: [], top: [], coat: [], legs: [], shoes: [], bag: [], hat: [], neck: [] }; for (const q of owned()) out[q.g.key].push(q); (STORE.d.looks || []).forEach((c, i) => { if (c) out.looks.push({ look: c, name: c.name || 'Look ' + (i + 1) }); });
+    for (const key in TITLES) { for (const it of Object.values(AVATAR.ITEMS[key] || {})) if (!it.hide && !it.shop) out[key].push({ item: it, key }); if (!out[key].length) delete out[key]; } return out;
+  }
+  function dress(o) {
+    if (dressing) dressing.close(); born = window.event || null; const start = JSON.stringify(AVATAR.me), list = Array.isArray(o.from) ? o.from : null, all = list ? { all: list } : wardrobe(), tabs = Object.keys(all), el = mk('div'), nav = mk('nav'), ul = mk('ul'), more = mk('div', 'more'), foot = mk('footer'); let tab = list ? 'all' : 'top', sel = 0, turning = 0;
+    el.id = 'dress'; el.append(mk('h2', '', o.title || 'Your clothes'), nav, ul, more, foot); nav.setAttribute('role', 'tablist'); nav.hidden = !!list; document.body.append(el); document.body.classList.add('dressing');
+    const rows = () => all[tab] || [], keyOf = q => q.g ? q.g.key : q.key, isOn = q => q.g ? worn(q) : q.look ? Object.keys(q.look).every(k => k === 'name' || q.look[k] === AVATAR.me[k]) : AVATAR.me[q.key] === q.item.id, dye = q => q.key ? AVATAR.BY[q.key + 'C'] : null, see = q => { if (o.see) o.see(!q || q.look ? 'body' : long(q.g ? q : { g: {} }) ? 'body' : SHOWN[keyOf(q)] || 'body'); };
+    const put = q => { if (q.g) wear(q); else change(q.look || { [q.key]: q.item.id }, 1.2); see(q); draw(); }, flags = () => { const q = rows()[sel]; return !q || q.look ? [] : AVATAR.FIELDS.filter(f => f.kind === 'flag' && !f.hide && (!f.when || f.when(AVATAR.me)) && (f.tab === 'top' && /top|coat/.test(keyOf(q)) || f.tab === keyOf(q) || f.group === 'Hat' && keyOf(q) === 'hat')); }, flip = f => { change({ [f.key]: !AVATAR.me[f.key] }); draw(); };
+    function recolor(n) {          // the next color of what is chosen: those the store has it in, or any
+      const q = rows()[sel]; if (!q || q.look) return; if (q.g) { const m = q.g.cols.length; if (!list || m < 2) return; q.c = (q.c + n + m) % m; put(q); return; } const f = dye(q), S = f && isOn(q) && f.swatches; if (!S) return; const i = S.findIndex(s => s[1] === AVATAR.me[f.key]); change({ [f.key]: S[(i + n + S.length) % S.length][1] }, 0.7); draw();
+    }
+    // what is bought in the fitting room is kept on if they are wearing it
+    const got = L => { for (const q of L) { const i = arm.findIndex(a => a.g === q.g); if (i >= 0) arm.splice(i, 1); if (cabin.was && worn(q)) Object.assign(cabin.was, color(q)); } bagged(L.length); }, buyThem = L => { if (pay(L)) got(L); draw(); };
+    function draw() {
+      nav.textContent = ul.textContent = more.textContent = foot.textContent = ''; if (!list) for (const t of tabs) { const b = mk('button', '', TITLES[t]); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', t === tab); b.addEventListener('click', () => goTab(t)); nav.append(b); }
+      rows().forEach((q, i) => {
+        const b = mk('button'), dot = mk('i'), li = mk('li', (i === sel ? 'sel' : '') + (isOn(q) ? ' worn' : '')), f = dye(q), c = q.g ? tone(q)[1] : q.look ? q.look.topC : isOn(q) && f ? AVATAR.me[f.key] : -1; dot.style.setProperty('--c', c >= 0 ? hex(c) : 'transparent'); if (q.g && typeof tone(q)[2] === 'number') dot.style.setProperty('--d', hex(tone(q)[2]));
+        b.append(dot, mk('b', '', q.g ? q.g.name : q.look ? q.name : q.item.name), mk('span', '', q.g ? tone(q)[0] + (list ? ' · ' + (have(q) ? 'Yours' : cost(q.g.price)) : '') : isOn(q) ? 'On you' : '')); b.addEventListener('click', () => { sel = i; put(q); }); li.append(b); ul.append(li); if (i === sel && li.scrollIntoView) li.scrollIntoView({ block: 'nearest' });
+      });
+      const q = rows()[sel]; if (q) { const f = dye(q); if (q.g && list) more.append(dots(q.g.cols, (k, i) => i === q.c, (k, i) => { q.c = i; put(q); })); else if (f && f.swatches && isOn(q) && (!f.when || f.when(AVATAR.me))) more.append(dots(f.swatches, k => k[1] === AVATAR.me[f.key], k => { change({ [f.key]: k[1] }, 0.7); draw(); })); for (const g of flags()) { const b = mk('button', 'flag', g.name); b.setAttribute('aria-pressed', AVATAR.me[g.key]); b.addEventListener('click', () => flip(g)); more.append(b); } }
+      if (list) { const L = list.filter(q => !have(q)); if (q && !have(q)) foot.append(keyed('B', free() ? 'Take it home' : 'Buy it for ' + cost(q.g.price), () => buyThem([q]), 'go')); if (L.length > 1) foot.append(keyed('N', free() ? 'Take all ' + L.length + ' home' : 'Buy all ' + L.length + ' for ' + cost(owe(L)), () => buyThem(L))); } foot.append(keyed('Esc', 'Done', close));
+    }
+    function step(n) { const L = rows(); if (!L.length) return; sel = (sel + n + L.length) % L.length; put(L[sel]); }
+    function goTab(t) { tab = t; sel = Math.max(0, rows().findIndex(isOn)); draw(); see(tab === 'looks' ? null : { key: tab }); }
+    function close() { if (dressing !== me) return; dressing = null; el.remove(); document.body.classList.remove('dressing'); STORE.save(); if (o.done) o.done(JSON.stringify(AVATAR.me) !== start); }
+    const me = { close, get wide() { return Math.min(0.4, el.getBoundingClientRect().width / innerWidth); }, turn: a => { if (o.turn) o.turn(a); }, hold: n => { turning = n; }, frame(dt) { if (turning) me.turn(turning * 2.4 * dt); },
+      key(e) {
+        const c = e.code, T = n => { if (tabs.length > 1) goTab(tabs[(tabs.indexOf(tab) + n + tabs.length) % tabs.length]); }; if (c === 'KeyA' || c === 'KeyD') { turning = c === 'KeyA' ? 1 : -1; return; } if (c === 'KeyW' || c === 'ArrowUp') step(-1); else if (c === 'KeyS' || c === 'ArrowDown') step(1); else if (c === 'ArrowLeft') recolor(-1); else if (c === 'ArrowRight') recolor(1);
+        else if (e.repeat) return; else if (c === 'Escape' || c === 'KeyE') close(); else if (c === 'Tab' || c === 'PageDown' || c === 'KeyX') T(e.shiftKey ? -1 : 1); else if (c === 'PageUp' || c === 'KeyQ') T(-1); else if (c === 'KeyT') { const f = flags()[0]; if (f) flip(f); } else if (list && c === 'KeyB') { const q = rows()[sel]; if (q && !have(q)) buyThem([q]); } else if (list && c === 'KeyN') buyThem(list.filter(q => !have(q)));
+      } };
+    dressing = me; sel = Math.max(0, rows().findIndex(isOn)); draw(); see(null); return me;
+  }
+
+  // ----------------------------------------------------------------------------- keys and the mouse, while the player is busy with clothes
+  addEventListener('keydown', e => {
+    if (!dressing && !on || e === born || e.ctrlKey || e.metaKey || e.altKey || MODE !== 'drive' || e.code === 'KeyZ' || e.code === 'KeyT' && !dressing) return; const b = document.activeElement; if ((e.code === 'Enter' || e.code === 'Space') && b && b.closest && b.closest('#dress,#wares')) return;      // (a button that has been chosen with the keyboard)
+    e.stopImmediatePropagation(); e.preventDefault(); audioKick(); if (dressing) { dressing.key(e); return; } if (on !== 'look') return; const c = e.code;
+    if (c === 'KeyD' || c === 'ArrowRight') turnPiece(1); else if (c === 'KeyA' || c === 'ArrowLeft') turnPiece(-1); else if (c === 'KeyW' || c === 'ArrowUp') turnColor(1); else if (c === 'KeyS' || c === 'ArrowDown') turnColor(-1); else if (e.repeat) return; else if (c === 'KeyE' || c === 'Enter') take(); else if (c === 'KeyB') buy(); else if (c === 'Escape' || c === 'KeyF') stop();
+  }, true);
+  addEventListener('keyup', e => { if (dressing && (e.code === 'KeyA' || e.code === 'KeyD')) dressing.hold(0); });
+  let drag = null; addEventListener('pointerdown', e => { if ((dressing || on === 'look') && !(e.target.closest && e.target.closest('button,a,input,#dress,#wares'))) drag = e.clientX; });
+  addEventListener('pointermove', e => { if (drag === null) return; const d = e.clientX - drag; drag = e.clientX; if (dressing) dressing.turn(-d * 0.008); else hand.v += d * 0.02; }); for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, () => { drag = null; if (n === 'blur' && dressing) dressing.hold(0); });
+
+  function frame(dt) {             // once a picture, before it is drawn
+    dt = Math.min(0.05, Math.max(0.001, dt)); if (hello > 0 && (hello -= dt) <= 0 && site) say(['Hi there. Look around as long as you like', 'Hello. The fitting rooms are at the back', 'Good to see you. Everything on the rails can be tried on'][Math.floor(Math.random() * 3)]); if (bagOf && !AFOOT) carry(false); if (dressing) dressing.frame(dt); if (!held) return; if (on === 'look' && hand.q) place(dt); else if (on === 'fit') before(dt);
+    const k = 1 - Math.exp(-dt * (on === 'look' ? 7 : 4.5)); cur.p.lerp(eye.p, k); cur.l.lerp(eye.l, k); cur.f += (eye.f - cur.f) * k; camera.up.set(0, 1, 0); camera.position.copy(cur.p); camera.lookAt(cur.l); if (Math.abs(camera.fov - cur.f) > 0.02) { camera.fov = cur.f; camera.updateProjectionMatrix(); } camPos.copy(camera.position);
+    FOOT.fig.show(on !== 'look' || _v.set(-P.x, FOOT.feet + 1.4, P.z).distanceTo(camera.position) > 2.2 );      // (they are where the camera is: only what they hold is seen)
+  }
+  return { GOODS, dress, has, where, owned, clean, frame, wear, color, pay, arm, look, fit, stop, get on() { return on; }, get dressing() { return !!dressing; }, get site() { return site; }, state: () => ({ on, arm: arm.map(q => q.g.id + ':' + q.c), rack: rack && rack.m.id, piece: hand.q && hand.q.g.name, list: rack && rack.list.map(q => q.g.name + ' ' + tone(q)[0]), site: site && site.racks.map(R => R.m.id + ': ' + R.list.map(q => q.g.id).join(' ')), owned: mine().length }) };
+})();

@@ -465,7 +465,7 @@ function stepPlayer(dt) {
 let camMode = TEST.cam || 0, camInit = false, camH = P.h; const camPos = new THREE.Vector3(), camT = new THREE.Vector3();
 const CAM_NAMES = ['Chase', 'Driver', 'Overhead'];
 function updateCamera(dt) {
-  const see = GU.uSee.value; see.w = 0; if (AFOOT) { FOOT.cam(dt); return; }
+  const see = GU.uSee.value; see.w = 0; if (AFOOT) { if (!SEATED.cam(dt)) FOOT.cam(dt); return; }
   let dh = P.h - 0.6 * P.dr - camH; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI; camH += dh * (camInit ? Math.min(1, dt * 4.5) : 1);
   const sh = P.bump * 0.12 * Math.sin(performance.now() * 0.09), HT = RULES.height, gy = HT ? HT(P.x, P.z) : 0;   // gy: how high the road is under the car
   camera.up.set(0, 1, 0);

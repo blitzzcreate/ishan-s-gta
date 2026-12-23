@@ -17,14 +17,15 @@ SRC = ROOT / 'src'
 
 # Later rules win over earlier ones, so the order matters here too.
 CSS = ['10_hud', '20_home', '25_arrive', '30_city', '32_storymap', '34_talk', '36_people',
-       '38_shop', '40_games', '50_race', '55_ride', '60_motion', '70_garage', '72_closet', '74_foot']
+       '38_shop', '40_games', '50_race', '55_ride', '60_motion', '70_garage', '72_closet', '74_foot', '76_inside', '77_wares']
 
 TOWNS = ['kirkland', 'redmond', 'bellevue']
 
 # Runs once.
-SHARED = ['10_core', '12_render', '14_surfaces', '16_decals', '18_solid', '15_towninfo', '15_links', '20_environment', '42_facade', '43_flora', '44_carbody', '45_carparts', '46_police',
-          '47_carkit', '48_carfleet', '49_human', '49_people', '49_avatar', '49_avatar_skin', '49_avatar_flesh', '49_avatar_cloth', '49_avatar_move', '49_avatar_body', '49_avatar_face', '49_avatar_head', '49_avatar_hair', '49_avatar_styles', '49_avatar_brows', '49_avatar_wear', '49_avatar_tops', '49_avatar_coats', '49_avatar_legs', '49_avatar_shoes', '49_avatar_extras', '49_avatar_looks', '49_avatar_work',
+SHARED = ['10_core', '12_render', '14_surfaces', '16_decals', '18_solid', '15_towninfo', '15_links', '20_environment', '37_places', '42_facade', '43_flora', '44_carbody', '45_carparts', '46_police',
+          '47_carkit', '48_carfleet', '49_human', '49_people', '49_avatar', '49_avatar_skin', '49_avatar_flesh', '49_avatar_cloth', '49_avatar_move', '49_avatar_body', '49_avatar_face', '49_avatar_head', '49_avatar_hair', '49_avatar_styles', '49_avatar_brows', '49_avatar_wear', '49_avatar_tops', '49_avatar_coats', '49_avatar_legs', '49_avatar_shoes', '49_avatar_extras', '49_avatar_looks', '49_avatar_work', '49_avatar_apron',
           '49_people_draw', '49_people_cast', '49_people_atelier',
+          '53_pack', '53_interior', '53_interior_art', '53_interior_prints',
           '51_train', '60_car', '61_driver']
 
 # Wrapped together in makeTownInner(), which runs once for each town. It stops after each file (a `yield` goes between
@@ -35,11 +36,11 @@ TOWN = ['22_towncore', '24_light', '26_trim', '29_ends', '30_ground', '40_buildi
 # Runs once, after the towns' code.
 GAME = ['74_towns', '75_marks', '76_nav', '78_effects', '80_hud', '85_bigmap', '85_showroom', '86_garage', '86_closet', '86_foot', '86_hunt', '86_chase',
         '86_story', '86_portrait', '86_rooms', '86_mission', '86_city', '86_side', '86_heli', '86_heat', '86_circuit', '86_circuit_stand', '86_circuit_land', '86_race', '87_arrive',
-        '87_home', '88_roadkit', '88_roadside', '88_roadway', '88_ends', '88_side_hill', '88_side_sr520', '88_side_405', '88_skyline', '88_roads', '88_roadmap', '88_cabin', '88_ride_land', '88_platform', '88_ride', '89_ready', '90_main']
+        '87_inside_front', '87_inside', '87_manners', '87_guests', '87_kitchens', '87_print', '87_menucard', '87_seated', '87_roomtone', '87_dine', '87_wares', '87_dwell', '87_home', '88_roadkit', '88_roadside', '88_roadway', '88_ends', '88_side_hill', '88_side_sr520', '88_side_405', '88_skyline', '88_roads', '88_roadmap', '88_cabin', '88_ride_land', '88_platform', '88_ride', '89_ready', '90_main']
 
 # What the town files hand to the rest of the game. Each name here must be defined at the
 # top level of a TOWN file; outside those files it stands for the town in play.
-TOWN_EXPORTS = ['EDGE', 'FLEET', 'GROUNDS', 'MAPIMG', 'OGRID', 'PEDS', 'RAIL', 'OUTER', 'START', 'STOPS', 'TOWN_NAME',
+TOWN_EXPORTS = ['EDGE', 'FLEET', 'GROUNDS', 'MAPIMG', 'OGRID', 'OPENINGS', 'PEDS', 'RAIL', 'OUTER', 'START', 'STOPS', 'TOWN_NAME',
                 'TRAF', 'WRECK', 'buildingAt', 'cullFar', 'cullTown', 'groundS', 'lidAt', 'ogAdd',
                 'ogDrop', 'onGrass', 'onGround', 'onGroundS', 'onRoad', 'roadAtPoint', 'sigState',
                 'townStats', 'updateRail', 'updateSignals', 'woodsAt']
@@ -79,6 +80,11 @@ def people_data():
     return "const HUMAN_DATA = '" + b64(SRC / 'data' / 'human.bin') + "';\nconst SKIN_DATA = {\n" + pictures('skin') + '\n};\nconst SHOT_DATA = {\n' + pictures('shot') + '\n}, SHOT_FACES = ' + (faces.read_text().strip() if faces.exists() else '[]') + ';'
 
 
+def packs():
+    """The rooms behind the shop doors, and what stands in them (src/data/rooms/*.bin, made by tools/rooms). They come after the game's script, so that the game can start while they are still on their way: see 53_pack.js."""
+    return '\n'.join(f'<script type="text/plain" id="pack:{p.stem}">{base64.b64encode(p.read_bytes()).decode()}</script>' for p in sorted((SRC / 'data' / 'rooms').glob('*.bin')))
+
+
 def game():
     names = ', '.join(TOWN_EXPORTS)
     return '\n'.join([
@@ -105,7 +111,8 @@ def build():
     page = read('page.html') + '\n'
     for mark, text in (('/*{{css}}*/', '\n'.join(read(f'css/{n}.css') for n in CSS)),
                        ('//{{loaderror}}', read('js/00_loaderror.js')),
-                       ('//{{game}}', game())):
+                       ('//{{game}}', game()),
+                       ('<!--{{packs}}-->', packs())):
         if page.count(mark) != 1:
             sys.exit(f'build: src/page.html should have {mark} in it exactly once')
         page = page.replace(mark, text)

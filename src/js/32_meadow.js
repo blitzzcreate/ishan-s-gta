@@ -64,7 +64,7 @@ const MEADOW = yield* (function* () {
   function blades(fade) {
     const m = std({ roughness: 0.62, side: THREE.DoubleSide }), u = Object.assign({ uFade: { value: fade } }, U);
     m.onBeforeCompile = sh => {
-      withGU(sh); Object.assign(sh.uniforms, u);
+      withGU(sh, true); Object.assign(sh.uniforms, u);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 bl; uniform sampler2D tGrow, tNoise, tGrass; uniform vec4 uGrow, uFade, uCar; uniform float uTime; varying vec4 vGr; varying vec3 vFl; vec3 gP, gN2;').replace('#include <beginnormal_vertex>', GLSL + '\nvec3 objectNormal = gN2;').replace('#include <begin_vertex>', 'vec3 transformed = gP;');
       sh.fragmentShader = '#define LEAF_LIGHT ( 0.55 * vGr.a )\n#define OPEN_K 0.8\n' + sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vGr; varying vec3 vFl;')
         .replace('#include <map_fragment>', 'diffuseColor.rgb = vGr.rgb; if ( vFl.z > 0.5 ) { float rd = length( vFl.xy ), leaf = abs( fract( atan( vFl.y, vFl.x ) * 2.0690 ) - 0.5 ) * 2.0; if ( rd > 1.0 - ( vFl.z - 1.0 ) * ( 0.16 + 0.55 * pow( leaf, 3.0 ) ) ) discard; diffuseColor.rgb = mix( vec3( 0.62, 0.36, 0.03 ), vGr.rgb * ( 0.78 + 0.22 * smoothstep( 0.3, 0.8, rd ) ), smoothstep( 0.30, 0.36, rd ) ); }')

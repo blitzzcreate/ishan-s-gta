@@ -15,8 +15,10 @@ const NAV = (() => {
   const placesOf = (D, town) => D.pois.filter(p => p.k === 'food' || p.k === 'cafe' || p.k === 'bar').map(p => {
     const cu = (p.cu || '').split(';').filter(Boolean), sub = cu.length ? nice(cu[0]) : (TYPE[p.am] || 'Food and drink');
     const key = norm([p.name, sub, cu.join(' ').replace(/_/g, ' '), cu.map(c => ALSO[c] || '').join(' '), (p.am || '').replace(/_/g, ' '), p.am === 'cafe' && !cu.length ? 'coffee' : '', p.am === 'ice_cream' ? 'dessert' : '', p.k === 'bar' ? 'bar pub drinks' : p.k === 'food' ? 'restaurant' : ''].join(' ')).replace(/[^a-z0-9 ]+/g, ' ');
-    return { name: p.name, id: town === 'kirkland' ? p.name : town + '/' + p.name, town, k: p.k, sub, key, words: key.split(/\s+/).filter(Boolean), x: p.x, z: p.z, h: p.h, tgt: null, far: null, air: 0 };
+    return { name: p.name, id: town === 'kirkland' ? p.name : town + '/' + p.name, town, k: p.k, sub, key, words: key.split(/\s+/).filter(Boolean), x: p.x, z: p.z, h: p.h, poi: p, tgt: null, far: null, air: 0 };
   });
+  // the door of a place that can be entered (37_places.js) -> where it is and which way it looks, or null
+  const doorOf = pl => { const L = pl && pl.poi && TOWNS[pl.town || TOWN.id] && TOWNS[pl.town || TOWN.id].x.OPENINGS, o = L && L.find(q => q.poi === pl.poi); if (!o) return null; const d = o.room.front.door, s = (d[0] + d[1]) / 2; return { x: o.x + o.dx * s, z: o.z + o.dz * s, h: o.h }; };
   let places = TOWN.places = placesOf(D, TOWN.id);
   const GROUPS = [['food', 'Restaurants'], ['cafe', 'Coffee, tea and dessert'], ['bar', 'Bars and pubs'], ['away', 'Other towns']];
   const fmt = m => { const ft = m * 3.281; return ft < 500 ? Math.max(10, Math.round(ft / 10) * 10) + ' ft' : Math.max(0.1, m / 1609.34).toFixed(1) + ' mi'; };
@@ -27,6 +29,7 @@ const NAV = (() => {
     right: '<path d="M7 20v-7a4 4 0 0 1 4-4h8"/><path d="M15 5l4 4-4 4"/>',
     left: '<path d="M17 20v-7a4 4 0 0 0-4-4H5"/><path d="M9 5L5 9l4 4"/>',
     uturn: '<path d="M7 20V10a5 5 0 0 1 10 0v5"/><path d="M13.5 11.5L17 15l3.5-3.5"/>',
+    fork: '<svg viewBox="0 0 24 24"><path d="M7 3v6a2.5 2.5 0 0 0 5 0V3M9.5 3v18M17 21V3c-2.2 1.2-3.2 4-3.2 7.500h3.200"/></svg>',
     pin: '<path d="M12 21s-6-5.2-6-10a6 6 0 0 1 12 0c0 4.8-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/>',
     train: '<rect x="6" y="3" width="12" height="14" rx="3.5"/><path d="M6 11h12M9 14h.01M15 14h.01M9 17l-2.5 4M15 17l2.5 4"/>'
   };
@@ -170,17 +173,18 @@ const NAV = (() => {
     upto(len + 1); return out;
   }
   function planWalk(pl) {
-    if ((pl.town || TOWN.id) !== TOWN.id || pl.x === undefined) return null; const N = net(TOWN), f = fwd(pl.h || 0); let gx = pl.x, gz = pl.z; for (const d of pl.train || pl.tgt === null && pl.quiet ? [0, 1, 2] : [1.6, 2.4, 3.4, 0]) if (FOOT.free(pl.x + f[0] * d, pl.z + f[1] * d, FOOT.street(pl.x + f[0] * d, pl.z + f[1] * d))) { gx = pl.x + f[0] * d; gz = pl.z + f[1] * d; break; }
-    const a = joinAt(N, P.x, P.z), b = joinAt(N, gx, gz), pts = [], turns = []; if (!a || !b) return null; if (!open1(b.x, b.z, gx, gz)) { gx = b.x; gz = b.z; } const add = q => { const l = pts[pts.length - 1]; if (!l || Math.hypot(q[0] - l[0], q[1] - l[1]) > 0.05) pts.push([q[0], q[1]]); }, over = [];
+    if ((pl.town || TOWN.id) !== TOWN.id || pl.x === undefined) return null; pl = Object.assign({}, pl, doorOf(pl)); const inn = INSIDE.at && !INSIDE.at.bare ? INSIDE.at.way() : null, [px, pz] = inn ? inn[1] : [P.x, P.z], N = net(TOWN), f = fwd(pl.h || 0); let gx = pl.x, gz = pl.z; for (const d of pl.train || pl.tgt === null && pl.quiet ? [0, 1, 2] : [1.6, 2.4, 3.4, 0]) if (FOOT.free(pl.x + f[0] * d, pl.z + f[1] * d, FOOT.street(pl.x + f[0] * d, pl.z + f[1] * d))) { gx = pl.x + f[0] * d; gz = pl.z + f[1] * d; break; }
+    const a = joinAt(N, px, pz), b = joinAt(N, gx, gz), pts = [], turns = []; if (!a || !b) return null; if (!open1(b.x, b.z, gx, gz)) { gx = b.x; gz = b.z; } const add = q => { const l = pts[pts.length - 1]; if (!l || Math.hypot(q[0] - l[0], q[1] - l[1]) > 0.05) pts.push([q[0], q[1]]); }, over = [];
     const part = (e, s0, s1) => { if (e.k) over.push(pts.length ? pts[pts.length - 1] : null); const L = [pointAt(e.pts, e.cum, Math.min(s0, s1))]; for (let i = 0; i < e.pts.length; i++) if (e.cum[i] > Math.min(s0, s1) + 0.05 && e.cum[i] < Math.max(s0, s1) - 0.05) L.push(e.pts[i]); L.push(pointAt(e.pts, e.cum, Math.max(s0, s1))); if (s1 < s0) L.reverse(); L.forEach(add); };
-    add([P.x, P.z]); const near = Math.hypot(gx - P.x, gz - P.z); if (near < 14 && open1(P.x, P.z, gx, gz)) { }      // (straight to it)
+    if (!inn) add([P.x, P.z]); const near = Math.hypot(gx - px, gz - pz); if (inn) add([px, pz]); if (near < 14 && open1(px, pz, gx, gz)) { }      // (straight to it)
     else if (a.e === b.e) part(a.e, a.s, b.s);
     else {                       // the shortest way from the one to the other (a crossing counts for a little more than it is long)
       const D0 = {}, from = {}, done = {}, H = heapOf(), put = (k, d, e, was) => { if (D0[k] <= d) return; D0[k] = d; from[k] = [e, was]; H.put(d, k); };
       put(String(a.e.a), a.s, null, null); put(String(a.e.b), a.e.len - a.s, null, null); let best = 1e9, end = null; while (H.n) { const [d, k] = H.take(); if (done[k]) continue; done[k] = 1; if (d >= best) break; for (const [n, l] of [[String(b.e.a), b.s], [String(b.e.b), b.e.len - b.s]]) if (k === n && d + l < best) { best = d + l; end = k; } for (const e of N.adj[k] || []) { const o = String(e.a) === k ? String(e.b) : String(e.a); put(o, d + e.len + (e.k ? 9 : 0), e, k); } }
       if (end === null) return null; const legs = []; for (let k = end; ;) { const [e, was] = from[k]; if (!e) { part(a.e, a.s, String(a.e.a) === k ? 0 : a.e.len); break; } legs.unshift([e, was]); k = was; } for (const [e, was] of legs) part(e, String(e.a) === was ? 0 : e.len, String(e.a) === was ? e.len : 0); part(b.e, String(b.e.a) === end ? 0 : b.e.len, b.s);
     }
-    add([gx, gz]); if (pts.length < 2) pts.push([gx + 0.1, gz]); { const w = skirt(pts); pts.length = 0; for (const p of w) add(p); if (pts.length < 2) pts.push([pts[0][0] + 0.1, pts[0][1]]); [gx, gz] = pts[pts.length - 1]; } const cum = cumLen(pts), at = s => pointAt(pts, cum, clamp(s, 0, cum[cum.length - 1]));
+    add([gx, gz]); if (pts.length < 2) pts.push([gx + 0.1, gz]); { const w = skirt(pts); pts.length = 0; for (const p of w) add(p); if (pts.length < 2) pts.push([pts[0][0] + 0.1, pts[0][1]]); [gx, gz] = pts[pts.length - 1]; } if (inn) pts.unshift([P.x, P.z], inn[0]);      // (from inside: out by the door first)
+    const cum = cumLen(pts), at = s => pointAt(pts, cum, clamp(s, 0, cum[cum.length - 1]));
     for (let i = 1; i + 1 < pts.length; i++) { const s = cum[i], p = at(s - 4), q = at(s + 4), ang = ((hdgOf(pts[i], q) - hdgOf(p, pts[i]) + 540) % 360) - 180; if (Math.abs(ang) > 40 && !(turns.length && s - turns[turns.length - 1].s < 7)) turns.push({ s, ang, name: alongside(at(s + 14)), from: '' }); }
     for (const o of over) if (o) { let i = -1, bd = 4; pts.forEach((p, k) => { const d = Math.hypot(p[0] - o[0], p[1] - o[1]); if (d < bd) { bd = d; i = k; } }); if (i >= 0) turns.push({ s: cum[i], ang: 0, cross: true, name: '', from: '' }); } turns.sort((m, n) => m.s - n.s);
     return { pts, cum, len: cum[cum.length - 1], turns, end: { x: gx, z: gz, hd: pl.h || 0, right: true }, opp: false, marks: [], walk: true };
@@ -236,7 +240,7 @@ const NAV = (() => {
   const here = () => !!dest && stop.town === TOWN.id && stop.x !== undefined && !stop.bare;
   const full = pl => pl.name + (pl.town !== TOWN.id && pl.x !== undefined && !pl.bare ? ', ' + TOWN_INFO[pl.town].name : '');
   function place() {            // the pin, its name and the ring, where the arrows lead: once that is in the town being played (but for a station, which has a sign of its own in the street: 88_ride.js)
-    const on = here(), pl = stop; if (on) {
+    const on = here(), pl = stop && Object.assign({}, stop, foot ? doorOf(stop) : null); if (on) {
       const f = fwd(pl.h); floor = LINKS.y(pl.x, pl.z); pin.position.set(pl.x + f[0] * 1.3, floor + 5.6, pl.z + f[1] * 1.3); if (tag !== pl.name) setLabel(tag = pl.name); label.position.set(-pin.position.x, floor + 9.2, pin.position.z);
       if (route) { const e = route.end, y = LINKS.y(e.x, e.z); ring.position.set(e.x, y + 0.05, e.z); tilt.set(LINKS.y(e.x - 1, e.z) - LINKS.y(e.x + 1, e.z), 2, LINKS.y(e.x, e.z - 1) - LINKS.y(e.x, e.z + 1)).normalize(); ring.quaternion.setFromUnitVectors(up3, tilt); }
     }
@@ -251,7 +255,8 @@ const NAV = (() => {
     if (stop !== dest) { state = 'station'; planT = 1; clearRoute(); place(); banner('train', 'Take the 2 Line to ' + TOWN_INFO[stop.train].name, foot ? 'In here, and up to the platform' : 'Stop at the blue sign and press E'); return; }
     const f = [Math.sin(P.h), Math.cos(P.h)], dx = dest.x - P.x, dz = dest.z - P.z, walk = Math.hypot(dx, dz), side = f[0] * dz - f[1] * dx > 0 ? 'left' : 'right';
     state = 'arrived'; clearRoute(); if (dest.quiet) { el.nav.classList.remove('on', 'done'); shown = {}; return; }   // (a stop on a mission: the mission says what comes next)
-    banner('pin', 'You’ve arrived at ' + dest.name, walk > 24 ? 'It’s about ' + fmt(walk) + ' away on foot. Look for the pink pin.' : 'It’s on your ' + side + '. Press E to pick another place.', true);
+    const open = !!doorOf(dest) && INSIDE.can; if (open && foot) banner('pin', dest.name, 'The door is open. Walk right in.', true);
+    else banner('pin', 'You’ve arrived at ' + dest.name, (walk > 24 ? 'It’s about ' + fmt(walk) + ' away on foot. ' : 'It’s on your ' + side + '. ') + (open ? 'F gets you out, the door is open.' : walk > 24 ? 'Look for the pink pin.' : 'Press E to pick another place.'), true);
     toast('You’ve arrived at ' + dest.name, '#1f8a4c', 3.2); chime([784, 988, 1175]);
   }
   function project() {         // closest point of the route near where the car last was
@@ -322,7 +327,7 @@ const NAV = (() => {
     const all = places.concat(AWAY); let hit = all.filter(p => toks.every(t => p.key.includes(t))), loose = false;
     if (!hit.length && toks.length) { hit = all.filter(p => toks.every(t => p.words.some(w => w.includes(t) || close1(t, w)))); loose = hit.length > 0; }
     el.list.textContent = ''; rows = [];
-    el.n.textContent = !toks.length ? places.length + ' places, nearest first' : !hit.length ? 'No matches' : loose ? 'Closest matches, nearest first' : hit.length + (hit.length === 1 ? ' match' : ' matches, nearest first');
+    const [ate, of] = DINE.count(); el.n.textContent = !toks.length ? places.length + ' places, nearest first' + (ate ? ' · you have eaten at ' + ate + ' of ' + of : '') : !hit.length ? 'No matches' : loose ? 'Closest matches, nearest first' : hit.length + (hit.length === 1 ? ' match' : ' matches, nearest first');
     if (!hit.length) { const d = document.createElement('div'); d.className = 'none'; d.textContent = 'Nothing on this map matches “' + typed + '”. Try a name or a kind of food, like pizza, sushi or coffee.'; el.list.appendChild(d); return; }
     for (const [k, title] of GROUPS) {
       const L = hit.filter(p => p.k === k).sort(order); if (!L.length) continue;
@@ -330,7 +335,7 @@ const NAV = (() => {
       for (const pl of L) {
         const b = document.createElement('button'), n = document.createElement('span'), nb = document.createElement('b'), ns = document.createElement('small'), d = document.createElement('span');
         b.type = 'button'; n.className = 'n'; d.className = 'd'; nb.textContent = pl.name; ns.textContent = pl.sub; d.textContent = pl.far !== null ? feet(pl.far) : pl.k === 'away' ? '' : 'about ' + feet(pl.air);
-        n.appendChild(nb); n.appendChild(ns); b.appendChild(n); b.appendChild(d); b.addEventListener('click', () => choose(pl)); el.list.appendChild(b); rows.push(b);
+        n.appendChild(nb); n.appendChild(ns); b.appendChild(n); const been = pl.poi ? DINE.been(pl.town, pl.name, pl.x, pl.z) : 0; if (been) { const m = document.createElement('span'); m.className = 'ate'; m.title = 'You have eaten here' + (been > 1 ? ' ' + been + ' times' : ''); m.innerHTML = ICON.fork; b.appendChild(m); } b.appendChild(d); b.addEventListener('click', () => choose(pl)); el.list.appendChild(b); rows.push(b);
       }
     }
     el.list.scrollTop = 0;

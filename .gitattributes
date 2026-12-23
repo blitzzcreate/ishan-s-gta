@@ -1,0 +1,3 @@
+# packs are made by tools, the same input gives the same file: where two sides have made one, either will do (pack.py makes again what no longer fits the library)
+src/data/rooms/prop_*.bin binary merge=either
+src/data/rooms/mat_*.bin binary merge=either

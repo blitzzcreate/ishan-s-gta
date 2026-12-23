@@ -36,8 +36,8 @@ function trims(b, tint, st) {
     if (st[i]) {
       if (!shops) continue; const nb = Math.max(1, Math.round(w.L / STYLE[s][1])), pc = s === 'brick' ? shade(tint, 0.92) : s === 'wood' ? dk : hs('p') < 0.5 ? shade(tint, 1.06) : tc, h = gf * 0.80;
       if (band && s !== 'mall') TRIM.as('paint').ring(P, up_([[0, 0], [0.05, 0.02], [0.05, gf * 0.17], [0, gf * 0.17 + 0.03]], gf * 0.805), bc, q => q === i);
-      TRIM.as(s === 'brick' ? 'brick' : s === 'wood' ? 'wood' : 'paint'); for (let j = 0; j <= nb; j++) { const e = j === 0 ? 0.17 : j === nb ? w.L - 0.17 : w.L * j / nb, p = w.at(e, 0.055); TRIM.box(p[0], h / 2, p[1], 0.3, h, 0.13, w.ry, pc); }
-      FINE.as('stone'); for (let j = 0; j <= nb; j++) { const e = j === 0 ? 0.17 : j === nb ? w.L - 0.17 : w.L * j / nb, p = w.at(e, 0.07); FINE.box(p[0], 0.24, p[1], 0.38, 0.48, 0.19, w.ry, TRIMC[2]); FINE.box(p[0], h + 0.04, p[1], 0.38, 0.14, 0.19, w.ry, pc); }
+      TRIM.as(s === 'brick' ? 'brick' : s === 'wood' ? 'wood' : 'paint'); for (let j = 0; j <= nb; j++) { const e = j === 0 ? 0.17 : j === nb ? w.L - 0.17 : w.L * j / nb, p = w.at(e, 0.055); if (inOpening(b, i, e, 0.2)) continue; TRIM.box(p[0], h / 2, p[1], 0.3, h, 0.13, w.ry, pc); }
+      FINE.as('stone'); for (let j = 0; j <= nb; j++) { const e = j === 0 ? 0.17 : j === nb ? w.L - 0.17 : w.L * j / nb, p = w.at(e, 0.07); if (inOpening(b, i, e, 0.2)) continue; FINE.box(p[0], 0.24, p[1], 0.38, 0.48, 0.19, w.ry, TRIMC[2]); FINE.box(p[0], h + 0.04, p[1], 0.38, 0.14, 0.19, w.ry, pc); }
     } else if (w.L > 5 && hs('d' + i) < 0.5) {      // a rainwater pipe down a wall at the back, and now and then the box where the current comes in
       const p = w.at(0.35, 0.07), q = [p[0], p[1]]; FINE.as('pmetal').pipe([[q[0], top - 0.35, q[1]], [q[0], base + 0.35, q[1]], [q[0] + w.nx * 0.16, base + 0.14, q[1] + w.nz * 0.16]], 0.045, hs('k') < 0.5 ? TRIMC[1] : TRIMC[3], 5); FINE.box(q[0], top - 0.32, q[1], 0.2, 0.22, 0.16, w.ry, TRIMC[3]);
       if (!base && hs('e' + i) < 0.4) { const m = w.at(1.2, 0.1); FINE.box(m[0], 1.45, m[1], 0.5, 0.8, 0.2, w.ry, col(0x8f9598)); FINE.box(m[0], 2.6, m[1], 0.05, 1.5, 0.05, w.ry, col(0x8f9598)); }
@@ -115,7 +115,7 @@ function gableRoof(b, r, tint, gq) {
 // ---- doors: a step, a lamp each side, and over a house's front door a little roof on brackets
 const DOORS = [];                  // where they are: [x, z] (nothing is planted there: 32_meadow.js)
 function doorway(name, pa, pb, b) {
-  DOORS.push([(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2]);
+  DOORS.push([(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2]); if ((b.open || []).some(o => Math.hypot((pa[0] + pb[0]) / 2 - o.x, (pa[1] + pb[1]) / 2 - o.z) < o.hw + 1.6)) return;      // (a front of its own took the place of that one)
   const L = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]), w = wallOf([pa, pb], 0), m = L / 2, sc = (s, y) => { const p = w.at(s, 0.02), q = w.at(s, 0.1); FINE.as('pmetal').box(p[0], y, p[1], 0.1, 0.22, 0.05, w.ry, TRIMC[1]); FINE.turn(q[0], y - 0.1, q[1], [[0.05, 0], [0.075, 0.03], [0.075, 0.05]], TRIMC[1], 8); FINE.turn(q[0], y + 0.12, q[1], [[0.09, 0], [0.02, 0.07], [0, 0.08]], TRIMC[1], 8); GLOW.cyl(q[0], y - 0.05, q[1], 0.055, 0.17, col(0xffe0b0)); };
   if (name === 'hs_door' || name === 'hall_door') {
     const p = w.at(m, 0.45); TRIM.as('conc').rbox(p[0], 0.09, p[1], 1.9, 0.18, 0.95, w.ry, col(0xb5b1a8), 0.025); sc(m + 0.95, 1.95);

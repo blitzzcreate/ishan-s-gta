@@ -14,21 +14,26 @@
 //   FOOT.floor({ town, box: [x0, z0, x1, z1], y(x, z), ground })      a floor that is not the street: how high it is at a point of the box (meters, the street of a town being 0), or null where there is none.
 //                                  Whoever is on foot steps onto any that is up to STEP higher or lower than where they stand, the highest of them, also where the street has no ground. ground: what it sounds like (TREAD)
 //   FOOT.wall({ town, a: [x, z], b: [x, z], y0, y1 })      something that cannot be walked through, from y0 to y1
+//   FOOT.site({ town, box: [x0, z0, x1, z1], y(x, z), ground, walls, blocks, bodies(), holds(x, z), passes(x, y, z), near })      a room that comes and goes (87_inside.js), with a floor (y) and what stands in it: walls: [{ a, b, y0, y1 }, ...],
+//                                  blocks: [{ x, z, s, c, u, v, y0, y1 }, ...]: boxes, turned by the angle whose sine and cosine are s and c, half as wide and deep as u and v; bodies(): [[x, z, radius], ...]: whoever stands about in it. holds: whether a spot is in it;
+//                                  passes: whether a camera could be at a point: 0 no, 1 yes, in there, 2 yes, out in the street. -> the same, with free(): it is gone. FOOT.room: the one the player is in
 //   FOOT.offer(f)                  something to do close by: f() -> { key: 'E', text, no, go() } or null. It is shown at the foot of the screen and done on its key (no: it is only said, and the key does nothing)
 //   FOOT.hold(yes)                 the player does not walk, and the camera is somebody else's
+//   FOOT.hands = f(fig, dt)        what they do with their hands while they stand or walk (a cup, a bag): called when the pose for it is made; null: nothing. FOOT.ME.sits = true: the figure is somebody else's altogether (87_dine.js: at a table)
 //   FOOT.carry(dx, dz)             they are moved along by so much, if there is room
+//   FOOT.lead([[x, z], ...], { h, v, then })      they walk along these points by themselves, whatever stands there (into a fitting room, up to a chair, to a bed), turn to h (radians) at the end, and then() is called. v: how fast (m/s); lead(null): no farther
 // The rest is for the Eastside: ME (who walks), start and stop, free (room to stand), beside, park and unpark.
 // =====================================================================================
 const FOOT = (() => {
   const TAU = Math.PI * 2, wrap = a => { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU; return a; }, ease = u => u * u * (3 - 2 * u);
   const WALK = 2.1, RUN = 6.4, SOFT = TEST.nogate ? [15, 24] : [8.5, 12.5], STEP = 0.45, WIDE = 0.28, HIGH = 1.2;      // m/s; how quickly they get going and stop, m/s/s; how high a step is taken in the stride; half the width of somebody; from how high up they are out of the way of the street
-  const ME = { p: null, v: 0, hero: null, hb: null, tune: null, act: null, down: false, hold: false, real: 0, way: 0, side: 1, turn: 0, climb: 0 };      // hero, hb, tune: the car, and its own size and weight, which it lends the figure meanwhile; act: something that takes a moment, done standing still (86_city.js); real: how fast they get on, walls and all; way: where they are going; side: which way round a post they last went; turn, climb: how fast they turn, and how steep it is under them
+  const ME = { p: null, v: 0, hero: null, hb: null, tune: null, act: null, down: false, hold: false, real: 0, way: 0, side: 1, turn: 0, climb: 0, with: null };      // hero, hb, tune: the car, and its own size and weight, which it lends the figure meanwhile; act: something that takes a moment, done standing still (86_city.js); real: how fast they get on, walls and all; way: where they are going; side: which way round a post they last went; turn, climb: how fast they turn, and how steep it is under them
   const fig = new AVATAR.Figure(world); fig.show(false); let stale = true; AVATAR.hooks.push(() => { stale = true; });
-  const dress = () => { if (stale) { stale = false; fig.dress(AVATAR.me); } };
-  let car = null, riding = false, up = 0, feet = 0, onto = null, T = 0;      // car: free driving: where the car stands while the player is out of it; riding: they are on a train; feet: how high their soles are; onto: the floor they are on (null: the street)
+  const dress = () => { if (stale) { stale = false; fig.dress(ME.with ? Object.assign({}, AVATAR.me, ME.with) : AVATAR.me); } };      // (ME.with: what they carry for a while and do not own: a paper bag, 87_wares.js)
+  let car = null, riding = false, up = 0, feet = 0, onto = null, room = null, T = 0;      // car: free driving: where the car stands while the player is out of it; riding: they are on a train; feet: how high their soles are; onto: the floor they are on (null: the street); room: the room they are in (site)
 
   // ----------------------------------------------------------------------------- where somebody can stand
-  const FLOORS = {}, WALLS = {}, add = (L, o) => { (L[o.town] || (L[o.town] = [])).push(o); return o; };
+  const FLOORS = {}, WALLS = {}, SITES = [], add = (L, o) => { (L[o.town] || (L[o.town] = [])).push(o); return o; };
   const street = (x, z) => (onRoad(x, z) ? 0 : CURB) + LINKS.y(x, z);
   // the things about that are in the way of a person: posts, tree trunks, whoever stands about for the story, and cars, parked or in the traffic, each a rod along its middle, so that one walks along the side of it -> NEAR: x, z, how near one gets, and half the rod (x, z), ...
   const NEAR = [], MET = []; function carNear(c, x, z, h, r) { if (MET.includes(c)) return; MET.push(c); NEAR.push(x, z, r, Math.sin(h) * 1.25, Math.cos(h) * 1.25); }
@@ -42,21 +47,30 @@ const FOOT = (() => {
   // what there is to stand on at a point for somebody whose soles are at y: the highest floor within a step of that, or the street -> whether there is any (FY: how high it is, FL: the floor, null: the street)
   let FL = null, FY = 0; function sole(x, z, y) {
     FL = null; const F = FLOORS[TOWN.id]; if (F) for (const f of F) { const b = f.box; if (x < b[0] || x > b[2] || z < b[1] || z > b[3]) continue; const q = f.y(x, z); if (q === null || q === undefined || q < y - STEP || q > y + STEP) continue; if (!FL || q > FY) { FL = f; FY = q; } }
-    if (!onGroundS(x, z)) return !!FL; const s = street(x, z); if ((!F || Math.abs(s - y) <= STEP) && (!FL || s > FY)) { FL = null; FY = s; return true; } return !!FL;
+    for (const S of SITES) { if (S.town !== TOWN.id || out4(S.box, x, z)) continue; const q = S.y(x, z); if (q === null || q < y - STEP || q > y + STEP) continue; if (!FL || q > FY) { FL = S; FY = q; } }
+    if (!onGroundS(x, z)) return !!FL; const s = street(x, z); if (((!F && !FL) || Math.abs(s - y) <= STEP) && (!FL || s > FY)) { FL = null; FY = s; return true; } return !!FL;
   }
+  const out4 = (b, x, z) => x < b[0] || x > b[2] || z < b[1] || z > b[3];
+  const blockAt = (b, x, z) => { const dx = x - b.x, dz = z - b.z, p = dx * b.c - dz * b.s, q = dx * b.s + dz * b.c, e = Math.abs(p) - b.u, f = Math.abs(q) - b.v; let m = 0, n = 0, d; if (e <= 0 && f <= 0) { if (e > f) m = p < 0 ? -1 : 1; else n = q < 0 ? -1 : 1; d = Math.max(e, f); } else { m = Math.max(e, 0) * (p < 0 ? -1 : 1); n = Math.max(f, 0) * (q < 0 ? -1 : 1); d = Math.hypot(m, n); m /= d; n /= d; } WX = m * b.c + n * b.s; WZ = n * b.c - m * b.s; return d; }, slim = (b, y) => b.y1 - y < 1.05 ? 0.17 : 0.25;      // how far a point is from a box (less than 0: in it), WX, WZ: which way is out of it; how near one gets to it: what is lower than the elbows is passed closer by
   const wallAt = (w, x, z) => { const bx = w.b[0] - w.a[0], bz = w.b[1] - w.a[1], u = clamp(((x - w.a[0]) * bx + (z - w.a[1]) * bz) / (bx * bx + bz * bz || 1), 0, 1); WX = x - w.a[0] - bx * u; WZ = z - w.a[1] - bz * u; WU = u; return Math.hypot(WX, WZ); }, holds = (w, y) => y + 1.7 > w.y0 && y + 0.3 < w.y1; let WX = 0, WZ = 0, WU = 0;      // how far a point is from a wall (WX, WZ: which way; WU: how far along it, 0 and 1 being its ends); whether it holds back somebody whose soles are at y
   // is there room to stand here for somebody whose soles are at y -> NEXT how high they would be, NOW the floor they would be on (null: the street)
   let NEXT = 0, NOW = null; function free(x, z, y = feet) {
     if (!sole(x, z, y)) return false; const h = FY, f = FL; if (!sole(x + WIDE, z, h) || !sole(x - WIDE, z, h) || !sole(x, z + WIDE, h) || !sole(x, z - WIDE, h)) return false; NEXT = h; NOW = f;
-    const W = WALLS[TOWN.id]; if (W) for (const w of W) if (holds(w, h) && wallAt(w, x, z) < WIDE - 0.001) return false; return (f && h - street(x, z) > HIGH) || clear(x, z);
+    const W = WALLS[TOWN.id]; if (W) for (const w of W) if (holds(w, h) && wallAt(w, x, z) < WIDE - 0.001) return false;
+    for (const S of SITES) { if (S.town !== TOWN.id || out4(S.box, x, z) || Math.abs(S.up - h) > 1) continue; for (const w of S.walls) if (holds(w, h) && wallAt(w, x, z) < (w.r || WIDE) - 0.001) return false; for (const b of S.blocks) if (holds(b, h) && blockAt(b, x, z) < slim(b, h) - 0.001) return false; for (const b of S.bodies()) if (Math.hypot(b[0] - x, b[1] - z) < b[2] + 0.2) return false; if (S.holds(x, z)) return true; }
+    return (f && h - street(x, z) > HIGH) || clear(x, z);
   }
   // the nearest place with room for them: away from a wall straight off it, off a post to its side -> whether there is one (OUT); BUMP: it was only a post or a tree that was in the way
   const OUT = [0, 0], RING = [[0, 0], [WIDE, 0], [-WIDE, 0], [0, WIDE], [0, -WIDE]]; let BUMP = false; function squeeze(x, z, y) {
     BUMP = false; for (let n = 0; n < 9; n++) {
       if (free(x, z, y)) { OUT[0] = x; OUT[1] = z; return true; } let mx = 0, mz = 0, flat = n > 1; const W = WALLS[TOWN.id], h = sole(x, z, y) ? FY : y;
       if (W) for (const w of W) { if (!holds(w, h)) continue; const d = wallAt(w, x, z); if (d < WIDE && d > 1e-5) { mx += WX / d * (WIDE - d + 0.002); mz += WZ / d * (WIDE - d + 0.002); if (WU > 0 && WU < 1) flat = true; } }      // (the end of a wall is as good as a post)
+      let inn = false; for (const S of SITES) { if (S.town !== TOWN.id || out4(S.box, x, z) || Math.abs(S.up - h) > 1) continue; if (S.holds(x, z)) inn = true;
+        for (const w of S.walls) { if (!holds(w, h)) continue; const d = wallAt(w, x, z), r = w.r || WIDE; if (d < r && d > 1e-5) { mx += WX / d * (r - d + 0.002); mz += WZ / d * (r - d + 0.002); if (WU > 0 && WU < 1) flat = true; } }
+        for (const b of S.blocks) { if (!holds(b, h)) continue; const w = slim(b, h), d = blockAt(b, x, z); if (d < w) { mx += WX * (w - d + 0.002); mz += WZ * (w - d + 0.002); if (Math.max(b.u, b.v) > 0.5) flat = true; } }
+        for (const b of S.bodies()) { const dx = x - b[0], dz = z - b[1], d = Math.hypot(dx, dz) || 1e-3, q = b[2] + 0.2 - d; if (q > 0) { mx += dx / d * (q + 0.003); mz += dz / d * (q + 0.003); } } }
       for (const [a, b] of RING) if (!sole(x + a, z + b, h)) { flat = true; const px = x + a, pz = z + b, gx = groundS(px + 0.3, pz) - groundS(px - 0.3, pz), gz = groundS(px, pz + 0.3) - groundS(px, pz - 0.3), g = Math.hypot(gx, gz); if (g > 10) { mx += gx / g * 0.035; mz += gz / g * 0.035; } else { mx -= a * 0.2; mz -= b * 0.2; } }      // (the way the ground rises across a wall there is the way out of it)
-      BUMP = !flat; if (h - street(x, z) < HIGH) { near(x, z); for (let i = 0; i < NEAR.length; i += 5) { const d = offIt(i, x, z) || 1e-3, q = NEAR[i + 2] - d; if (q > 0) { mx += DX / d * (q + 0.003); mz += DZ / d * (q + 0.003); if (NEAR[i + 2] > 0.8) BUMP = false; } } }      // (a car is as good as a wall)
+      BUMP = !flat; if (!inn && h - street(x, z) < HIGH) { near(x, z); for (let i = 0; i < NEAR.length; i += 5) { const d = offIt(i, x, z) || 1e-3, q = NEAR[i + 2] - d; if (q > 0) { mx += DX / d * (q + 0.003); mz += DZ / d * (q + 0.003); if (NEAR[i + 2] > 0.8) BUMP = false; } } }      // (a car is as good as a wall)
       const m = Math.hypot(mx, mz); if (!m) return false; const k = Math.min(1, 0.3 / m); x += mx * k; z += mz * k;
     } return false;
   }
@@ -79,17 +93,19 @@ const FOOT = (() => {
   function relend() { const h = ME.hero; if (h) { h.hb = ME.hb; h.tune = ME.tune; } ME.hero = null; lend(); }      // the car in use is another one now
   function cast() { ME.p = PEDS.cast({ x: P.x, z: P.z, h: P.h, look: AVATAR.plain(), sc: 1.03, sp: 0 }); if (ME.p) { ME.p.act.pup = true; ME.p.act.mv = 0; ME.p.man.on = false; } }
   function start(x, z, h, u = 0) {      // the player is out, standing here
-    if (!AFOOT) lend(); else if (ME.p) PEDS.uncast(ME.p); ME.p = null; riding = false;
-    AFOOT = true; Object.assign(P, { x, z, h, v: 0, steer: 0, kl: 0, kw: 0, dr: 0, skid: 0, lock: false, pitch: 0, roll: 0, bump: 0 }); ME.v = ME.real = ME.turn = ME.climb = 0; ME.way = h; ME.down = ME.hold = false; ME.act = null; STREET.hold = false;
+    led = null; if (!AFOOT) lend(); else if (ME.p) PEDS.uncast(ME.p); ME.p = null; riding = false;
+    AFOOT = true; Object.assign(P, { x, z, h, v: 0, steer: 0, kl: 0, kw: 0, dr: 0, skid: 0, lock: false, pitch: 0, roll: 0, bump: 0 }); ME.v = ME.real = ME.turn = ME.climb = 0; ME.way = h; ME.down = ME.hold = ME.sits = false; ME.act = null; STREET.hold = false;
     feet = street(x, z) + u; onto = null; up = 0; if (sole(x, z, feet)) { onto = FL; feet = FY; up = onto ? Math.max(0, feet - street(x, z)) : 0; } cast();
     document.body.classList.add('afoot'); for (const k of ['up', 'down', 'left', 'right', 'hand', 'run']) keys[k] = false;
     camLabel(); view.a = h; view.b = LOOK0; view.still = 0; view.drag = null; world.add(fig.root); fig.go = undefined; mix = 0; leave.t = 1; fig.show(true); figure(0);
   }
   function stop() {                // and in a car again (or off the street altogether)
-    if (!AFOOT) return; if (ME.p) PEDS.uncast(ME.p); ME.p = null; AFOOT = riding = false; unlend(); ME.act = null; ME.down = ME.hold = false; onto = null; up = 0; document.body.classList.remove('afoot', 'looking'); view.drag = null; keys.run = false; fig.show(false); spot.visible = false; prompts(''); how(''); camLabel();
+    if (!AFOOT) return; if (ME.p) PEDS.uncast(ME.p); ME.p = null; AFOOT = riding = false; unlend(); ME.act = null; ME.down = ME.hold = ME.sits = false; onto = room = null; up = 0; led = null; document.body.classList.remove('afoot', 'looking'); view.drag = null; keys.run = false; fig.show(false); spot.visible = false; prompts(''); how(''); camLabel();
   }
   TOWN_HOOKS.push((town, was) => { if (!AFOOT) return; if (ME.p) was.x.PEDS.uncast(ME.p); ME.p = null; world.add(fig.root); });      // (whoever has brought them to another town puts them down there: put, alight)
-  function put(x, z, h, u = 0) { start(x, z, h, u); LINKS.track(x, z); camInit = false; }
+  function site(o) { SITES.push(o); o.free = () => { const i = SITES.indexOf(o); if (i >= 0) SITES.splice(i, 1); if (room === o) room = null; if (onto === o) onto = null; }; return o; }
+  const inside = () => { room = AFOOT && !riding ? SITES.find(S => S.town === TOWN.id && Math.abs(S.up - feet) < 1 && !out4(S.box, P.x, P.z) && S.holds(P.x, P.z)) || null : null; };
+  function put(x, z, h, u = 0) { start(x, z, h, u); inside(); LINKS.track(x, z); camInit = false; }
   function board() { if (riding) return; if (CITY.on()) { riding = true; CITY.board(); return; } if (!AFOOT) return; riding = ME.hold = true; ME.v = ME.real = P.v = 0; if (ME.p) PEDS.uncast(ME.p); ME.p = null; fig.show(false); spot.visible = false; prompts(''); how(''); }
   function alight(o) { riding = false; if (CITY.on()) { const c = LRT.STOPS[TOWN.id].car; CITY.alight(c[0], c[1], c[2] * D2R, o); } else put(o.x, o.z, o.h, o.up || 0); }
 
@@ -106,7 +122,7 @@ const FOOT = (() => {
     Object.assign(P, { x, z, h, v: 0, steer: 0, kl: 0, kw: 0, pin: 0, pinT: 0, pinS: 0, pinB: false, pinK: 0, holdT: 0, dr: 0, skid: 0 }); if (hero.root.parent !== world) world.add(hero.root); LINKS.track(x, z); WAYS.stand(hero.root, x, z, h); hero.root.visible = true; hero.lights(TOD.night);
   }
   const rod = (px, pz, x, z, h, half) => { const s = Math.sin(h), c = Math.cos(h), t = clamp((px - x) * s + (pz - z) * c, -half, half); return Math.hypot(px - x - s * t, pz - z - c * t); };      // how far a point is from the middle line of a car
-  const mine = () => !!car && car.town === TOWN.id && up < HIGH && rod(P.x, P.z, car.x, car.z, car.h, 1.5) < 2.45, away = () => car ? car.town === TOWN.id ? Math.hypot(car.x - P.x, car.z - P.z) : Infinity : 0;      // whether it is in reach; how far off it is
+  const mine = () => !!car && car.town === TOWN.id && up < HIGH && !room && rod(P.x, P.z, car.x, car.z, car.h, 1.5) < 2.45, away = () => car ? car.town === TOWN.id ? Math.hypot(car.x - P.x, car.z - P.z) : Infinity : 0;      // whether it is in reach; how far off it is
   const barred = () => MISSION.on() ? 'Finish the job first' : HUNT.on() ? 'Not during a Manhunt. N ends it' : CHASE.on() ? 'Not during a Pursuit. P ends it' : Math.hypot(P.v, P.kl) > 2.2 ? 'Stop the car first' : '';      // why there is no getting out just now
   function out() {
     if (AFOOT || MODE !== 'drive' || CITY.on() || LRT.on()) return false; const no = barred(); if (no) { say(no); return false; }
@@ -149,7 +165,7 @@ const FOOT = (() => {
   }
 
   // ----------------------------------------------------------------------------- walking
-  function walk(dt) { T += dt; if (riding) return; if (!ME.p) cast(); onFoot(dt); LINKS.track(P.x, P.z); figure(dt); }      // one step of the player on foot (60_car.js, updatePlayer), and whether they are on a road out of town
+  function walk(dt) { T += dt; if (riding) return; if (!ME.p) cast(); onFoot(dt); LINKS.track(P.x, P.z); inside(); figure(dt); }      // one step of the player on foot (60_car.js, updatePlayer), and whether they are on a road out of town
   function onFoot(dt) {            // W A S D go where the camera looks, Shift runs
     const p = ME.p, h0 = P.h;
     if (p && p.kn && p.kn < 5) { P.x = p.x; P.z = p.z; P.v = P.kl = P.kw = 0; ME.v = ME.real = 0; feet = street(P.x, P.z); onto = null; up = 0; if (!ME.down) { ME.down = true; ME.act = null; if (CITY.on()) CITY.felled(); } return; }   // knocked down: they go where the fall takes them, until they are up again
@@ -158,6 +174,7 @@ const FOOT = (() => {
       const s = Math.sin(P.h), c = Math.cos(P.h), vx = s * P.v + c * P.kl, vz = c * P.v - s * P.kl; P.kl = P.kw = 0; P.v = ME.v;
       if (p && up < HIGH && Math.hypot(vx, vz) > 1.5 && PEDS.knock(p, vx, vz, P.x - vx * 0.15, P.z - vz * 0.15, Math.atan2(vx, vz))) return;
     }
+    if (led) { leading(dt); return; }
     const ix = (keys.right ? 1 : 0) - (keys.left ? 1 : 0), iz = (keys.up ? 1 : 0) - (keys.down ? 1 : 0), go = !ME.act && !ME.hold && (ix || iz) ? keys.run ? RUN : WALK : 0, eyes = VIEW[view.k].eyes;
     if (go) { const want = view.a + (ix ? Math.atan2(ix, iz) : iz < 0 ? Math.PI : 0), d = wrap(want - ME.way); ME.way = d ? wrap(ME.way + d * (1 - Math.exp(-dt * (eyes ? 18 : ME.v > 4 ? 9 : 12)))) : want; ME.v += clamp(go * clamp(0.3 + 0.8 * Math.cos(d), 0, 1) - ME.v, -SOFT[1] * dt, SOFT[0] * dt); }
     else ME.v += clamp(-ME.v, -SOFT[1] * dt, 0);
@@ -165,6 +182,14 @@ const FOOT = (() => {
     const st = ME.v * dt; let got = 0; const y0 = feet; if (st > 0) { const n = Math.max(1, Math.ceil(st / 0.25)); for (let i = 0; i < n; i++) got += pace(st / n); if (!got) ME.v = 0; } ME.real += (got / dt - ME.real) * Math.min(1, dt * 14); if (!st && ME.real < 0.05) ME.real = 0;
     ME.turn += (wrap(P.h - h0) / dt - ME.turn) * Math.min(1, dt * 10); ME.climb += ((got > 0.01 ? clamp((feet - y0) / got, -0.8, 0.8) : 0) - ME.climb) * Math.min(1, dt * 7);
     P.v = ME.v; if (p) { p.x = P.x; p.z = P.z; p.h = P.h; p.sp = ME.v; p.act.mv = ME.v; }
+  }
+  let led = null; function lead(pts, o = {}) { led = pts && pts.length ? { L: pts.map(q => q.slice()), i: 0, h: o.h, v: o.v || 1.35, then: o.then } : null; ME.act = pts ? ME.act : null; if (!led) ME.v = ME.real = 0; else ME.way = P.h; }
+  function leading(dt) {           // one step of a walk they do not steer themselves
+    const l = led, n = l.L.length, x0 = P.x, z0 = P.z, h0 = P.h; let d = 0, q = null; while (l.i < n) { q = l.L[l.i]; d = Math.hypot(q[0] - P.x, q[1] - P.z); if (d > (l.i < n - 1 ? 0.2 : 0.015)) break; l.i++; }
+    if (l.i < n) { const a = wrap(Math.atan2(q[0] - P.x, q[1] - P.z) - ME.way), want = Math.min(l.v * clamp(0.2 + 0.9 * Math.cos(a), 0.06, 1), l.i < n - 1 ? 9 : 0.12 + d * 3.2); if (d > 0.1) ME.way = wrap(ME.way + a * (1 - Math.exp(-dt * 10))); P.h = ME.way; ME.v += clamp(want - ME.v, -SOFT[1] * dt, SOFT[0] * dt); const st = Math.min(d, ME.v * dt); P.x += (q[0] - P.x) / d * st; P.z += (q[1] - P.z) / d * st; }
+    else { const a = l.h === undefined ? 0 : wrap(l.h - P.h); ME.v = Math.max(0, ME.v - SOFT[1] * dt); if (Math.abs(a) > 0.02) P.h = ME.way = wrap(P.h + clamp(a * Math.min(1, dt * 9), -4.2 * dt, 4.2 * dt)); else { led = null; ME.v = 0; } }
+    if (sole(P.x, P.z, feet)) { onto = FL; feet = FY; up = onto ? Math.max(0, feet - street(P.x, P.z)) : 0; } ME.real += (Math.hypot(P.x - x0, P.z - z0) / dt - ME.real) * Math.min(1, dt * 14); ME.turn += (wrap(P.h - h0) / dt - ME.turn) * Math.min(1, dt * 10); ME.climb = 0; P.v = ME.v; const p = ME.p; if (p) { p.x = P.x; p.z = P.z; p.h = P.h; p.sp = ME.v; p.act.mv = ME.v; }
+    if (!led) { ME.real = 0; if (l.then) l.then(); }
   }
   function pace(st) {              // one stride, or as much of it as there is a way for: straight on; along the wall that is in the way; round a post -> how far that was
     const s = Math.sin(ME.way), c = Math.cos(ME.way), x0 = P.x, z0 = P.z, go = (x, z) => { if (WAYS.tooFar(x, z)) return 0; P.x = x; P.z = z; onto = NOW; feet = NEXT; up = onto ? Math.max(0, feet - street(x, z)) : 0; return Math.hypot(x - x0, z - z0); };      // (it is a drive, not a walk: 88_roads.js)
@@ -210,12 +235,13 @@ const FOOT = (() => {
     for (let i = 0; i < 16; i++) { const q = L[i] + (CROUCH[i] - L[i]) * a; v[i] += (q * (1 - b) + (i === 9 || i === 11 ? 0.2 : 0) * b - v[i]) * (u ? 1 : lying); } v[18] = v[19] = 0.35 * (1 - a) + 0.1;
     const g = street(P.x, P.z), y = g - lowest(v, th, K.ax) * s; fig.root.matrix.copy(mtx(P.x, lying < 1 && !u ? lerp(Math.max(K.y, y), y, lying) : y, P.z, K.psi, s, s, s, K.ax ? 0 : th, K.ax ? th : 0)).multiply(MIDDLE); fig.root.matrixWorldNeedsUpdate = true; fig.pose();
   }
-  let lying = 0; const MIDDLE = new THREE.Matrix4().makeTranslation(0, -0.95, 0);      // lying: how far they have come to rest
+  let hands = null, lying = 0; const MIDDLE = new THREE.Matrix4().makeTranslation(0, -0.95, 0);      // lying: how far they have come to rest
   function figure(dt) {
     const p = ME.p, on = fig.root.visible; dress(); if (MODE !== 'drive') ghost(false); if (fig.root.parent !== world) world.add(fig.root); if (spot.parent !== world) world.add(spot);
     if (p && p.kn && p.kn < 5) { fallen(p, dt); KEEP.set(fig.v); mix = 1; tall = street(P.x, P.z); spot.position.set(P.x, tall + 0.014, P.z); spot.scale.set(1.5, 1, 1.5); spot.visible = on; return; }
-    const v = ME.real; fig.move(Math.max(dt, 1e-4), T, { on: v > 0.25, v, run: v > (keys.run ? 2.3 : 2.9), turn: ME.turn, climb: ME.climb, seed: 7 });
+    if (ME.sits) { spot.visible = false; tall = feet; return; } const v = ME.real; fig.move(Math.max(dt, 1e-4), T, { on: v > 0.25, v, run: v > (keys.run ? 2.3 : 2.9), turn: ME.turn, climb: ME.climb, seed: 7 });
     if (mix > 0) { mix = Math.max(0, mix - dt / 0.35); const k = ease(mix); for (let i = 0; i < KEEP.length; i++) if (i !== 16) fig.v[i] += (KEEP[i] - fig.v[i]) * k; }
+    if (hands) hands(fig, dt);
     tall = Math.abs(feet - tall) > 1 || !dt ? feet : tall + (feet - tall) * (1 - Math.exp(-dt * 16)); let x = P.x, z = P.z, h = P.h, low = 0;
     if (leave.t < 1) { leave.t = Math.min(1, leave.t + dt / 0.55); const k = 1 - ease(leave.t); x += (leave.x - x) * k; z += (leave.z - z) * k; h += wrap(leave.h - h) * k; low = sitting(Math.sqrt(k) * k); }
     fig.at(x, tall - low, z, h); spot.position.set(x, tall + 0.014, z); spot.scale.set(0.62, 1, 0.62); spot.visible = on && view.d > 0.5;
@@ -223,26 +249,26 @@ const FOOT = (() => {
   }
 
   // ----------------------------------------------------------------------------- the camera: behind them, nearer, or through their eyes. It looks along a (a heading) and up by b
-  const LOOK0 = -0.14, VIEW = [{ name: 'far', d: 4.7, side: 0, fov: 52 }, { name: 'close', d: 2.6, side: 0.38, fov: 56 }, { name: 'eyes', d: 0, side: 0, fov: 68, eyes: true }];
-  const view = { k: 0, zoom: 1, a: 0, b: LOOK0, d: 4.7, side: 0, push: 0, tilt: 0, still: 0, drag: null, x: 0, y: 0, z: 0 };      // k: which of them; zoom: nearer or farther than it is by itself (the wheel of the mouse); d: how far off it is just now; still: how long it keeps where the player has turned it; push: how far it has moved over, away from a wall beside it; tilt: how much farther down (or up) it looks on stairs; x, y, z: the point it turns about
+  const LOOK0 = -0.14, VIEW = [{ name: 'far', d: 4.7, side: 0, fov: 52 }, { name: 'close', d: 2.6, side: 0.38, fov: 56 }, { name: 'eyes', d: 0, side: 0, fov: 68, eyes: true }], CLOSE = [{ d: 2.5, side: 0.42, fov: 62 }, { d: 1.6, side: 0.36, fov: 64 }, { d: 0, side: 0, fov: 74 }];      // (CLOSE: the same in a room, where there is no space for more: nearer, over the shoulder, with a wider lens)
+  const view = { k: 0, in: 0, zoom: 1, a: 0, b: LOOK0, d: 4.7, side: 0, push: 0, tilt: 0, still: 0, drag: null, x: 0, y: 0, z: 0 };      // k: which of them; in: how far it has gone over to what suits a room; zoom: nearer or farther than it is by itself (the wheel of the mouse); d: how far off it is just now; still: how long it keeps where the player has turned it; push: how far it has moved over, away from a wall beside it; tilt: how much farther down (or up) it looks on stairs; x, y, z: the point it turns about
   let own = null; const inWall = (x, y, z) => { const b = buildingAt(x, z); return !!b && b.h > y - 0.3 && (b !== own || !onGround(x, z)); };      // (own: the building they are under, in a passage or a drive-through)
   const cars = []; function boom(x, y, z, s, c, sb, cb, want) {      // how far back from x, y, z the camera can go before it is in a wall, in a car, in the ground or behind something of a station
     let far = want; own = buildingAt(P.x, P.z);
-    for (let d = 0.2; d <= want + 0.2; d += 0.2) { const px = x - s * cb * d, pz = z - c * cb * d, py = y - sb * d; if (py < street(px, pz) + 0.2 || py > lidAt(px, pz) - 0.25 || inWall(px, py, pz)) { far = d - 0.32; break; } }
-    if (PLATFORM.clear) far = Math.min(far, Math.max(0, want * PLATFORM.clear(x, y, z, x - s * cb * want, y - sb * want, z - c * cb * want) - 0.12));
-    cars.length = 0; if (up < HIGH) { const gx = Math.floor(x / 6), gz = Math.floor(z / 6), put = (q, h) => { if (!cars.some(o => o[0] === q)) cars.push([q, q.x, q.z, Math.sin(h), Math.cos(h)]); }; for (let i = gx - 1; i <= gx + 1; i++) for (let k = gz - 1; k <= gz + 1; k++) { const l = OGRID.get(i + ',' + k); if (l) for (const o of l) if (o.pk) put(o.pk, o.pk.h * D2R); else if (o.left) put(o.left, o.left.h); } for (const o of DYN) if (o.car && Math.abs(o.x - x) < 8 && Math.abs(o.z - z) < 8) put(o.car, o.car.h); }
+    for (let d = 0.2; d <= want + 0.2; d += room ? 0.1 : 0.2) { const px = x - s * cb * d, pz = z - c * cb * d, py = y - sb * d; if (room) { const q = room.passes(px, py, pz); if (!q) { far = d - 0.2; break; } if (q === 1) continue; } if (py < street(px, pz) + 0.2 || py > lidAt(px, pz) - 0.25 || inWall(px, py, pz)) { far = d - 0.32; break; } }
+    if (PLATFORM.clear && !room) far = Math.min(far, Math.max(0, want * PLATFORM.clear(x, y, z, x - s * cb * want, y - sb * want, z - c * cb * want) - 0.12));
+    cars.length = 0; if (up < HIGH && !room) { const gx = Math.floor(x / 6), gz = Math.floor(z / 6), put = (q, h) => { if (!cars.some(o => o[0] === q)) cars.push([q, q.x, q.z, Math.sin(h), Math.cos(h)]); }; for (let i = gx - 1; i <= gx + 1; i++) for (let k = gz - 1; k <= gz + 1; k++) { const l = OGRID.get(i + ',' + k); if (l) for (const o of l) if (o.pk) put(o.pk, o.pk.h * D2R); else if (o.left) put(o.left, o.left.h); } for (const o of DYN) if (o.car && Math.abs(o.x - x) < 8 && Math.abs(o.z - z) < 8) put(o.car, o.car.h); }
     const hit = (px, pz) => cars.some(([, qx, qz, a, b]) => Math.abs((px - qx) * a + (pz - qz) * b) < 2.5 && Math.abs((px - qx) * b - (pz - qz) * a) < 1.12);
     while (cars.length && far > 0.3) { const px = x - s * cb * far, pz = z - c * cb * far; if (y - sb * far - LINKS.y(px, pz) > 1.9 || !hit(px, pz)) break; far -= 0.15; }      // (over a car it may stand, but not in one)
     return Math.max(0.3, far);
   }
   function cam(dt) {
-    if (ME.hold) return; if (turnK) { view.a = wrap(view.a + turnK * 1.9 * dt); view.still = 0.5; } const V = VIEW[view.k], jump = !camInit, k = r => jump ? 1 : 1 - Math.exp(-dt * r), size = fig.tall || 1;
+    if (ME.hold) return; if (turnK) { view.a = wrap(view.a + turnK * 1.9 * dt); view.still = 0.5; } const V0 = VIEW[view.k], C1 = CLOSE[view.k], jump = !camInit, k = r => jump ? 1 : 1 - Math.exp(-dt * r), size = fig.tall || 1; view.in = Math.abs((room ? 1 : 0) - view.in) < 0.01 ? (room ? 1 : 0) : view.in + ((room ? 1 : 0) - view.in) * k(2.6); const V = view.in ? { eyes: V0.eyes, d: lerp(V0.d, C1.d, view.in), side: lerp(V0.side, C1.side, view.in), fov: lerp(V0.fov, C1.fov, view.in) } : V0;
     if (view.still > 0) view.still -= dt; else if (!V.eyes && !view.drag && ME.real > 0.4) view.a = wrap(view.a + Math.sin(wrap(ME.way - view.a)) * 1.35 * Math.min(1, ME.real / 2.6) * dt);      // it swings round behind whoever walks on, and leaves alone somebody who comes towards it
     if (jump || Math.hypot(P.x - view.x, P.z - view.z) > 6) { view.x = P.x; view.z = P.z; view.y = tall; } view.x += (P.x - view.x) * k(V.eyes ? 40 : 14); view.z += (P.z - view.z) * k(V.eyes ? 40 : 14); view.y += (tall - view.y) * k(10); view.side += (V.side - view.side) * k(6);
     { const g = V.eyes || view.drag || view.still > 0 ? 0 : clamp(ME.climb, -0.7, 0.7) * Math.cos(ME.way - view.a); view.tilt += (g * (g < 0 ? 0.45 : 0.22) - view.tilt) * k(2.2); }      // down a flight of stairs it looks down them, from higher up; and up them on the way up
-    const s = Math.sin(view.a), c = Math.cos(view.a), sb = Math.sin(view.b + view.tilt), cb = Math.cos(view.b + view.tilt), y = view.y + (V.eyes ? 1.615 : 1.56) * size; let x = view.x, z = view.z; if (view.side > 0.02) { let q = view.side; while (q > 0.05 && !onGround(x + c * (q + 0.25), z - s * (q + 0.25)) && up < HIGH) q -= 0.08; x += c * q; z -= s * q; }      // (over the right shoulder, where there is no wall)
-    let bob = 0; if (V.eyes && view.d < 0.45) { view.d = 0; x = view.x + s * 0.07; z = view.z + c * 0.07; const n = 0.006 * Math.min(ME.real, 5), ph = fig.ph || 0; bob = -n * Math.cos(2 * ph); x += c * n * 0.7 * Math.sin(ph); z -= s * n * 0.7 * Math.sin(ph); } else { const far = V.eyes ? 0.3 : boom(x, y, z, s, c, sb, cb, V.d * view.zoom); view.d = jump ? far : far < view.d ? view.d + (far - view.d) * k(V.eyes ? 9 : 26) : view.d + (far - view.d) * k(4.5); }
-    { let q = 0; if (!V.eyes && up < HIGH) { const cx = x - s * cb * view.d, cy = y - sb * view.d, cz = z - c * cb * view.d, at = m => inWall(cx + c * m, cy, cz - s * m), R = at(0.55), L = at(-0.55); if (R && !L) while (q > -0.75 && at(0.55 + q)) q -= 0.1; else if (L && !R) while (q < 0.75 && at(q - 0.55)) q += 0.1; } view.push += (q - view.push) * k(8); x += c * view.push; z -= s * view.push; }      // (half a meter clear of the wall beside it, with all that stands out from one)
+    const s = Math.sin(view.a), c = Math.cos(view.a), sb = Math.sin(view.b + view.tilt), cb = Math.cos(view.b + view.tilt), y = view.y + (V.eyes ? 1.615 : 1.56) * size; let x = view.x, z = view.z; if (view.side > 0.02) { let q = view.side; while (q > 0.05 && (room ? !room.passes(x + c * (q + 0.2), y, z - s * (q + 0.2)) : !onGround(x + c * (q + 0.25), z - s * (q + 0.25)) && up < HIGH)) q -= 0.08; x += c * q; z -= s * q; }      // (over the right shoulder, where there is no wall)
+    let bob = 0; if (V.eyes && view.d < 0.45) { view.d = 0; x = view.x + s * 0.07; z = view.z + c * 0.07; const n = 0.006 * Math.min(ME.real, 5), ph = fig.ph || 0; bob = -n * Math.cos(2 * ph); x += c * n * 0.7 * Math.sin(ph); z -= s * n * 0.7 * Math.sin(ph); } else { const far = V.eyes ? 0.3 : boom(x, y, z, s, c, sb, cb, V.d * view.zoom); view.d = jump || room && far < view.d && !V.eyes ? far : far < view.d ? view.d + (far - view.d) * k(V.eyes ? 9 : 26) : view.d + (far - view.d) * k(4.5); }
+    { let q = 0; if (!V.eyes && up < HIGH) { const cx = x - s * cb * view.d, cy = y - sb * view.d, cz = z - c * cb * view.d, at = m => room ? !room.passes(cx + c * m, cy, cz - s * m) : inWall(cx + c * m, cy, cz - s * m), w = room ? 0.28 : 0.55, R = at(w), L = at(-w); if (R && !L) while (q > -0.75 && at(w + q)) q -= 0.1; else if (L && !R) while (q < 0.75 && at(q - w)) q += 0.1; } view.push += (q - view.push) * k(8); x += c * view.push; z -= s * view.push; }      // (half a meter clear of the wall beside it, with all that stands out from one)
     const over = V.eyes ? 0 : 0.55 * clamp((1.5 - view.d) / 1.1, 0, 1), b1 = view.b + view.tilt - 0.55 * over, s1 = Math.sin(b1), c1 = Math.cos(b1);      // (with a wall close behind them it rises a little, and looks down past their head)
     camera.up.set(0, 1, 0); camera.position.set(-(x - s * cb * view.d), y + bob + over - sb * view.d, z - c * cb * view.d); camera.lookAt(camera.position.x - s * c1, camera.position.y + s1, camera.position.z + c * c1); camPos.copy(camera.position); camH = view.a; ghost(V.eyes && view.d < 0.55);
     if (Math.abs(camera.fov - V.fov) > 0.05) { camera.fov += (V.fov - camera.fov) * k(5); camera.updateProjectionMatrix(); } camera.near = 0.1; if (camera.near !== camera._n) { camera._n = camera.near; camera.updateProjectionMatrix(); } GU.uSee.value.set(-P.x, tall + 1.1, P.z, 1); camInit = true;
@@ -250,6 +276,7 @@ const FOOT = (() => {
   let turnK = 0;                   // through their eyes there is nothing for the camera to swing round behind: there the left and right arrows turn the head, for whoever plays without a mouse
   addEventListener('keyup', e => { if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') turnK = 0; }); addEventListener('blur', () => { turnK = 0; });
   let ghosted = false; function ghost(yes) { if (yes === ghosted) return; ghosted = yes; for (const k in fig.mesh) fig.mesh[k].material = yes ? SHADE_ONLY : fig.mats[k]; }      // seen from inside, there is only their shadow
+  const whole = f => { const g = ghosted; if (g) ghost(false); f(); if (g) ghost(true); };      // for a picture that is not taken through their own eyes (a mirror) they are all there
   const name = () => VIEW[view.k].name;
   function nextView() { view.zoom = 1; view.k = (view.k + 1) % VIEW.length; if (VIEW[view.k].eyes) view.b = Math.max(view.b, -0.1); else if (view.k === 0) { view.b = LOOK0; view.d = Math.max(view.d, 0.6); } }
   const onStreet = e => AFOOT && !ME.hold && MODE === 'drive' && !(e.target.closest && e.target.closest('button,a,input,#mini,#half,#map,#pick,#help,.cut,#gPhone'));
@@ -260,7 +287,7 @@ const FOOT = (() => {
 
   // ----------------------------------------------------------------------------- what is heard
   const noise = (type, f, q, g0, dur, at = 0) => { const c = AUD.ctx, t = c.currentTime + at, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = AUD.nb; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(g0, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0008, t + dur); s.connect(b); b.connect(g); g.connect(AUD.master); s.start(t, Math.random() * 1.6); s.stop(t + dur + 0.02); };
-  const TREAD = { road: [[760, 0.7, 0.42, 0.075], [165, 0.8, 1.1, 0.10]], stone: [[1350, 0.9, 0.42, 0.065], [205, 0.8, 1.1, 0.09]], grass: [[2300, 0.5, 0.17, 0.15], [270, 0.7, 0.42, 0.12]], metal: [[1500, 7, 1.0, 0.16], [340, 4, 1.3, 0.18]] };      // what a sole makes on each kind of ground: [pitch, how narrow, how loud, how long]
+  const TREAD = { road: [[760, 0.7, 0.42, 0.075], [165, 0.8, 1.1, 0.10]], stone: [[1350, 0.9, 0.42, 0.065], [205, 0.8, 1.1, 0.09]], tile: [[1900, 1.4, 0.40, 0.05], [260, 0.9, 0.9, 0.07]], wood: [[620, 1.6, 0.42, 0.06], [128, 1.0, 1.5, 0.12]], grass: [[2300, 0.5, 0.17, 0.15], [270, 0.7, 0.42, 0.12]], metal: [[1500, 7, 1.0, 0.16], [340, 4, 1.3, 0.18]] };      // what a sole makes on each kind of ground: [pitch, how narrow, how loud, how long]
   function tread(kind, v) { if (!AUD.on) return; try { const k = clamp(0.45 + v * 0.11, 0.5, 1.15), w = 0.9 + Math.random() * 0.2; for (const [f, q, g, d] of TREAD[kind] || TREAD.stone) noise('bandpass', f * w, q, g * k, d); } catch (e) { } }
   // a driver who has waited long enough for whoever stands in the road: a short one, and then longer ones. Only one of them at a time
   let hornT = 0; function honk(c) {
@@ -284,7 +311,7 @@ const FOOT = (() => {
   }
   function carLine() {             // free driving: what F does just now
     if (!AFOOT) return still > 0.8 && still < 9 && (STORE.d.foot || 0) < 3 && !barred() ? { key: 'F', text: 'Get out and walk' } : null; if (!car || ME.down) return null; if (mine()) return { key: 'F', text: 'Get into your car' };
-    if (now.length || up > HIGH) return null; const d = away(); return d > 45 ? { key: 'F', text: 'Have your car brought to the curb here · ' + (d < Infinity ? 'it is ' + dist(d) + ' away' : 'it is in ' + TOWN_INFO[car.town].name) } : null;
+    if (now.length || up > HIGH || room) return null; const d = away(); return d > 45 ? { key: 'F', text: 'Have your car brought to the curb here · ' + (d < Infinity ? 'it is ' + dist(d) + ' away' : 'it is in ' + TOWN_INFO[car.town].name) } : null;
   }
   function update(dt) {            // each step of the street
     entering(dt);
@@ -295,11 +322,11 @@ const FOOT = (() => {
     const c = e.code; if (AFOOT && VIEW[view.k].eyes && (c === 'ArrowLeft' || c === 'ArrowRight')) { turnK = c === 'ArrowLeft' ? -1 : 1; return true; } if (e.repeat || (ME.hold && AFOOT)) return AFOOT && c === 'KeyC';
     now = offers(); const O = now.filter(q => c === 'Key' + q.key), o = O.find(q => !q.no); if (O.length) { if (o) o.go(); lookT = 0; return true; }
     if (c === 'KeyC' && AFOOT) { nextCam(); return true; } if (CITY.on()) return false;
-    if (c === 'KeyF') { lookT = 0; if (!AFOOT) { out(); return true; } if (ME.down || getIn()) return true; if (away() > 45) fetch(); else say('Your car is ' + whereTo().slice(2)); return true; }
+    if (c === 'KeyF') { lookT = 0; if (!AFOOT) { out(); return true; } if (ME.down || getIn()) return true; if (room) say('Go outside first'); else if (away() > 45) fetch(); else say('Your car is ' + whereTo().slice(2)); return true; }
     return false;
   }
 
-  return { on: () => AFOOT, fig, dress, ME, HIGH, STEP, get up() { return up; }, get feet() { return feet; }, above: () => AFOOT && up > HIGH, riding: () => riding, floor: f => add(FLOORS, f), wall: w => add(WALLS, w), offer: f => { OFFERS.push(f); return f; }, carry, hold: yes => { ME.hold = !!yes; ME.v = ME.real = 0; if (yes) ghost(false); },
-    out, in: getIn, end, fetch, put, board, alight, car: () => CITY.on() ? CITY.car() : car ? { town: car.town, x: car.x, z: car.z, h: car.h } : null, stays: () => AFOOT && !!car, curb, start, stop, from, into, seated: () => !AFOOT && !enter.on, free, roomAt, beside, park, unpark, stand, swapped, relend, rod, walk, cam, figure, update, key, name, nextView, mini, map, asks: () => now.map(line).join(''), told, door, tread, honk, view, street,
+  return { on: () => AFOOT, fig, dress, ME, HIGH, STEP, get up() { return up; }, get feet() { return feet; }, above: () => AFOOT && (up > HIGH || !!room), get room() { return room; }, site, riding: () => riding, floor: f => add(FLOORS, f), wall: w => add(WALLS, w), offer: f => { OFFERS.push(f); return f; }, carry, hold: yes => { ME.hold = !!yes; ME.v = ME.real = 0; if (yes) ghost(false); },
+    lead, get led() { return !!led; }, get hands() { return hands; }, set hands(f) { hands = f || null; }, out, in: getIn, end, fetch, put, board, alight, car: () => CITY.on() ? CITY.car() : car ? { town: car.town, x: car.x, z: car.z, h: car.h } : null, stays: () => AFOOT && !!car, curb, start, stop, from, into, seated: () => !AFOOT && !enter.on, free, roomAt, beside, park, unpark, stand, swapped, relend, rod, walk, cam, figure, update, key, name, whole, nextView, mini, map, asks: () => now.map(line).join(''), told, door, tread, honk, view, street,
     state: () => ({ on: AFOOT, x: +P.x.toFixed(2), z: +P.z.toFixed(2), h: +P.h.toFixed(3), v: +ME.v.toFixed(2), real: +ME.real.toFixed(2), up: +up.toFixed(2), feet: +feet.toFixed(2), down: ME.down, act: ME.act ? ME.act.text : '', hold: ME.hold, car: car ? [car.town, +car.x.toFixed(1), +car.z.toFixed(1), +car.h.toFixed(2)] : null, view: VIEW[view.k].name, a: +view.a.toFixed(3), b: +view.b.toFixed(3), d: +view.d.toFixed(2), ask: elAsk.textContent, how: elHow.classList.contains('on') }) };
 })();

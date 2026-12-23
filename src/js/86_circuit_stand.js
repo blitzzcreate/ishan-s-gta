@@ -40,7 +40,7 @@ const SPECT = (() => {
   }
   const mat = std({ color: 0xffffff, roughness: 0.86, side: THREE.DoubleSide });
   mat.onBeforeCompile = sh => {
-    withGU(sh); Object.assign(sh.uniforms, U);
+    withGU(sh, true); Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
 attribute vec3 aStand; attribute vec4 aS, iC, iD; varying vec4 vS; varying vec3 vCl, vSp; uniform float uTime, uLook, uWaveT, uCheer; uniform vec4 uNear;
 vec3 pHex( float h ) { vec3 c = vec3( floor( h / 65536.0 ), mod( floor( h / 256.0 ), 256.0 ), mod( h, 256.0 ) ) / 255.0; return pow( c, vec3( 2.2 ) ); }

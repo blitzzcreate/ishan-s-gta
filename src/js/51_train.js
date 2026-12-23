@@ -42,7 +42,7 @@ const TRAIN = (() => {
   function skinMat(U, tex) {
     const m = std({ roughness: 0.28, metalness: 0, envMapIntensity: 1.1 });
     m.onBeforeCompile = sh => {
-      withGU(sh); Object.assign(sh.uniforms, U, { tCar: { value: tex }, tNoise: { value: TX.noise }, uIn: IN }); const V = 'varying vec3 vTP, vTN, vTE;\n';
+      withGU(sh, true); Object.assign(sh.uniforms, U, { tCar: { value: tex }, tNoise: { value: TX.noise }, uIn: IN }); const V = 'varying vec3 vTP, vTN, vTE;\n';
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + V).replace('#include <begin_vertex>', '#include <begin_vertex>\n vTP = position; vTN = normal; vTE = ( cameraPosition - modelMatrix[ 3 ].xyz ) * mat3( modelMatrix );');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + V + `
 uniform sampler2D tCar, tNoise; uniform vec4 uIn; uniform float uLead, uDoor, uSide, uDest, uSeed; float sRo = 0.28;

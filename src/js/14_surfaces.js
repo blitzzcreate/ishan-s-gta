@@ -113,7 +113,7 @@ function surfMat(name, o = {}) {
   const m = std(Object.assign({ map: S.map, roughness: 1, side: THREE.DoubleSide }, k)), U = { tNRA: { value: S.nra }, tNoise: { value: TX.noise }, uTint2: { value: q.tint2 ? C(q.tint2) : new THREE.Color(1, 1, 1) }, uSurf: { value: new THREE.Vector4(q.s, q.far, q.wet, q.bump) } };
   m.userData.surf = U;
   m.onBeforeCompile = sh => {
-    withGU(sh); Object.assign(sh.uniforms, U);
+    withGU(sh, true); Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGP;\n' + q.vpars).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + q.vert + '\n#ifdef USE_INSTANCING\n vGP = ( modelMatrix * vec4( ( instanceMatrix * vec4( transformed, 1.0 ) ).xyz, ' + (q.local ? '0.0' : '1.0') + ' ) ).xyz;\n#else\n vGP = ( modelMatrix * vec4( transformed, ' + (q.local ? '0.0' : '1.0') + ' ) ).xyz;\n#endif');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGP; uniform sampler2D tNRA, tNoise; uniform vec3 uTint2; uniform vec4 uSurf; uniform float uWet;\nvec4 gNRA; vec3 gN; float gMir;\n' + q.pars)
       .replace('#include <map_fragment>', `

@@ -18,10 +18,30 @@ const GU = {
   uCut: { value: 0.02 },                                               // cut-out edges (coverMat, 18_solid.js): what covers less of a dot than this is not drawn at all
   uLitG: LIT, uTime: { value: 0 }, uWet: { value: 0.4 }, uSunV: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color(1, 1, 1) }
 };
+// The room the player is in or near (INTERIOR.volume, 53_interior.js), for everything in it that is not a part of it: people, food, whatever is carried. Its light on a grid of points in the air, its picture all round,
+// where it stands, the panes the sun comes through. uRoomE: from where the picture was taken; w: 0 while there is no room, which is nearly always, and then all of this costs next to nothing
+const ROOMY = renderer.capabilities.isWebGL2 && HDR_OK, NPANE = 8;
+if (ROOMY) {
+  const t = new THREE.DataTexture3D(new Uint8Array(4), 1, 1, 1); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.unpackAlignment = 1; t.needsUpdate = true; const v = () => ({ value: new THREE.Vector4() });
+  Object.assign(GU, { uRoomG: { value: t }, uRoomC: { value: null }, uRoomI: { value: new THREE.Matrix4() }, uRoomM: { value: new THREE.Matrix4() }, uRoomA: v(), uRoomB: v(), uRoomN: v(), uRoom0: v(), uRoom1: v(), uRoomE: v(), uRoomL: v(), uRoomT: { value: null }, uRoomS: { value: new THREE.Vector3(0, 1, 0) }, uPane: { value: new Float32Array(NPANE * 8) }, uPanes: { value: 0 } });
+}
+// whether the sun (toward s) gets to p through one of a room's panes, and where in it (q), with the soft edge that a frame's shadow has: the farther away the frame, the softer (w: how wide, m). A pane is two points on the
+// floor plan, left and right as seen from inside, then how low and how high it goes, and how much of the light it lets through
+const PANES_GLSL = `
+float paneEdge( float v, float a, float b, float w ) { return clamp( ( v - a ) / w + 0.5, 0.0, 1.0 ) * clamp( ( b - v ) / w + 0.5, 0.0, 1.0 ); }
+float panes( vec3 p, vec3 s, out vec3 q, out float w ) {
+ q = p; w = 0.0; for ( int i = 0; i < uPanes; i ++ ) {
+  vec4 a = uPane[ i * 2 ], b = uPane[ i * 2 + 1 ]; vec2 d = a.zw - a.xy, m = vec2( d.y, - d.x ); float k = dot( s.xz, m ); if ( k < 1e-3 ) continue; float t = dot( a.xy - p.xz, m ) / k; if ( t < 0.0 ) continue;
+  vec3 h = p + s * t; float L = length( d ), u = dot( h.xz - a.xy, d ) / L, e = max( t * 0.0093, 0.004 ), c = paneEdge( u, 0.0, L, e ) * paneEdge( h.y, b.x, b.y, e ); if ( c > 0.002 ) { q = h; w = e; return c * b.z; }
+ }
+ return 0.0;
+}
+`;
 THREE.Material.prototype.onBeforeCompile = function (sh) { for (const k in GU) if (!(k in sh.uniforms)) sh.uniforms[k] = GU[k]; };
 // Light added to what is behind it: how mirrorlike that is (which the target's own alpha says, see below) stays as it was. ADDED1: the color as it is, not times its opacity
 const ADDED = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }, ADDED1 = Object.assign({}, ADDED, { blendSrc: THREE.OneFactor });
-const withGU = sh => { for (const k in GU) sh.uniforms[k] = GU[k]; };     // for a material with an onBeforeCompile of its own
+// for a material with an onBeforeCompile of its own. outdoors: it is never to be found in a room (streets, walls, trees, cars), so its shader need not know about rooms
+const withGU = (sh, outdoors) => { for (const k in GU) sh.uniforms[k] = GU[k]; if (outdoors) sh.fragmentShader = '#define OUTDOORS\n' + sh.fragmentShader; };
 
 {
   const K = THREE.ShaderChunk;
@@ -78,8 +98,33 @@ uniform float uGlow;
   if ( k > 0.0 ) { float o = smoothstep( 0.42, 0.495, max( eb.x, eb.y ) ), q = 1.0; if ( o < 1.0 && b.z < 1.0 ) q = mix( shadowSoft( directionalShadowMap[ 1 ], directionalLightShadows[ 1 ].shadowMapSize, b ), 1.0, o ); s = mix( s, q, k ); }
   return s;
  }
+ #if defined( STANDARD ) && defined( ROOMY )
+ uniform mat4 directionalShadowMatrix[ NUM_DIR_LIGHT_SHADOWS ];
+ float roomSun( vec3 p ) {                 // in a room it comes through the panes, where the street before them lies in the sun
+  vec3 q; float w, c = panes( p, uRoomS, q, w ); if ( c <= 0.0 ) return 0.0; vec4 v = uRoomM * vec4( q + uRoomS * 0.45, 1.0 ); vec3 a = ( directionalShadowMatrix[ 0 ] * v ).xyz, b = ( directionalShadowMatrix[ 1 ] * v ).xyz; a.z += directionalLightShadows[ 0 ].shadowBias; b.z += directionalLightShadows[ 1 ].shadowBias; vec2 ea = abs( a.xy - 0.5 ), eb = abs( b.xy - 0.5 );
+  return c * ( max( ea.x, ea.y ) < 0.48 ? a.z < 1.0 ? shadowSoft( directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, a ) : 1.0 : max( eb.x, eb.y ) < 0.49 && b.z < 1.0 ? shadowSoft( directionalShadowMap[ 1 ], directionalLightShadows[ 1 ].shadowMapSize, b ) : 1.0 );
+ }
+ #endif
  #endif
 #endif`);
+  if (ROOMY) K.lights_physical_pars_fragment += `
+#ifndef OUTDOORS
+#define ROOMY
+#define ROOM_KEY 0.8
+uniform highp sampler3D uRoomG; uniform samplerCube uRoomC; uniform mat4 uRoomI, uRoomM; uniform vec4 uRoomA, uRoomB, uRoomN, uRoom0, uRoom1, uRoomE, uPane[ ${NPANE * 2} ]; uniform vec3 uRoomS; uniform int uPanes;
+float gRoom = 0.0; vec3 gRP = vec3( 0.0 );          // how much this spot belongs to the room (it changes over within the doorway), and where in the room it is
+${PANES_GLSL}
+// what arrives on each of the six sides of a small cube there (+x -x +y -y +z -z: six blocks of the grid, one behind the other)
+vec3 roomSix( vec3 g, float f ) { return textureLod( uRoomG, vec3( g.xy, ( f + g.z ) / 6.0 ), 0.0 ).rgb; }
+vec3 roomGrid( vec3 p ) { return ( clamp( ( p - uRoomA.xyz ) * uRoomB.xyz, vec3( 0.0 ), uRoomN.xyz - 1.0 ) + 0.5 ) / uRoomN.xyz; }
+// the lamps of the room, and which of them count in each square of its floor (53_interior.js: lampsOf). In rows: where each is, which way it looks and how wide, its light and how soft its edge is; then the squares
+uniform highp sampler2D uRoomT; uniform vec4 uRoomL;      // uRoomL: the corner of the squares, one over their width; w: how many fours of lamps are looked at in each square (0: there are none)
+ivec4 roomNear( vec3 p, int j ) { ivec2 s = textureSize( uRoomT, 0 ); int n = ( s.y - 3 ) / 2; ivec2 c = clamp( ivec2( floor( ( p.xz - uRoomL.xy ) * uRoomL.z ) ), ivec2( 0 ), ivec2( s.x, n ) - 1 ); return ivec4( texelFetch( uRoomT, ivec2( c.x, 3 + j * n + c.y ), 0 ) + 0.5 ); }
+vec3 roomLamp( int q, vec3 p, out vec3 l, out float wide ) { vec4 P = texelFetch( uRoomT, ivec2( q, 0 ), 0 ), D = texelFetch( uRoomT, ivec2( q, 1 ), 0 ), C = texelFetch( uRoomT, ivec2( q, 2 ), 0 ); l = P.xyz - p; float d = max( length( l ), 0.05 ); l /= d; wide = min( P.w / d * 0.5, 0.5 ); return C.rgb * ( D.w < -1.0 ? 1.0 : smoothstep( D.w, D.w + C.w, - dot( l, D.xyz ) ) ) / max( d * d, 0.06 ); }      // (wide: how large the lamp looks from there)
+// what is mirrored: the picture of the room all round, looked up where the ray meets the walls
+vec3 roomMirror( vec3 p, vec3 r, float rough ) { vec3 t = max( ( uRoom1.xyz - p ) / r, ( uRoom0.xyz - p ) / r ); return textureLod( uRoomC, p + r * max( min( min( t.x, t.y ), t.z ), 0.0 ) - uRoomE.xyz, 5.5 * sqrt( clamp( rough, 0.0, 1.0 ) ) ).rgb; }
+#endif
+`;
   K.lights_physical_pars_fragment += `
 uniform sampler2D uTownMap; uniform vec4 uTownBox; uniform vec4 uLampK; uniform vec4 uHeadP; uniform vec4 uHeadD; uniform vec4 uSpotP; uniform vec4 uSpotD; uniform vec4 uLitG;
 float gOpen = 1.0;              // how much of the sky is open over this spot
@@ -91,9 +136,18 @@ float townL( vec2 p ) { return dot( texture2D( uTownMap, ( p - uTownBox.xy ) * u
   K.lights_fragment_begin = K.lights_fragment_begin
     .replace(/(geometry\.viewDir = [^\n]*\n)/, '$1\n#ifndef LEAF_LIGHT\n{ float nv = dot( geometry.normal, geometry.viewDir ); if ( nv < 0.04 ) geometry.normal = normalize( geometry.normal + geometry.viewDir * ( 0.04 - nv ) ); }\n#endif\n')
     .replace('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )', `
+#if defined( STANDARD ) && defined( ROOMY )
+	if ( uRoomE.w > 0.0 ) { gRP = ( uRoomI * vec4( cameraPosition - vViewPosition * mat3( viewMatrix ), 1.0 ) ).xyz; vec3 rb = min( gRP - uRoom0.xyz, uRoom1.xyz - gRP ); gRoom = step( 0.0, min( rb.x, rb.y ) ) * step( 0.0, gRP.z - uRoom0.z ) * smoothstep( - 0.35, 0.15, uRoom1.z - gRP.z ); }
+#endif
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 2 && defined( RE_Direct )
 	getDirectionalDirectLightIrradiance( directionalLights[ 0 ], geometry, directLight );
-	float sunIn = receiveShadow ? sunShadow() : 1.0;
+	float sunIn = 1.0;
+	#if defined( STANDARD ) && defined( ROOMY )
+	if ( gRoom < 1.0 && receiveShadow ) sunIn = sunShadow();
+	if ( gRoom > 0.0 ) sunIn = mix( sunIn, roomSun( gRP ), gRoom );
+	#else
+	if ( receiveShadow ) sunIn = sunShadow();
+	#endif
 	#ifdef SUN_K
 	sunIn *= gSunK;       // (a surface that works out shadows of its own: 42_facade.js, 43_flora.js)
 	#endif
@@ -115,6 +169,9 @@ float townL( vec2 p ) { return dot( texture2D( uTownMap, ( p - uTownBox.xy ) * u
 		else { lpY -= max( tm.a - 1.0, 0.0 ); skyOpen = mix( 1.0, mix( min( tm.a, 1.0 ), 1.0, smoothstep( 1.0, 26.0, lpY ) ), uLampK.y ); }      // (above 1: a road over a hill, and how high it is there: 24_light.js)
 		#ifdef OPEN_K
 		skyOpen = mix( 1.0, skyOpen, OPEN_K );       // (leaves: most of the shade noted there is their own)
+		#endif
+		#ifdef ROOMY
+		skyOpen = mix( skyOpen, 1.0, gRoom ); lpK *= 1.0 - gRoom;
 		#endif
 		gOpen = skyOpen;
 		if ( uLampK.x > 0.0 ) {
@@ -160,6 +217,45 @@ float townL( vec2 p ) { return dot( texture2D( uTownMap, ( p - uTownBox.xy ) * u
 	}
 #endif
 ` + m);
+  // In a room: the lamps close by, then what else arrives on the six sides there, in part as one light from where most of it comes, the rest from all round. What is mirrored is the room
+  if (ROOMY && window.TEST) for (const t of ['iblIrradiance += getLightProbeIndirectIrradiance( geometry, maxMipLevel );', '\tradiance += getLightProbeIndirectRadiance( geometry.viewDir, geometry.normal, material.specularRoughness, maxMipLevel );']) if (!K.lights_fragment_maps.includes(t)) console.error('12_render: not in this three.js: ' + t);
+  if (ROOMY) K.lights_fragment_maps = '#ifdef ROOMY\n' + K.lights_fragment_maps
+    .replace('iblIrradiance += getLightProbeIndirectIrradiance( geometry, maxMipLevel );', `
+		if ( gRoom < 1.0 ) iblIrradiance += getLightProbeIndirectIrradiance( geometry, maxMipLevel ) * ( 1.0 - gRoom );
+		if ( gRoom > 0.0 ) {
+			vec3 rg = roomGrid( gRP ), ra = roomSix( rg, 0.0 ), rb = roomSix( rg, 1.0 ), rc = roomSix( rg, 2.0 ), rd = roomSix( rg, 3.0 ), re = roomSix( rg, 4.0 ), rf = roomSix( rg, 5.0 ), rw = vec3( 0.3, 0.6, 0.1 ), rn = inverseTransformDirection( geometry.normal, viewMatrix ) * mat3( uRoomM );      // (times its own turn back: from the scene into the room)
+			vec3 rq = rn * rn, rs = step( 0.0, rn );
+			#if defined( RE_Direct )
+			// the lamps close by, one by one: only a lamp that stands somewhere gives skin its shine and its pores. None gives more than what the net says arrives there from its side at all (something may stand between)
+			if ( uRoomL.w > 0.5 ) {
+				vec3 r1a = ra, r1b = rb, r1c = rc, r1d = rd, r1e = re, r1f = rf; float rsum = dot( ra + rb + rc + rd + re + rf, rw ), ro = material.specularRoughness;
+				for ( int j = 0; j < int( uRoomL.w ); j ++ ) { ivec4 ril = roomNear( gRP, j ); for ( int i = 0; i < 4; i ++ ) {
+					if ( ril[ i ] > 200 ) break; vec3 ll; float lw; vec3 lc = roomLamp( ril[ i ], gRP, ll, lw ); float ly = dot( lc, rw ); if ( ly <= 1e-4 ) continue;
+					vec3 lq = ll * ll, lh = step( 0.0, ll ); float all = min( dot( lq.x * mix( r1b, r1a, lh.x ) + lq.y * mix( r1d, r1c, lh.y ) + lq.z * mix( r1f, r1e, lh.z ), rw ) / dot( lq, abs( ll ) ), ly ), part = smoothstep( 0.05, 0.15, all / rsum ); if ( part <= 0.0 ) continue; lc *= all / ly * part;      // (what gives little stays in the rest: so none of them is seen to come and go)
+					ra = max( ra - lc * max( ll.x, 0.0 ), r1a * 0.2 ); rb = max( rb - lc * max( - ll.x, 0.0 ), r1b * 0.2 ); rc = max( rc - lc * max( ll.y, 0.0 ), r1c * 0.2 ); rd = max( rd - lc * max( - ll.y, 0.0 ), r1d * 0.2 ); re = max( re - lc * max( ll.z, 0.0 ), r1e * 0.2 ); rf = max( rf - lc * max( - ll.z, 0.0 ), r1f * 0.2 );
+					directLight.direction = normalize( ( viewMatrix * vec4( mat3( uRoomM ) * ll, 0.0 ) ).xyz ); directLight.visible = true; directLight.color = lc * gRoom; material.specularRoughness = sqrt( min( ro * ro + lw, 1.0 ) ); RE_Direct( directLight, geometry, material, reflectedLight );
+				} }
+				material.specularRoughness = ro;
+			}
+			#endif
+			// what is left: the part of it that comes from one side more than from the other, a window mostly, is taken as one more light in that direction
+			vec3 rl = vec3( dot( ra - rb, rw ), dot( rc - rd, rw ), dot( re - rf, rw ) ); float rk = length( rl );
+			vec3 ri = rq.x * mix( rb, ra, rs.x ) + rq.y * mix( rd, rc, rs.y ) + rq.z * mix( rf, re, rs.z );
+			#if defined( RE_Direct )
+			if ( rk > 1e-4 ) {
+				vec3 ld = rl / rk, lh = step( 0.0, ld ), lq = abs( ld ), lc = ( lq.x * mix( rb, ra, lh.x ) + lq.y * mix( rd, rc, lh.y ) + lq.z * mix( rf, re, lh.z ) ) / ( lq.x + lq.y + lq.z ); lc *= rk * ROOM_KEY / max( dot( lc, rw ), 1e-4 );
+				vec3 lo = lc * ( rq.x * max( rn.x * ld.x, 0.0 ) / max( abs( rn.x ), 1e-3 ) + rq.y * max( rn.y * ld.y, 0.0 ) / max( abs( rn.y ), 1e-3 ) + rq.z * max( rn.z * ld.z, 0.0 ) / max( abs( rn.z ), 1e-3 ) ); ri = max( ri - lo, ri * 0.12 );      // (what that light gives is not to be counted twice)
+				directLight.direction = normalize( ( viewMatrix * vec4( mat3( uRoomM ) * ld, 0.0 ) ).xyz ); directLight.visible = true; directLight.color = lc * gRoom; RE_Direct( directLight, geometry, material, reflectedLight );
+			}
+			#endif
+			iblIrradiance += ri * PI * gRoom;
+		}`)
+    .replace('radiance += getLightProbeIndirectRadiance( geometry.viewDir, geometry.normal, material.specularRoughness, maxMipLevel );', `
+	if ( gRoom < 1.0 ) radiance += getLightProbeIndirectRadiance( geometry.viewDir, geometry.normal, material.specularRoughness, maxMipLevel ) * ( 1.0 - gRoom );
+	if ( gRoom > 0.0 ) { vec3 rr = reflect( - geometry.viewDir, geometry.normal ); rr = inverseTransformDirection( normalize( mix( rr, geometry.normal, material.specularRoughness * material.specularRoughness ) ), viewMatrix ) * mat3( uRoomM ); radiance += roomMirror( gRP, rr, material.specularRoughness ) * gRoom; }`)
+    .replace('clearcoatRadiance += getLightProbeIndirectRadiance( geometry.viewDir, geometry.clearcoatNormal, material.clearcoatRoughness, maxMipLevel );', `
+		if ( gRoom < 1.0 ) clearcoatRadiance += getLightProbeIndirectRadiance( geometry.viewDir, geometry.clearcoatNormal, material.clearcoatRoughness, maxMipLevel ) * ( 1.0 - gRoom );
+		if ( gRoom > 0.0 ) clearcoatRadiance += roomMirror( gRP, inverseTransformDirection( reflect( - geometry.viewDir, geometry.clearcoatNormal ), viewMatrix ) * mat3( uRoomM ), material.clearcoatRoughness ) * gRoom;`) + '\n#else\n' + K.lights_fragment_maps + '\n#endif\n';
   // ambient light and what is mirrored reach less into ground that is closed in
   K.lights_fragment_end += `
 #if defined( STANDARD ) && defined( RE_IndirectDiffuse )
@@ -190,9 +286,9 @@ const FSQ = (() => {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
   const m = new THREE.Mesh(g, null), s = new THREE.Scene(), c = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); m.frustumCulled = false; s.add(m);
   const mat = (frag, uniforms, o = {}) => new THREE.ShaderMaterial(Object.assign({ uniforms, vertexShader: 'varying vec2 vU;\nvoid main() { vU = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }', fragmentShader: 'varying vec2 vU;\n' + frag, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending }, o));
-  function draw(material, target) {
+  function draw(material, target, side = 0, level = 0) {      // (side, level: which of a cube's six pictures, and which of its sizes)
     const rt0 = renderer.getRenderTarget(), au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; m.material = material;
-    renderer.setRenderTarget(target); renderer.render(s, c); renderer.setRenderTarget(rt0); renderer.shadowMap.autoUpdate = au;
+    renderer.setRenderTarget(target, side, level); renderer.render(s, c); renderer.setRenderTarget(rt0); renderer.shadowMap.autoUpdate = au;
   }
   const ask = (L, target) => { const sc = new THREE.Scene(); for (const q of L) sc.add(new THREE.Mesh(g, q)); return AHEAD.ask(sc, c, target); };      // the programs for these: AHEAD
   return { mat, draw, ask, all: (L, target) => ask(L, target).take() };
@@ -260,7 +356,7 @@ void main() {
 
   // ---- what wet asphalt, water and a polished floor mirror: followed through the picture itself. A surface says how much it mirrors in the picture's alpha (1 - a)
   const mSSR = FSQ.mat(DEPTH + `
-uniform sampler2D tC, tN; uniform mat4 uVI, uV, uP; uniform vec3 uCam; uniform float uT, uFloor, uTop;
+uniform sampler2D tC, tN; uniform mat4 uVI, uV, uP; uniform vec3 uCam, uNear; uniform float uT, uFloor, uTop;      // uNear: how far a mirrored ray is followed (m), how thick things are taken to be (m), and how much more for each meter away: in a room all of it is less
 float hsh( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 void main() {
  gl_FragColor = vec4( 0.0 ); float m = 1.0 - texture2D( tC, vU ).a; if ( m < 0.02 ) return;
@@ -269,16 +365,16 @@ void main() {
  vec3 p = at( c0 ), w = ( uVI * vec4( p, 1.0 ) ).xyz, V = normalize( w - uCam ); float D = - p.z, water = step( w.y, -0.3 ), j = ign( gl_FragCoord.xy + 3.7 );
  vec2 r1 = vec2( hsh( gl_FragCoord.xy ), hsh( gl_FragCoord.yx + 7.3 ) ) - 0.5; vec3 N;
  if ( water > 0.5 ) { vec2 q = vec2( w.x, w.z ) / 26.0; vec3 a = texture2D( tN, q * 2.3 + uT * vec2( 0.011, 0.005 ) ).xyz + texture2D( tN, q * 0.9 - uT * vec2( 0.004, 0.008 ) ).xyz - 1.0; vec2 b = texture2D( tN, q.yx * 6.1 + uT * vec2( 0.034, -0.026 ) ).yx * 2.0 - 1.0; N = normalize( vec3( a.x * 0.40 + b.x * 0.22 / ( 1.0 + D * 0.035 ), 1.0, a.y * 0.40 + b.y * 0.22 / ( 1.0 + D * 0.035 ) ) ); }
- else N = normalize( vec3( r1.x * 0.045 * uFloor, 1.0, r1.y * 0.045 * uFloor ) );
+ else { float s = 0.045 * uFloor; if ( uFloor < 0.0 ) { float ro = 0.75 - 0.65 * ( 0.5 - sin( asin( 1.0 - 2.0 * m ) / 3.0 ) ); s = min( 1.8 * ro * ro, 0.42 ); r1 *= sqrt( hsh( gl_FragCoord.yx + 31.7 ) ) * 1.4; } N = normalize( vec3( r1.x * s, 1.0, r1.y * s ) ); }      // (uFloor below 0: indoors. A varnished floor mirrors what touches it sharply and what is farther off more and more softly, by how rough it is, which its share in the mirror picture tells)
  vec3 R = reflect( V, N ); R.y = water > 0.5 ? abs( R.y ) + 0.006 : max( R.y, 0.015 );      // (what a wave throws down onto the next one comes up again off that)
  R = normalize( R ); vec3 rv = mat3( uV ) * R;
- float far = min( 160.0, rv.z > 0.0 ? ( D - uNF.x * 1.5 ) / rv.z : 160.0 ); if ( far < 0.05 ) return;
+ float far = min( uNear.x, rv.z > 0.0 ? ( D - uNF.x * 1.5 ) / rv.z : uNear.x ); if ( far < 0.05 ) return;
  vec4 a0 = uP * vec4( p + rv * 0.02, 1.0 ), a1 = uP * vec4( p + rv * far, 1.0 ); vec3 s0 = a0.xyz / a0.w * 0.5 + 0.5, s1 = a1.xyz / a1.w * 0.5 + 0.5, ds = s1 - s0;
  float cl = 1.0; if ( ds.x > 0.0 ) cl = min( cl, ( 1.0 - s0.x ) / ds.x ); else if ( ds.x < 0.0 ) cl = min( cl, - s0.x / ds.x ); if ( ds.y > 0.0 ) cl = min( cl, ( 1.0 - s0.y ) / ds.y ); else if ( ds.y < 0.0 ) cl = min( cl, - s0.y / ds.y ); ds *= cl;
  float hit = 0.0, t = 0.0, tp = 0.0; const float N0 = 30.0;
  for ( float i = 0.0; i < N0; i += 1.0 ) {
   float u = ( i + j ) / N0; tp = t; t = u * ( 0.35 + 0.65 * u ); vec3 s = s0 + ds * t; float zs = linZ( textureLod( tD, s.xy, 0.0 ).r ), zr = linZ( s.z );
-  if ( zr > zs + 0.02 && zr - zs < 1.0 + zr * 0.09 ) { hit = 1.0; break; }
+  if ( zr > zs + 0.02 && zr - zs < uNear.y + zr * uNear.z ) { hit = 1.0; break; }
  }
  if ( hit < 0.5 ) {                    // over open water what stands far away is mirrored too, a city or hills: looked up where it would be if it were most of a mile off
   if ( water < 0.5 ) return; vec4 q = uP * vec4( p + rv * 900.0, 1.0 ); if ( q.w <= 0.0 ) return; vec2 h = q.xy / q.w * 0.5 + 0.5, e = smoothstep( vec2( 0.0 ), vec2( 0.07, 0.03 ), h ) * smoothstep( vec2( 0.0 ), vec2( 0.05 ), 1.0 - h ); float zh = textureLod( tD, h, 0.0 ).r; if ( e.x * e.y <= 0.0 || zh >= 1.0 || linZ( zh ) < 130.0 ) return;
@@ -288,7 +384,7 @@ void main() {
  vec2 h = ( s0 + ds * hi ).xy; float zh = textureLod( tD, h, 0.0 ).r; if ( zh >= 1.0 || ( uVI * vec4( at( h ), 1.0 ) ).y > uTop ) return;
  vec2 e = smoothstep( vec2( 0.0 ), vec2( 0.07 ), h ) * smoothstep( vec2( 0.0 ), vec2( 0.05 ), 1.0 - h );
  gl_FragColor = vec4( min( texture2D( tC, h ).rgb, vec3( 12.0 ) ), 1.0 ) * ( e.x * e.y );
-}`, Object.assign(dU(), { tC: { value: null }, tN: { value: null }, uVI: { value: new THREE.Matrix4() }, uV: { value: new THREE.Matrix4() }, uP: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Vector3() }, uT: { value: 0 }, uFloor: { value: 1 }, uTop: { value: 1e6 } }));
+}`, Object.assign(dU(), { tC: { value: null }, tN: { value: null }, uVI: { value: new THREE.Matrix4() }, uV: { value: new THREE.Matrix4() }, uP: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Vector3() }, uT: { value: 0 }, uFloor: { value: 1 }, uTop: { value: 1e6 }, uNear: { value: new THREE.Vector3(160, 1, 0.09) } }));
   // rough ground draws a mirrored light out into a streak: the mirror picture is smeared, more down than across
   const mSmear = FSQ.mat(`
 uniform sampler2D tA; uniform vec2 uS;
@@ -326,11 +422,11 @@ void main() { vec2 d = ( uSun - vU ) * uL / 14.0, p = vU + d * ign( gl_FragCoord
 
   // ---- all of it put together, and down to screen colors
   const FILM = `
-uniform float uCon, uSat;
+uniform float uCon, uSat, uStops;            // uStops: contrast in stops about a middle gray, before the curve
 vec3 film( vec3 c ) {                    // AgX (Troy Sobotka's film curve, the fit three.js and Filament use), with a little of its contrast given back: bright colors go toward white instead of turning into flat primaries
  c = mat3( 0.6274, 0.0691, 0.0164, 0.3293, 0.9195, 0.0880, 0.0433, 0.0113, 0.8956 ) * c;
  c = mat3( 0.856627153315983, 0.137318972929847, 0.11189821299995, 0.0951212405381588, 0.761241990602591, 0.0767994186031903, 0.0482516061458583, 0.101439036467562, 0.811302368396859 ) * c;
- c = clamp( ( log2( max( c, 1e-10 ) ) + 12.47393 ) / 16.5, 0.0, 1.0 ); vec3 x2 = c * c, x4 = x2 * x2;
+ c = clamp( ( ( log2( max( c, 1e-10 ) ) + 2.47393 ) * uStops + 10.0 ) / 16.5, 0.0, 1.0 ); vec3 x2 = c * c, x4 = x2 * x2;
  c = 15.5 * x4 * x2 - 40.14 * x4 * c + 31.96 * x4 - 6.868 * x2 * c + 0.4298 * x2 + 0.1191 * c - 0.00232;
  float l; c = pow( max( c, 0.0 ), vec3( uCon ) ); l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); c = max( l + ( c - l ) * uSat, 0.0 );
  c = mat3( 1.1271005818144368, -0.1413297634984383, -0.14132976349843826, -0.11060664309660323, 1.157823702216272, -0.11060664309660294, -0.016493938717834573, -0.016493938717834257, 1.2519364065950405 ) * c;
@@ -339,22 +435,28 @@ vec3 film( vec3 c ) {                    // AgX (Troy Sobotka's film curve, the 
 }
 vec3 screen( vec3 c ) { c = film( c ); return mix( 12.92 * c, 1.055 * pow( c, vec3( 1.0 / 2.4 ) ) - 0.055, step( 0.0031308, c ) ); }
 `;
-  const mFinal = FSQ.mat(DEPTH + FILM + `
+  const mFinal = FSQ.mat(DEPTH + FILM + (ROOMY ? '#define ROOMY\nuniform mat4 uRoomI; uniform vec4 uRoomE, uRoom0, uRoom1; uniform samplerCube uRoomC; uniform float uExpo;' : '') + `
 uniform sampler2D tC, tAO, tS, tB, tH; uniform vec2 uE; uniform mat4 uVI; uniform vec3 uCam, uTint, uLift, uShC, uCool, uWarm; uniform float uBloom, uVig, uAO, uUseAO, uUseS, uUseH, uT, uA, uBN, uDark;
 void main() {
  vec4 c0 = texture2D( tC, vU ); { float l = c0.r + c0.g + c0.b + c0.a; if ( isnan( l ) || isinf( l ) ) c0 = vec4( texture2D( tB, vU ).rgb * uBN, 1.0 ); } vec3 c = c0.rgb; float z = textureLod( tD, vU, 0.0 ).r;
  if ( z < 1.0 ) {
-  float D = linZ( z );
+  float D = linZ( z ), open = 1.0;
   if ( uUseAO > 0.5 ) {                  // the shade picture is half size: of the four readings round a point, those at its own distance count
    vec2 g = vU / uE - 0.5, b = floor( g ), f = g - b; float s = 0.0, w = 0.0;
    for ( int j = 0; j < 2; j ++ ) for ( int i = 0; i < 2; i ++ ) { vec4 q = texture2D( tAO, ( b + vec2( float( i ), float( j ) ) + 0.5 ) * uE ); float k = ( i == 0 ? 1.0 - f.x : f.x ) * ( j == 0 ? 1.0 - f.y : f.y ) * exp( - abs( q.g - D ) / ( 0.04 + D * 0.015 ) ) + 1e-4; s += q.r * k; w += k; }
    float ao = pow( s / w, uAO ), l = dot( c, vec3( 0.3, 0.6, 0.1 ) ); ao = mix( ao, 1.0, smoothstep( 0.5, 2.4, l ) * 0.8 );   // (a lit window or a sunlit wall is not dimmed by it)
-   c *= mix( vec3( ao ), vec3( 1.0 ), clamp( ( 1.0 - ao ) * c * 0.6, 0.0, 1.0 ) );
+   open = ao * ao; c *= mix( vec3( ao ), vec3( 1.0 ), clamp( ( 1.0 - ao ) * c * 0.6, 0.0, 1.0 ) );
   }
   float m = 1.0 - c0.a;
   if ( uUseS > 0.5 && m > 0.01 ) {
    vec4 s = texture2D( tS, vU ); vec4 vp = uPI * vec4( vU * 2.0 - 1.0, z * 2.0 - 1.0, 1.0 ); vec3 w = ( uVI * vec4( vp.xyz / vp.w, 1.0 ) ).xyz, V = normalize( uCam - w ); float nv = clamp( V.y, 0.0, 1.0 );
-   float F = 0.035 + 0.965 * pow( 1.0 - nv, 5.0 ); F = clamp( F * 1.25, 0.0, 0.92 ) * m; if ( s.a > 0.003 ) c = mix( c, s.rgb / s.a, F * clamp( s.a, 0.0, 1.0 ) );
+   #ifdef ROOMY
+   vec3 rp = ( uRoomI * vec4( w, 1.0 ) ).xyz; if ( uRoomE.w > 0.0 && all( greaterThan( rp, uRoom0.xyz - 0.02 ) ) && all( lessThan( rp, uRoom1.xyz + 0.02 ) ) ) {      // in a room: where the ray did not meet anything in the picture, the picture of the room all round is what it mirrors. How rough the surface is is told by how much of a mirror it says it is
+    { float ro = 0.75 - 0.65 * ( 0.5 - sin( asin( 1.0 - 2.0 * m ) / 3.0 ) ); vec4 r = ro * vec4( -1.0, -0.0275, -0.572, 0.022 ) + vec4( 1.0, 0.0425, 1.04, -0.04 ); float a = min( r.x * r.x, exp2( -9.28 * max( nv, 0.04 ) ) ) * r.x + r.y, f = 0.04 * ( -1.04 * a + r.z ) + 1.04 * a + r.w;
+     vec3 R = reflect( ( uRoomI * vec4( - V, 0.0 ) ).xyz, vec3( 0.0, 1.0, 0.0 ) ), t = max( ( uRoom1.xyz - rp ) / R, ( uRoom0.xyz - rp ) / R ), was = textureLod( uRoomC, rp + R * max( min( min( t.x, t.y ), t.z ), 0.0 ) - uRoomE.xyz, 5.5 * sqrt( ro ) ).rgb * uExpo; float k = clamp( s.a, 0.0, 1.0 ); c += mix( was * open, s.rgb / max( s.a, 1e-3 ), k ) * f * m; }
+   } else
+   #endif
+   { float F = 0.035 + 0.965 * pow( 1.0 - nv, 5.0 ); F = clamp( F * 1.25, 0.0, 0.92 ) * m; if ( s.a > 0.003 ) c = mix( c, s.rgb / s.a, F * clamp( s.a, 0.0, 1.0 ) ); }
   }
  }
  if ( uUseH > 0.5 ) c += texture2D( tH, vU ).rgb * uShC;
@@ -364,7 +466,7 @@ void main() {
  c = screen( c ); c = min( c * mix( uCool, uWarm, smoothstep( 0.08, 0.62, dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ) ) ), 1.0 );      // (what is dark a little cooler, what is bright a little warmer)
  c += ( ign( gl_FragCoord.xy + fract( uT ) * 61.0 ) - 0.5 ) / 255.0;
  gl_FragColor = vec4( c, dot( c, vec3( 0.299, 0.587, 0.114 ) ) );
-}`, Object.assign(dU(), { tC: { value: null }, tAO: { value: null }, tS: { value: null }, tB: { value: null }, tH: { value: null }, uE: { value: new THREE.Vector2() }, uVI: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Vector3() }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uLift: { value: grade.lift }, uShC: { value: new THREE.Vector3() }, uCool: { value: new THREE.Vector3(1, 1, 1) }, uWarm: { value: new THREE.Vector3(1, 1, 1) }, uBloom: { value: 0.07 }, uCon: { value: 1 }, uSat: { value: 1 }, uVig: { value: 0.2 }, uAO: { value: 1 }, uUseAO: { value: 0 }, uUseS: { value: 0 }, uUseH: { value: 0 }, uT: { value: 0 }, uA: { value: 1.7 }, uBN: { value: 1 }, uDark: { value: 0 } }));
+}`, Object.assign(dU(), { tC: { value: null }, tAO: { value: null }, tS: { value: null }, tB: { value: null }, tH: { value: null }, uE: { value: new THREE.Vector2() }, uVI: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Vector3() }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uLift: { value: grade.lift }, uShC: { value: new THREE.Vector3() }, uCool: { value: new THREE.Vector3(1, 1, 1) }, uWarm: { value: new THREE.Vector3(1, 1, 1) }, uBloom: { value: 0.07 }, uCon: { value: 1 }, uSat: { value: 1 }, uStops: { value: 1 }, uVig: { value: 0.2 }, uAO: { value: 1 }, uUseAO: { value: 0 }, uUseS: { value: 0 }, uUseH: { value: 0 }, uT: { value: 0 }, uA: { value: 1.7 }, uBN: { value: 1 }, uDark: { value: 0 } }, ROOMY ? { uRoomI: GU.uRoomI, uRoomE: GU.uRoomE, uRoom0: GU.uRoom0, uRoom1: GU.uRoom1, uRoomC: GU.uRoomC, uExpo: GU.uExpo } : {}));
   // ---- a lens that is wide open, for a portrait: what lies behind the one it is sharp on goes soft, and its lights spread out into discs. It is done with the finished picture: what is far enough behind is gathered at half size (with nothing of whoever stands in front in it), spread out, and put back
   const LENS = DEPTH + `
 uniform sampler2D tA; uniform vec2 uF;                       // uF: from how far away on it is not sharp any more (m), how wide the lens is open (m, for a picture that shows one meter at one meter)
@@ -416,8 +518,8 @@ void main() {
       U.tAO.value = T.ao.texture; U.uE.value.set(1 / T.ao.width, 1 / T.ao.height);
     }
     if (Q.ssr) {
-      const s = mSSR.uniforms; same(mSSR, cam, depth); s.tC.value = T.main.texture; s.tN.value = TX.waterN; s.uVI.value.copy(cam.matrixWorld); s.uV.value.copy(cam.matrixWorldInverse); s.uP.value.copy(cam.projectionMatrix); s.uCam.value.setFromMatrixPosition(cam.matrixWorld); s.uT.value = GU.uTime.value; s.uFloor.value = o.floor === undefined ? 1 : o.floor; s.uTop.value = o.top || 1e6;
-      FSQ.draw(mSSR, T.ssr); mSmear.uniforms.tA.value = T.ssr.texture; mSmear.uniforms.uS.value.set(0, 1.5 / T.ssr.height); FSQ.draw(mSmear, T.ssr2); mSmear.uniforms.tA.value = T.ssr2.texture; mSmear.uniforms.uS.value.set(0.45 / T.ssr.width, 0); FSQ.draw(mSmear, T.ssr);
+      const s = mSSR.uniforms; same(mSSR, cam, depth); s.tC.value = T.main.texture; s.tN.value = TX.waterN; s.uVI.value.copy(cam.matrixWorld); s.uV.value.copy(cam.matrixWorldInverse); s.uP.value.copy(cam.projectionMatrix); s.uCam.value.setFromMatrixPosition(cam.matrixWorld); s.uT.value = GU.uTime.value; s.uFloor.value = o.floor === undefined ? 1 : o.floor; s.uTop.value = o.top || 1e6; s.uNear.value.set(...(o.near || [160, 1, 0.09]));
+      FSQ.draw(mSSR, T.ssr); mSmear.uniforms.tA.value = T.ssr.texture; mSmear.uniforms.uS.value.set(0, (o.floor < 0 ? 1.6 : 1.5) / T.ssr.height); FSQ.draw(mSmear, T.ssr2); mSmear.uniforms.tA.value = T.ssr2.texture; mSmear.uniforms.uS.value.set((o.floor < 0 ? 1.6 : 0.45) / T.ssr.width, 0); FSQ.draw(mSmear, T.ssr);
       U.tS.value = T.ssr.texture;
     }
     let src = T.main; T.down.forEach((d, i) => { mDown.uniforms.tA.value = src.texture; mDown.uniforms.uE.value.set(1 / src.width, 1 / src.height); mDown.uniforms.uFirst.value = i ? 0 : 1; FSQ.draw(mDown, d); src = d; });
@@ -430,7 +532,7 @@ void main() {
         if (sh > 0) { mSky.uniforms.tA.value = T.main.texture; mSky.uniforms.tD.value = depth; mSky.uniforms.uSun.value.set(sx, sy); mSky.uniforms.uA.value = W / H; FSQ.draw(mSky, T.sh); mShaft.uniforms.uSun.value.set(sx, sy); mShaft.uniforms.tA.value = T.sh.texture; mShaft.uniforms.uL.value = 0.62; FSQ.draw(mShaft, T.sh2); mShaft.uniforms.tA.value = T.sh2.texture; mShaft.uniforms.uL.value = 0.09; FSQ.draw(mShaft, T.sh); } }
     }
     same(mFinal, cam, depth); U.tC.value = T.main.texture; U.uVI.value.copy(cam.matrixWorld); U.uCam.value.setFromMatrixPosition(cam.matrixWorld); U.uUseAO.value = Q.ao ? 1 : 0; U.uUseS.value = Q.ssr ? 1 : 0; U.uUseH.value = sh > 0 ? 1 : 0; if (sh > 0) { U.tH.value = T.sh.texture; U.uShC.value.setScalar(g.shaft * sh); }
-    U.uCon.value = g.con; U.uSat.value = g.sat; U.uVig.value = g.vig; U.uTint.value.set(...(g.tint.isColor ? [g.tint.r, g.tint.g, g.tint.b] : [g.tint.x, g.tint.y, g.tint.z])).multiplyScalar(o.gain || 1); U.uLift.value = g.lift; const sp = g.split || [[1, 1, 1], [1, 1, 1]]; U.uCool.value.set(...sp[0]); U.uWarm.value.set(...sp[1]); U.uDark.value = g.dark || 0; U.uAO.value = g.ao * (o.ao === undefined ? 1 : o.ao); U.uT.value = clock; U.uA.value = W / H; FSQ.draw(mFinal, T.ldr);
+    U.uCon.value = g.con; U.uSat.value = g.sat; U.uStops.value = g.stops || 1; U.uVig.value = g.vig; U.uTint.value.set(...(g.tint.isColor ? [g.tint.r, g.tint.g, g.tint.b] : [g.tint.x, g.tint.y, g.tint.z])).multiplyScalar(o.gain || 1); U.uLift.value = g.lift; const sp = g.split || [[1, 1, 1], [1, 1, 1]]; U.uCool.value.set(...sp[0]); U.uWarm.value.set(...sp[1]); U.uDark.value = g.dark || 0; U.uAO.value = g.ao * (o.ao === undefined ? 1 : o.ao); U.uT.value = clock; U.uA.value = W / H; FSQ.draw(mFinal, T.ldr);
     let last = T.ldr; if (o.focus && o.focus[1] > 0 && Q.ao) last = lens(cam, depth, o.focus); else if (T.far) for (const n of ['far', 'far2', 'ldr2']) { T[n].dispose(); delete T[n]; }
     mScreen.uniforms.tA.value = last.texture; mScreen.uniforms.uE.value.set(1 / W, 1 / H); FSQ.draw(mScreen, null); renderer.setRenderTarget(null);      // (what is drawn after this without a target of its own goes to the screen)
   }
@@ -440,10 +542,10 @@ void main() {
   // a small picture of something with nothing behind it, for a menu: a canvas with the background left clear
   let mSnap = null;
   function snapTo(sc, cam, A, B, g) {      // drawn into A, and from there brought down to screen colors in B
-    if (!mSnap) mSnap = FSQ.mat(FILM + 'uniform sampler2D tA; void main() { vec4 c = texture2D( tA, vU ); float a = clamp( c.a, 0.0, 1.0 ); gl_FragColor = vec4( screen( max( c.rgb / max( a, 0.002 ), 0.0 ) ), a ); }', { tA: { value: null }, uCon: { value: 1 }, uSat: { value: 1 } });
+    if (!mSnap) mSnap = FSQ.mat(FILM + 'uniform sampler2D tA; void main() { vec4 c = texture2D( tA, vU ); float a = clamp( c.a, 0.0, 1.0 ); gl_FragColor = vec4( screen( max( c.rgb / max( a, 0.002 ), 0.0 ) ), a ); }', { tA: { value: null }, uCon: { value: 1 }, uSat: { value: 1 }, uStops: { value: 1 } });
     AHEAD.due(sc); const rt0 = renderer.getRenderTarget(), a0 = renderer.getClearAlpha(), c0 = renderer.getClearColor(new THREE.Color()), cut = GU.uCut.value, bg = sc.background;
     GU.uCut.value = A.samples ? 0.02 : 0.45; GU.uExpo.value = renderer.toneMappingExposure; sc.background = null; renderer.setClearColor(0x000000, 0); renderer.setRenderTarget(A); renderer.render(sc, cam);
-    mSnap.uniforms.tA.value = A.texture; mSnap.uniforms.uCon.value = g.con; mSnap.uniforms.uSat.value = g.sat; FSQ.draw(mSnap, B);
+    mSnap.uniforms.tA.value = A.texture; mSnap.uniforms.uCon.value = g.con; mSnap.uniforms.uSat.value = g.sat; mSnap.uniforms.uStops.value = g.stops || 1; FSQ.draw(mSnap, B);
     sc.background = bg; renderer.setClearColor(c0, a0); renderer.setRenderTarget(rt0); GU.uCut.value = cut;
   }
   function snapRT(w, h) {

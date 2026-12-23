@@ -100,6 +100,8 @@ void surf( vec2 u, out vec3 col, out float h, out float ro ) {
   [{}, { lit: 2 }, { lit: 2, bl: 0.3 }].forEach((v, k) => kind('tw_g' + k, K({ wall: 'panel', r: [0, 0, 1, 1], d: 0.0, f: [0.03, 0x8a9197], pn: [2, 1], mw: 0.06, sp: 0.95, room: 2, tg: 1 }, v)));
   [{}, { lit: 1 }, {}, { lit: 1 }].forEach((v, k) => kind('tw_v' + k, K({ wall: 'panel', r: [0, 0.105, 1, 1], d: k > 1 ? 1.1 : 0.10, f: [0.04, 0x5c6268], pn: [3, 1], mw: 0.05, room: 1, tg: 1, lin: k > 1 ? 2 : 0, cu: k === 1 ? 1 : 0 }, v)));
   kind('tw_x', { wall: 'panel', r: [0, 0, 1, 1], fill: 'louver', d: 0.02, f: [0.04, 0x9ba2a7], pn: [2, 1], tg: 1 });
+  // the front of a place that can be entered, as a flat picture: what is seen of it from farther off than somebody could go in (37_places.js). lit: 2: tables and people behind it, 3: clothes
+  for (const f of PLACES.FRONTS) for (const m of PLACES.FRAMES) { const w = f.glass[1] - f.glass[0], q = x => (x - f.glass[0]) / w; kind(PLACES.flatOf(f, m), { wall: 'dark', r: [0, 0, 1, 1], d: 0.10, f: [0.06, m.c], pn: m.id === 'steel' ? [8, 3] : [Math.round(w / 1.45), 1], mw: m.id === 'steel' ? 0.03 : 0.055, tr: m.id === 'steel' ? 0 : 2.2 / (f.head + 0.1), bulk: f.sill, room: 3, lit: f.sill < 0.3 ? 3 : 2, door: [q(f.door[0]), q(f.door[1]), 2.25, 1] }); }
   const H = rows.length, data = new Float32Array(N * 4 * H); rows.forEach((q, i) => data.set(q, i * N * 4));
   const tKind = new THREE.DataTexture(data, N, H, THREE.RGBAFormat, THREE.FloatType); tKind.minFilter = tKind.magFilter = THREE.NearestFilter; tKind.generateMipmaps = false; tKind.needsUpdate = true;
 
@@ -116,14 +118,14 @@ varying vec2 vFp; varying vec3 vFW; varying vec3 vFT;
 `;
   const mat = std({ roughness: 0.85, metalness: 0, emissive: 0xffffff, envMapIntensity: 1.0 });
   mat.onBeforeCompile = sh => {
-    withGU(sh); Object.assign(sh.uniforms, U);
+    withGU(sh, true); Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 fp; attribute vec4 bay; attribute vec4 tint;\n' + PARS).replace('#include <begin_vertex>', `#include <begin_vertex>
  vFp = fp; vBay = vec4( bay.xy * 64.0, bay.z, floor( bay.w * 65535.0 + 0.5 ) ); vBTint = vec4( tint.rgb * tint.rgb, tint.a ); vFW = ( modelMatrix * vec4( position, 0.0 ) ).xyz; vFT = ( modelViewMatrix * vec4( - normal.z, 0.0, normal.x, 0.0 ) ).xyz;`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n#define SUN_K\n' + PARS).replace('#include <lights_physical_pars_fragment>', `
 float gSunK = 1.0;
 #include <lights_physical_pars_fragment>
 uniform sampler2D tKind, tRoom, tNoise, tBrickM, tBrickN, tConcM, tConcN; uniform vec4 uRoom, uOpen; uniform float uTime;
-float gGl = 0.0; vec3 gN = vec3( 0.0, 0.0, 1.0 ), gEm = vec3( 0.0 ); float gRo = 0.85, gMe = 0.0;
+float gGl = 0.0; vec3 gN = vec3( 0.0, 0.0, 1.0 ), gEm = vec3( 0.0 ); float gRo = 0.85, gMe = 0.0, gTh = 0.0;
 float h1( float a, float b ) { vec3 q = fract( vec3( a, b, a ) * vec3( 0.1031, 0.1030, 0.0973 ) ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
 float cov( float x, float a, float b, float w ) { return clamp( ( min( x + w, b ) - max( x - w, a ) ) / ( 2.0 * w ), 0.0, 1.0 ); }          // how much of a dot of half width w lies between a and b
 vec4 kd( float i ) { return texture2D( tKind, vec2( ( i + 0.5 ) / ${N}.0, ( vBay.w + 0.5 ) / ${H}.0 ) ); }
@@ -148,7 +150,7 @@ vec3 roomAt( vec2 q, vec2 par, float X, float ty, vec2 sz, vec2 wA, vec2 wB, flo
  float tY = par.y > 0.0 ? ( H - q.y ) / par.y : par.y < 0.0 ? ( F - q.y ) / par.y : 1e3, tX = home > 0.5 ? ( par.x > 0.0 ? ( sz.x - q.x ) / par.x : par.x < 0.0 ? - q.x / par.x : 1e3 ) : 1e3, t = max( min( D, min( tX, tY ) ), 0.0 );
  vec3 h = vec3( q + par * t, t ); float XX = X + par.x * t, ci = home > 0.5 ? 0.0 : floor( XX / CW ), id = home > 0.5 ? sd : h1( ci + 3.0, fl * 255.0 + 7.0 ), fx = home > 0.5 ? h.x / sz.x : fract( XX / CW );
  float px = w * ( 1.0 + t * 0.35 ), lod = log2( max( px * 2.0 / ( CW / ${ROOMS.dots}.0 ), 0.01 ) );                    // (how many dots of the picture one dot of the screen covers)
- float k0 = ty < 1.5 ? 0.0 : ty < 2.5 ? 5.0 : ty < 3.5 ? 8.0 : 15.0, kn = ty < 1.5 ? 5.0 : ty < 2.5 ? 3.0 : ty < 3.5 ? 7.0 : 1.0, ck = k0 + floor( fract( id * 7.31 ) * kn ); if ( ty > 2.5 && ty < 3.5 ) ck = 8.0 + mod( ci * 3.0 + floor( h1( 5.0, fl * 255.0 + 7.0 ) * 6.99 ), 7.0 );      // (shops: never the same twice next to one another)
+ float k0 = ty < 1.5 ? 0.0 : ty < 2.5 ? 5.0 : ty < 3.5 ? 8.0 : 15.0, kn = ty < 1.5 ? 5.0 : ty < 2.5 ? 3.0 : ty < 3.5 ? 7.0 : 1.0, ck = k0 + floor( fract( id * 7.31 ) * kn ); if ( ty > 2.5 && ty < 3.5 ) ck = gTh > 2.5 ? ( mod( ci, 2.0 ) < 0.5 ? 8.0 : 12.0 ) : gTh > 1.5 ? ( fract( ci * 0.5 + id * 0.3 ) < 0.5 ? 9.0 : 11.0 ) : 8.0 + mod( ci * 3.0 + floor( h1( 5.0, fl * 255.0 + 7.0 ) * 6.99 ), 7.0 );      // (shops: never the same twice next to one another)
  if ( ty > 3.5 && ty < 4.5 ) { float e = fract( id * 7.31 ); ck = e < 0.48 ? 15.0 : e < 0.68 ? 7.0 : e < 0.86 ? 6.0 : 13.0; }
  vec3 c, warm = ty < 1.5 ? mix( vec3( 1.0, 0.66, 0.36 ), vec3( 1.0, 0.80, 0.58 ), fract( sd * 13.7 ) ) : ty < 2.5 ? mix( vec3( 1.0, 0.90, 0.76 ), vec3( 0.86, 0.94, 1.0 ), fract( id * 5.3 ) ) : ty < 3.5 ? mix( vec3( 1.0, 0.78, 0.54 ), vec3( 1.0, 0.92, 0.80 ), fract( id * 3.7 ) ) : vec3( 1.0, 0.80, 0.56 ); float gl = 0.0;
  vec3 paint = mix( vec3( 0.62, 0.55, 0.43 ), mix( vec3( 0.48, 0.55, 0.58 ), vec3( 0.66, 0.64, 0.60 ), fract( id * 17.0 ) ), fract( id * 29.0 ) ); if ( ty > 1.5 ) paint = vec3( 0.55, 0.55, 0.54 );
@@ -158,7 +160,7 @@ vec3 roomAt( vec2 q, vec2 par, float X, float ty, vec2 sz, vec2 wA, vec2 wB, flo
  else if ( par.y > 0.0 ) { c = vec3( 0.72 ); if ( ty > 1.5 ) { vec2 u = ty < 2.5 ? vec2( XX / 2.4, t / 2.4 ) : vec2( XX / 1.7, t / 1.7 ); vec2 a = abs( fract( u ) - 0.5 ); gl = ty < 2.5 ? step( a.x, 0.26 ) * step( a.y, 0.10 ) : step( length( a ), 0.075 ); c *= ty < 2.5 ? 0.9 : 0.55; } else gl = step( length( vec2( h.x - sz.x * 0.5, t - D * 0.5 ) ), 0.20 ); }
  else { c = ty < 1.5 ? mix( vec3( 0.30, 0.19, 0.11 ), vec3( 0.42, 0.38, 0.33 ), step( 0.55, fract( id * 41.0 ) ) ) : ty < 2.5 ? vec3( 0.17, 0.18, 0.20 ) : mix( vec3( 0.32, 0.22, 0.14 ), vec3( 0.42, 0.41, 0.39 ), step( 0.5, fract( id * 19.0 ) ) ); }
  // what stands in the room
- float tm = D * ( ty < 1.5 ? 0.62 : ty < 2.5 ? 0.30 : 0.42 ); if ( ty < 4.5 && tm < t ) { vec2 mq = q + par * tm; float XM = X + par.x * tm, cm = home > 0.5 ? sd : h1( floor( XM / CW ) + 3.0, fl * 255.0 + 7.0 ), xm = home > 0.5 ? mq.x - sz.x * 0.5 : ( fract( XM / CW ) - 0.5 ) * CW, mk = 16.0 + k0 + floor( fract( cm * 11.9 ) * kn ), no = 0.0; if ( ty > 2.5 && ty < 3.5 ) mk = 24.0 + mod( floor( XM / CW ) * 3.0 + floor( h1( 5.0, fl * 255.0 + 7.0 ) * 6.99 ), 7.0 );      // (in a shop it goes with the wall behind it)
+ float tm = D * ( ty < 1.5 ? 0.62 : ty < 2.5 ? 0.30 : 0.42 ); if ( ty < 4.5 && tm < t ) { vec2 mq = q + par * tm; float XM = X + par.x * tm, cm = home > 0.5 ? sd : h1( floor( XM / CW ) + 3.0, fl * 255.0 + 7.0 ), xm = home > 0.5 ? mq.x - sz.x * 0.5 : ( fract( XM / CW ) - 0.5 ) * CW, mk = 16.0 + k0 + floor( fract( cm * 11.9 ) * kn ), no = 0.0; if ( ty > 2.5 && ty < 3.5 ) mk = gTh > 2.5 ? 24.0 : gTh > 1.5 ? ( mod( floor( XM / CW ), 2.0 ) < 0.5 ? 27.0 : 25.0 ) : 24.0 + mod( floor( XM / CW ) * 3.0 + floor( h1( 5.0, fl * 255.0 + 7.0 ) * 6.99 ), 7.0 );      // (in a shop it goes with the wall behind it)
   if ( ty > 3.5 ) { float e = fract( cm * 11.9 ); mk = e < 0.32 ? 31.0 : e < 0.50 ? 16.0 : e < 0.64 ? 18.0 : 23.0; no = step( 0.80, e ); }      // (a lobby: plants, a sofa, an armchair, somebody waiting, or nothing)
   // so wide and so high these pictures are (m: 86_rooms.js), turned round in half of the rooms; and what hangs in one hangs from the ceiling, however high that is
   vec2 st = mk < 20.5 ? vec2( 3.2, 2.6 ) : mk < 23.5 ? vec2( 5.2, 3.0 ) : vec2( 4.6, 3.3 ), u = vec2( ( fract( cm * 23.7 ) > 0.5 ? - xm : xm ) / st.x + 0.5, min( mq.y / st.y, 0.996 ) ); float lm = log2( max( w * ( 1.0 + tm * 0.35 ) * 2.0 / ( st.x / ${ROOMS.dots}.0 ), 1.0 ) );
@@ -215,7 +217,7 @@ vec3 roomAt( vec2 q, vec2 par, float X, float ty, vec2 sz, vec2 wA, vec2 wB, flo
      if ( ty > 1.5 && ty < 2.5 ) { float fh = h1( vBTint.a * 255.0, 5.0 ); lit = step( h1( floor( X / 9.3 ), vBTint.a * 255.0 + 1.0 ), fh * fh * 0.85 + 0.08 ); } else lit = k5.z > 0.5 ? step( fract( sd * 7.77 ), frac ) : 0.0;
      { float f = 0.5 + 0.5 * sin( vFW.x * 0.043 + 2.0 * sin( vFW.z * 0.029 ) ) * cos( vFW.z * 0.047 + 1.7 * sin( vFW.x * 0.021 ) ) + 0.6 * fract( sd * 3.3 ); lit *= smoothstep( 0.0, 18.0, uLitG.z - distance( ( cameraPosition - vViewPosition * mat3( viewMatrix ) ).xz, uLitG.xy ) - uLitG.w * f ); }      // (in the opening flight rooms come on a few at a time)
      lit *= lv * ( 0.65 + 0.7 * fract( sd * 19.3 ) );
-     if ( foot < 0.45 ) gE = roomAt( qc, par, X + par.x * rec, ty, sz, wA, wB, lit, k5.x, k5.y, foot, sd, vBTint.a, L ); else gE = vec3( 0.62, 0.48, 0.34 ) * lit * 0.8 + vec3( 0.05 ) * uRoom.w;
+     gTh = k5.z; if ( foot < 0.45 ) gE = roomAt( qc, par, X + par.x * rec, ty, sz, wA, wB, lit, k5.x, k5.y, foot, sd, vBTint.a, L ); else gE = vec3( 0.62, 0.48, 0.34 ) * lit * 0.8 + vec3( 0.05 ) * uRoom.w;
      if ( k7.w > 0.0 ) { float sp = cov( qc.y, 0.0, k7.w, w.y ), ln = cov( qc.y, k7.w - 0.03, k7.w + 0.03, w.y ); gE *= 1.0 - sp; gE += sp * vec3( 0.012 ); glass *= 1.0 - ln; }          // the band of glass in front of the floor
      gC = tg ? mix( tint, vec3( dot( tint, vec3( 0.333 ) ) ), 0.35 ) * 0.62 + 0.03 : k7.rgb; gE *= tg ? mix( vec3( 1.0 ), tint / max( max( tint.r, tint.g ), max( tint.b, 0.05 ) ), 0.45 ) * 0.72 : vec3( 0.86 ); float fr = pow( 1.0 - clamp( v.z, 0.0, 1.0 ), 5.0 ); gE *= ( 1.0 - max( gC.g, 0.04 ) ) * ( 1.0 - fr );
      vec2 ti = vec2( h1( gi.x + sd * 91.0, gi.y + 3.0 ), h1( gi.y + sd * 57.0, gi.x + 8.0 ) ) - 0.5; fN = normalize( vec3( ti * 0.012 + ( texture2D( tNoise, vec2( X, vFW.y ) * 0.045 + sd ).rg - 0.5 ) * 0.011, 1.0 ) );      // no two panes hang quite true
@@ -266,10 +268,17 @@ vec3 roomAt( vec2 q, vec2 par, float X, float ty, vec2 sz, vec2 wA, vec2 wB, flo
       for (const list of this.sq.values()) {
         const ix = new Uint32Array(list.length * 6), box = new THREE.Box3(), v = new THREE.Vector3(); list.forEach((i, k) => { const o = i * 4; ix.set([o, o + 2, o + 1, o, o + 3, o + 2], k * 6); for (let q = 0; q < 4; q++) box.expandByPoint(v.fromArray(at.position.array, (o + q) * 3)); });
         const g = new THREE.BufferGeometry(); for (const k in at) g.setAttribute(k, at[k]); g.setIndex(new THREE.BufferAttribute(ix, 1)); g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
-        const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; parent.add(m); out.push(m);
+        const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; parent.add(m); out.push(m); if (this.told) list.forEach((i, k) => { const f = this.told.get(i); if (f) f(m, k); });
       }
       return out;
     }
   }
-  return { names, mat, Walls, U };
+  // one piece of a wall that has been made into a mesh, taken out of it or put back (k: the number it has there)
+  function show(m, k, on) { const I = m.geometry.index, o = k * 6, keep = m.kept || (m.kept = new Map()); if (on === !keep.has(k)) return; if (on) { I.array.set(keep.get(k), o); keep.delete(k); } else { keep.set(k, I.array.slice(o, o + 6)); I.array.fill(I.array[o], o, o + 6); } const R = I.updateRange, e = Math.max(o + 6, R.count < 0 ? 0 : R.offset + R.count); R.offset = R.count < 0 ? o : Math.min(o, R.offset); R.count = e - R.offset; I.needsUpdate = true; }      // (more than one may be changed before the next picture)
+  // the same piece as a mesh of its own that can be seen through (opacity): it is drawn over what has taken its place, until it has faded
+  function one(m, k) {
+    const g = new THREE.BufferGeometry(), A = m.geometry.attributes, I = (m.kept && m.kept.get(k)) || m.geometry.index.array.slice(k * 6, k * 6 + 6), P = [...new Set(I)]; for (const n in A) { const a = A[n], b = new a.array.constructor(P.length * a.itemSize); P.forEach((v, i) => { for (let c = 0; c < a.itemSize; c++) b[i * a.itemSize + c] = a.array[v * a.itemSize + c]; }); g.setAttribute(n, new THREE.BufferAttribute(b, a.itemSize, a.normalized)); }
+    g.setIndex([...I].map(v => P.indexOf(v))); const q = mat.clone(); q.onBeforeCompile = mat.onBeforeCompile; q.customProgramCacheKey = mat.customProgramCacheKey; Object.assign(q, { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }); const o = new THREE.Mesh(g, q); o.receiveShadow = true; o.renderOrder = 9; m.parent.add(o); return o;
+  }
+  return { names, mat, Walls, U, show, one, name: Object.keys(names) };
 })();

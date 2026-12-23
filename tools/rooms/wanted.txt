@@ -1,0 +1,3 @@
+# Packs that the game asks for by itself, besides what stands in the rooms (pack.py packs them as well). One line per part of the game; * stands for anything
+prop_fork prop_knife prop_spoon prop_teaspoon prop_chopstick prop_napkin prop_check_tray_open prop_card_reader prop_tray_square      # laid on tables (87_dine.js)
+prop_food_*      # dishes and drinks, whole, half eaten and finished
