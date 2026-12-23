@@ -33,6 +33,8 @@ const onGroundS = (x, z) => groundS(x, z) > 127.5;
 const BLD = D.buildings.map(b => { const pts = pairs(b.pts); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); } return Object.assign({}, b, { P: pts, x0, x1, z0, z1 }); });
 function buildingAt(x, z) { for (const b of BLD) if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && inPoly(x, z, b.P)) return b; return null; }
 if (D.lake && D.lake.length) addFlat(D.lake, WATER_Y, waterMat, 1 / 26);   // open water: a polygon mesh (no water under the land), with moving ripples and sky reflection
-const SQ = new Squares(48);        // this town's trees and parked cars, in blocks by map square
-function cullTown(cam) { SQ.update(cam || camera); }   // before this town is drawn (from the game's camera, or from another)
+const SQ = new Squares(48);        // this town's trees and street furniture, in blocks by map square
+const FLEET = new Fleet(world);    // and its cars, all but the player's (48_carfleet.js)
+const CROWD = new Crowd(world);    // and its people (49_people.js)
+function cullTown(cam) { SQ.update(cam || camera); FLEET.update(cam || camera); CROWD.update(cam || camera); MEADOW.update(cam || camera); OUTER.update(cam || camera); LMAP.use(); }   // before this town is drawn (from the game's camera, or from another)
 const townStats = () => ({ inst: SQ.drawn + ' of ' + SQ.all, squares: [...SQ.sq.values()].filter(q => q.on).length + ' of ' + SQ.sq.size });

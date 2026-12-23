@@ -82,19 +82,11 @@ const NAV = (() => {
   }
 
   // ----------------------------------------------------------------------------- things drawn in the world
-  const BLUE = C(0x1fb4ff), PINK = C(0xff3d95);
-  const arrowTex = (() => { const c = mkCanvas(128, 128), g = c.getContext('2d'); g.shadowColor = 'rgba(255,255,255,.85)'; g.shadowBlur = 7; g.fillStyle = '#fff'; g.beginPath(); g.moveTo(64, 12); g.lineTo(116, 66); g.lineTo(116, 110); g.lineTo(64, 58); g.lineTo(12, 110); g.lineTo(12, 66); g.closePath(); g.fill(); return texFrom(c); })();
+  const BLUE = C(0x1fb4ff);
   const flat = { transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 };
-  const arrowMat = new THREE.MeshBasicMaterial(Object.assign({ map: arrowTex, color: BLUE, vertexColors: true }, flat));
-  const ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 2.05, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial(Object.assign({ color: PINK, opacity: 0.9, side: THREE.DoubleSide }, flat)));
-  ring.visible = false; ring.renderOrder = 3; world.add(ring);
-  const pin = new THREE.Group(); pin.visible = false; world.add(pin);
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1, 8), new THREE.MeshBasicMaterial({ color: PINK, transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false }));
-  {
-    const pm = new THREE.MeshBasicMaterial({ color: PINK, toneMapped: false }), wm = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.8, 24, 16), pm); head.position.y = 1.85; const tip = new THREE.Mesh(new THREE.ConeGeometry(0.66, 1.6, 24), pm); tip.rotation.x = Math.PI; tip.position.y = 0.8;
-    pin.add(head); pin.add(tip); for (const sz of [-1, 1]) { const d = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 8), wm); d.position.set(0, 1.85, sz * 0.6); pin.add(d); } pin.add(beam);
-  }
+  const arrowMat = new THREE.MeshBasicMaterial(Object.assign({ map: MARKS.arrow, color: BLUE, vertexColors: true }, flat));
+  const ring = MARKS.ring(1.95, 0xff3d95); ring.material.opacity = 0.9; ring.visible = false; world.add(ring);
+  const pin = MARKS.pin(0xff3d95), beam = pin.beam; pin.visible = false; world.add(pin);
   let label = null, mesh = null;
   function setLabel(text) {
     if (label) { scene.remove(label); label.material.map.dispose(); label.material.dispose(); }

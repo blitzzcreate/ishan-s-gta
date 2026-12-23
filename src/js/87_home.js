@@ -79,16 +79,16 @@ const HOME = (() => {
     if (MODE === 'race' && m !== 'race') RACE.exit();
     if (MODE === 'garage' && m !== 'garage') { GARAGE.exit(); renderer.toneMappingExposure = TOD.exposure; }
     if (NAV.isOpen()) NAV.close(); if (BIGMAP.isOpen()) BIGMAP.close();
-    MODE = m; document.body.dataset.mode = m; for (const k in keys) keys[k] = false; keys.hand = m !== 'drive' && m !== 'race';
+    vr = 0; MODE = m; document.body.dataset.mode = m; for (const k in keys) keys[k] = false; keys.hand = m !== 'drive' && m !== 'race';
     const a = document.activeElement; if (a && a.blur) a.blur();
-    if (m === 'garage') { GARAGE.enter(); renderer.toneMappingExposure = 0.95; FX.garageIn(); }
+    if (m === 'garage') { GARAGE.enter(); renderer.toneMappingExposure = 0.86; FX.garageIn(); }
     if (m === 'home') { refresh(); el.drive.focus({ preventScroll: true }); }
     if (m === 'drive') camInit = false;
     if (m === 'race') RACE.enter();
   }
   function set(m, then) {       // switch between the home screen, the garage and driving: a fade for the garage, a short flight otherwise
     if (m === MODE && document.body.dataset.mode === m) { if (then) then(); return; }
-    const go = () => { apply(m); if (then) then(); };
+    const go = () => { apply(m); if (then) then(); if (m === 'garage') POST.ahead(GARAGE.scene, GARAGE.camera); else if (m === 'race') POST.ahead(scene, camera); };      // (what has not been drawn before: its shaders are asked for all at once, 12_render.js)
     if (m === 'garage' || MODE === 'garage' || m === 'race' || MODE === 'race') FX.fade(go); else { FX.glide(); go(); }
   }
   function focus() { if (MODE === 'home') el.drive.focus({ preventScroll: true }); }
@@ -103,11 +103,20 @@ const HOME = (() => {
   function chase() { sides(false); audioKick(); set('drive', () => CHASE.start()); }
   function map() { audioKick(); BIGMAP.open(); }
   const cpos = new THREE.Vector3(), ctgt = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), side = new THREE.Vector3();
-  function view(dt) {           // a slow circle round the car, which is kept clear of the menu
-    ang += dt * 0.11; const tall = innerWidth <= 680 || innerWidth / innerHeight < 0.9, r = hero.chase.d + 2.6, cx = -P.x, cz = P.z;
-    cpos.set(cx + Math.sin(ang) * r, 2.0 + 0.45 * Math.sin(ang * 0.7), cz + Math.cos(ang) * r); ctgt.set(cx, 0.95, cz);
-    side.subVectors(ctgt, cpos).cross(up).normalize(); if (tall) ctgt.y -= 1.7; else ctgt.addScaledVector(side, -2.6);
-    camera.up.set(0, 1, 0); camera.position.copy(cpos); camera.lookAt(ctgt); camera.near = 0.2; camera.fov = 46; camera.updateProjectionMatrix();
+  // where the camera would do best: how far out it can stand on this side of the car (inside of a post, a tree or a wall that is in its way), and how high (over cars that stand or drive there)
+  function room(R0) {
+    let r = R0, y = 1.32 + 0.30 * Math.sin(ang * 0.7); if (!world.visible) return [r, y]; const gx = Math.floor(P.x / 6), gz = Math.floor(P.z / 6), at = q => [P.x - Math.sin(ang) * q, P.z + Math.cos(ang) * q];
+    for (let i = gx - 2; i <= gx + 2; i++) for (let k = gz - 2; k <= gz + 2; k++) { const l = OGRID.get(i + ',' + k); if (l) for (const o of l) {
+      const dx = P.x - o.x, dz = o.z - P.z, d = Math.hypot(dx, dz); if (o.pk) { const [x, z] = at(r); y = Math.max(y, lerp(2.3, 1.0, clamp((Math.hypot(o.x - x, o.z - z) - 1.6) / 2.2, 0, 1))); continue; }
+      const c = d - Math.min(o.r, 0.5) - 1.0; if (c < 3.8 || c > R0) continue; let a = Math.atan2(dx, dz) - ang; a -= Math.round(a / 6.2831853) * 6.2831853; r = Math.min(r, lerp(c, R0, smooth01(0.16, 0.55, Math.abs(a)))); } }
+    while (r > 4.2 && buildingAt(...at(r + 0.7))) r -= 0.4; const [x, z] = at(r); for (const c of TRAF.cars) y = Math.max(y, lerp(2.3, 1.0, clamp((Math.hypot(c.x - x, c.z - z) - 2.6) / 3, 0, 1))); return [r, y];
+  }
+  let vr = 0, vy = 0;           // (0: go there at once)
+  function view(dt) {           // a slow circle round the car, low and close, which is kept clear of the menu
+    GU.uSee.value.w = 0; ang += dt * 0.11; const tall = innerWidth <= 680 || innerWidth / innerHeight < 0.9, cx = -P.x, cz = P.z, [r, y] = room(hero.chase.d + (tall ? 2.6 : 0)); if (vr) { const k = Math.min(1, dt * 1.6); vr += (r - vr) * k; vy += (y - vy) * k; } else { vr = r; vy = y; }
+    cpos.set(cx + Math.sin(ang) * vr, vy + (tall ? 0.6 : 0), cz + Math.cos(ang) * vr); ctgt.set(cx, 0.80, cz);
+    side.subVectors(ctgt, cpos).cross(up).normalize(); if (tall) ctgt.y -= 1.55; else ctgt.addScaledVector(side, -2.05 * vr / hero.chase.d * Math.min(1, innerWidth / innerHeight / 1.6));
+    camera.up.set(0, 1, 0); camera.position.copy(cpos); camera.lookAt(ctgt); camera.near = 0.2; camera.fov = tall ? 46 : 40; camera.updateProjectionMatrix();
   }
   function key(e) {             // keys on the home screen and in the garage
     const t = e.target, field = t && t.tagName === 'INPUT', onBtn = t && t.tagName === 'BUTTON', enter = e.code === 'Enter' || e.code === 'NumpadEnter'; let used = true;
@@ -153,5 +162,5 @@ const HOME = (() => {
   if (TEST.ride) setRide(TEST.ride);
   GARAGE.refresh(); refresh();
   set(window.TEST ? (TEST.home ? 'home' : TEST.garage ? 'garage' : TEST.race ? 'race' : 'drive') : 'home');
-  return { set, view, key, refresh, labels, drive, garage, race, focus, toDrive: () => apply('drive'), cam: { pos: cpos, tgt: ctgt } };
+  return { set, view, key, refresh, labels, drive, garage, race, focus, toDrive: () => apply('drive'), cam: { pos: cpos, tgt: ctgt, fov: () => camera.fov } };
 })();

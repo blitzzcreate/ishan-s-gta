@@ -20,7 +20,7 @@ const RACE = (() => {
   const LEVELS = [{ name: 'Easy', note: 'They brake early and leave you room', pace: 0.9, pack: 1, slack: 0.12, hurry: 0.02, react: 0.45 }, { name: 'Medium', note: 'A fair fight', pace: 1, pack: 1, slack: 0.07, hurry: 0.05, react: 0.1 }, { name: 'Difficult', note: 'Quick, and they do not wait for you', pace: 1.015, pack: 0.4, slack: 0.03, hurry: 0.06, react: 0.03 }];
   const wrapA = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
   const isle = (x, z, k) => Math.pow(Math.abs(x / (360 * k)), 4) + Math.pow(Math.abs((z + 150) / (115 * k)), 4) < 1;   // the stadium island the start straight sits on
-  const root = new THREE.Group(); root.scale.x = -1; root.visible = false; scene.add(root);   // mirrored like the town, so the cars look the same in both
+  const root = new THREE.Group(), RSQ = new Squares(60), RFLEET = new Fleet(root); root.scale.x = -1; root.visible = false; scene.add(root);   // mirrored like the town, so the cars look the same in both
 
   // ----------------------------------------------------------------------------- the line of the track
   // A closed curve through the points, re-sampled every two meters: position, heading, the unit vector to the right, how tightly it turns,
@@ -71,212 +71,31 @@ const RACE = (() => {
   const slotS = k => -(9 + 8.5 * k), slotD = k => k % 2 ? 2.4 : -2.4;   // the starting grid, two by two behind the line
 
   // ----------------------------------------------------------------------------- building the place
-  let built = false, lamps = [], rivals = [], mpath = null, mfit = null, glowOf = null, underGeo = null, underTex = null, heroGlow = null;
+  let built = false, site = null, lamps = [], rivals = [], mpath = null, mfit = null, glowOf = null, underGeo = null, underTex = null, heroGlow = null;
   function build() {
     built = true;
-    const { X, Z, H, RX, RZ, ZONE, ARW, Y, B, LAND } = T, r = mulberry(5150);
-    const p3 = (i, d, dy = 0) => { i = ((i % N) + N) % N; return [X[i] + RX[i] * d, Y[i] + B[i] * d + dy, Z[i] + RZ[i] * d]; };
-    const P3 = (s, d, dy) => { at(s, d, tmp); return [tmp.x, tmp.y + dy, tmp.z]; };
-    const put = (g, mat, o = {}) => { const m = new THREE.Mesh(g, mat); m.receiveShadow = o.receive !== false; m.castShadow = !!o.cast; if (o.order) m.renderOrder = o.order; root.add(m); return m; };
-    const geo = (pos, uv, idx) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g; };
-    function strip(d0, d1, dy, uvs, i0 = 0, i1 = N) {   // a ribbon between two distances from the middle of the track, following its height and lean
-      const pos = [], uv = [], idx = [];
-      for (let i = i0; i <= i1; i++) {
-        const a = p3(i, d0, dy), b = p3(i, d1, dy), k = (i - i0) * 2; pos.push(a[0], a[1], a[2], b[0], b[1], b[2]);
-        if (uvs) uv.push(a[0] * uvs, a[2] * uvs, b[0] * uvs, b[2] * uvs); else uv.push(0, i / N * 61, 1, i / N * 61);
-        if (i > i0) idx.push(k - 2, k - 1, k, k - 1, k + 1, k);
-      }
-      return geo(pos, uv, idx);
-    }
-    const runs = test => { const o = []; for (let i = 0; i < N;) { if (!test(i)) { i++; continue; } let j = i; while (j < N && test(j)) j++; o.push([i, Math.min(j, N)]); i = j; } return o; };
-    const offs = k => ({ polygonOffset: true, polygonOffsetFactor: -k, polygonOffsetUnits: -k });
-    const tarmac = std(Object.assign({ map: TX.asphalt, color: 0xb2b2bb, roughness: 0.6, side: DS, emissiveMap: TX.asphalt, emissive: 0xffffff, emissiveIntensity: 0 }, offs(1)));
-    const edgeMat = std(Object.assign({ map: TX.asphalt, color: 0x74767f, roughness: 0.7, side: DS }, offs(1))), turf = std({ map: TX.grass, color: 0xb9d4a6, side: DS }), under = std({ color: 0x2a2e35, roughness: 0.8, side: DS });
-    const pave = std(Object.assign({ map: TX.concrete, color: 0xdedbd3, roughness: 0.85, side: DS }, offs(1))), shore = std({ color: 0x33403a, roughness: 1, side: DS });
-    const led = new THREE.MeshBasicMaterial(Object.assign({ vertexColors: true, side: DS }, offs(3)));       // light set into the road: lines, kerbs, the grid
-    const solid = std({ vertexColors: true, roughness: 0.6, metalness: 0.2, side: DS }), carbon = std({ vertexColors: true, roughness: 0.3, metalness: 0.72, side: DS, envMapIntensity: 1.2 });
-    const glowC = std({ color: 0x06181b, emissive: 0x35e6ff, emissiveIntensity: 2, roughness: 0.4, side: DS }), glowP = std({ color: 0x1b0612, emissive: 0xff3d95, emissiveIntensity: 2, roughness: 0.4, side: DS }), glowW = std({ color: 0x1a1712, emissive: 0xfff0dc, emissiveIntensity: 2, roughness: 0.4, side: DS });
-    const white = col(0xf4f4f0), black = col(0x15161a), pinkL = col(0xff3d95), cyanL = col(0x8fefff), iceL = col(0xe6f6ff), graphite = col(0x23272d), comp = col(0xd7dadd), conc = col(0xc9ccce), dark = col(0x25282d);
-    const gc = new PB(), gp = new PB(), gw = new PB(), wb = new PB(), sb = new PB(), lp = new PB();   // cyan, pink and warm light; dark gloss; matt structure; light in the road
-
-    // ---- water, the stadium island, a park island inside the lap, and the far shore
-    addFlat([[[-6000, -6000, 6000, -6000, 6000, 6000, -6000, 6000]]], -1.6, waterMat, 1 / 26, root);
-    const oval = (cx, cz, ax, az, e, n, k = 1) => { const o = []; for (let j = 0; j < n; j++) { const a = j / n * 6.2832, c = Math.cos(a), s = Math.sin(a); o.push(cx + Math.sign(c) * Math.pow(Math.abs(c), 2 / e) * ax * k, cz + Math.sign(s) * Math.pow(Math.abs(s), 2 / e) * az * k); } return o; };
-    const island = (ring, walk) => {
-      addFlat([[ring]], 0, turf, 1 / 6, root); const n = ring.length / 2;
-      for (let j = 0; j < n; j++) { const k = (j + 1) % n; sb.quad([ring[j * 2], -1.9, ring[j * 2 + 1]], [ring[k * 2], -1.9, ring[k * 2 + 1]], [ring[k * 2], 0.02, ring[k * 2 + 1]], [ring[j * 2], 0.02, ring[j * 2 + 1]], conc); }
-      if (walk) { const pos = [], uv = [], idx = []; for (let j = 0; j <= n; j++) { const k = j % n, a = [walk[0][k * 2], walk[0][k * 2 + 1]], b = [walk[1][k * 2], walk[1][k * 2 + 1]]; pos.push(a[0], 0.03, a[1], b[0], 0.03, b[1]); uv.push(a[0] / 3.2, a[1] / 3.2, b[0] / 3.2, b[1] / 3.2); if (j) idx.push(j * 2 - 2, j * 2 - 1, j * 2, j * 2 - 1, j * 2 + 1, j * 2); if (j < n && j % 3 === 0) { sb.cyl(a[0], 0, a[1], 0.07, 0.9, dark); gw.box(a[0], 0.95, a[1], 0.2, 0.1, 0.2, 0, white); } } put(geo(pos, uv, idx), pave); }
-    };
-    island(oval(0, -150, 360, 115, 4, 96), [oval(0, -150, 360, 115, 4, 96, 0.988), oval(0, -150, 360, 115, 4, 96, 0.962)]); island(oval(-95, 25, 80, 58, 2.4, 56));
-    { const out = [], hole = []; for (let j = 0; j < 48; j++) { const a = j / 48 * 6.2832; out.push(Math.cos(a) * 3400, Math.sin(a) * 3400); } for (let j = 0; j < 72; j++) { const a = j / 72 * 6.2832, q = 610 + 46 * Math.sin(a * 3 + 0.6) + 28 * Math.sin(a * 7); hole.push(Math.cos(a) * q, 20 + Math.sin(a) * q); } addFlat([[out, hole]], -0.5, shore, 1 / 9, root); }
-
-    // ---- a skyline across the water: glass towers with lit windows, lights at the tops, a few with a line of light up one corner
-    const fac = (() => {
-      const c = mkCanvas(256, 256), e = mkCanvas(256, 256), g = c.getContext('2d'), ge = e.getContext('2d'), q = mulberry(77), cw = 256 / 12, rh = 256 / 24; g.fillStyle = '#131a22'; g.fillRect(0, 0, 256, 256); ge.fillStyle = '#000'; ge.fillRect(0, 0, 256, 256);
-      for (let row = 0; row < 24; row++) for (let cl = 0; cl < 12; cl++) { const x = cl * cw + 2.5, y = row * rh + 2.5, lit = q(); g.fillStyle = q() < 0.5 ? '#22303c' : '#2a3a48'; g.fillRect(x, y, cw - 5, rh - 5); if (lit < 0.2) { ge.globalAlpha = 0.45 + q() * 0.55; ge.fillStyle = lit < 0.14 ? 'rgb(255,216,160)' : 'rgb(196,228,255)'; ge.fillRect(x, y, cw - 5, rh - 5); } }
-      return { map: texFrom(c, { repeat: true }), emi: texFrom(e, { repeat: true }) };
-    })();
-    const towerMats = [0xffffff, 0xf2cfa6, 0xcfdcea].map((tint, k) => std({ map: fac.map, color: tint, emissiveMap: fac.emi, emissive: 0xffffff, emissiveIntensity: 0.7, roughness: k === 2 ? 0.45 : 0.22, metalness: k === 2 ? 0.4 : 0.8, envMapIntensity: 1.3, side: DS })), tws = [new QB(), new QB(), new QB()], tops = [];
-    const block = (tq, x, z, w, d, y0, y1, rot) => {      // four glass walls and a roof
-      const c = Math.cos(rot), s = Math.sin(rot), q = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(p => [x + p[0] * c - p[1] * s, z + p[0] * s + p[1] * c]);
-      for (let k = 0; k < 4; k++) { const a = q[k], b = q[(k + 1) % 4], len = Math.hypot(b[0] - a[0], b[1] - a[1]); tq.wall(a, b, y0, y1, [0, y0 / 60, len / 30, y1 / 60]); }
-      tq.quadUp([q[0][0], y1, q[0][1]], [q[1][0], y1, q[1][1]], [q[2][0], y1, q[2][1]], [q[3][0], y1, q[3][1]], [0.001, 0.001, 0.004, 0.004]); return q;
-    };
-    const tower = (x, z, w, d, hgt, rot, neon, kind) => {  // tall ones step in near the top; the tallest carry a mast
-      const tq = tws[kind % 3], step = hgt > 110 ? hgt * (0.66 + r() * 0.12) : hgt, q = block(tq, x, z, w, d, -2, step, rot);
-      if (step < hgt) { block(tq, x, z, w * 0.62, d * 0.62, step, hgt, rot); if (hgt > 240) { sb.box(x, hgt + 22, z, 1.6, 44, 1.6, rot, dark); tops.push(x, hgt + 45, z); } else tops.push(x, hgt + 4, z); }
-      if (neon) (neon > 1 ? gp : gc).box(q[0][0], step * 0.5, q[0][1], 1.4, step * 0.96, 1.4, rot, white);
-    };
-    for (let k = 0; k < 118; k++) { const a = r() * 6.2832, rad = 690 + r() * r() * 540, big = k < 7; tower(Math.cos(a) * rad, 20 + Math.sin(a) * rad, (big ? 36 : 24) + r() * 34, 22 + r() * 28, big ? 280 + r() * 120 : 46 + Math.pow(r(), 2.2) * 240, r() * 1.57, r() < 0.3 ? (r() < 0.5 ? 1 : 2) : 0, Math.floor(r() * 3)); }
-    for (let k = 0; k < 70; k++) { const a = r() * 6.2832, rad = 668 + r() * 120; tower(Math.cos(a) * rad, 20 + Math.sin(a) * rad, 40 + r() * 60, 26 + r() * 30, 14 + r() * 30, r() * 1.57, 0, Math.floor(r() * 3)); }   // lower blocks along the waterfront
-    tower(-170, -246, 48, 18, 34, 0, 1, 0); tower(40, -250, 64, 16, 24, 0, 0, 2); tower(236, -244, 40, 20, 46, 0, 2, 1);      // and a few behind the grandstand
-    tws.forEach((tq, k) => tq.mesh(towerMats[k], { parent: root, cast: false }));
-
-    // ---- the road: tarmac, a darker edge out to the walls, lines and kerbs made of light, the checkered line and the grid
-    put(strip(-HW, HW, 0.03, 1 / 7), tarmac); put(strip(HW, SH, 0.03, 1 / 7), edgeMat); put(strip(-SH, -HW, 0.03, 1 / 7), edgeMat);
-    for (let i = 0; i < N; i++) for (const sd of [-1, 1]) {
-      lp.quad(p3(i, sd * (HW - 0.4), 0.05), p3(i, sd * (HW - 0.22), 0.05), p3(i + 1, sd * (HW - 0.22), 0.05), p3(i + 1, sd * (HW - 0.4), 0.05), iceL);
-      if (ZONE[i]) lp.quad(p3(i, sd * (HW - 0.1), 0.055), p3(i, sd * (HW + 1.15), 0.055), p3(i + 1, sd * (HW + 1.15), 0.055), p3(i + 1, sd * (HW - 0.1), 0.055), i % 2 ? pinkL : iceL);
-    }
-    for (let a = 0; a < 2; a++) for (let b = 0; b < 20; b++) { const d0 = -HW + b * 0.65, s0 = -0.65 + a * 0.65; lp.quad(P3(s0, d0, 0.055), P3(s0, d0 + 0.65, 0.055), P3(s0 + 0.65, d0 + 0.65, 0.055), P3(s0 + 0.65, d0, 0.055), (a + b) % 2 ? black : white); }
-    for (let k = 0; k < 6; k++) { const s = slotS(k) + 2.5, d = slotD(k), y = 0.055; lp.quad(P3(s, d - 1.35, y), P3(s, d + 1.35, y), P3(s + 0.16, d + 1.35, y), P3(s + 0.16, d - 1.35, y), cyanL); for (const e of [-1.35, 1.2]) lp.quad(P3(s - 1.3, d + e, y), P3(s - 1.3, d + e + 0.15, y), P3(s, d + e + 0.15, y), P3(s, d + e, y), cyanL); }
-    put(lp.geom(), led, { receive: false });
-
-    // ---- walls with a strip of light along them (cyan on the left, pink on the right); where the road leaves the ground, the side and underside of the deck, and piers
-    const up = i => !LAND[((i % N) + N) % N];
-    for (let i = 0; i < N; i++) for (const sd of [-1, 1]) {
-      const a = p3(i, sd * SH), b = p3(i + 1, sd * SH), a2 = p3(i, sd * DK), b2 = p3(i + 1, sd * DK), e = up(i) || up(i + 1), ya = e ? a2[1] - 1.3 : 0, yb = e ? b2[1] - 1.3 : 0, gl = sd < 0 ? gc : gp, a1 = p3(i, sd * (SH - 0.03)), b1 = p3(i + 1, sd * (SH - 0.03));
-      wb.quad(a, b, [b[0], b[1] + 0.95, b[2]], [a[0], a[1] + 0.95, a[2]], graphite); wb.quad([a[0], a[1] + 0.95, a[2]], [b[0], b[1] + 0.95, b[2]], [b2[0], b2[1] + 0.95, b2[2]], [a2[0], a2[1] + 0.95, a2[2]], graphite);
-      gl.quad([a1[0], a1[1] + 0.66, a1[2]], [b1[0], b1[1] + 0.66, b1[2]], [b1[0], b1[1] + 0.82, b1[2]], [a1[0], a1[1] + 0.82, a1[2]], white);
-      sb.quad([a2[0], ya, a2[2]], [b2[0], yb, b2[2]], [b2[0], b2[1] + 0.95, b2[2]], [a2[0], a2[1] + 0.95, a2[2]], comp);
-      if (e) { const o = sd * 0.03; gw.quad([a2[0] + RX[i] * o, ya, a2[2] + RZ[i] * o], [b2[0] + RX[(i + 1) % N] * o, yb, b2[2] + RZ[(i + 1) % N] * o], [b2[0] + RX[(i + 1) % N] * o, yb + 0.16, b2[2] + RZ[(i + 1) % N] * o], [a2[0] + RX[i] * o, ya + 0.16, a2[2] + RZ[i] * o], white); }
-    }
-    for (const [i0, i1] of runs(up)) put(strip(-DK, DK, -1.3, 1 / 7, i0, i1), under, { cast: true });
-    for (let i = 0; i < N; i += 14) if (Y[i] > 2.4) { sb.box(X[i], (Y[i] - 1.3 - 1.9) / 2, Z[i], 2.3, Y[i] - 1.3 + 1.9, 3.8, H[i], conc); sb.box(X[i], Y[i] - 1.3 - 0.6, Z[i], DK * 2 - 2.6, 1.2, 2.6, H[i], conc); }
-
-    // ---- ribs of light over three stretches, and two great rings the road passes through
-    const rib = (s, glow) => {
-      at(s, 0, tmp); const h = tmp.h, x0 = tmp.x, z0 = tmp.z, y0 = tmp.y, bk = tmp.b, R = SH + 0.55, n = 14, pts = [];
-      for (let k = 0; k <= n; k++) { const a = Math.PI * k / n, d = -R * Math.cos(a); pts.push([d, y0 + bk * d + 0.95 + 7.6 * Math.pow(Math.sin(a), 0.8)]); }
-      for (let k = 0; k < n; k++) {
-        const d0 = pts[k][0], ya = pts[k][1], d1 = pts[k + 1][0], yb = pts[k + 1][1], len = Math.hypot(d1 - d0, yb - ya), rz = Math.atan2(yb - ya, d1 - d0); let dm = (d0 + d1) / 2, ym = (ya + yb) / 2;
-        wb.box(x0 + Math.cos(h) * dm, ym, z0 - Math.sin(h) * dm, len + 0.14, 0.42, 0.8, h, graphite, 0, rz);
-        let nx = -(yb - ya) / len, ny = (d1 - d0) / len; if (-dm * nx + (y0 + 3.5 - ym) * ny < 0) { nx = -nx; ny = -ny; } dm += nx * 0.27; ym += ny * 0.27;
-        glow.box(x0 + Math.cos(h) * dm, ym, z0 - Math.sin(h) * dm, len, 0.07, 0.24, h, white, 0, rz);
-      }
-    };
-    for (const [s0, s1, gap, glow] of [[900, 1092, 16, gc], [1150, 1345, 15, gp], [1696, 1806, 18, gc]]) for (let s = s0; s <= s1; s += gap) rib(s, glow);
-    const ringMat = std({ color: 0x1c2026, roughness: 0.3, metalness: 0.8 });
-    for (const [s, glow] of [[840, glowC], [1410, glowP]]) { at(s, 0, tmp); for (const [rad, tube, mat] of [[13.4, 0.8, ringMat], [12.52, 0.13, glow]]) { const m = new THREE.Mesh(new THREE.TorusGeometry(rad, tube, 10, 80), mat); m.position.set(tmp.x, tmp.y + 6.6, tmp.z); m.rotation.y = tmp.h; m.castShadow = mat === ringMat; root.add(m); } }
-
-    // ---- signs: one sheet for the banner, the boards, the corner arrows, the braking distances, the numbers on the rivals' roofs and the big screen
-    const sheet = (() => {
-      const c = mkCanvas(1024, 1024), g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillStyle = '#e02a80'; g.fillRect(0, 0, 1024, 128); for (const x0 of [0, 896]) for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? '#15161a' : '#fff'; g.fillRect(x0 + i * 32, j * 32, 32, 32); }
-      g.fillStyle = '#fff'; g.font = '900 84px system-ui,sans-serif'; g.fillText('CASCADE SKYWAY', 512, 68, 730);
-      [['CASCADE', '#0b0f14', '#ff5fa8'], ['SKYWAY', '#0b0f14', '#5ff0ff'], ['KRK 2026', '#f3f3ee', '#1c3fae'], ['EAT OUT', '#119c9c', '#fff']].forEach((a, k) => { const x = (k % 2) * 512, y = 128 + Math.floor(k / 2) * 102; g.fillStyle = a[1]; g.fillRect(x, y, 512, 102); g.fillStyle = a[2]; g.font = '900 72px system-ui,sans-serif'; g.fillText(a[0], x + 256, y + 56, 460); });
-      g.fillStyle = '#090c11'; g.fillRect(0, 332, 512, 256); g.fillStyle = '#5ff0ff'; for (let k = 0; k < 3; k++) { const x = 34 + k * 160; g.beginPath(); g.moveTo(x, 352); g.lineTo(x + 66, 352); g.lineTo(x + 140, 460); g.lineTo(x + 66, 568); g.lineTo(x, 568); g.lineTo(x + 74, 460); g.closePath(); g.fill(); }
-      ['150', '100', '50'].forEach((t, k) => { const x = 512 + k * 168; g.fillStyle = '#090c11'; g.fillRect(x, 332, 160, 160); g.strokeStyle = '#5ff0ff'; g.lineWidth = 7; g.strokeRect(x + 5, 337, 150, 150); g.fillStyle = '#eafcff'; g.font = '900 80px system-ui,sans-serif'; g.fillText(t, x + 80, 416, 128); });
-      DRIVERS.forEach((d, k) => { const x = k * 128; g.fillStyle = '#f6f6f2'; g.beginPath(); g.arc(x + 64, 664, 60, 0, 6.2832); g.fill(); g.fillStyle = '#15161a'; g.font = '900 74px system-ui,sans-serif'; g.fillText(String(d[1]), x + 64, 669, 96); });
-      g.fillStyle = '#080b10'; g.fillRect(0, 740, 832, 260); g.strokeStyle = '#5ff0ff'; g.lineWidth = 5; g.strokeRect(14, 754, 804, 232); g.fillStyle = '#fff'; g.font = '900 120px system-ui,sans-serif'; g.fillText('CASCADE', 416, 836, 720); g.fillStyle = '#ff5fa8'; g.font = '900 88px system-ui,sans-serif'; g.fillText('SKYWAY', 416, 934, 720);
-      return texFrom(c, { aniso: 8 });
-    })();
-    const uv = (x, y, w, h, flip) => flip ? [(x + w) / 1024, 1 - (y + h) / 1024, x / 1024, 1 - y / 1024] : [x / 1024, 1 - (y + h) / 1024, (x + w) / 1024, 1 - y / 1024];
-    const litMat = std({ map: sheet, alphaTest: 0.5, roughness: 0.55, side: DS, emissiveMap: sheet, emissive: 0xffffff, emissiveIntensity: 0.5 }), lg = new QB();
-    const banner = (s, y, push) => { at(s, 0, tmp); const h = tmp.h, hd = h / D2R, x0 = tmp.x, z0 = tmp.z, yy = tmp.y + y; for (let k = -0.5; k <= 0.5; k++) for (const f of [0, 180]) lg.sign(x0 + Math.cos(h) * k * 9.4, yy, z0 - Math.sin(h) * k * 9.4, hd + f, 9.4, 1.18, uv(0, 0, 1024, 128), push); };
-    for (let i = 0; i < N; i++) {
-      if (ARW[i] && i % 5 === 0) { const q = p3(i, ARW[i] * (SH - 0.04), 1.0); lg.sign(q[0], q[1], q[2], H[i] / D2R - 90 * ARW[i], 3.0, 1.5, uv(0, 332, 512, 256, ARW[i] > 0), 0.02); }
-      if (ARW[i] && !ARW[(i + N - 1) % N]) [150, 100, 50].forEach((m, k) => { at((i + 12) * ds - m - 10, ARW[i] * (SH - 0.3), tmp); lg.sign(tmp.x, tmp.y + 1.0, tmp.z, tmp.h / D2R + 180, 1.2, 1.2, uv(512 + k * 168, 332, 160, 160), 0.02); });
-      if (i % 26 === 13) for (const sd of [-1, 1]) { let clear = true; for (let k = -6; k <= 6; k++) if (ARW[(i + k + N) % N]) clear = false; if (!clear || (sd > 0 && (i < 56 || i > N - 46))) continue; const a = Math.floor(r() * 4), q = p3(i, sd * (SH - 0.04), 1.0); lg.sign(q[0], q[1], q[2], H[i] / D2R - 90 * sd, 7.2, 1.44, uv((a % 2) * 512, 128 + Math.floor(a / 2) * 102, 512, 102), 0.02); }
-    }
-
-    // ---- the start: a gantry over the line with the five lights, seen from the grid
-    {
-      at(0, 0, tmp); const h = tmp.h, x0 = tmp.x, z0 = tmp.z, span = SH + 0.9, bx = x0 - Math.sin(h) * 0.62, bz = z0 - Math.cos(h) * 0.62;
-      for (const sd of [-1, 1]) { at(0, sd * span, tmp); wb.box(tmp.x, 3.9, tmp.z, 0.8, 7.8, 0.8, h, graphite); gc.box(tmp.x - Math.sin(h) * 0.42, 3.9, tmp.z - Math.cos(h) * 0.42, 0.12, 7.4, 0.05, h, white); }
-      wb.box(x0, 7.0, z0, span * 2 + 0.8, 1.5, 0.9, h, graphite); banner(0, 6.42, 0.47); gw.box(x0, 6.2, z0, span * 2 - 0.4, 0.06, 0.5, h, white); wb.box(bx, 5.35, bz, 6.0, 1.05, 0.3, h, black);
-      const lg0 = new THREE.SphereGeometry(0.36, 14, 10);
-      for (let k = 0; k < 5; k++) { const m = new THREE.Mesh(lg0, new THREE.MeshStandardMaterial({ color: C(0x3a0b0e), emissive: C(0xff1a1a), emissiveIntensity: 0, roughness: 0.4 })); m.position.set(bx + Math.cos(h) * (k - 2) * 1.1 - Math.sin(h) * 0.12, 5.35, bz - Math.sin(h) * (k - 2) * 1.1 - Math.cos(h) * 0.12); root.add(m); lamps.push(m); }
-    }
-    // ---- main grandstand on the outside of the start straight, with people in it; a big screen at the end of the straight
-    {
-      at(20, 0, tmp); const h = tmp.h, len = 180, rows = 9, base = SH + 4, tops2 = [0xe02a80, 0xf3f3ee, 0x3b4046], crowd = [], tint = [], heads = [], skin = [], skins = [0xf1c9a5, 0xd9a47a, 0xb07c52, 0x7a5236, 0xe8b891, 0x5c3d28], togs = [0xd9d9d4, 0x30343a, 0x9c1f24, 0x2a4b7c, 0xe8c84a, 0x3e7d4a, 0xff5fa8, 0xf2f2f0, 0x6a4a8c, 0xd0763a, 0x86b8de, 0x202226];
-      for (let k = 0; k < rows; k++) {
-        const d = -(base + 0.75 + k * 1.5), top = 1.0 + k * 0.5; at(20, d, tmp); sb.box(tmp.x, top / 2, tmp.z, 1.5, top, len, h, conc);
-        for (let b = 0; b < 6; b++) { at(20 - len / 2 + 15 + b * 30, d + 0.1, tmp); sb.box(tmp.x, top + 0.05, tmp.z, 1.0, 0.1, 29.2, h, col(tops2[b % 3])); }
-        for (let a = -len / 2 + 0.6; a < len / 2 - 0.6; a += 0.6) if (r() < 0.62) { at(20 + a, d + 0.05 + (r() - 0.5) * 0.2, tmp); const tall = 0.52 + r() * 0.14; crowd.push(mtx(tmp.x, top + 0.1 + tall / 2, tmp.z, h + (r() - 0.5) * 0.5, 0.4, tall, 0.26, 0, (r() - 0.5) * 0.16)); heads.push(mtx(tmp.x, top + 0.1 + tall + 0.1, tmp.z, r() * 6.283, 1, 1.1, 1)); tint.push(col(togs[Math.floor(r() * togs.length)])); skin.push(col(skins[Math.floor(r() * skins.length)])); }
-      }
-      const back = -(base + rows * 1.5 + 0.3); at(20, back, tmp); wb.box(tmp.x, 5.3, tmp.z, 0.5, 10.6, len, h, graphite);
-      at(20, -(base + 7.4), tmp); wb.box(tmp.x, 10.8, tmp.z, 13.4, 0.36, len + 2, h, graphite); at(20, -(base + 0.9), tmp); gp.box(tmp.x, 10.6, tmp.z, 0.16, 0.1, len + 1, h, white); at(20, -(base + 3.2), tmp); gw.box(tmp.x, 10.58, tmp.z, 0.4, 0.06, len - 6, h, white);
-      for (let a = -len / 2; a <= len / 2; a += 30) { at(20 + a, back + 0.6, tmp); wb.box(tmp.x, 5.3, tmp.z, 0.5, 10.6, 0.5, h, graphite); }
-      const im = new THREE.InstancedMesh(G.box, std({ roughness: 0.9 }), crowd.length), hm = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.115, 1), std({ roughness: 0.8 }), heads.length);
-      crowd.forEach((m, i) => { im.setMatrixAt(i, m); im.setColorAt(i, tint[i]); hm.setMatrixAt(i, heads[i]); hm.setColorAt(i, skin[i]); }); for (const o of [im, hm]) { o.frustumCulled = false; o.receiveShadow = true; root.add(o); }
-      at(236, -(SH + 15), tmp); const sx = tmp.x, sz = tmp.z, sh = tmp.h; for (const e of [-9, 9]) wb.box(sx + Math.cos(sh) * e, 3, sz - Math.sin(sh) * e, 0.6, 6, 0.6, sh, graphite); wb.box(sx, 9.3, sz, 23, 7.4, 0.5, sh, black); lg.sign(sx, 5.8, sz, sh / D2R + 180, 22.4, 7.0, uv(0, 740, 832, 260), 0.27);
-    }
-    // ---- pit building and its apron on the inside, with a control tower
-    {
-      at(10, 0, tmp); const h = tmp.h, len = 170, d0 = SH + 6.4, dc = d0 + 5; at(10, dc, tmp); sb.box(tmp.x, 3.1, tmp.z, 10, 6.2, len, h, comp); wb.box(tmp.x, 6.4, tmp.z, 11.6, 0.36, len + 2, h, graphite);
-      for (let k = 0; k < 14; k++) { at(10 - len / 2 + 6.1 + k * 12.14, d0 - 0.04, tmp); wb.box(tmp.x, 1.85, tmp.z, 0.12, 3.7, 8.8, h, k % 3 === 1 ? black : graphite); }
-      at(10, d0 - 0.06, tmp); gp.box(tmp.x, 4.25, tmp.z, 0.1, 0.16, len, h, white); wb.box(tmp.x, 5.35, tmp.z, 0.14, 1.0, len - 4, h, col(0x27425a)); gw.box(tmp.x, 3.95, tmp.z, 0.16, 0.08, len - 2, h, white);
-      at(10 - len / 2 - 8, dc, tmp); sb.box(tmp.x, 8, tmp.z, 10, 16, 10, h, comp); wb.box(tmp.x, 13.2, tmp.z, 10.3, 3.0, 10.3, h, col(0x27425a)); gc.box(tmp.x, 16.1, tmp.z, 10.4, 0.14, 10.4, h, white);
-      put(strip(DK, d0, 0.03, 1 / 7, N - 40, N + 50), pave);
-    }
-    // ---- light spilled on the road by the walls, a wider wash for the night, and all the batches
-    const fadeT = (() => { const c = mkCanvas(64, 4), g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 64, 0); gr.addColorStop(0, 'rgba(255,255,255,0.95)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.34)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 4); return new THREE.CanvasTexture(c); })();
-    const bell = (() => { const c = mkCanvas(64, 64), g = c.getContext('2d'), im = g.createImageData(64, 64); for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const u = (x + 0.5) / 32 - 1, a = Math.pow(Math.max(0, 1 - u * u), 1.4) * (0.72 + 0.28 * Math.cos((y + 0.5) / 64 * 6.2832)), k = (y * 64 + x) * 4; im.data[k] = im.data[k + 1] = im.data[k + 2] = 255; im.data[k + 3] = Math.round(a * 255); } g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapT = THREE.RepeatWrapping; return t; })();
-    const dot = (() => { const c = mkCanvas(64, 64), g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,0.95)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.5)'); gr.addColorStop(0.6, 'rgba(255,255,255,0.13)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
-    const add = (map, color) => new THREE.MeshBasicMaterial(Object.assign({ map, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: DS }, offs(4)));
-    const washC = add(fadeT, 0x35e6ff), washP = add(fadeT, 0xff3d95), washW = add(bell, 0xffe2b8);
-    put(strip(-SH, -(SH - 3.6), 0.07, 0), washC, { receive: false, order: 3 }); put(strip(SH, SH - 3.6, 0.07, 0), washP, { receive: false, order: 3 }); const wash = put(strip(-(HW + 2), HW + 2, 0.065, 0), washW, { receive: false, order: 3 });
-    const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(tops, 3));
-    const beacons = new THREE.Points(tg, new THREE.PointsMaterial({ map: dot, size: 9, sizeAttenuation: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, color: 0xff4a3a })); beacons.frustumCulled = false; root.add(beacons);
-    lg.mesh(litMat, { parent: root, cast: false }); sb.mesh(solid, { parent: root }); wb.mesh(carbon, { parent: root }); for (const [b, m] of [[gc, glowC], [gp, glowP], [gw, glowW]]) b.mesh(m, { parent: root, cast: false, receive: false });
-
-    // ---- trees on the two islands, clear of the road and the buildings; a light mast in the park
-    {
-      const far = (x, z) => { let b = 1e18; for (let i = 0; i < N; i += 2) { const d = (x - X[i]) * (x - X[i]) + (z - Z[i]) * (z - Z[i]); if (d < b) b = d; } return Math.sqrt(b); };
-      const taken = (x, z) => (z < -180 && z > -212 && x > -85 && x < 165) || (z > -155 && z < -137 && x > -45 && x < 165) || (z < -232 && z > -262 && ((x > -200 && x < -140) || (x > 0 && x < 80) || (x > 210 && x < 262)));   // the stand, the pits, the blocks behind
-      const park = (x, z) => Math.pow(Math.abs((x + 95) / 74), 2.4) + Math.pow(Math.abs((z - 25) / 52), 2.4) < 1;
-      const Bq = { c0: [], t0: [], k0: [], c1: [], t1: [], k1: [], c2: [], t2: [], k2: [], c3: [], t3: [], k3: [] };
-      const plant = (x, z, kind, sc, dist) => {
-        const rot = r() * 6.283, gcl = col(TREES.GREEN[kind][Math.floor(r() * TREES.GREEN[kind].length)]), slot = kind + (dist < 90 ? 0 : 2);
-        if (kind === 0) { const Hh = (9 + r() * 4) * sc, cw = Hh * 0.34; Bq['c' + slot].push(mtx(x, Hh * 0.66, z, rot, cw * 1.05, cw * 0.95, cw * 1.05)); Bq['t' + slot].push(mtx(x, 0, z, rot, 0.26 * sc, Hh * 0.5, 0.26 * sc)); }
-        else { const Hh = (19 + r() * 7) * sc; Bq['c' + slot].push(mtx(x, 0, z, rot, Hh * 0.36, Hh, Hh * 0.36)); Bq['t' + slot].push(mtx(x, 0, z, rot, 0.38 * sc, Hh * 0.3, 0.38 * sc)); }
-        Bq['k' + slot].push(gcl);
-      };
-      for (let k = 0, tries = 0; k < 150 && tries < 3000; tries++) { const x = -350 + r() * 700, z = -262 + r() * 226; if (!isle(x, z, 0.93) || taken(x, z)) continue; const d = far(x, z); if (d < SH + 8) continue; k++; plant(x, z, r() < 0.7 ? 1 : 0, 0.62 + r() * 0.42, d); }
-      for (let k = 0, tries = 0; k < 46 && tries < 900; tries++) { const x = -175 + r() * 160, z = -35 + r() * 120; if (!park(x, z) || Math.hypot(x + 95, z - 25) < 9) continue; k++; plant(x, z, r() < 0.6 ? 1 : 0, 0.6 + r() * 0.4, far(x, z)); }
-      [[0, TREES.crownD, TREES.trunkG, true], [1, TREES.crownC, TREES.trunkG, true], [2, TREES.loD, TREES.loTrunk, false], [3, TREES.loC, TREES.loTrunk, false]].forEach(([k, crown, trunk, shade]) => {
-        const cs = Bq['c' + k], ts = Bq['t' + k]; if (!cs.length) return;
-        const cm = new THREE.InstancedMesh(crown, TREES.leafMat, cs.length); cs.forEach((m, i) => { cm.setMatrixAt(i, m); cm.setColorAt(i, Bq['k' + k][i]); }); cm.castShadow = shade; cm.customDepthMaterial = TREES.leafDepth; cm.receiveShadow = false; cm.frustumCulled = false; root.add(cm);
-        const tm = new THREE.InstancedMesh(trunk, TREES.barkMat, ts.length); ts.forEach((m, i) => tm.setMatrixAt(i, m)); tm.castShadow = shade; tm.frustumCulled = false; root.add(tm);
-      });
-      const mast = new PB(); mast.cyl(-95, 0, 25, 0.5, 34, graphite, 0.16); mast.mesh(carbon, { parent: root }); const halo = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.12, 8, 40).rotateX(Math.PI / 2), glowC); halo.position.set(-95, 30, 25); root.add(halo);
-    }
+    const { X, Z } = T, sheet = circuitSheet(DRIVERS), uv = sheet.uv;
+    site = circuitKit({ root, T, at, HW, SH, DK, RSQ, fleet: RFLEET, sheet, slotS, slotD }); circuitTrack(site); circuitStands(site); circuitLand(site, isle); site.done(); lamps = site.lamps;      // (86_circuit.js and the two files after it)
+    const add = (map, color) => new THREE.MeshBasicMaterial({ ...ADDED, map, color, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });      // (light on the road: it leaves alone how much the road mirrors)
 
     // ---- the rivals: traffic-grade cars in bright paint with lights, a number on the roof and a glow underneath
-    const headMat = std({ color: 0xffffff, emissive: 0xfff1d0, emissiveIntensity: 0, roughness: 0.2 }), tailMat = std({ color: 0x8c1010, emissive: 0xff1616, emissiveIntensity: 0, roughness: 0.3 }), numMat = std({ map: sheet, alphaTest: 0.5, roughness: 0.5, side: DS });
-    const beamMat = new THREE.MeshBasicMaterial({ side: DS, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0.4, map: (() => { const c = mkCanvas(64, 128), g = c.getContext('2d'); g.save(); g.translate(32, 128); g.scale(1, 3.9); const gr = g.createRadialGradient(0, 0, 1, 0, 0, 31); gr.addColorStop(0, 'rgba(255,244,220,0.5)'); gr.addColorStop(0.45, 'rgba(255,244,220,0.2)'); gr.addColorStop(1, 'rgba(255,244,220,0)'); g.fillStyle = gr; g.fillRect(-32, -33, 64, 33); g.restore(); return new THREE.CanvasTexture(c); })() });
-    underTex = (() => { const c = mkCanvas(64, 128), g = c.getContext('2d'); g.save(); g.translate(32, 64); g.scale(1, 2); const gr = g.createRadialGradient(0, 0, 4, 0, 0, 31); gr.addColorStop(0, 'rgba(255,255,255,0.0)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.55)'); gr.addColorStop(0.72, 'rgba(255,255,255,0.3)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(-32, -32, 64, 64); g.restore(); return new THREE.CanvasTexture(c); })();
-    underGeo = new THREE.PlaneGeometry(4.0, 7.0).rotateX(-Math.PI / 2); glowOf = hex => add(underTex, hex);
-    const beamGeo = new THREE.PlaneGeometry(7, 17).rotateX(Math.PI / 2), unit = new THREE.BoxGeometry(1, 1, 1), beams = [];
+    const numMat = std({ map: sheet.tex, alphaTest: 0.5, roughness: 0.5, side: THREE.DoubleSide });
+    underTex = (() => { const w = 64, h = 112, c = mkCanvas(w, h), g = c.getContext('2d'), im = g.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = Math.max(0, Math.abs((x + 0.5) / w * 5.6 - 2.8) - 0.62), v = Math.max(0, Math.abs((y + 0.5) / h * 8.8 - 4.4) - 1.75), d = Math.hypot(u, v), k = (y * w + x) * 4; im.data[k] = im.data[k + 1] = im.data[k + 2] = 255; im.data[k + 3] = 255 * Math.exp(-d * d * 1.55) * clamp((2.18 - u) / 0.6, 0, 1) * clamp((2.6 - v) / 0.7, 0, 1); } g.putImageData(im, 0, 0); return new THREE.CanvasTexture(c); })();
+    underGeo = new THREE.PlaneGeometry(5.6, 8.8).rotateX(-Math.PI / 2); glowOf = hex => add(underTex, hex);
     DRIVERS.forEach((d, k) => {
-      const cg = carGeometry(d[2], 1), g = new THREE.Group(), paint = std({ color: d[3], roughness: 0.3, metalness: 0.55, envMapIntensity: 1.25 }); g.rotation.order = 'YXZ';
-      const a = new THREE.Mesh(cg.paint, paint), b = new THREE.Mesh(cg.low, carDetailMat), gl = new THREE.Mesh(cg.glass, carGlassMat), ao = new THREE.Mesh(carAOGeo(cg), carAOMat); a.castShadow = b.castShadow = true; a.receiveShadow = b.receiveShadow = gl.receiveShadow = true; ao.renderOrder = 2; g.add(a); g.add(b); g.add(gl); g.add(ao);
-      for (const sx of [-1, 1]) { const hl = new THREE.Mesh(unit, headMat); hl.scale.set(cg.hl.w - 0.08, cg.hl.h, 0.03); hl.position.set(sx * (cg.hl.x - 0.04), cg.hl.y, cg.zF + 0.004); g.add(hl); const tl = new THREE.Mesh(unit, tailMat); tl.scale.set(cg.tl.w - 0.04, cg.tl.h, 0.03); tl.position.set(sx * cg.tl.x, cg.tl.y, cg.zR - 0.004); g.add(tl); }
-      const bm = new THREE.Mesh(beamGeo, beamMat); bm.position.set(0, 0.17, cg.zF + 8.6); bm.renderOrder = 4; g.add(bm); beams.push(bm);
+      const cg = carGeometry(d[2], 1), S = cg.S, g = new THREE.Group(); g.rotation.order = 'YXZ';
       const glow = new THREE.Mesh(underGeo, glowOf(d[3])); glow.position.set(0, 0.05, (cg.zF + cg.zR) / 2); glow.renderOrder = 3; g.add(glow);
-      const zc = (cg.zc0 + cg.zc1) / 2, q = new QB(); q.decal(0, zc, 0, 0.8, 0.8, uv(k * 128, 600, 128, 128), cg.S.topY(zc, 0) + 0.016); g.add(new THREE.Mesh(q.geom(), numMat));
-      root.add(g); rivals.push({ name: d[0], num: d[1], tint: d[3], paint, glow, pace: PACES[k], slot: k, g, hl: (cg.zF - cg.zR) / 2, s: 0, d: 0, v: 0, vd: 0, lane: 0, react: 0, fin: 0, x: 0, y: 0, z: 0, h: 0, me: false, rk: -1, tagOp: -1, tagRk: -1 });
+      {                             // its number, laid over the roof
+        const zc = (S.zr0 + S.zr1) / 2 - 0.05, w = Math.min(0.42, S.xe - 0.10), n = 6, q = new QB(), U = uv(k * 128, 600, 128, 128), P = (i, j) => { const x = lerp(-w, w, i / n), z = zc + lerp(-w, w, j / n); return [x, S.roof(x, z) + 0.006, z]; };
+        for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) q.quad(P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1), [lerp(U[0], U[2], i / n), lerp(U[1], U[3], j / n), lerp(U[0], U[2], (i + 1) / n), lerp(U[1], U[3], (j + 1) / n)], [0, 1, 0]); const m = new THREE.Mesh(q.geom(), numMat); m.receiveShadow = true; g.add(m);
+      }
+      root.add(g); rivals.push({ name: d[0], num: d[1], tint: d[3], glow, pace: PACES[k], slot: k, g, hl: (cg.zF - cg.zR) / 2, s: 0, d: 0, v: 0, vd: 0, lane: 0, react: 0, fin: 0, x: 0, y: 0, z: 0, h: 0, me: false, rk: -1, tagOp: -1, tagRk: -1 }); rivals[k].car = RFLEET.add({ type: d[2], color: d[3], g, src: rivals[k] });
     });
 
     // ---- what changes with the time of day: how hard the lights are working
     const night = t => {
-      const n = t.night, k = n >= 1 ? 1 : n > 0 ? 0.66 : 0.2; lightK = k;
-      glowC.emissiveIntensity = glowP.emissiveIntensity = n >= 1 ? 1.45 : n > 0 ? 2.1 : 1.0; glowW.emissiveIntensity = n >= 1 ? 1.3 : n > 0 ? 1.9 : 0.8; led.color.setScalar(n >= 1 ? 0.92 : n > 0 ? 1.06 : 0.9);   /* set against the exposure of each time of day, so the colors stay colors */
-      washC.opacity = washP.opacity = 0.62 * k; wash.visible = n >= 1; washW.opacity = 0.3;   // (these three were once swallowed by a comment on the line above, which left the whole road washed white at every time of day)
-      tarmac.emissiveIntensity = n >= 1 ? 0.07 : 0; litMat.emissiveIntensity = 0.25 + 0.85 * k; for (const m of towerMats) m.emissiveIntensity = n >= 1 ? 1.3 : n > 0 ? 0.95 : 0.05; beacons.visible = n > 0;
-      headMat.emissiveIntensity = n > 0 ? 4.5 : 0; tailMat.emissiveIntensity = n > 0 ? 1.7 : 0; for (const b of beams) b.visible = n > 0; beamMat.opacity = n >= 1 ? 0.42 : 0.16;
+      const n = t.night, k = n >= 1 ? 0.20 : n > 0 ? 0.34 : 0.12; lightK = k;
+      for (const f of site.nights) f(t);
       for (const c of rivals) c.glow.material.opacity = 0.85 * k; if (heroGlow) heroGlow.material.opacity = 0.85 * k;
     };
     NIGHT.hooks.push(night); night(TOD);
@@ -323,8 +142,7 @@ const RACE = (() => {
   function ghostDrop(c) { root.remove(c.g); c.m.dispose(); c.glow.material.dispose(); }
   function ghostClear() { for (const c of gcars) ghostDrop(c); gcars = []; for (const u of gui) { u.li.style.display = 'none'; if (u.op !== 0) { u.tag.style.opacity = 0; u.op = 0; } } }
   function ghostCar(gh) {         // a see-through car in the shape and the color of the car that set the lap
-    const cg = carGeometry(gh.car, 1), g = new THREE.Group(), tint = C(gh.color).lerp(new THREE.Color(1, 1, 1), 0.45), m = new THREE.MeshStandardMaterial({ color: tint, emissive: tint.clone().multiplyScalar(0.32), roughness: 0.35, metalness: 0.1, transparent: true, opacity: 0, depthWrite: false });
-    for (const geo of [cg.paint, cg.low, cg.glass]) { const o = new THREE.Mesh(geo, m); o.renderOrder = 5; g.add(o); }
+    const cg = carGeometry(gh.car, 1), tint = C(gh.color).lerp(new THREE.Color(1, 1, 1), 0.45), { g, m } = carGhost(gh.car, tint, tint.clone().multiplyScalar(0.32));
     const glow = new THREE.Mesh(underGeo, glowOf(0xffffff)); glow.position.set(0, 0.05, (cg.zF + cg.zR) / 2); glow.renderOrder = 3; g.add(glow);
     g.rotation.order = 'YXZ'; g.visible = false; root.add(g); return { g, m, glow, base: tint, car: gh.car, color: gh.color, i: -1, a: 0, k: 0, gap: null, p: { x: 0, y: 0, z: 0, h: 0 } };
   }
@@ -391,13 +209,13 @@ const RACE = (() => {
       c.x = nx; c.z = nz; c.h = nh;
     } };
   function say(text, secs, warn) { el.msg.textContent = text; el.msg.classList.toggle('warn', !!warn); el.msg.classList.add('show'); msgT = secs; }
-  function showLights(n) { [...el.lights.children].forEach((e, k) => e.classList.toggle('on', k < n)); lamps.forEach((m, k) => { m.material.emissiveIntensity = k < n ? 5 : 0; }); }
+  function showLights(n) { [...el.lights.children].forEach((e, k) => e.classList.toggle('on', k < n)); lamps.forEach((m, k) => { m.material.emissiveIntensity = k < n ? 1.15 / renderer.toneMappingExposure : 0; for (const o of m.halos) o.visible = k < n; }); }
   function place(c) { at(c.s, c.d, tmp); c.x = tmp.x; c.y = tmp.y; c.z = tmp.z; c.h = tmp.h + Math.atan2(c.vd, Math.max(5, c.v)); c.g.position.set(c.x, c.y, c.z); c.g.rotation.set(-Math.atan(tmp.g), c.h, Math.atan(tmp.b)); }
   const cssOf = hex => '#' + hex.toString(16).padStart(6, '0');
   function grid() {               // everyone back on the grid with the lights about to start
     state = 'grid'; clock = 0; raceT = 0; doneT = 0; lit = -1; finalAt = 0; lightsOff = 0; goAt = 5.5 + Math.random() * 0.9; RR.hold = true; el.end.classList.remove('show'); el.lights.classList.remove('show'); el.msg.classList.remove('show'); document.body.classList.remove('raced'); showLights(0);
     const deal = PACES.map((p, k) => [window.TEST ? k : Math.random(), k]).sort((a, b) => a[0] - b[0]).map(q => q[1]);   // who is quick today; the quickest starts at the front
-    rivals.forEach((c, k) => { c.slot = deal[k]; c.pace = (PACES[0] - (PACES[0] - PACES[c.slot]) * LEVELS[lvl].pack) * (1 - 0.01 * (3 - laps));   /* a short race leaves less time to come through from the back, so the field gives up a percent a lap */ c.s = slotS(c.slot); c.d = slotD(c.slot); c.lane = c.d * 0.55; c.v = c.vd = 0; c.fin = 0; c.react = LEVELS[lvl].react + Math.random() * 0.3; const hex = c.tint === RIDE.color ? 0xf26a1b : c.tint; c.paint.color.copy(C(hex)); c.glow.material.color.copy(C(hex)); c.css = cssOf(hex); c.chip.style.background = c.tagChip.style.background = c.css; place(c); });
+    rivals.forEach((c, k) => { c.slot = deal[k]; c.pace = (PACES[0] - (PACES[0] - PACES[c.slot]) * LEVELS[lvl].pack) * (1 - 0.01 * (3 - laps));   /* a short race leaves less time to come through from the back, so the field gives up a percent a lap */ c.s = slotS(c.slot); c.d = slotD(c.slot); c.lane = c.d * 0.55; c.v = c.vd = 0; c.fin = 0; c.react = LEVELS[lvl].react + Math.random() * 0.3; const hex = c.tint === RIDE.color ? 0xf26a1b : c.tint; carTint(c.car, hex); c.glow.material.color.copy(C(hex)); c.css = cssOf(hex); c.chip.style.background = c.tagChip.style.background = c.css; place(c); });
     order = solo ? [me] : [...rivals].sort((a, b) => a.slot - b.slot).concat(me); el.lapN.textContent = '/' + laps; me.chip.style.background = cssOf(RIDE.color); if (heroGlow) heroGlow.material.color.copy(C(RIDE.color));
     document.body.classList.toggle('solo', solo); $('rPosL').textContent = solo ? 'Vs best' : 'Position'; el.tower.setAttribute('aria-label', solo ? 'Your best laps' : 'Running order'); for (const c of rivals) c.g.visible = !solo;
     const kept = STORE.d.race.ghosts || []; ghosts = kept.map(o => ghosts.find(g => g.src === o) || ghostOf(o)).filter(Boolean).slice(0, GN); if (ghosts.length !== kept.length) STORE.d.race.ghosts = ghosts.map(g => g.src);   // a tape that cannot be driven again is forgotten
@@ -412,7 +230,7 @@ const RACE = (() => {
   const timeLabels = () => { $('bTod').firstChild.textContent = $('hTime').textContent = 'Time: ' + todName; };
   function enter() {
     if (!built) build(); if (window.TEST) { if (TEST.laps) laps = TEST.laps; if (TEST.lvl !== undefined) lvl = TEST.lvl; if (TEST.lv) Object.assign(LEVELS[lvl], TEST.lv); if (TEST.solo !== undefined) solo = !!TEST.solo; }
-    saved = { x: P.x, z: P.z, h: P.h }; todBefore = todName; if (!(window.TEST && TEST.tod) && todName !== 'sunset') { setTOD('sunset'); timeLabels(); }   // the race is run at sunset; T still changes it
+    saved = { x: P.x, z: P.z, h: P.h }; todBefore = todName; todSet = RACETODS; setTOD(window.TEST && TEST.tod ? todName : 'sunset'); timeLabels();   // the race is run at sunset; T still changes it
     world.visible = false; root.visible = true; root.add(hero.root); hero.root.rotation.order = 'YXZ'; RULES = RR; speedoDial(120);
     heroGlow = new THREE.Mesh(underGeo, glowOf(RIDE.color)); heroGlow.position.set(0, 0.05, (hero.cg.zF + hero.cg.zR) / 2); heroGlow.renderOrder = 3; heroGlow.material.opacity = 0.85 * lightK; hero.root.add(heroGlow);
     grid();
@@ -420,7 +238,7 @@ const RACE = (() => {
   function exit() {
     state = 'off'; RULES = STREET; RR.hold = true; root.visible = false; world.visible = true; ghostClear(); tape = null; document.body.classList.remove('solo'); if (heroGlow) { if (heroGlow.parent) heroGlow.parent.remove(heroGlow); heroGlow.material.dispose(); heroGlow = null; }
     world.add(hero.root); hero.root.rotation.order = 'XYZ'; speedoDial(120); el.end.classList.remove('show'); el.msg.classList.remove('show'); el.lights.classList.remove('show'); document.body.classList.remove('raced');
-    if (todBefore && todName !== todBefore) { setTOD(todBefore); timeLabels(); } hero.hook(TOD);
+    todSet = TODS; setTOD(todBefore || todName); timeLabels(); hero.hook(TOD);
     if (saved) Object.assign(P, saved, { v: 0, steer: 0, pitch: 0, roll: 0, accel: 0, bump: 0 }); hero.root.position.set(P.x, 0, P.z); hero.root.rotation.set(0, P.h, 0); hero.body.rotation.set(0, 0, 0); camInit = false;
   }
   function rival(c, dt) {         // one rival for one step: pick a speed and a place across the track, mind the others
@@ -446,7 +264,7 @@ const RACE = (() => {
       const n = clamp(Math.floor((clock - 1.7) / 0.75) + 1, 0, 5); if (n !== lit) { lit = n; showLights(n); if (n) chime([523]); }
       if (clock >= goAt) { state = 'go'; RR.hold = false; raceT = 0; showLights(0); say('GO!', 1.1); chime([880, 1175]); lightsOff = clock + 0.9; }
     } else { raceT += dt; if (lightsOff && clock >= lightsOff) { lightsOff = 0; el.lights.classList.remove('show'); } if (state === 'done') { doneT += dt; if (doneT > 1.2) RR.hold = true; } }   // the clock keeps running for the cars still out there
-    if (hero.beam.visible && hero.beam.material.opacity > 0.45) hero.beam.material.opacity = 0.45;   // among all the other lights the headlight pool on the road is gentler than in town
+    if (hero.beam.visible && hero.beam.power > 0.6) hero.beam.power = 0.6;   // among all the other lights the headlight pool on the road is gentler than in town
     if (window.TEST && TEST.auto && state === 'go') auto();
     if (!solo) for (const c of rivals) rival(c, dt);
   }
@@ -589,6 +407,11 @@ const RACE = (() => {
     e.preventDefault();
   }
   el.again.addEventListener('click', () => { audioKick(); grid(); }); $('rOpts').addEventListener('click', () => setup.open(grid)); for (const id of ['rWipe', 'bWipe']) $(id).addEventListener('click', () => wipe($(id))); $('rHome').addEventListener('click', () => HOME.set('home')); $('bTrack').addEventListener('click', rescue);
-  return { NAME, VERSION, LEVELS, ask: setup.open, asking: setup.isOpen, askKey: setup.key, enter, exit, update, after, mini, tags, key, restart: grid, fmt, ORD, hooks, done: () => state === 'done', track: T, at,
+  // what is drawn of the place, and what moves in it by itself: the wheel, the airship, the people in the stand (they follow the car with their eyes, and cheer as it comes by)
+  let tick = 0; function cull() {
+    if (!root.visible) return; const t = GU.uTime.value, dt = clamp(t - tick, 0, 0.1), look = 40 - P.x, by = P.z < -150 && P.z > -190 && Math.abs(look) < 140 ? 1 : 0, U = SPECT.U; tick = t;
+    U.uWaveT.value = t % 47 - 5; U.uCheer.value += ((by && state !== 'off' ? 0.85 : 0.35) - U.uCheer.value) * Math.min(1, dt * 0.8); RSQ.update(camera); RFLEET.update(camera); site.useLight(); for (const f of site.ticks) f(camera, look, dt);
+  }
+  return { NAME, VERSION, LEVELS, cull, ask: setup.open, asking: setup.isOpen, askKey: setup.key, enter, exit, update, after, mini, tags, key, restart: grid, fmt, ORD, hooks, done: () => state === 'done', track: T, at,
     state: () => ({ state, t: +raceT.toFixed(2), lap: me.lap, pos: order.indexOf(me) + 1, prog: +me.prog.toFixed(0), d: +me.d.toFixed(1), v: +P.v.toFixed(1), y: +me.y.toFixed(1), best: +me.best.toFixed(2), fin: +me.fin.toFixed(2), rivals: rivals.map(c => Math.round(c.s) + (c.fin ? '*' : '')), solo, ghost: ghosts.length ? ghosts[0].t : 0, ghosts: ghosts.map(g => g.t), gcar: gcars.map(c => c.car).join(','), gshow: gcars.map(c => +c.a.toFixed(2)), gpos: gcars.map(c => c.g.visible ? [+c.p.x.toFixed(1), +c.p.z.toFixed(1)] : null), gap: gapS, gaps: gcars.map(c => c.gap === null ? null : +c.gap.toFixed(2)), tape: tape ? tape.n : 0, lapTimes: lapTimes.map(t => +t.toFixed(3)) }) };
 })();

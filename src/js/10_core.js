@@ -34,7 +34,15 @@ function offsetLine(P, d) { // shift right by d
 }
 
 // ----------------------------------------------------------------------------- renderer
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const BAKE = TEST.bake || 1;      // (for tests: textures that are drawn at the start made smaller, which is quicker)
+// Can this graphics card draw into targets that hold more than screen colors (12_render.js)? Asked of a canvas of its own, since it decides how the real one is set up
+const { HDR_OK, SAMPLES } = (() => {
+  try {
+    const g = document.createElement('canvas').getContext('webgl2'); if (!g || !g.getExtension('EXT_color_buffer_float')) return { HDR_OK: false, SAMPLES: 0 };
+    const s = g.getInternalformatParameter(g.RENDERBUFFER, g.RGBA16F, g.SAMPLES), n = s && s.length ? Math.max(...s) : 0, l = g.getExtension('WEBGL_lose_context'); if (l) l.loseContext(); return { HDR_OK: true, SAMPLES: n };
+  } catch (e) { return { HDR_OK: false, SAMPLES: 0 }; }
+})();
+const renderer = new THREE.WebGLRenderer({ antialias: !HDR_OK || !!TEST.plain, powerPreference: 'high-performance' });
 let pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
 renderer.setPixelRatio(pixelRatio); renderer.setSize(innerWidth, innerHeight);
 renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.6;
@@ -54,69 +62,7 @@ function texFrom(c, o = {}) {
   if (o.repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
 }
-function makeVNoise(seed) {
-  const r = mulberry(seed), N = 256, tab = new Float32Array(N * N); for (let i = 0; i < N * N; i++) tab[i] = r();
-  return function (x, y, period) {
-    const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
-    const x0 = ((xi % period) + period) % period, x1 = (x0 + 1) % period, y0 = ((yi % period) + period) % period, y1 = (y0 + 1) % period;
-    const a = tab[y0 * N + x0], b = tab[y0 * N + x1], c = tab[y1 * N + x0], d = tab[y1 * N + x1];
-    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
-  };
-}
-function fbm(n, x, y, oct, period) { let v = 0, a = 0.5, f = 1, s = 0; for (let o = 0; o < oct; o++) { v += a * n(x * f, y * f, period * f); s += a; a *= 0.5; f *= 2; } return v / s; }
-function pixelTex(S, fn, o = {}) {
-  const c = mkCanvas(S, S), g = c.getContext('2d'), im = g.createImageData(S, S), d = im.data; let i = 0;
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const v = fn(x, y); d[i++] = v[0]; d[i++] = v[1]; d[i++] = v[2]; d[i++] = v.length > 3 ? v[3] : 255; }
-  g.putImageData(im, 0, 0); if (o.post) o.post(g, S);
-  if (o.raw) return c;
-  return texFrom(c, o);
-}
-const nzA = makeVNoise(11), nzB = makeVNoise(23), nzC = makeVNoise(37);
-const TX = {};
-{
-  let pr = mulberry(5);
-  TX.asphalt = pixelTex(512, (x, y) => { const n = fbm(nzA, x / 64, y / 64, 4, 8), s = pr(); let g = 46 + n * 30 + (s - 0.5) * 22; if (s > 0.988) g += 44; else if (s < 0.03) g -= 14; return [g, g, g * 1.04]; }, {
-    repeat: true, post(g, S) {
-      const r = mulberry(77); g.lineCap = 'round';
-      for (let k = 0; k < 8; k++) { let x = r() * S, y = r() * S, a = r() * 6.28; g.strokeStyle = 'rgba(16,16,18,' + (0.3 + r() * 0.3) + ')'; g.lineWidth = 0.8 + r() * 1.0; g.beginPath(); g.moveTo(x, y); for (let i = 0; i < 36; i++) { a += (r() - 0.5) * 0.9; x += Math.cos(a) * 7; y += Math.sin(a) * 7; g.lineTo(x, y); } g.stroke(); }
-    }
-  });
-  pr = mulberry(6);
-  TX.concrete = pixelTex(512, (x, y) => { const n = fbm(nzB, x / 64, y / 64, 4, 8), s = pr(); const g = 168 + n * 30 + (s - 0.5) * 18 - (s > 0.992 ? 30 : 0); return [g + 5, g + 3, g - 4]; }, { repeat: true });
-  pr = mulberry(7);
-  TX.paver = pixelTex(512, (x, y) => {
-    const cy = Math.floor(y / 32), ox = (cy % 2) * 32, bx = Math.floor((x + ox) / 64) % 8, s = pr();
-    const tone = 150 + ((bx * 7 + cy * 13) * 2654435761 >>> 24) / 255 * 46; const jx = (x + ox) % 64, jy = y % 32; const joint = (jx < 2 || jy < 2) ? -42 : 0;
-    const g = tone + joint + (s - 0.5) * 18; return [g + 6, g + 2, g - 6];
-  }, { repeat: true });
-  pr = mulberry(8);
-  TX.grass = pixelTex(512, (x, y) => {
-    const n = fbm(nzC, x / 32, y / 32, 4, 16), m = fbm(nzA, x / 128 + 9, y / 128 + 3, 3, 4), s = pr(); const k = 0.8 + n * 0.26 + (s - 0.5) * 0.3 + (m - 0.5) * 0.22;
-    const dry = clamp((m - 0.5) * 1.6, 0, 0.4); return [(66 + dry * 46) * k, (97 + dry * 14) * k, (48 + dry * 6) * k];
-  }, { repeat: true });
-  pr = mulberry(9);
-  TX.gravel = pixelTex(256, (x, y) => { const s = pr(), n = fbm(nzB, x / 32, y / 32, 3, 8); const g = 132 + n * 40 + (s - 0.5) * 60; return [g + 12, g + 4, g - 14]; }, { repeat: true });
-  pr = mulberry(10);
-  TX.sand = pixelTex(256, (x, y) => { const s = pr(), n = fbm(nzC, x / 32, y / 32, 3, 8); const g = 186 + n * 30 + (s - 0.5) * 22; return [g + 14, g + 4, g - 26]; }, { repeat: true });
-  pr = mulberry(12);
-  TX.dirt = pixelTex(256, (x, y) => { const s = pr(), n = fbm(nzA, x / 32, y / 32, 4, 8); const g = 96 + n * 50 + (s - 0.5) * 26; return [g + 16, g + 2, g - 16]; }, { repeat: true });
-  pr = mulberry(13);
-  TX.roof = pixelTex(256, (x, y) => { const s = pr(), n = fbm(nzB, x / 64, y / 64, 3, 4); const g = 150 + n * 60 + (s - 0.5) * 34; return [g, g, g]; }, { repeat: true });
-  pr = mulberry(14);
-  TX.shingle = pixelTex(256, (x, y) => { const row = Math.floor(y / 16), ox = (row % 2) * 16, jx = (x + ox) % 32, s = pr(); const tone = 120 + (((Math.floor((x + ox) / 32) * 31 + row * 17) * 2654435761 >>> 24) / 255) * 50; const g = tone + (s - 0.5) * 26 - (jx < 1 ? 30 : 0) - ((y % 16) < 2 ? 46 : 0); return [g, g, g]; }, { repeat: true });
-  pr = mulberry(15);
-  TX.wood = pixelTex(256, (x, y) => { const pl = Math.floor(x / 32), s = pr(); const tone = 118 + ((pl * 2654435761 >>> 24) / 255) * 34 + fbm(nzA, x / 8, y / 96, 3, 8) * 26; const g = tone + (s - 0.5) * 12 - ((x % 32) < 2 ? 55 : 0); return [g + 18, g, g - 26]; }, { repeat: true });
-  pr = mulberry(16);
-  TX.rock = pixelTex(256, (x, y) => { const s = pr(), n = fbm(nzC, x / 32, y / 32, 4, 8), m = fbm(nzB, x / 16, y / 16, 2, 16); const g = 78 + n * 70 + (m > 0.62 ? -30 : 0) + (s - 0.5) * 22; return [g + 2, g, g - 4]; }, { repeat: true });
-  pr = mulberry(17);
-  TX.leaf = pixelTex(128, (x, y) => { const s = pr(), n = fbm(nzA, x / 16, y / 16, 3, 8); const k = 0.62 + n * 0.5 + (s - 0.5) * 0.4; return [215 * k, 235 * k, 205 * k]; }, { repeat: true });
-  // worn paint: alpha holes
-  pr = mulberry(18);
-  TX.paint = pixelTex(256, (x, y) => { const s = pr(), n = fbm(nzB, x / 32, y / 32, 4, 8); const a = (n > 0.69 || s > 0.965) ? 0 : 255; const g = 236 + (s - 0.5) * 22; return [g, g, g, a]; }, { repeat: true });
-  // water normal map (tileable)
-  const H = (u, v) => fbm(nzC, u * 6, v * 6, 3, 6) * 1.0 + fbm(nzB, u * 14 + 3, v * 14 + 7, 2, 14) * 0.3;
-  TX.waterN = pixelTex(512, (x, y) => { const u = x / 512, v = y / 512, e = 1 / 512; const dx = (H(u + e, v) - H(u - e, v)) * 22, dy = (H(u, v + e) - H(u, v - e)) * 22; const l = Math.hypot(dx, dy, 1); return [(-dx / l * 0.5 + 0.5) * 255, (-dy / l * 0.5 + 0.5) * 255, (1 / l * 0.5 + 0.5) * 255]; }, { repeat: true, srgb: false });
-}
+// (the surfaces themselves, asphalt and brick and the rest, are made in 14_surfaces.js)
 
 // ----------------------------------------------------------------------------- materials
 function std(o) { const m = new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.9, metalness: 0 }, o)); if (o.color !== undefined && !(o.color instanceof THREE.Color)) m.color = C(o.color); if (o.emissive !== undefined && !(o.emissive instanceof THREE.Color)) m.emissive = C(o.emissive); return m; }
@@ -140,12 +86,12 @@ function addFlat(polys, y, mat, uvs, parent) { if (!polys || !polys.length) retu
 
 // textured quads: corners are given as seen by a viewer on the front side (left/right, bottom/top)
 class QB {
-  constructor() { this.p = []; this.u = []; this.n = []; this.count = 0; }
+  constructor() { this.p = []; this.u = []; this.n = []; this.k = null; this.count = 0; }      // (k: the two colors of a piece of writing, 40_buildings.js: SGN)
   quad(LB, RB, RT, LT, uv, n) {
     const P = this.p, U = this.u, N = this.n; const [u0, v0, u1, v1] = uv;
     P.push(LB[0], LB[1], LB[2], RT[0], RT[1], RT[2], RB[0], RB[1], RB[2], LB[0], LB[1], LB[2], LT[0], LT[1], LT[2], RT[0], RT[1], RT[2]);
     U.push(u0, v0, u1, v1, u1, v0, u0, v0, u0, v1, u1, v1);
-    for (let i = 0; i < 6; i++) N.push(n[0], n[1], n[2]); this.count++;
+    for (let i = 0; i < 6; i++) N.push(n[0], n[1], n[2]); this.count++; if (uv.ink) { const k = this.k || (this.k = []); for (let i = 0; i < 6; i++) k.push(...uv.ink); }
   }
   // quad given around its perimeter; front side is made to face upward
   quadUp(a, b, c, d, uv) {
@@ -166,8 +112,8 @@ class QB {
     const P = (s, t) => [x + r[0] * s * w / 2 + f[0] * t * l / 2, y, z + r[1] * s * w / 2 + f[1] * t * l / 2];
     this.quad(P(-1, -1), P(1, -1), P(1, 1), P(-1, 1), uv, [0, 1, 0]);
   }
-  geom() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); return g; }
-  mesh(mat, o = {}) { if (!this.count) return null; const m = new THREE.Mesh(this.geom(), mat); m.receiveShadow = o.receive !== false; m.castShadow = !!o.cast; if (o.order) m.renderOrder = o.order; (o.parent || world).add(m); this.made = m; return m; }   // (made: kept, so that a part of it can be taken out later: 56_wreck.js)
+  geom() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); if (this.k) for (const [j, a] of [[0, 'aBg'], [4, 'aFg']]) { const n = this.k.length / 8, q = new Uint8Array(n * 4); for (let i = 0; i < n; i++) for (let e = 0; e < 4; e++) q[i * 4 + e] = this.k[i * 8 + j + e]; g.setAttribute(a, new THREE.BufferAttribute(q, 4, true)); } return g; }
+  mesh(mat, o = {}) { if (!this.count) return null; if (o.sq) return this.made = bySquare(this.geom(), mat, o); const m = new THREE.Mesh(this.geom(), mat); m.receiveShadow = o.receive !== false; m.castShadow = !!o.cast; if (o.order) m.renderOrder = o.order; (o.parent || world).add(m); this.made = m; return m; }   // (made: kept, so that a part of it can be taken out later: 56_wreck.js)
 }
 
 // vertex-coloured solid geometry merged into one mesh
@@ -178,22 +124,161 @@ const G = {
 function taper(rt, rb, seg = 10) { const k = rt + '_' + rb + '_' + seg; return G.cache[k] || (G.cache[k] = new THREE.CylinderGeometry(rt, rb, 1, seg).toNonIndexed()); }
 const _e = new THREE.Euler(0, 0, 0, 'YXZ'), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _n3 = new THREE.Matrix3(), _vv = new THREE.Vector3();
 function mtx(x, y, z, ry = 0, sx = 1, sy = 1, sz = 1, rx = 0, rz = 0) { _e.set(rx, ry, rz, 'YXZ'); _q.setFromEuler(_e); return new THREE.Matrix4().compose(_v.set(x, y, z), _q, _s.set(sx, sy, sz)); }
-class PB {
-  constructor() { this.p = []; this.n = []; this.c = []; }
-  add(geom, m, col) {
-    const pos = geom.attributes.position, nor = geom.attributes.normal; _n3.getNormalMatrix(m);
-    for (let i = 0; i < pos.count; i++) {
-      _vv.fromBufferAttribute(pos, i).applyMatrix4(m); this.p.push(_vv.x, _vv.y, _vv.z);
-      _vv.fromBufferAttribute(nor, i).applyMatrix3(_n3).normalize(); this.n.push(_vv.x, _vv.y, _vv.z); this.c.push(col.r, col.g, col.b);
-    }
+// what a solid thing is made of: [the pattern its surface has (18_solid.js), roughness, metalness]
+const KIND = {
+  paint: [0, 0.5, 0], gloss: [0, 0.22, 0], matte: [0, 0.88, 0], pmetal: [0, 0.38, 0.35], steel: [1, 0.42, 0.85], chrome: [0, 0.12, 1], wood: [2, 0.7, 0], conc: [3, 0.88, 0], stone: [4, 0.6, 0], cloth: [5, 0.92, 0], rubber: [6, 0.9, 0],
+  bars: [7, 0.4, 0.6], glass: [8, 0.05, 0], seam: [9, 0.6, 0.15], brick: [10, 0.88, 0], mesh: [11, 0.45, 0.7], ribs: [12, 0.5, 0.3],
+  body: [13, 0.34, 0.45], pane: [14, 0.05, 0], head: [15, 0, 0], tail: [16, 0, 0], grille: [17, 0, 0], plate: [18, 0.5, 0], tread: [19, 0.92, 0], human: [20, 0.8, 0],      // (cars only: 45_carparts.js)
+  spray: [21, 0.25, 0], wire: [22, 0, 0]      // (wire: a batch of its own, laid with PB.wire)
+};
+// The same triangles with a corner that comes up more than once kept only once, and a list (index) of which corners each triangle has: less to keep, and far less for the graphics card to work out.
+// names: the attributes that count (all of them, if left out)
+function share(g, names = Object.keys(g.attributes)) {
+  if (g.index) return g; const A = names.map(k => g.attributes[k]), n = A[0].count, S = A.map(a => a.itemSize * a.array.BYTES_PER_ELEMENT >> 2), W = A.map(a => { const u = new Uint32Array(a.array.buffer, a.array.byteOffset, a.array.byteLength >> 2); if (a.array instanceof Float32Array) for (let k = 0; k < u.length; k++) if (u[k] === 0x80000000) u[k] = 0; return u; });      // (-0 is 0)
+  let size = 64; while (size < n * 2) size *= 2; const T = new Int32Array(size).fill(-1), I = new Uint32Array(n), of = new Uint32Array(n), same = (i, j) => { for (let a = 0; a < W.length; a++) { const u = W[a], s = S[a]; for (let k = 0; k < s; k++) if (u[i * s + k] !== u[j * s + k]) return false; } return true; }; let m = 0;
+  for (let i = 0; i < n; i++) {
+    let h = 0; for (let a = 0; a < W.length; a++) { const u = W[a], s = S[a]; for (let k = i * s, e = k + s; k < e; k++) { h = Math.imul(h ^ u[k], 0x5bd1e995); h ^= h >>> 15; } }
+    for (let q = h & size - 1; ; q = q + 1 & size - 1) { const t = T[q]; if (t < 0) { T[q] = m; of[m] = i; I[i] = m++; break; } if (same(of[t], i)) { I[i] = t; break; } }
   }
-  box(x, y, z, w, h, d, ry, col, rx = 0, rz = 0) { this.add(G.box, mtx(x, y, z, ry, w, h, d, rx, rz), col); }              // centred
+  const o = new THREE.BufferGeometry(); A.forEach((a, k) => { const s = a.itemSize, src = a.array, b = new src.constructor(m * s); for (let i = 0; i < m; i++) for (let j = 0, p = i * s, q = of[i] * s; j < s; j++) b[p + j] = src[q + j]; o.setAttribute(names[k], new THREE.BufferAttribute(b, s, a.normalized)); });
+  o.setIndex(new THREE.BufferAttribute(m < 65536 ? new Uint16Array(I) : I, 1)); return o;
+}
+// numbers in a row that grows, kept the way the graphics card wants them (a town's batches come to millions of them)
+class Row {
+  constructor(T) { this.a = new T(288); this.length = 0; }
+  more(n) { const i = this.length, L = this.length = i + n; if (L > this.a.length) { const b = new this.a.constructor(Math.max(L, this.a.length * 2)); b.set(this.a); this.a = b; } return i; }      // room for n more -> where they go (this.a may be another array afterwards)
+  cut() { return this.a.slice(0, this.length); }
+}
+const normalOf = (a, b, c) => { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
+// Which way round a triangle of such corners ([point, normal]) goes to agree with its normals: 1 as it is, -1 the other way, 0 it has no size
+function facing(a, b, c) {
+  const p = a[0], q = b[0], r = c[0], ux = q[0] - p[0], uy = q[1] - p[1], uz = q[2] - p[2], vx = r[0] - p[0], vy = r[1] - p[1], vz = r[2] - p[2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; if (x * x + y * y + z * z < 1e-14) return 0;
+  return x * (a[1][0] + b[1][0] + c[1][0]) + y * (a[1][1] + b[1][1] + c[1][1]) + z * (a[1][2] + b[1][2] + c[1][2]) < 0 ? -1 : 1;
+}
+// p, n, c, m: every corner's place, normal, color and what it is made of; i: the corners of each triangle
+class PB {
+  constructor(kind) { this.p = new Row(Float32Array); this.n = new Row(Float32Array); this.c = new Row(Float32Array); this.i = new Row(Uint32Array); this.m = null; this.ax = 0; if (kind) { this.m = new Row(Uint32Array); this.as(kind); } }
+  // what is added from here on is made of this (KIND). Only a batch that was begun with a kind keeps track of it
+  as(kind, rough) { const k = KIND[kind]; this.mk = (k[0] | Math.round((rough === undefined ? k[1] : rough) * 255) << 8 | Math.round(k[2] * 255) << 16) >>> 0; return this; }
+  add(geom, m, col) { const g = geom.index ? geom : geom.bare || (geom.bare = share(geom, ['position', 'normal'])), P = g.attributes.position; this.put(P.array, g.attributes.normal.array, P.count, g.index.array, g.index.count, m, col); }
+  put(P, N, n, I, t, m, col) {
+    const e = m.elements, R = col.r, G = col.g, B = col.b, o = this.p.length / 3; _n3.getNormalMatrix(m); const k = _n3.elements;
+    let j = this.p.more(n * 3); this.n.more(n * 3); this.c.more(n * 3); const p = this.p.a, q = this.n.a, c = this.c.a;
+    for (let i = 0; i < n * 3; i += 3, j += 3) {
+      const x = P[i], y = P[i + 1], z = P[i + 2]; p[j] = e[0] * x + e[4] * y + e[8] * z + e[12]; p[j + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; p[j + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+      const u = N[i], v = N[i + 1], w = N[i + 2], a = k[0] * u + k[3] * v + k[6] * w, b = k[1] * u + k[4] * v + k[7] * w, d = k[2] * u + k[5] * v + k[8] * w, l = 1 / (Math.sqrt(a * a + b * b + d * d) || 1); q[j] = a * l; q[j + 1] = b * l; q[j + 2] = d * l; c[j] = R; c[j + 1] = G; c[j + 2] = B;
+    }
+    if (this.m) { const i = this.m.more(n); this.m.a.fill((this.mk | this.ax << 24) >>> 0, i, i + n); }
+    const i0 = this.i.more(t), ix = this.i.a; for (let i = 0; i < t; i++) ix[i0 + i] = o + I[i];
+  }
+  join(b, m) {                    // everything in another batch, put where the matrix says, keeping its colors and what it is made of
+    const c0 = this.c.length, m0 = this.m ? this.m.length : 0; this.put(b.p.a, b.n.a, b.p.length / 3, b.i.a, b.i.length, m, C(0xffffff)); this.c.a.set(b.c.cut(), c0); if (this.m && b.m) this.m.a.set(b.m.cut(), m0);
+  }
+  grain(m, w, h, d) { const e = m.elements, i = h >= w && h >= d ? 4 : w >= d ? 0 : 8, y = e[i + 1], L = Math.hypot(e[i], y, e[i + 2]) || 1; this.ax = Math.abs(y / L) > 0.8 ? 0 : 1 + Math.round((((Math.atan2(e[i], e[i + 2]) / Math.PI) % 1 + 1) % 1) * 253); }      // which way a plank's grain runs: along its longest side (0: upright, else its heading)
+  box(x, y, z, w, h, d, ry, col, rx = 0, rz = 0) { const m = mtx(x, y, z, ry, w, h, d, rx, rz); if (this.m) this.grain(m, w, h, d); this.add(G.box, m, col); this.ax = 0; }              // centred
+  rbox(x, y, z, w, h, d, ry, col, c = 0.02, rx = 0, rz = 0) { const m = mtx(x, y, z, ry, 1, 1, 1, rx, rz); if (this.m) this.grain(m, w, h, d); this.add(roundBox(w, h, d, c), m, col); this.ax = 0; }     // a box whose edges are rounded off
   cyl(x, y, z, r, h, col, rt) { this.add(rt === undefined ? G.cyl : taper(rt / r, 1), mtx(x, y + h / 2, z, 0, r, h, r), col); }   // base at y
   sph(x, y, z, r, col, sy = 1) { this.add(G.sph, mtx(x, y, z, 0, r, r * sy, r), col); }
-  tri(a, b, c, col) { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l; for (const q of [a, b, c]) { this.p.push(q[0], q[1], q[2]); this.n.push(nx, ny, nz); this.c.push(col.r, col.g, col.b); } }
-  quad(a, b, c, d, col) { this.tri(a, b, c, col); this.tri(a, c, d, col); }
-  geom() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); return g; }
-  mesh(mat, o = {}) { if (!this.p.length) return null; const m = new THREE.Mesh(this.geom(), mat); m.castShadow = o.cast !== false; m.receiveShadow = o.receive !== false; (o.parent || world).add(m); this.made = m; return m; }
+  turn(x, y, z, prof, col, seg = 12, ry = 0) { this.add(lathe(prof, seg), mtx(x, y, z, ry), col); }      // something turned on a lathe: [[radius, height], ...] from the bottom up
+  // a wire, a rope or a thin pole, for a batch of its own: it is never drawn thinner than a dot, however far off (wireMat, 18_solid.js), for which every corner tells its radius in millimeters
+  wire(pts, r, col, seg = 3, metal = 0.5) {
+    const k0 = this.m.length, R = i => Math.min(255, Math.round((Array.isArray(r) ? r[i] : r) * 1000)); this.pipe(pts, r, col, seg);
+    for (let k = k0; k < this.m.length; k++) this.m.a[k] = (KIND.wire[0] | R(Math.floor((k - k0) / seg)) << 8 | Math.round(metal * 255) << 16) >>> 0;
+  }
+  // a round bar bent along a line of points
+  pipe(pts, r, col, seg = 6) {
+    const n = pts.length, dir = i => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(d[0], d[1], d[2]) || 1; return [d[0] / l, d[1] / l, d[2] / l]; };
+    const o = this.p.length / 3; let u = null; for (let i = 0; i < n; i++) {
+      const t = dir(i); if (!u) u = Math.abs(t[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]; const k = u[0] * t[0] + u[1] * t[1] + u[2] * t[2]; u = [u[0] - t[0] * k, u[1] - t[1] * k, u[2] - t[2] * k]; const l = Math.hypot(u[0], u[1], u[2]) || 1; u = [u[0] / l, u[1] / l, u[2] / l];
+      const v = [t[1] * u[2] - t[2] * u[1], t[2] * u[0] - t[0] * u[2], t[0] * u[1] - t[1] * u[0]], R = Array.isArray(r) ? r[i] : r, q = pts[i]; for (let j = 0; j < seg; j++) { const a = j / seg * 6.2831853, c = Math.cos(a), s = Math.sin(a), x = u[0] * c + v[0] * s, y = u[1] * c + v[1] * s, z = u[2] * c + v[2] * s; this.corner(q[0] + x * R, q[1] + y * R, q[2] + z * R, x, y, z, col); }
+      if (i) for (let j = 0, a = o + (i - 1) * seg; j < seg; j++) { const k = (j + 1) % seg; this.face(a + j, a + k, a + seg + k); this.face(a + j, a + seg + k, a + seg + j); }
+    }
+  }
+  // a body told by its level cuts, from the bottom up: [[x, y, z, half as wide, half as deep, how square (0: round)], ...]; lit as one smooth skin. A cut of no size closes it
+  loft(R, col, seg = 10, turn = 0) {
+    const n = R.length, nil = r => r[3] + r[4] < 1e-4, P = R.map(r => { const e = 1 - (r[5] || 0), L = []; for (let j = 0; j < seg; j++) { const a = turn + j / seg * 6.2831853, s = Math.sin(a), c = Math.cos(a); L.push([r[0] + r[3] * Math.sign(s) * Math.pow(Math.abs(s), e), r[1], r[2] + r[4] * Math.sign(c) * Math.pow(Math.abs(c), e)]); } return L; });
+    const N = P.map((L, i) => L.map((q, j) => {
+      if (nil(R[i])) return [0, i ? 1 : -1, 0]; const a = P[Math.max(0, i - 1)][j], b = P[Math.min(n - 1, i + 1)][j], c = L[(j + 1) % seg], d = L[(j + seg - 1) % seg], ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - d[0], vy = c[1] - d[1], vz = c[2] - d[2];
+      let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; const l = (Math.hypot(x, y, z) || 1) * (x * (q[0] - R[i][0]) + z * (q[2] - R[i][2]) < 0 ? -1 : 1); return [x / l, y / l, z / l]; }));
+    this.net(P, N, col, true, (i, up) => !nil(R[up ? i + 1 : i]));
+  }
+  // a smooth skin over rows of points, every row as long as the others. mid: what it faces away from, a point or i -> a point; loop: each row closes round on itself
+  sheet(R, col, mid, loop) {
+    const n = R.length, m = R[0].length, M = typeof mid === 'function' ? mid : () => mid, d = (a, b) => [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const N = R.map((L, i) => L.map((q, j) => {
+      const u = d(R[Math.max(0, i - 1)][j], R[Math.min(n - 1, i + 1)][j]), v = loop ? d(L[(j + m - 1) % m], L[(j + 1) % m]) : d(L[Math.max(0, j - 1)], L[Math.min(m - 1, j + 1)]), c = M(i), o = [q[0] - c[0], q[1] - c[1], q[2] - c[2]];
+      let x = u[1] * v[2] - u[2] * v[1], y = u[2] * v[0] - u[0] * v[2], z = u[0] * v[1] - u[1] * v[0], l = Math.hypot(x, y, z); if (l < 1e-9) { [x, y, z] = o; l = Math.hypot(x, y, z) || 1; } if (x * o[0] + y * o[1] + z * o[2] < 0) l = -l; return [x / l, y / l, z / l];
+    }));
+    this.net(R, N, col, loop);
+  }
+  // rows of points P with their normals N, joined up into triangles. on(i, up): whether the lower, or the upper, triangles between row i and the next are wanted (all of them, if left out)
+  net(P, N, col, loop, on) {
+    const o = this.p.length / 3, m = P[0].length, V = P.map((L, i) => L.map((q, j) => { const w = N[i][j]; this.corner(q[0], q[1], q[2], w[0], w[1], w[2], col); return [q, w, o + i * m + j]; })), T = (a, b, c) => { const f = facing(a, b, c); if (f > 0) this.face(a[2], b[2], c[2]); else if (f) this.face(a[2], c[2], b[2]); };
+    for (let i = 0; i + 1 < P.length; i++) for (let j = 0; j < (loop ? m : m - 1); j++) { const k = (j + 1) % m, a = V[i][j], c = V[i + 1][k]; if (!on || on(i, 0)) T(a, V[i][k], c); if (!on || on(i, 1)) T(a, c, V[i + 1][j]); }
+  }
+  turned(a, b, c, col) { const f = facing(a, b, c); if (f > 0) this.smooth(a, b, c, col); else if (f) this.smooth(a, c, b, col); }      // (a triangle of such corners, the way round that agrees with its normals; nothing, if it has no size)
+  corner(x, y, z, u, v, w, col) { const i = this.p.more(3); this.n.more(3); this.c.more(3); const p = this.p.a, n = this.n.a, c = this.c.a; p[i] = x; p[i + 1] = y; p[i + 2] = z; n[i] = u; n[i + 1] = v; n[i + 2] = w; c[i] = col.r; c[i + 1] = col.g; c[i + 2] = col.b; if (this.m) { const k = this.m.more(1); this.m.a[k] = (this.mk | this.ax << 24) >>> 0; } return i / 3; }      // a corner, and which way it faces -> its number
+  face(a, b, c) { const i = this.i.more(3), I = this.i.a; I[i] = a; I[i + 1] = b; I[i + 2] = c; }      // a triangle, by the numbers of its corners
+  smooth(a, b, c, col) { const V = q => this.corner(q[0][0], q[0][1], q[0][2], q[1][0], q[1][1], q[1][2], col), o = V(a); V(b); V(c); this.face(o, o + 1, o + 2); }     // a triangle of corners that each have a normal of their own: [point, normal]
+  // flat ones
+  flat(L, n, col) { const o = this.p.length / 3; for (const q of L) this.corner(q[0], q[1], q[2], n[0], n[1], n[2], col); for (let k = 2; k < L.length; k++) this.face(o, o + k - 1, o + k); }
+  tri(a, b, c, col) { this.flat([a, b, c], normalOf(a, b, c), col); }
+  quad(a, b, c, d, col) { const n = normalOf(a, b, c), k = normalOf(a, c, d); if (n[0] * k[0] + n[1] * k[1] + n[2] * k[2] > 0.99999) this.flat([a, b, c, d], n, col); else { this.flat([a, b, c], n, col); this.flat([a, c, d], k, col); } }
+  // a moulding run round a building (P: its corners), mitred at the corners. prof: [[how far out, height], ...] from the bottom up; on(i): whether it runs along wall i (all of them, if left out)
+  ring(P, prof, col, on) {
+    const n = P.length, N = [], M = []; for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; N.push([(b[1] - a[1]) / L, -(b[0] - a[0]) / L, L]); }
+    for (let i = 0; i < n; i++) { const p = N[(i + n - 1) % n], q = N[i], k = Math.max(0.35, 1 + p[0] * q[0] + p[1] * q[1]); M.push([(p[0] + q[0]) / k, (p[1] + q[1]) / k]); }
+    for (let i = 0; i < n; i++) {
+      if (N[i][2] < 0.05 || on && !on(i)) continue; const j = (i + 1) % n, a = P[i], b = P[j], ma = !on || on((i + n - 1) % n) ? M[i] : N[i], mb = !on || on(j) ? M[j] : N[i], A = q => [a[0] + ma[0] * q[0], q[1], a[1] + ma[1] * q[0]], B = q => [b[0] + mb[0] * q[0], q[1], b[1] + mb[1] * q[0]];
+      if (this.m) this.ax = 1 + Math.round((((Math.atan2(b[0] - a[0], b[1] - a[1]) / Math.PI) % 1 + 1) % 1) * 253);
+      for (let k = 0; k < prof.length - 1; k++) this.quad(A(prof[k]), A(prof[k + 1]), B(prof[k + 1]), B(prof[k]), col);
+      if (ma === N[i]) for (let k = 1; k < prof.length - 1; k++) this.tri(A(prof[0]), A(prof[k + 1]), A(prof[k]), col); if (mb === N[i]) for (let k = 1; k < prof.length - 1; k++) this.tri(B(prof[0]), B(prof[k]), B(prof[k + 1]), col);
+      this.ax = 0;
+    }
+  }
+  // as something to draw; for what is still to be worked on, with every triangle's corners written out one after another
+  geom(shared) {
+    const g = new THREE.BufferGeometry(), I = this.i.a, n = this.i.length, m = this.m && new Uint8Array(this.m.a.buffer), A = [['position', this.p.a, 3], ['normal', this.n.a, 3], ['color', this.c.a, 3]]; if (m) A.push(['mt', m, 4]);
+    for (const [k, a, s] of A) { let b; if (shared) b = a.slice(0, this.p.length / 3 * s); else { b = new a.constructor(n * s); for (let i = 0, o = 0; i < n; i++) for (let j = 0, q = I[i] * s; j < s; j++) b[o++] = a[q + j]; } g.setAttribute(k, new THREE.BufferAttribute(b, s)); }
+    if (shared) g.setIndex(new THREE.BufferAttribute(this.p.length < 65536 * 3 ? new Uint16Array(I.subarray(0, n)) : this.i.cut(), 1)); return g;
+  }
+  mesh(mat, o = {}) {
+    if (!this.p.length) return null; const g = this.geom(true); if (o.sq) { for (const r of [this.p, this.n, this.c, this.m, this.i]) if (r) r.a = null; return this.made = bySquare(g, mat, o); }      // (a big batch lets go of its own copy: nothing can be added to it after that)
+    const m = new THREE.Mesh(g, mat); m.castShadow = o.cast !== false; m.receiveShadow = o.receive !== false; (o.parent || world).add(m); this.made = m; return m;
+  }
+}
+// A box with its edges rounded off: narrow slanting faces along the edges, lit as if they were round
+function roundBox(w, h, d, c) {
+  c = Math.min(c, w * 0.45, h * 0.45, d * 0.45); const key = 'b' + Math.round(w * 500) + '_' + Math.round(h * 500) + '_' + Math.round(d * 500) + '_' + Math.round(c * 2000); if (G.cache[key]) return G.cache[key];
+  const p = [], n = [], H = [w / 2, h / 2, d / 2], V = (s, k) => { const q = [0, 1, 2].map(i => s[i] * (H[i] - (i === k ? 0 : c))), m = [0, 0, 0]; m[k] = s[k]; return [q, m]; };
+  const tri = (a, b, e) => { const u = [0, 1, 2].map(i => b[0][i] - a[0][i]), v = [0, 1, 2].map(i => e[0][i] - a[0][i]), x = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], o = a[0][0] + b[0][0] + e[0][0], y = a[0][1] + b[0][1] + e[0][1], z = a[0][2] + b[0][2] + e[0][2]; for (const q of x[0] * o + x[1] * y + x[2] * z > 0 ? [a, b, e] : [a, e, b]) { p.push(...q[0]); n.push(...q[1]); } }, quad = (a, b, e, f) => { tri(a, b, e); tri(a, e, f); };
+  for (let k = 0; k < 3; k++) { const i = (k + 1) % 3, j = (k + 2) % 3, S = (a, b, e) => { const s = [0, 0, 0]; s[k] = a; s[i] = b; s[j] = e; return s; };
+    for (const a of [-1, 1]) quad(V(S(a, -1, -1), k), V(S(a, 1, -1), k), V(S(a, 1, 1), k), V(S(a, -1, 1), k));
+    for (const a of [-1, 1]) for (const b of [-1, 1]) quad(V(S(a, b, -1), k), V(S(a, b, 1), k), V(S(a, b, 1), i), V(S(a, b, -1), i)); }
+  for (const a of [-1, 1]) for (const b of [-1, 1]) for (const e of [-1, 1]) tri(V([a, b, e], 0), V([a, b, e], 1), V([a, b, e], 2));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); return G.cache[key] = g;
+}
+// Something turned on a lathe. Where the outline bends sharply there is an edge; elsewhere it is lit as one smooth curve
+function lathe(prof, seg = 12) {
+  const key = 'l' + seg + JSON.stringify(prof); if (G.cache[key]) return G.cache[key]; const n = prof.length, sn = []; for (let i = 0; i < n - 1; i++) { const a = prof[i], b = prof[i + 1], x = b[1] - a[1], y = a[0] - b[0], l = Math.hypot(x, y) || 1; sn.push([x / l, y / l]); }
+  const nor = (i, k) => { const o = sn[i + (k ? 1 : -1)], s = sn[i]; if (!o || o[0] * s[0] + o[1] * s[1] < 0.72) return s; const x = o[0] + s[0], y = o[1] + s[1], l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
+  const p = [], q = []; for (let i = 0; i < n - 1; i++) { const a = prof[i], b = prof[i + 1], na = nor(i, 0), nb = nor(i, 1); for (let j = 0; j < seg; j++) { const s = j / seg * 6.2831853, t = (j + 1) / seg * 6.2831853, V = (P, N, w) => { p.push(Math.sin(w) * P[0], P[1], Math.cos(w) * P[0]); q.push(Math.sin(w) * N[0], N[1], Math.cos(w) * N[0]); };
+    if (a[0] > 1e-4) { V(a, na, s); V(a, na, t); V(b, nb, t); } if (b[0] > 1e-4) { V(a, na, s); V(b, nb, t); V(b, nb, s); } } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(q, 3)); return G.cache[key] = g;
+}
+// A merged batch as one mesh for each map square it reaches into (o.sq: the town's Squares; o.cell: how wide a square is), all reading the same corners:
+// what is out of sight, or farther off than o.far, is not drawn. What it gives back stands for the whole batch (56_wreck.js takes parts out of it)
+const SMALL = [];      // (o.small: made of such small things that they would not show in the sun's coarse shadow map: 20_environment.js leaves these out of it)
+function bySquare(geom, mat, o) {
+  const P = geom.attributes.position.array, I = geom.index ? geom.index.array : null, n = (I ? I.length : P.length / 3) / 3 | 0, cell = o.cell || 96, key = new Int32Array(n), by = new Map(), at = i => (I ? I[i] : i) * 3;
+  for (let i = 0; i < n; i++) { const a = at(i * 3), b = at(i * 3 + 1), c = at(i * 3 + 2), k = Math.floor((P[a] + P[b] + P[c]) / 3 / cell) * 4096 + Math.floor((P[a + 2] + P[b + 2] + P[c + 2]) / 3 / cell); key[i] = k; by.set(k, (by.get(k) || 0) + 1); }
+  for (const [k, c] of by) by.set(k, { a: new Uint32Array(c * 3), n: 0 }); for (let i = 0; i < n; i++) { const q = by.get(key[i]); for (let j = 0; j < 3; j++) q.a[q.n++] = at(i * 3 + j) / 3; }
+  for (const q of by.values()) {
+    const g = new THREE.BufferGeometry(), B = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (const k in geom.attributes) g.setAttribute(k, geom.attributes[k]); g.setIndex(new THREE.BufferAttribute(q.a, 1));
+    for (const i of q.a) for (let k = 0; k < 3; k++) { const v = P[i * 3 + k]; if (v < B[k]) B[k] = v; if (v > B[k + 3]) B[k + 3] = v; } g.boundingBox = new THREE.Box3(new THREE.Vector3(B[0], B[1], B[2]), new THREE.Vector3(B[3], B[4], B[5])); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
+    const m = new THREE.Mesh(g, mat), s = g.boundingSphere; m.castShadow = o.cast !== false; m.receiveShadow = o.receive !== false; if (o.order) m.renderOrder = o.order; if (o.small) SMALL.push(m); (o.parent || world).add(m); o.sq.parts.push({ m, x: s.center.x, z: s.center.z, r: Math.hypot(B[3] - B[0], B[5] - B[2]) / 2, far: o.far || 1e9 });
+  }
+  return { geometry: geom, material: mat };
 }
 const COL = {}; const col = hex => COL[hex] || (COL[hex] = C(hex));
 
@@ -202,7 +287,7 @@ const COL = {}; const col = hex => COL[hex] || (COL[hex] = C(hex));
 // by map square. Before a frame is drawn, the blocks of the squares in view (or close by: their shadows may reach into view) are packed
 // to the front of the instance buffers and the count is cut to match, so the rest never reaches the graphics card.
 class Squares {
-  constructor(cell = 140) { this.cell = cell; this.sq = new Map(); this.sets = []; this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); this.inv = new THREE.Matrix4(); this.sp = new THREE.Sphere(); this.drawn = 0; this.all = 0; }
+  constructor(cell = 140) { this.cell = cell; this.sq = new Map(); this.sets = []; this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); this.inv = new THREE.Matrix4(); this.sp = new THREE.Sphere(); this.drawn = 0; this.all = 0; this.parts = []; }     // (parts: meshes of merged batches, one to a square: bySquare)
   // meshes: InstancedMeshes that show the same instances (a car's paint, trim and glass); inst: [{ m: Matrix4, x, z, c: Color }]; tinted: the one mesh
   // among them that takes each instance's colour; far and near: the set is drawn only for squares no farther than far metres and no nearer than near
   // (so a detailed set up close can hand over to a plain one of the same things farther off)
@@ -221,13 +306,13 @@ class Squares {
     cam.updateMatrixWorld(); this.fr.setFromProjectionMatrix(this.pm.multiplyMatrices(cam.projectionMatrix, this.inv.copy(cam.matrixWorld).invert()));
     const rr = this.cell * 0.7072, r = rr + pad; this.sp.radius = r;   // rr: from the middle of a square to its corner
     for (const s of this.sq.values()) { s.d = Math.hypot(-s.x - cam.position.x, s.z - cam.position.z); this.sp.center.set(-s.x, 8, s.z); s.on = s.d < near + r || this.fr.intersectsSphere(this.sp); }   // the town is mirrored: scene x = -east
-    let drawn = 0;
+    let drawn = 0; const K = [0.45, 0.6, 0.75, 0.9, 1][clamp(POST.Q.level, 0, 4)];      // (on a slow machine the simpler models take over nearer by: 12_render.js)
     for (const S of this.sets) {
-      let same = true; for (let i = 0; i < S.blocks.length; i++) { const b = S.blocks[i], v = b.sq.on && b.sq.d < S.far + rr && b.sq.d >= S.near + rr ? 1 : 0; if (v !== S.was[i]) { S.was[i] = v; same = false; } }
+      let same = true; for (let i = 0; i < S.blocks.length; i++) { const b = S.blocks[i], v = b.sq.on && b.sq.d < S.far * K + rr && b.sq.d >= S.near * K + rr ? 1 : 0; if (v !== S.was[i]) { S.was[i] = v; same = false; } }
       if (!same) { let n = 0; for (let i = 0; i < S.blocks.length; i++) if (S.was[i]) { const b = S.blocks[i]; S.M.array.set(b.mat, n * 16); if (S.K) S.K.array.set(b.colr, n * 3); n += b.n; } S.M.needsUpdate = true; if (S.K) S.K.needsUpdate = true; for (const m of S.meshes) { m.count = n; m.visible = n > 0; } S.n = n; }
       if (S.near < 0) drawn += S.n;
     }
-    this.drawn = drawn;
+    this.drawn = drawn; for (const p of this.parts) p.m.visible = Math.hypot(-p.x - cam.position.x, p.z - cam.position.z) - p.r < p.far * K;
   }
 }
 

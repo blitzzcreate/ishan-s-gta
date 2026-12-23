@@ -10,20 +10,21 @@ const WARP = (() => {
   const ov = document.createElement('div'); ov.id = 'warp'; document.body.appendChild(ov);
   // ---- the view through the gate
   const flt = renderer.capabilities.isWebGL2 ? !!renderer.extensions.get('EXT_color_buffer_float') : !!renderer.extensions.get('EXT_color_buffer_half_float');
-  const SEEN = [], seen = i => SEEN[i] || (SEEN[i] = { rt: new THREE.WebGLRenderTarget(512, 288, { type: flt ? THREE.HalfFloatType : THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }), at: -1e9, tod: '' });   // the picture in each gate of the town in play, by the gate's place in the town's list
+  const picture = () => { const o = { type: flt ? THREE.HalfFloatType : THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }; if (!(SAMPLES > 1 && flt) || TEST.plain) return new THREE.WebGLRenderTarget(896, 504, o); const t = new THREE.WebGLMultisampleRenderTarget(896, 504, o); t.samples = Math.min(4, SAMPLES); return t; };      // (as smooth at the edges as the picture it is seen in)
+  const SEEN = [], seen = i => SEEN[i] || (SEEN[i] = { rt: picture(), at: -1e9, tod: '' });   // the picture in each gate of the town in play, by the gate's place in the town's list
   const back = (g, from) => { const there = TOWNS[g.to]; return (there && (there.x.GATES.find(q => q.to === from) || there.x.GATES[0])) || null; };   // the gate at the far end of g: the one in that town that leads back here
-  const warm = new THREE.WebGLRenderTarget(64, 36), pcam = new THREE.PerspectiveCamera(64, 16 / 9, 0.4, 3000);
+  const warm = new THREE.WebGLRenderTarget(64, 36), pcam = new THREE.PerspectiveCamera(64, 16 / 9, 0.4, 7000);
   let snaps = 0; const warmed = new Set();
   function draw(there, target) {   // the other town, drawn from pcam into a picture: this town is put out of sight for it, and so are the name tags that float in the scene
     const here = TOWN, auto = renderer.shadowMap.autoUpdate, rt0 = renderer.getRenderTarget(), tags = scene.children.filter(o => o.isSprite && o.visible);
-    here.world.visible = false; there.world.visible = true; for (const o of tags) o.visible = false; there.x.cullTown(pcam); renderer.shadowMap.autoUpdate = false;
+    here.world.visible = false; there.world.visible = true; for (const o of tags) o.visible = false; there.x.cullTown(pcam); renderer.shadowMap.autoUpdate = false; const skyAt = [sky, backdrop].map(o => o.position.clone()); sky.position.copy(pcam.position); backdrop.position.x = pcam.position.x; backdrop.position.z = pcam.position.z;
     renderer.setRenderTarget(target); renderer.render(scene, pcam); renderer.setRenderTarget(rt0);
-    renderer.shadowMap.autoUpdate = auto; there.world.visible = false; here.world.visible = true; for (const o of tags) o.visible = true;
+    [sky, backdrop].forEach((o, i) => o.position.copy(skyAt[i])); renderer.shadowMap.autoUpdate = auto; there.world.visible = false; here.world.visible = true; for (const o of tags) o.visible = true;
   }
+  const gateView = g => { pcam.position.set(-(g.x - g.f[0] * 1.2), 2.6, g.z - g.f[1] * 1.2); pcam.up.set(0, 1, 0); pcam.lookAt(-(g.x - g.f[0] * 80), 2.6, g.z - g.f[1] * 80); pcam.updateMatrixWorld(); };      // where a gate's picture is taken from: just inside it, looking into its town
   function snapshot(t, g, i) {
     const there = TOWNS[g.to], g2 = back(g, TOWN.id); if (!g2) return;
-    pcam.position.set(-(g2.x - g2.f[0] * 1.2), 2.6, g2.z - g2.f[1] * 1.2); pcam.up.set(0, 1, 0); pcam.lookAt(-(g2.x - g2.f[0] * 80), 2.6, g2.z - g2.f[1] * 80); pcam.updateMatrixWorld();
-    const s = seen(i); draw(there, s.rt); g.show(s.rt.texture, true); s.at = t; s.tod = todName; snaps++;
+    gateView(g2); const s = seen(i); draw(there, s.rt); g.show(s.rt.texture, true); s.at = t; s.tod = todName; snaps++;
   }
   function warmUp() {              // while the loading screen is still up: each of the other towns drawn once, all of it, from high above and very small, so that the first look through a gate (and the first minute there) does not stall on it
     for (const id in TOWNS) {
@@ -31,27 +32,29 @@ const WARP = (() => {
       try { pcam.position.set(-cx, 950, cz); pcam.up.set(0, 0, 1); pcam.lookAt(-cx, 0, cz); pcam.updateMatrixWorld(); draw(there, warm); } catch (e) { }
     }
   }
-  // ---- the tunnel between: one rectangle over the whole screen, all of it done in the shader
+  // ---- the tunnel between: one rectangle over the whole screen, all of it done in the shader: the tunnel seen in the gates (19_tunnel.js), from a car's height, at speed
   const tun = new THREE.ShaderMaterial({
-    depthTest: false, depthWrite: false, uniforms: { uT: { value: 0 }, uP: { value: 0 }, uA: { value: 1.6 } },
+    depthTest: false, depthWrite: false, toneMapped: false, uniforms: { uT: { value: 0 }, uP: { value: 0 }, uA: { value: 1.6 }, tFar: { value: null }, uFar: { value: 0 }, uPlain: { value: 0 } },
     vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: `
-      uniform float uT, uP, uA; varying vec2 vU;
-      float hsh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      void main(){
-        vec2 p = (vU - 0.5) * vec2(uA, 1.0); float r = length(p) + 1e-4, a = atan(p.y, p.x), z = 0.32 / (r + 0.03), sp = uT * 5.0;
-        float s1 = sin(a * 9.0 + z * 2.1 - sp * 3.0), s2 = sin(a * 17.0 - z * 3.3 - sp * 4.1 + 1.7), s3 = sin(a * 5.0 + z * 0.9 - sp * 1.3 + 4.0);
-        float streak = pow(max(0.0, s1 * 0.5 + s2 * 0.35 + s3 * 0.35), 2.2) * 2.4;
-        float ai = floor((a + 3.14159265) / 6.2831853 * 120.0), dash = fract(hsh(vec2(ai, 3.1)) + z * 0.55 - sp * (0.5 + hsh(vec2(ai, 9.7)))), star = smoothstep(0.9, 1.0, dash) * step(0.55, hsh(vec2(ai, 5.3)));
-        float rings = pow(0.5 + 0.5 * sin(z * 3.2 - sp * 2.4), 6.0);
-        vec3 cyan = vec3(0.1, 0.86, 1.0), pink = vec3(1.0, 0.25, 0.62), blue = vec3(0.12, 0.2, 0.75);
-        vec3 c = blue * 0.16 + mix(cyan, pink, 0.5 + 0.5 * sin(a * 2.0 + uT * 1.3 + z * 0.4)) * (streak + rings * 0.5) + vec3(0.9, 1.0, 1.0) * star * 1.4;
-        c *= smoothstep(0.02, 0.3, r) * (0.55 + 0.45 * smoothstep(1.1, 0.2, r));
-        c += vec3(0.85, 0.97, 1.0) * (0.05 / (r * r * 9.0 + 0.012));                     // the light at the far end
-        float white = (1.0 - smoothstep(0.0, 0.14, uP)) + smoothstep(0.8, 1.0, uP) + smoothstep(0.62, 1.0, uP) * (0.02 / (r * r + 0.02));
-        gl_FragColor = vec4(mix(c, vec3(1.0), clamp(white, 0.0, 1.0)), 1.0);
-      }`
+uniform float uT, uP, uA, uFar, uPlain; uniform sampler2D tFar; varying vec2 vU;
+${TUNNEL_GLSL}
+void main() {
+ vec2 q = ( vU - 0.5 ) * vec2( uA, 1.0 ), R = vec2( 7.2, 5.0 ); float r = length( q ), sw = sin( uT * 1.9 ) * 0.10, L = 7.0 + 92.0 * pow( 1.0 - uP, 1.7 ), k; vec3 e, d = normalize( vec3( ( q.x * cos( sw ) - q.y * sin( sw ) ) * 1.5, ( q.x * sin( sw ) + q.y * cos( sw ) ) * 1.5 + 0.02, 1.0 ) ); tBlur = 0.09; tRing = 11.0;
+ vec3 c = tunnel( vec3( 0.0, - 0.7, 0.0 ), d, R, - 2.4, L, - uT * 9.0, k, e ) * vec3( 0.85, 0.9, 1.0 );
+ // the far end: the town that is waiting there, brighter than all this, and its light down the tube and along the wet road
+ vec2 f = e.xy / R; vec3 far = vec3( 0.55, 0.86, 1.0 ) * ( 0.9 + 1.4 * exp( - dot( f, f ) * 3.0 ) ); if ( uFar > 0.0 ) far = mix( far, min( texture2D( tFar, 0.5 + f * vec2( 0.38, 0.47 ) ).rgb, 6.0 ) * 1.25 + 0.03, uFar );
+ c += k * far * ( k < 1.0 ? 0.55 : 1.0 ) * smoothstep( 1.0, 0.94, dot( f, f ) );
+ float a = 5.0 / L / 1.5, g = max( r - a * 0.9, 0.0 ); c += vec3( 0.16, 0.55, 1.0 ) * ( 0.05 + 0.10 * uP ) * exp( - g * ( 9.0 - 5.0 * uP ) ) * ( k > 0.0 ? 0.15 : 1.0 );
+ { float y = - q.y - a * 0.3; if ( y > 0.0 ) c += vec3( 0.45, 0.78, 1.0 ) * 0.16 * exp( - pow( q.x / ( a * 0.8 + y * 0.16 ), 2.0 ) ) * exp( - y * 5.0 ); }
+ c *= 1.0 - 0.5 * smoothstep( 0.35, 1.1, r );
+ float white = 1.0 - smoothstep( 0.0, 0.16, uP ) + smoothstep( 0.84, 1.0, uP ); c = mix( c, vec3( 14.0 ), clamp( white, 0.0, 1.0 ) * clamp( white, 0.0, 1.0 ) );
+ if ( uPlain > 0.5 ) c = 1.0 - exp( - c * 1.25 );
+ gl_FragColor = vec4( c, 1.0 );
+ #include <encodings_fragment>
+}`
   });
+  const LOOK = { con: 1.22, sat: 1.18, tint: new THREE.Vector3(1, 1, 1), lift: new THREE.Vector3(0, 0, 0), bloom: 0.16, vig: 0.30, ao: 0, shaft: 0 };
   const tscene = new THREE.Scene(), tcam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); { const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), tun); q.frustumCulled = false; tscene.add(q); }
   function sound() {
     if (!AUD.on || !AUD.ctx) return;
@@ -69,10 +72,11 @@ const WARP = (() => {
   TOWN_HOOKS.push(() => { prevS = []; for (const s of SEEN) if (s) s.at = -1e9; });
   function go(g) { via = g; phase = 1; pt = 0; v0 = clamp(Math.abs(P.v), 9, 17); document.body.classList.add('warp'); NAV.close(); BIGMAP.close(); sound(); }
   function arrive() {              // the towns change places, and the car is put down just inside the far gate, heading into town
-    const from = TOWN.id; HUNT.quit(); useTown(via.to); const g = GATES.find(q => q.to === from) || GATES[0]; inG = Math.max(0, GATES.indexOf(g)); trips++;
+    const from = TOWN.id, i0 = Math.max(0, GATES.indexOf(via)), was = SEEN[i0], shown = !!(was && was.at > -1e8 && was.tod === todName); HUNT.quit(); useTown(via.to); const g = GATES.find(q => q.to === from) || GATES[0]; inG = Math.max(0, GATES.indexOf(g)); trips++;
     P.x = g.x - g.f[0] * 7 - g.r[0] * g.lane; P.z = g.z - g.f[1] * 7 - g.r[1] * g.lane; P.h = ((g.h + 180) % 360) * D2R; P.v = v0; P.steer = 0; camInit = false; prevS = [];
     TRAF.clear(P.x, P.z, 24);
     phase = 2; pt = 0; tun.uniforms.uA.value = innerWidth / innerHeight;
+    try { const s = seen(i0); if (!shown) { gateView(g); draw(TOWN, s.rt); } tun.uniforms.tFar.value = s.rt.texture; tun.uniforms.uFar.value = 1; } catch (e) { tun.uniforms.uFar.value = 0; }      // (what is at the end of the tunnel: the picture that was in the gate, or one made now if there was none)
     try { updateCamera(0.016); cullTown(); const rt0 = renderer.getRenderTarget(); renderer.setRenderTarget(warm); renderer.render(scene, camera); renderer.setRenderTarget(rt0); } catch (e) { }   // the new town drawn once out of sight, so that its first frame on screen does not stall
     warmed.add(TOWN.id); warmUp();      // (and any town that was built just now, for its gate here)
   }
@@ -102,7 +106,7 @@ const WARP = (() => {
     else if (phase === 3) { pt += raw; ov.style.opacity = Math.max(0, 1 - pt / OUT).toFixed(3); if (pt >= OUT) { phase = 0; ov.style.opacity = 0; } }
   }
   function fly(raw) {              // between the towns: only the tunnel is drawn
-    pt += raw; if (TEST.warpHold) pt = FLY * TEST.warpHold; tun.uniforms.uT.value += raw; tun.uniforms.uP.value = Math.min(1, pt / FLY); ov.style.opacity = 0; renderer.render(tscene, tcam); if (pt >= FLY) landed();
+    pt += raw; if (TEST.warpHold) pt = FLY * TEST.warpHold; tun.uniforms.uT.value += raw; tun.uniforms.uP.value = Math.min(1, pt / FLY); ov.style.opacity = 0; tun.uniforms.uPlain.value = POST.on ? 0 : 1; POST.render(tscene, tcam, { ao: 0, grade: LOOK }); if (pt >= FLY) landed();
   }
   function skip() { if (phase === 1) arrive(); if (phase === 2) landed(); phase = 0; ov.style.opacity = 0; ov.textContent = ''; document.body.classList.remove('warp'); }   // straight to the far side (tests)
   const dot = (g, x, y, k) => { g.lineWidth = 3.2 * k; g.strokeStyle = '#19c3d6'; g.fillStyle = '#ff3d95'; g.beginPath(); g.arc(x, y, 7 * k, 0, 6.283); g.stroke(); g.beginPath(); g.arc(x, y, 2.8 * k, 0, 6.283); g.fill(); };

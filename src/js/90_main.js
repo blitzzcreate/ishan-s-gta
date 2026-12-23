@@ -4,14 +4,14 @@
 setTOD(TEST.tod || 'sunset');                   // everything starts at sunset; T cycles on to night and day
 HOME.labels();
 if (TEST.keys) Object.assign(keys, TEST.keys);
-if (TEST.noShadow) { renderer.shadowMap.enabled = false; sunLight.castShadow = false; }
+if (TEST.noShadow) { renderer.shadowMap.enabled = false; sunLight.castShadow = sunFar.castShadow = sunFar.visible = false; }
 if (TEST.hide) for (const id of ['tl', 'btns', 'help', 'mini', 'speedo', 'note', 'nav', 'race']) $(id).style.display = 'none';
 if (TEST.dest) console.log('NAV go ' + NAV.goName(TEST.dest) + ' ' + JSON.stringify(NAV.state()));
 if (TEST.reach) console.log('REACH ' + JSON.stringify(NAV.reachAll()));
 if (TEST.snap !== undefined) { const q = NAV.at(TEST.snap); if (q) { P.x = q[0]; P.z = q[1]; P.h = q[2] * D2R; camInit = false; } }
 if (TEST.cam) $('bCam').firstChild.textContent = 'Camera: ' + CAM_NAMES[camMode].toLowerCase();
 {
-  let last = performance.now(), simT = TEST.t0 || 0, frames = 0, acc = 0, accN = 0, warm = 0, miniTick = 0, opened = false, looked = false;
+  let last = performance.now(), simT = TEST.t0 || 0, frames = 0, miniTick = 0, opened = false, looked = false, trying = !window.TEST, tryT = 0;
   const HOLD = window.TEST ? (TEST.hold || 0) : 6000, T0 = window.LOAD_T0 || 0;   // the loading screen stays up at least this long (ms) on purpose; its status lines and the car on its road are timed to match
   function step(dt) {
     if (CITY.held()) return;   // (the phone is out, 86_city.js: the street waits)
@@ -23,25 +23,40 @@ if (TEST.cam) $('bCam').firstChild.textContent = 'Camera: ' + CAM_NAMES[camMode]
   function simLog() { let bad = 0, mv = 0, stuck = 0; for (const c of TRAF.cars) { if (!isFinite(c.x + c.z + c.v + c.s)) bad++; if (c.v > 0.5) mv++; if (c.stuck > 15) stuck++; } console.log('SIM t=' + simT.toFixed(0) + ' player=' + P.x.toFixed(1) + ',' + P.z.toFixed(1) + ' v=' + P.v.toFixed(1) + ' cars=' + TRAF.cars.length + ' moving=' + mv + ' longstuck=' + stuck + ' bad=' + bad + ' pedsOnRoad=' + PEDS.list.filter(p => p.road).length + ' pedsWaiting=' + PEDS.list.filter(p => p.hold).length + ' nav=' + JSON.stringify(NAV.state()) + ' | ' + $('navA').textContent + ' | ' + $('navB').textContent); }
   if (TEST.simSteps) { for (let i = 1; i <= TEST.simSteps; i++) { step(1 / 30); if (i % (TEST.logEvery || 300) === 0) simLog(); } }
   if (TEST.dump) { console.log('PEDS ' + PEDS.list.slice(0, 10).map(p => p.x.toFixed(1) + ',' + p.z.toFixed(1) + ',' + (p.h / D2R).toFixed(0)).join(' | ')); console.log('CARS ' + TRAF.cars.slice(0, 10).map(c => c.x.toFixed(1) + ',' + c.z.toFixed(1) + ',' + (c.h / D2R).toFixed(0)).join(' | ')); }
+  let homeK = MODE === 'home' ? 1 : 0;      // (the street behind the menu is drawn a little brighter)
+  const cars = []; for (const t in CARS) for (const q of [-1, 0, 1]) cars.push(() => carLean(carWith(t, q, false).geo));      // (every shape of car the streets may need, made before the first one comes round a corner)
+  // in the woods the picture is taken for the shade under the trees, which an eye gets used to within a second or so
+  let woodK = 0; const woodP = new THREE.Vector3(1e9, 0, 0);
+  function woods(dt) {
+    const p = camera.position; let s = 0; if (world.visible && p.y < 20) for (const q of [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6]]) s += woodsAt(-p.x + q[0], p.z + q[1]) / 5;
+    s = clamp((s - 0.24) / 0.3, 0, 1) * clamp((20 - p.y) / 10, 0, 1); woodK += (s - woodK) * (p.distanceTo(woodP) > 30 ? 1 : Math.min(1, dt * 1.5)); woodP.copy(p);
+  }
+  const draw = () => POST.render(scene, camera, { sun: sunDir, gain: (1 + 0.32 * homeK) * (1 + 1.1 * woodK) });
+  const made = POST.ahead(scene, camera);      // (what the graphics driver has to make ready: asked for all at once, and the page stays awake while it works)
   function frame(now) {
-    const held = !opened && performance.now() - T0 < HOLD;     // measured on the same clock the loading screen was stamped with
-    if (held && frames >= 3) { if (!looked) { looked = true; for (const id in TOWNS) TOWNS[id].x.TRAF.ground.make(); } last = now; requestAnimationFrame(frame); return; }   // everything is built and drawn; wait out the loading screen without burning the graphics card (the open ground of each town is looked over meanwhile: cars that leave the lanes need it)
+    if (!frames && !made.ready()) { last = now; requestAnimationFrame(frame); return; }
+    const held = !opened && (performance.now() - T0 < HOLD || (trying && tryT < 3000));     // measured on the same clock the loading screen was stamped with
+    if (held && frames >= 3) {       // everything is built and drawn. What is left of the loading screen's time goes to the things that would make the game stop for a moment later on: the shapes of cars, the open ground of each town (cars that leave the lanes need it), and how much this machine can draw
+      if (cars.length) cars.pop()(); else if (!looked) { looked = true; for (const id in TOWNS) TOWNS[id].x.TRAF.ground.make(); }
+      else if (trying) { const a = performance.now(); trying = PACE.trial(() => { updateEnv(0, simT, -P.x, P.z); draw(); }); tryT += performance.now() - a; } else PACE.idle((now - last) / 1000);
+      last = now; requestAnimationFrame(frame); return;
+    }
     const raw = (now - last) / 1000; last = now; const dt = Math.min(0.05, Math.max(0.001, raw)); frames++;
-    if (MODE === 'garage') { GARAGE.update(dt, now / 1000); FX.garage(dt); audioUpdate(); renderer.render(GARAGE.scene, GARAGE.camera); }
+    if (MODE === 'garage') { GARAGE.update(dt, now / 1000); FX.garage(dt); audioUpdate(); GU.uHeadP.value.w = 0; GU.uWet.value = 0; GU.uLampK.value.set(0, 0, 0, 0); POST.render(GARAGE.scene, GARAGE.camera, GARAGE.look); }
     else if (WARP.flying()) { WARP.fly(Math.min(0.1, Math.max(0.001, raw))); audioUpdate(); }   // between the towns
     else {
       step(dt); if (MODE === 'home' || (MODE === 'race' && RACE.done())) HOME.view(dt * FX.spin()); else updateCamera(dt); FX.cam(Math.min(0.1, Math.max(0.001, raw))); if (MODE === 'race') RACE.tags();   // the flight in keeps real time on slow machines
       if (TEST.eye) { const e = TEST.eye; camera.position.set(-e[0], e[1], e[2]); camera.lookAt(-e[3], e[4], e[5]); camera.fov = e[6] || 40; camera.updateProjectionMatrix(); }
-      updateEnv(dt, simT, -P.x, P.z);
+      updateEnv(dt, simT, -P.x, P.z); GU.uWet.value = TOD.wet;
       if (MODE === 'drive') { updateHUD(dt, simT); if ((miniTick++ & 1) === 0) drawMini(); }
       else if (MODE === 'race') { updateDash(dt); if ((miniTick++ & 1) === 0) RACE.mini(); }
       audioUpdate();
       if (BIGMAP.isOpen() && frames % 3 === 0) BIGMAP.draw();
       if (MODE === 'drive' && frames % 2 === 0) BIGMAP.halfDraw(); BIGMAP.halfView();
-      if (world.visible) { WARP.frame(simT, Math.min(0.1, Math.max(0.001, raw))); cullTown(); }
-      renderer.render(scene, camera);
+      if (world.visible) { WARP.frame(simT, Math.min(0.1, Math.max(0.001, raw))); cullTown(); } else { GU.uLampK.value.set(0, 0, 0, 0); RACE.cull(); }
+      headLight(); homeK += ((MODE === 'home' ? 1 : 0) - homeK) * Math.min(1, raw * 2.5); woods(raw); draw();
     }
-    if (!opened && frames >= 2 && !held) { opened = true; FX.begin(); if (window.TEST && TEST.pick) NAV.open(); const l = $('load'); l.dataset.done = 1; l.style.opacity = 0; setTimeout(() => { l.style.display = 'none'; }, 750); if (TEST.hide) l.style.display = 'none'; }
+    if (!opened && frames >= 2 && !held) { opened = true; while (cars.length) cars.pop()(); FX.begin(); if (window.TEST && TEST.pick) NAV.open(); const l = $('load'); l.dataset.done = 1; l.style.opacity = 0; setTimeout(() => { l.style.display = 'none'; }, 750); if (TEST.hide) l.style.display = 'none'; }
     if (frames === 3 && TEST.find) for (const t of TEST.find) console.log('FIND ' + JSON.stringify(t) + ' -> ' + JSON.stringify(NAV.find(t)) + ' | ' + $('pickN').textContent);
     if (frames === 3 && TEST.type !== undefined) NAV.find(TEST.type);
     if (frames === 3 && TEST.bigmap) { BIGMAP.open(); if (typeof TEST.bigmap === 'string') BIGMAP.select(TEST.bigmap); console.log('BIGMAP open=' + BIGMAP.isOpen() + ' labels=' + JSON.stringify(BIGMAP.labels()) + ' canvas=' + $('mapC').width + 'x' + $('mapC').height + ' info=' + $('mapI').textContent); }
@@ -214,8 +229,7 @@ if (TEST.cam) $('bCam').firstChild.textContent = 'Camera: ' + CAM_NAMES[camMode]
     }
     if (frames === 3 && TEST.click) { const b = document.querySelectorAll('#pickL button')[TEST.click - 1]; if (b) b.click(); console.log('CLICK ' + JSON.stringify(NAV.state()) + ' sound=' + AUD.on + ' pickerOpen=' + NAV.isOpen() + ' banner=' + $('navA').textContent + ' / ' + $('navB').textContent + ' label=' + $('bSnd').textContent); }
     if (frames === 4 && window.TEST) console.log('INFO calls=' + renderer.info.render.calls + ' tris=' + renderer.info.render.triangles + ' tex=' + renderer.info.memory.textures + ' geo=' + renderer.info.memory.geometries + ' cars=' + TRAF.cars.length + ' peds=' + PEDS.list.length + ' town=' + TOWN.id + ' trees+parked drawn=' + townStats().inst + ' squares=' + townStats().squares);
-    // adaptive resolution: keep the frame rate up on slower graphics hardware
-    if (!FX.flying()) warm += raw; if (warm > 3 && !window.TEST) { acc += raw; accN++; if (accN >= 90) { const avg = acc / accN; acc = 0; accN = 0; if (avg > 0.03 && pixelRatio > 0.8) { pixelRatio = Math.max(0.8, pixelRatio - 0.25); renderer.setPixelRatio(pixelRatio); } else if (avg > 0.045 && sunLight.shadow.mapSize.x > 1024) { sunLight.shadow.mapSize.set(1024, 1024); sunLight.shadow.map && sunLight.shadow.map.dispose(); sunLight.shadow.map = null; } } }
+    if (opened && !window.TEST) PACE.frame(raw);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

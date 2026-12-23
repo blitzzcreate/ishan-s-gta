@@ -41,6 +41,10 @@ const CITY = (() => {
   const RESPRAY = 250;
   const LOOK_ME = [0xff5fa8, 0x23262b, 0xd9a47e, 0x2e2018, 0xe8e6e0, 1], LOOK_COP = [0x1b2740, 0x141a28, 0xd9a47e, 0x1b1512, 0x101114, 1];   // a pink hoodie for the player; dark blue for an officer
   const FACES = {}; for (const k in SAGA.CAST) FACES[k] = SAGA.CAST[k].look;   // whoever has a job, or something to say, stands on the street with it (86_story.js: the cast)
+  { // what else they wear (49_people.js). f: a woman; up: 0 a T-shirt, 1 long sleeves, 2 a hoodie, 3 a jacket, 4 a coat, 6 a work vest; carry: 3 an officer's belt; face: 1 headphones, 2 dark glasses, 4 a beard; trim: a cap, or the shirt under a jacket
+    const all = { low: 0, car: 0, face: 0, hand: 0, f: 0, build: 1 }, on = (look, o) => MAN.know(look, Object.assign({}, all, o)), A = { You: { up: 2 }, Teo: { up: 2 }, Leo: { up: 1, trim: 0x2f4a6b, face: 4, build: 1.06 }, Maya: { f: 1, up: 0, face: 1 }, Vince: { up: 3, trim: 0x17171a, build: 1.08 }, Diaz: { f: 1, up: 1, car: 3 }, Nora: { f: 1, up: 6, trim: 0xf4f4ee }, Dana: { f: 1, up: 3, trim: 0xe6e2d8 }, Marco: { up: 1, build: 0.97 }, Ines: { f: 1, up: 3, trim: 0xf2f2f0 }, Voss: { up: 4, trim: 0xf2f2f0 } };
+    for (const k in SAGA.CAST) on(SAGA.CAST[k].look, Object.assign({ hair: SAGA.CAST[k].hair }, A[k])); on(LOOK_COP, { hair: 'short', up: 1, car: 3, face: 2, build: 1.05 });
+  }
   const LOOKS = [[0x2a4b7c, 0x23262b, 0xf0c9a8, 0x4a3323, 0x1a1a1c, 1], [0xc9a227, 0x4a4038, 0x8d5a3b, 0x1b1512, 0xe8e6e0, 0], [0x2f4a3a, 0x6b6f76, 0xd9a47e, 0x8b8b88, 0x3a2a20, 1], [0x9c1f24, 0x1c1c1e, 0xb97f57, 0x2e2018, 0x1a1a1c, 0]];   // drivers who are put out of their cars
 
   // ---- the story: one path through the three towns (86_story.js has it, with everything that is said). Its steps are jobs (j: one of 86_mission.js, driven, taken
@@ -144,31 +148,22 @@ const CITY = (() => {
   }
 
   // ---- how they look in the street: a ring on the ground and a badge in the air; a cash machine is a thing that stands there
-  const texes = {};
-  function badge(text, bg) {
-    const key = text + bg; if (texes[key]) return texes[key]; const c = mkCanvas(96, 96), g = c.getContext('2d');
-    g.fillStyle = bg; g.strokeStyle = '#ffffff'; g.lineWidth = 6; g.beginPath(); g.arc(48, 48, 40, 0, 6.283); g.fill(); g.stroke();
-    g.fillStyle = '#ffffff'; g.font = '900 ' + (text.length > 1 ? 38 : 54) + 'px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 48, 51);
-    return texes[key] = new THREE.CanvasTexture(c);
-  }
+  const badge = MARKS.badge;       // (75_marks.js: how all of this looks)
   const COLORS = { home: '#2563eb', spray: '#1aa7c9', chop: '#e0762a', front: '#c9a227', sale: '#6b7280', top: '#8a5bd6', job: '#ff3d95', again: '#a2678f', atm: '#1f9d55', pack: '#ffd23d', van: '#ffd23d' };
   const LETTER = { home: 'H', spray: 'P', chop: 'C', front: '$', top: '★', atm: '$' };
-  function icon(G, x, z, text, bg, y = 3.1, size = 1.5) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: badge(text, bg), transparent: true, depthWrite: false, toneMapped: false, fog: false })); s.scale.set(size, size, 1); s.position.set(x, y, z); s.renderOrder = 6; G.add(s); return s; }
-  function ring(G, x, z, r, hex) { const m = new THREE.Mesh(new THREE.RingGeometry(r - 0.3, r, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide })); m.position.set(x, (onRoad(x, z) ? 0 : CURB) + 0.05, z); m.renderOrder = 3; G.add(m); return m; }
-  const atmBody = std({ color: 0x2b3038, roughness: 0.55, metalness: 0.4 }), atmLit = std({ color: 0x0a2a1c, emissive: 0x35ffa0, emissiveIntensity: 1.6, roughness: 0.4 }), atmDark = std({ color: 0x15181c, roughness: 0.6 });
-  const atmGeo = new THREE.BoxGeometry(0.72, 1.62, 0.5).translate(0, 0.81, 0), atmScr = new THREE.BoxGeometry(0.46, 0.34, 0.03).translate(0, 1.2, 0.262), atmTop = new THREE.BoxGeometry(0.78, 0.16, 0.56).translate(0, 1.7, 0);
-  const packGeo = new THREE.BoxGeometry(0.56, 0.4, 0.4), packMat = std({ color: 0x5a3b1c, emissive: 0xffc23d, emissiveIntensity: 1.1, roughness: 0.6 });
-  const glowGeo = new THREE.CylinderGeometry(0.22, 0.22, 7, 10, 1, true).translate(0, 3.5, 0), glowMat = new THREE.MeshBasicMaterial({ color: 0xffd23d, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false, fog: false });
+  function icon(G, x, z, text, bg, y = 3.1, size = 1.5) { const s = MARKS.sprite(badge(text, bg), size * 1.15); s.position.set(x, y, z); G.add(s); return s; }
+  function ring(G, x, z, r, hex) { const m = MARKS.ring(r, hex, (a, b) => onRoad(x + a, z + b) ? 0 : CURB); m.position.set(x, 0.05, z); G.add(m); return m; }
+  const packGlow = MARKS.column(0.34, 6, 0xffd23d, { a: 0.3 });
   function build() {               // everything the Eastside puts in the town in play, in a group of its own (kept out of sight in every other game)
     const L = layout(), id = L.id; if (GRP[id]) return GRP[id]; const G = new THREE.Group(); G.visible = false; world.add(G); const mk = [];
     const spot = (q, r, text, bg) => { q.ring = ring(G, q.x, q.z, r, bg); q.icon = icon(G, q.x, q.z, text, bg); mk.push(q); };
     spot(L.home, 1.7, LETTER.home, COLORS.home); if (L.spray) spot(L.spray, 3.3, LETTER.spray, COLORS.spray); if (L.chop) spot(L.chop, 3.3, LETTER.chop, COLORS.chop);
     for (const f of L.fronts) spot(f, 1.7, LETTER.front, COLORS.front); if (L.top) spot(L.top, 1.7, LETTER.top, COLORS.top);
     for (const a of L.atms) {
-      const b = new THREE.Mesh(atmGeo, atmBody), t = new THREE.Mesh(atmTop, atmBody), s = new THREE.Mesh(atmScr, atmLit), g = new THREE.Group(); b.castShadow = true; g.add(b); g.add(t); g.add(s); g.position.set(a.x, CURB, a.z); g.rotation.y = a.h; G.add(g);
-      a.scr = s; a.ob = { x: a.x, z: a.z, r: 0.5 }; a.icon = icon(G, a.x, a.z, LETTER.atm, COLORS.atm, 2.55, 0.8);
+      const { g, scr } = MARKS.cash(); g.position.set(a.x, CURB, a.z); g.rotation.y = a.h; G.add(g);
+      a.scr = scr; a.ob = { x: a.x, z: a.z, r: 0.5 }; a.icon = icon(G, a.x, a.z, LETTER.atm, COLORS.atm, 2.55, 0.8);
     }
-    for (const p of L.packs) { const m = new THREE.Mesh(packGeo, packMat), gl = new THREE.Mesh(glowGeo, glowMat); m.position.set(p.x, CURB + 0.55, p.z); m.castShadow = true; gl.position.y = -0.3; gl.renderOrder = 4; m.add(gl); G.add(m); p.mesh = m; }
+    for (const p of L.packs) { const m = MARKS.parcel(), gl = packGlow.clone(); m.position.set(p.x, CURB + 0.55, p.z); gl.position.y = -0.3; m.add(gl); G.add(m); p.mesh = m; }
     return GRP[id] = { G, mk, shownIn: false };
   }
   function dress() {               // the look of each place as things stand: bought or for sale, a machine out of order, a package already found, the job that is up
@@ -176,7 +171,7 @@ const CITY = (() => {
     const tint = (q, text, bg) => { q.icon.material.map = badge(text, bg); q.ring.material.color.set(bg); };
     tint(L.home, LETTER.home, owned(L.home.id) ? COLORS.home : COLORS.sale); for (const f of L.fronts) tint(f, LETTER.front, frontCol(f)); if (L.top) tint(L.top, LETTER.top, owned('top') ? COLORS.top : COLORS.sale);
     for (const p of L.packs) p.mesh.visible = !(got >> p.i & 1);
-    for (const a of L.atms) { const live = a.t <= clock; a.scr.material = live ? atmLit : atmDark; a.icon.visible = live; }
+    for (const a of L.atms) { const live = a.t <= clock; a.scr.material = MARKS.screens()[live ? 'on' : 'off']; a.icon.visible = live; }
     // The story's job, if the one that is up starts in this town: a letter over the place, and whoever has it standing at the curb. And one of the jobs done before, to do again
     const b = beat(), j = b && b.j && jobOf(b).town === L.id ? JOBI[b.j] : -1; mark(L, g, 'job', j, COLORS.job, 3.3, 3.4, 1.7);
     const old = MISSION.LIST.map((q, i) => i).filter(i => { const q = MISSION.LIST[i]; if (q.town !== L.id || i === j || !MISSION.stars(q.id)) return false; const at = MISSION.where(i); return !L.job || dist(at[0], at[1], L.job.x, L.job.z) > 14; });
@@ -623,19 +618,19 @@ const CITY = (() => {
   // =====================================================================================
   // The cash courier: one car in the town at a time carries money. Ram it open and bags fall out of it, to be picked up; that is worth three stars
   // =====================================================================================
-  let vanT = 35; const bagGeo = new THREE.BoxGeometry(0.5, 0.36, 0.36), bagMat = std({ color: 0x2f6b46, emissive: 0x4dff9a, emissiveIntensity: 0.7, roughness: 0.7 });
+  let vanT = 35;
   function vanGone() { if (!VAN) return; if (VAN.tag.parent) VAN.tag.parent.remove(VAN.tag); for (const b of VAN.bags) if (b.m.parent) b.m.parent.remove(b.m); VAN = null; vanT = 150; }
   function vanOff() { if (VAN && TRAF.cars.indexOf(VAN.c) >= 0) { TRAF.keep(VAN.c, false); VAN.c.halt = 0; } vanGone(); vanT = 35; }
   function vanHit(speed, blow) {
     const V = VAN; if (!V || V.open || !blow || speed < 3) return; V.hp -= speed; crime(3, 'You hit the cash courier');
     if (V.hp > 0) { hint('The courier is holding together. Hit it again'); return; }
     V.open = true; V.t = 45; const c = V.c, G = GRP[TOWN.id].G, n = 4 + Math.floor(rnd() * 2); c.halt = 60; S().st.vans++; bump('vans'); say('It is open', 1.6); chime([784, 988, 1175]);
-    for (let i = 0; i < n; i++) { const a = c.h + Math.PI + (rnd() - 0.5) * 2.6, d = 5 + rnd() * 6, m = new THREE.Mesh(bagGeo, bagMat); let x = c.x + Math.sin(a) * d, z = c.z + Math.cos(a) * d; if (!onGroundS(x, z)) { x = c.x; z = c.z; } m.position.set(x, (onRoad(x, z) ? 0 : CURB) + 0.2, z); m.rotation.y = rnd() * 3; G.add(m); V.bags.push({ x, z, m, pay: 400 + Math.floor(rnd() * 6) * 100 }); }
+    for (let i = 0; i < n; i++) { const a = c.h + Math.PI + (rnd() - 0.5) * 2.6, d = 5 + rnd() * 6, m = MARKS.bag(); let x = c.x + Math.sin(a) * d, z = c.z + Math.cos(a) * d; if (!onGroundS(x, z)) { x = c.x; z = c.z; } m.position.set(x, (onRoad(x, z) ? 0 : CURB) + 0.2, z); m.rotation.y = rnd() * 3; G.add(m); V.bags.push({ x, z, m, pay: 400 + Math.floor(rnd() * 6) * 100 }); }
   }
   function vanTick(dt) {
     if (!VAN) {
       if ((vanT -= dt) > 0) return; vanT = 12; const far = c => Math.hypot(c.x - P.x, c.z - P.z), pool = TRAF.cars.filter(c => !c.cop && !c.ch && !c.kn && !c.free && !c.keep && c.halt <= 0 && TRAF.keeps(c) && far(c) > 110 && onGround(c.x, c.z) && TRAF.unseen(c)); if (!pool.length) return;   // (a car that is in town already: one still on its way in down a long road would be a $ nobody could find for a minute)
-      const c = pool.find(q => q.ti === 1) || pool[0], tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: badge('$', COLORS.van), transparent: true, depthWrite: false, toneMapped: false, fog: false })); tag.scale.set(1.5, 1.5, 1); tag.position.set(0, 3.4, 0); tag.renderOrder = 6; c.g.add(tag); TRAF.keep(c, true);
+      const c = pool.find(q => q.ti === 1) || pool[0], tag = MARKS.sprite(badge('$', COLORS.van), 1.7); tag.position.set(0, 3.4, 0); c.g.add(tag); TRAF.keep(c, true);
       VAN = { c, hp: 20, open: false, t: 0, bags: [], tag }; hint('A cash courier is out ($ on the map). Ram it open'); return;
     }
     const V = VAN; if (TRAF.cars.indexOf(V.c) < 0) { vanGone(); return; }
@@ -1223,7 +1218,7 @@ const CITY = (() => {
       mid.append(nm, mk('small', '', q.sub)); b.append(ic, mid, mk('span', 'tag ' + q.state, tagOf(q))); b.addEventListener('click', () => pick(k)); W.appendChild(b); if (k === SH.sel) SH.cur = b;
     });
     if (SH.cur && SH.tab !== 3) SH.cur.scrollIntoView({ block: 'nearest' });
-    $('gsPic').innerHTML = GARAGE.icon(R1);
+    $('gsPic').innerHTML = GARAGE.icon(R1, true);
     // what it would do
     const D = $('gsBars'), diff = []; D.textContent = '';
     A.forEach((a, k) => { const b = B[k], bar = mk('dd', 'bar'), lo = Math.min(a[1], b[1]), up = b[3] > a[3] + 1e-6, down = b[3] < a[3] - 1e-6, i = mk('i'), u = mk('u', down ? 'less' : ''); i.style.width = (lo * 100).toFixed(1) + '%'; u.style.left = (lo * 100).toFixed(1) + '%'; u.style.width = (Math.abs(b[1] - a[1]) * 100).toFixed(1) + '%'; bar.append(i, u);

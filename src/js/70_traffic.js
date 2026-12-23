@@ -38,28 +38,19 @@ const TRAF = (() => {
     const pts = []; for (let k = 0; k <= 10; k++) { const u = k / 10, a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u; pts.push([a * p0[0] + b * p1[0] + c * p2[0], a * p0[1] + b * p1[1] + c * p2[1]]); }
     const cum = cumLen(pts); return cache[key] = { pts, cum, len: Math.max(0.05, cum[10]), turn: angDiff(p0[2], p2[2]) };
   }
-  const paintMats = CAR_COLORS.map(c => std({ color: c, roughness: 0.32, metalness: 0.55, envMapIntensity: 1.2 }));
-  // lights: every car in the traffic has headlights, tail lights and a pool of light on the road once the sun is low. One car at a time can be given
-  // lights of its own that flash (the Manhunt game picks it), with glare that shows from any side.
-  const headMat = std({ color: 0xffffff, emissive: 0xfff1d0, emissiveIntensity: 0, roughness: 0.2 }), tailMat = std({ color: 0x8c1010, emissive: 0xff1616, emissiveIntensity: 0, roughness: 0.3 });
-  const beamTex = (() => { const c = mkCanvas(64, 128), g = c.getContext('2d'); g.save(); g.translate(32, 128); g.scale(1, 3.9); const gr = g.createRadialGradient(0, 0, 1, 0, 0, 31); gr.addColorStop(0, 'rgba(255,244,220,0.5)'); gr.addColorStop(0.45, 'rgba(255,244,220,0.2)'); gr.addColorStop(1, 'rgba(255,244,220,0)'); g.fillStyle = gr; g.fillRect(-32, -33, 64, 33); g.restore(); return new THREE.CanvasTexture(c); })();
-  const beamMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0, map: beamTex }), beamGeo = new THREE.PlaneGeometry(7, 17).rotateX(Math.PI / 2), lampGeo = {};
-  const lampsOf = (ti, cg) => lampGeo[ti] || (lampGeo[ti] = (() => { const a = new PB(), b = new PB(), w = col(0xffffff); for (const sx of [-1, 1]) { a.box(sx * (cg.hl.x - 0.04), cg.hl.y, cg.zF + 0.004, cg.hl.w - 0.08, cg.hl.h, 0.03, 0, w); b.box(sx * cg.tl.x, cg.tl.y, cg.zR - 0.004, cg.tl.w - 0.04, cg.tl.h, 0.03, 0, w); } return { head: a.geom(), tail: b.geom() }; })());
-  NIGHT.hooks.push(t => { const n = t.night; headMat.emissiveIntensity = n > 0 ? 4.2 : 0; tailMat.emissiveIntensity = n > 0 ? 1.7 : 0; beamMat.visible = n > 0; beamMat.opacity = n >= 1 ? 0.4 : 0.16; });
-  const fHead = headMat.clone(), fTail = tailMat.clone(), fBeam = beamMat.clone(); fBeam.visible = true;
-  const glareTex = (() => { const c = mkCanvas(64, 64), g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.22, 'rgba(255,255,255,0.55)'); gr.addColorStop(0.6, 'rgba(255,255,255,0.1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
-  const glare = [0xfff3d6, 0xfff3d6, 0xff3a2a, 0xff3a2a].map(hex => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glareTex, color: hex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0 })); s.renderOrder = 6; return s; });
+  // One car at a time can be given lights that flash (the Manhunt game picks it), with glare that shows from any side. (All the lamps are drawn with the cars: 48_carfleet.js)
+  const glare = [0xfff3d6, 0xfff3d6, 0xff3a2a, 0xff3a2a].map(hex => { const s = new THREE.Sprite(glareMat(new THREE.SpriteMaterial({ ...ADDED, map: copGlowTex, color: hex, fog: false, opacity: 0 }))); s.renderOrder = 6; return s; });
   let flashing = null;
   function flash(c) {             // hand the flashing lights to one car, or take them back with flash(null)
-    if (flashing) { const q = flashing.lamps; q.head.material = headMat; q.tail.material = tailMat; q.beam.material = beamMat; for (const s of glare) flashing.g.remove(s); }
+    if (flashing) { flashing.car.flash = -1; for (const s of glare) flashing.g.remove(s); }
     flashing = c && cars.indexOf(c) >= 0 ? c : null; if (!flashing) return;
     if (!c.conn && c.next && deep.get(c.next) < 3) c.next = staying(c.lane);   // if it was about to head out of town, it turns back in
-    const q = c.lamps, cg = q.cg; q.head.material = fHead; q.tail.material = fTail; q.beam.material = fBeam;
-    glare.forEach((s, k) => { const sx = k % 2 ? 1 : -1; if (k < 2) s.position.set(sx * (cg.hl.x - 0.04), cg.hl.y, cg.zF + 0.12); else s.position.set(sx * cg.tl.x, cg.tl.y, cg.zR - 0.12); c.g.add(s); }); blink(0);
+    const cg = carGeometry(CAR_TYPES[c.ti], 1);
+    glare.forEach((s, k) => { const sx = k % 2 ? 1 : -1; if (k < 2) s.position.set(sx * cg.hl.x, cg.hl.y, cg.hl.z + 0.06); else s.position.set(sx * cg.tl.x, cg.tl.y, cg.tl.z - 0.06); c.g.add(s); }); blink(0);
   }
   function blink(k, size = 1) {   // how bright the flashing car's lights are just now, 0 to 1, and how big their glare is
-    fHead.emissiveIntensity = 1.2 + 10 * k; fTail.emissiveIntensity = 0.6 + 7 * k; fBeam.opacity = 0.1 + 0.85 * k;
-    glare.forEach((s, i) => { s.material.opacity = k * (i < 2 ? 0.95 : 0.8); const d = (i < 2 ? 3.4 : 2.6) * (0.4 + 0.6 * k) * size; s.scale.set(d, d, 1); });
+    if (flashing) flashing.car.flash = k;
+    glare.forEach((s, i) => { s.material.opacity = k * (i < 2 ? 0.95 : 0.8); const d = (i < 2 ? 3.8 : 3.0) * (0.4 + 0.6 * k) * size; s.scale.set(d, d, 1); });
   }
   const cars = [], lock = {}, hooks = { gone: null }; let nextId = 1, spawnT = 0; const r = mulberry(4242);
   // how many lanes a car can still drive through from each lane before the road runs off the map (capped at 6), so the car being hunted can be kept in town
@@ -71,14 +62,13 @@ const TRAF = (() => {
   }
   function pickNext(L) { if (!L.next.length) return null; let tot = 0; const w = L.next.map(M => { const k = (M.major ? 3 : 1) * (M.e.name === L.e.name ? 2 : 1) * (M.next.length || N[M.to].exit ? 1 : 0); tot += k; return k; }); let x = r() * tot; for (let i = 0; i < w.length; i++) { x -= w[i]; if (x <= 0) return L.next[i]; } return L.next[0]; }
   function spawn(L, s, v, look) {   // look: { ti, pi }, the body and paint of a car that has to be the same one as before (it followed the player's car through the gate)
-    const ti = look ? look.ti : r() < 0.45 ? 0 : r() < 0.6 ? 1 : r() < 0.8 ? 2 : 3, pi = look ? look.pi : Math.floor(r() * paintMats.length), cg = carGeometry(CAR_TYPES[ti], 1), g = new THREE.Group(); g.rotation.order = 'YXZ';   /* (heading first, so that the car can also be tipped nose up or down: ride) */
-    const a = new THREE.Mesh(cg.paint, paintMats[pi]), b = new THREE.Mesh(cg.low, carDetailMat), gl = new THREE.Mesh(cg.glass, carGlassMat), ao = new THREE.Mesh(carAOGeo(cg), carAOMat); a.castShadow = b.castShadow = true; a.receiveShadow = b.receiveShadow = gl.receiveShadow = true; ao.renderOrder = 2; g.add(a); g.add(b); g.add(gl); g.add(ao); world.add(g);
-    const lg = lampsOf(ti, cg), head = new THREE.Mesh(lg.head, headMat), tail = new THREE.Mesh(lg.tail, tailMat), beam = new THREE.Mesh(beamGeo, beamMat); beam.position.set(0, 0.17, cg.zF + 8.6); beam.renderOrder = 4; g.add(head); g.add(tail); g.add(beam);
-    const c = { id: nextId++, lane: L, s, v, conn: null, cs: 0, next: null, wait: 0, cleared: false, g, hl: (cg.zF - cg.zR) / 2, pace: look ? 0.9 : 0.78 + r() * 0.2, x: 0, z: 0, h: 0, stuck: 0, lockN: -1, halt: 0, lamps: { head, tail, beam, cg }, ao, far: null, lit: null,
-      ti, pi, ch: 0, free: false, off: 0, offT: 0, side: 0, ox: 0, oz: 0, uT: 0, mT: 0, blk: 0, dg: 0, dgT: 0, fl: 0, pat: 0, thru: 0, lost: 0, jam: 0, ax: 0, az: 0, gMin: 1e9, home: null, pm: a, cop: null, cph: 0, gy: 0, gp: 0, gvy: 0, gvp: 0, gF: -1, gR: -1, kn: 0, kvx: 0, kvz: 0, kw: 0, kt: 0, gr: 0, gvr: 0, rl: null, rv: 0, wT: 0, aim: null, hT: 0, hN: 0 };   // ch and the rest: for a car that is after the player's car (the pursuit, further down); kn and the rest: for one that has been in a crash (further down still)
-    L.cars.push(c); cars.push(c); place(c, true);
+    const ti = look ? look.ti : r() < 0.45 ? 0 : r() < 0.6 ? 1 : r() < 0.8 ? 2 : 3, pi = look ? look.pi : Math.floor(r() * CAR_COLORS.length), cg = carGeometry(CAR_TYPES[ti], 1), g = new THREE.Group(); g.rotation.order = 'YXZ';   /* (heading first, so that the car can also be tipped nose up or down: ride) */
+    world.add(g);
+    const c = { id: nextId++, lane: L, s, v, conn: null, cs: 0, next: null, wait: 0, cleared: false, g, hl: (cg.zF - cg.zR) / 2, pace: look ? 0.9 : 0.78 + r() * 0.2, x: 0, z: 0, h: 0, stuck: 0, lockN: -1, halt: 0, car: null,
+      ti, pi, ch: 0, free: false, off: 0, offT: 0, side: 0, ox: 0, oz: 0, uT: 0, mT: 0, blk: 0, dg: 0, dgT: 0, fl: 0, pat: 0, thru: 0, lost: 0, jam: 0, ax: 0, az: 0, gMin: 1e9, home: null, cop: null, cph: 0, gy: 0, gp: 0, gvy: 0, gvp: 0, gF: -1, gR: -1, kn: 0, kvx: 0, kvz: 0, kw: 0, kt: 0, gr: 0, gvr: 0, rl: null, rv: 0, wT: 0, aim: null, hT: 0, hN: 0 };   // ch and the rest: for a car that is after the player's car (the pursuit, further down); kn and the rest: for one that has been in a crash (further down still)
+    c.car = FLEET.add({ type: CAR_TYPES[ti], color: CAR_COLORS[pi], g, src: c, seed: hashStr('t' + c.id) }); L.cars.push(c); cars.push(c); place(c, true);
     // one car in every twenty on the streets is a police car on patrol (free driving only): it drives as any other, its light bar dark. It stays a police car
-    if (PATROL && !look) { let n = 0; for (const o of cars) if (o.patrol) n++; if (n < Math.round(cars.length / 20)) { c.patrol = true; c.cop = copDress(c.g, cg, c.g, c.pm); } }
+    if (PATROL && !look) { let n = 0; for (const o of cars) if (o.patrol) n++; if (n < Math.round(cars.length / 20)) { c.patrol = true; c.cop = copDress(c.g, cg, c.g, c.car); } }
     return c;
   }
   // Where a car on its way is, d meters on (or back, d < 0) along the way it is going: its lane, the turn it is in or about to take, and the lane after that.
@@ -108,7 +98,7 @@ const TRAF = (() => {
     if (c.gr || c.gvr) { c.gvr += (-c.gr * 200 - c.gvr * 11) * h; c.gr = clamp(c.gr + c.gvr * h, c.kn === 1 ? -0.3 : -0.14, c.kn === 1 ? 0.3 : 0.14); if (Math.abs(c.gr) < 2e-4 && Math.abs(c.gvr) < 2e-3) c.gr = c.gvr = 0; c.g.rotation.z = c.gr; }   // (and from side to side, when a crash has rocked it)
   }
   function settle(c, dt) { c.off += clamp(c.offT - c.off, -3.5 * dt, 3.5 * dt); if (c.ox || c.oz) { const k = Math.exp(-dt * 5); c.ox *= k; c.oz *= k; if (Math.abs(c.ox) + Math.abs(c.oz) < 0.02) c.ox = c.oz = 0; } }
-  function remove(c) { unmark(c); if (c === flashing) { flash(null); if (hooks.gone) hooks.gone(c); } const i = c.lane.cars.indexOf(c); if (i >= 0) c.lane.cars.splice(i, 1); const k = cars.indexOf(c); if (k >= 0) cars.splice(k, 1); world.remove(c.g); if (c.lockN >= 0 && lock[c.lockN] && lock[c.lockN].id === c.id) lock[c.lockN] = null; }
+  function remove(c) { unmark(c); if (c === flashing) { flash(null); if (hooks.gone) hooks.gone(c); } const i = c.lane.cars.indexOf(c); if (i >= 0) c.lane.cars.splice(i, 1); const k = cars.indexOf(c); if (k >= 0) cars.splice(k, 1); world.remove(c.g); FLEET.drop(c.car); if (c.lockN >= 0 && lock[c.lockN] && lock[c.lockN].id === c.id) lock[c.lockN] = null; }
   const turnV = con => con.tv || (con.tv = clamp(Math.sqrt(2.8 * con.len / Math.max(0.2, con.turn * D2R)), 3.8, 13));   // how fast a turn can be taken: a sideways pull of 2.8 m/s/s at its radius
   const idm = (v, v0, gap, dv) => { const a = 2.3, b = 3.2, sStar = 2.0 + Math.max(0, v * 1.25 + v * dv / (2 * Math.sqrt(a * b))); return a * (1 - Math.pow(v / Math.max(v0, 0.1), 4) - Math.pow(sStar / Math.max(gap, 0.25), 2)); };
   let busy = 1;                   // how busy the streets are: 1 is medium, less is lighter, more is rush hour (setBusy, further down)
@@ -182,8 +172,6 @@ const TRAF = (() => {
       if (c.stuck > 40 && c !== flashing && !c.keep && (c.stuck > 100 || (Math.floor(c.stuck * 2) !== Math.floor((c.stuck - dt) * 2) && !seen(c.x, c.z, c.h / D2R)))) { remove(c); stat.jam++; continue; }   // a car that has stood for most of a minute is taken off the street, once the camera is not on it
       if (c.off || c.ox || c.oz) settle(c, dt);
       place(c, false, dt);
-      { const far = c !== flashing && Math.hypot(c.x + camera.position.x, c.z - camera.position.z) > 160, lit = !far || NIGHT.level > 0;      /* a car a couple of blocks off goes without the shadow under it and the light on the road, and by day without its lamps */
-        if (far !== c.far) { c.far = far; c.ao.visible = c.lamps.beam.visible = !far; } if (lit !== c.lit) { c.lit = lit; c.lamps.head.visible = c.lamps.tail.visible = lit; } }
       for (const o of [-1.3, 0, 1.3]) DYN.push({ x: c.x + f[0] * o, z: c.z + f[1] * o, r: 1.0, v: c.v, car: c });
     }
   }
@@ -299,13 +287,12 @@ const TRAF = (() => {
   function pursue(c) {            // this car turns on the player's car
     if (c.ch || cars.indexOf(c) < 0) return; if (!gridMade) makeGrid(); if (c === flashing) flash(null);
     c.ch = 1; CH.n++; c.fl = ((c.id * 37) % 11) / 11 * 0.45; c.stuck = 0; c.wait = 0; c.mT = 1; c.uT = 0; c.pat = 0; c.thru = 0; c.lost = 0; c.jam = 0; c.home = null; if (c.lockN >= 0 && lock[c.lockN] && lock[c.lockN].id === c.id) lock[c.lockN] = null; c.lockN = -1;
-    const q = c.lamps; q.head.visible = q.tail.visible = true; c.lit = true; c.far = null; c.cph = (c.id * 0.37) % 1;
-    if (!c.cop) c.cop = copDress(c.g, q.cg, c.g, c.pm);
+    c.cph = (c.id * 0.37) % 1; if (!c.cop) c.cop = copDress(c.g, carGeometry(CAR_TYPES[c.ti], 1), c.g, c.car);
     CH.fT = 0;
   }
   function strip(c) { copStrip(c.g, c.cop); c.cop = null; c.patrol = false; }   // out of police dress, back into its own paint
   function unmark(c) {            // no longer after the player's car: its lights go out. It stays a police car while it can be seen
-    if (!c.ch) return; c.ch = 0; CH.n--; c.far = c.lit = null; if (!c.cop) return;
+    if (!c.ch) return; c.ch = 0; CH.n--; if (!c.cop) return;
     if (!world.visible) strip(c); else { copStrobe(c.cop, 0, true); idle = true; }
   }
   function stripUnseen(dt) {      // a few of the idle police cars are looked at each quarter of a second: any that nobody can see becomes an ordinary car again
@@ -459,7 +446,7 @@ const TRAF = (() => {
     CH.now = t; CH.wr = clamp(CH.wr * (CH.wn > 8 ? 0.94 : CH.wn < 6 ? 1.05 : 1), 5, 70); CH.wn = 0;   // only the nearest few light the road: the distance that takes in six to eight of them
   }
   function shown(c) {             // one of them: its light bar flashing (the lens itself and its light on the road only when it is near), and where the player's car can run into it
-    const d = Math.hypot(c.x + camera.position.x, c.z - camera.position.z), far = d > 160; if (far !== c.far) { c.far = far; c.ao.visible = c.lamps.beam.visible = !far; }
+    const d = Math.hypot(c.x + camera.position.x, c.z - camera.position.z);
     if (c.ch) { const road = d < CH.wr; if (road) CH.wn++; copStrobe(c.cop, copState(CH.now, c.cph), d < 45, road ? copWash(CH.now, c.cph) : -1, d); } else if (c.cop) copStrobe(c.cop, 0, false);   // (a car finding its way back to the road after a pursuit keeps its lights out)
     const f0 = Math.sin(c.h), f1 = Math.cos(c.h); for (const o of [-1.3, 0, 1.3]) DYN.push({ x: c.x + f0 * o, z: c.z + f1 * o, r: 1.0, v: c.v, car: c });
   }
@@ -488,7 +475,7 @@ const TRAF = (() => {
   // afterwards: it stays where it was left until nobody is looking, and is then found back in its place. The sums of a blow are crashSolve's (60_car.js).
   // kn: 1 sliding, 2 at rest (kt: for how much longer), 3 being driven back to a lane, 4 a parked car where it was shoved to, 5 no lane in reach.
   // =====================================================================================
-  const KG = [1500, 1950, 1250, 2250], HIDE = new THREE.Matrix4().makeScale(0, 0, 0), aoGeo = {};   // what each body weighs: sedan, SUV, hatchback, pickup
+  const KG = [1500, 1950, 1250, 2250];   // what each body weighs: sedan, SUV, hatchback, pickup
   const blocks = [];              // where the cars stand that the player has left (86_city.js): { x, z }
   const RAMS = () => !TEST.chGod || !!TEST.chRam;   // do the cars of a pursuit run into the player's car? (A test that cannot be caught has them pass through it, as they always did, unless it asks)
   const loose = []; let all = cars;   // loose: the parked cars that are out of their places. all: the cars of the traffic and those, together (everything on wheels that a car can run into, bar the player's)
@@ -613,19 +600,17 @@ const TRAF = (() => {
   function wake(pk) {             // a parked car becomes a body that can be shoved -> it, or null if it stays put (enough of them are out of their places already)
     if (pk.out) return pk.out;
     if (loose.length >= 16) { let old = null; for (const c of loose) if (c.kn === 4 && (!old || c.t > old.t) && !seen(c.x, c.z, c.h / D2R)) old = c; if (!old) return null; park(old); }
-    const cg = carGeometry(CAR_TYPES[pk.ti], 0), g = new THREE.Group(); g.rotation.order = 'YXZ';
-    const a = new THREE.Mesh(cg.paint, paintMats[pk.pi]), b = new THREE.Mesh(cg.low, carDetailMat), gl = new THREE.Mesh(cg.glass, carGlassMat), ao = new THREE.Mesh(aoGeo[pk.ti] || (aoGeo[pk.ti] = carAOGeo(cg)), carAOMat);
-    a.castShadow = b.castShadow = true; a.receiveShadow = b.receiveShadow = gl.receiveShadow = true; ao.renderOrder = 2; g.add(a); g.add(b); g.add(gl); g.add(ao); world.add(g);
+    const cg = carGeometry(CAR_TYPES[pk.ti], 0), g = new THREE.Group(); g.rotation.order = 'YXZ'; world.add(g);
     const c = { id: -1 - loose.length, pk, g, x: pk.x, z: pk.z, h: pk.h * D2R, v: 0, ti: pk.ti, hl: (cg.zF - cg.zR) / 2, kn: 4, kvx: 0, kvz: 0, kw: 0, kt: 0, t: 0, halt: 0, free: true, ch: 0, conn: null, lane: null, gy: 0, gp: 0, gr: 0, gvy: 0, gvp: 0, gvr: 0, gF: -1, gR: -1 };
-    SQ.put(pk.it, HIDE); for (const o of pk.ob) ogDrop(o); pk.out = c; loose.push(c); g.position.set(c.x, 0, c.z); g.rotation.y = c.h;
+    pk.it.g = g; for (const o of pk.ob) ogDrop(o); pk.out = c; loose.push(c); g.position.set(c.x, 0, c.z); g.rotation.y = c.h;
     { const f0 = Math.sin(c.h), f1 = Math.cos(c.h); for (const o of ROW) DYN.push({ x: c.x + f0 * o, z: c.z + f1 * o, r: 1.0, v: 0, car: c }); }   // (in the way from this moment on, as it was a moment ago as a parked car)
     return c;
   }
   function park(c) {              // and is back in its place, as it was
-    const pk = c.pk, i = loose.indexOf(c); if (i >= 0) loose.splice(i, 1); world.remove(c.g); SQ.put(pk.it, pk.it.m); for (const o of pk.ob) ogAdd(o); pk.out = null;
+    const pk = c.pk, i = loose.indexOf(c); if (i >= 0) loose.splice(i, 1); world.remove(c.g); pk.it.g = pk.it.px = null; for (const o of pk.ob) ogAdd(o); pk.out = null;
   }
   // The player drives off in one of them (86_city.js): it is gone from the street, and what is handed back says what it was and where it stood
-  function takePk(pk) { if (pk.out) { if (pk.out.taken) return null; park(pk.out); } SQ.put(pk.it, HIDE); for (const o of pk.ob) ogDrop(o); pk.out = { taken: true }; return { ti: pk.ti, pi: pk.pi, x: pk.x, z: pk.z, h: pk.h * D2R, cop: false, v: 0 }; }
+  function takePk(pk) { if (pk.out) { if (pk.out.taken) return null; park(pk.out); } pk.it.off = true; for (const o of pk.ob) ogDrop(o); pk.out = { taken: true }; return { ti: pk.ti, pi: pk.pi, x: pk.x, z: pk.z, h: pk.h * D2R, cop: false, v: 0 }; }
   function take(c) { if (c.pk) { const pk = c.pk; park(c); return takePk(pk); } if (cars.indexOf(c) < 0) return null; const o = { ti: c.ti, pi: c.pi, x: c.x, z: c.z, h: c.h, cop: !!c.cop, v: c.v }; remove(c); return o; }
   TOWN_HOOKS.push((t, was) => { if (was && was.world === world) for (const c of loose.slice()) park(c); });   // when the player leaves this town, its parked cars are all found back in their places
   function looseTick(dt) {
@@ -693,45 +678,22 @@ const PEDS = (() => {
   const COUNT = TEST.peds !== undefined ? TEST.peds : INFO.peds || 44, ACT = 12, r = mulberry(909), list = [];      // ACT: people a mission puts on the street (cast, further down), who are the last of the list
   const SH = [0x2a4b7c, 0x9c1f24, 0x2f4a3a, 0xe6e2d8, 0x1d1d1f, 0xc9a227, 0x6f7378, 0x7a3b69, 0x2e6f7a, 0xd8703a, 0xf2f2f0], PA = [0x23262b, 0x2f3b55, 0x4a4038, 0x6b6f76, 0x1c1c1e, 0x8a7a62], SK = [0xf0c9a8, 0xd9a47e, 0xb97f57, 0x8d5a3b, 0x6b432b, 0xf4d6bd];
   if (!walkable.length) return { list, update() { }, knock() { return false; }, ACT: 0, cast() { return null; }, uncast() { }, actors() { return []; }, curbside() { return null; } };
-  // people are built from smooth tapered tubes (torso, limbs) with a head, hair, hands and shoes
-  const tube = (rings, seg) => {            // rings bottom to top: [y, rx, rz, ox, oz]
-    const pos = [], idx = [];
-    for (const [y, rx, rz, ox = 0, oz = 0] of rings) for (let k = 0; k < seg; k++) { const a = k / seg * 6.283; pos.push(ox + Math.cos(a) * rx, y, oz + Math.sin(a) * rz); }
-    for (let i = 0; i < rings.length - 1; i++) for (let k = 0; k < seg; k++) { const a0 = i * seg + k, b0 = i * seg + (k + 1) % seg, c0 = a0 + seg, d0 = b0 + seg; idx.push(a0, c0, b0, b0, c0, d0); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g.toNonIndexed();
-  };
-  const join = list => { const P = [], N = []; for (const g0 of list) { const g = g0.index ? g0.toNonIndexed() : g0; P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); return g; };
-  const E = 0.001;
-  const gT = tube([[-0.31, E, E], [-0.3, 0.15, 0.1], [-0.2, 0.17, 0.115], [-0.05, 0.15, 0.1], [0.1, 0.18, 0.115, 0, 0.01], [0.22, 0.2, 0.11], [0.275, 0.13, 0.085], [0.3, 0.055, 0.055], [0.31, E, E]], 10);
-  const gH = join([new THREE.SphereGeometry(0.105, 12, 9).scale(0.94, 1.16, 1), tube([[-0.21, 0.046, 0.046], [-0.06, 0.046, 0.046]], 8)]);
-  const gHair = new THREE.SphereGeometry(0.113, 10, 8).scale(0.97, 1.12, 1.04).translate(0, 0.04, -0.03);
-  const gL = tube([[-0.84, E, E], [-0.835, 0.05, 0.055], [-0.45, 0.062, 0.07], [-0.06, 0.085, 0.095], [0, 0.08, 0.09], [0.01, E, E]], 8);
-  const gS = new THREE.BoxGeometry(0.105, 0.075, 0.26).translate(0, -0.8, 0.05);
-  const gA = tube([[-0.56, E, E], [-0.555, 0.036, 0.036], [-0.28, 0.043, 0.045], [-0.02, 0.052, 0.055], [0.01, 0.045, 0.045], [0.02, E, E]], 7);
-  const gHand = new THREE.SphereGeometry(0.043, 7, 5).scale(0.8, 1.25, 1).translate(0, -0.6, 0);
-  const mat = std({ color: 0xffffff, roughness: 0.85 });
-  const IM = (g, n) => { const m = new THREE.InstancedMesh(g, mat, n); m.castShadow = true; m.frustumCulled = false; world.add(m); return m; };
-  const NP = COUNT + ACT, mT = IM(gT, NP), mH = IM(gH, NP), mHair = IM(gHair, NP), mL = IM(gL, NP * 2), mS = IM(gS, NP * 2), mA = IM(gA, NP * 2), mHand = IM(gHand, NP * 2);
   const HA = [0x1b1512, 0x2e2018, 0x4a3323, 0x6b4a2c, 0x9a7b4f, 0xc8b28a, 0x8b8b88, 0x26262a], SHOE = [0x1a1a1c, 0x3a2a20, 0xe8e6e0, 0x2a2f3a, 0x5a5a5e];
+  // each has a figure in the crowd (49_people.js), dressed by the colors they are given: [shirt, trousers, skin, hair, shoes, long sleeves]
+  function figure(p, L, seed) { p.man = p.man || CROWD.add(); p.fit = MAN.dress(L, seed); MAN.wear(p.man.v, L, p.fit, seed); p.man.on = true; p.man.go = undefined; }
   for (let i = 0; i < COUNT; i++) {
     const e = walkable[Math.floor(r() * walkable.length)], sc = 0.92 + r() * 0.16;
-    list.push({ e, dir: r() < 0.5 ? 1 : -1, s: r() * e.len, sp: 1.15 + r() * 0.45, ph: r() * 6, wait: 0, x: 0, z: 0, h: 0, road: false, sc, hold: 0, kn: 0, imm: 0, k: null });
-    const sh = col(SH[Math.floor(r() * SH.length)]), pa = col(PA[Math.floor(r() * PA.length)]), sk = col(SK[Math.floor(r() * SK.length)]), arm = r() < 0.5 ? sh : sk, shoe = col(SHOE[Math.floor(r() * SHOE.length)]);
-    mT.setColorAt(i, sh); mH.setColorAt(i, sk); mHair.setColorAt(i, col(HA[Math.floor(r() * HA.length)]));
-    for (const k of [0, 1]) { mL.setColorAt(i * 2 + k, pa); mS.setColorAt(i * 2 + k, shoe); mA.setColorAt(i * 2 + k, arm); mHand.setColorAt(i * 2 + k, sk); }
+    const p = { e, dir: r() < 0.5 ? 1 : -1, s: r() * e.len, sp: 1.15 + r() * 0.45, ph: r() * 6, wait: 0, x: 0, z: 0, h: 0, road: false, sc, hold: 0, kn: 0, imm: 0, k: null }, L = [SH[Math.floor(r() * SH.length)], PA[Math.floor(r() * PA.length)], SK[Math.floor(r() * SK.length)], 0, 0, 0]; list.push(p);
+    L[5] = r() < 0.5 ? 1 : 0; L[4] = SHOE[Math.floor(r() * SHOE.length)]; L[3] = HA[Math.floor(r() * HA.length)]; figure(p, L, TOWN_ID + i); p.man.ph = p.ph;
   }
   // People a mission puts on the street (86_mission.js): they stand where they are told and wave, walk or run to where they are sent, and can be taken off the
   // street (into a car, through a door). They are in the list with everyone else, so cars stop for them and one that is run into goes down like anyone.
-  const GONE = mtx(0, -60, 0, 0, 0.0001, 0.0001, 0.0001);
-  for (let k = 0; k < ACT; k++) list.push({ e: walkable[0], dir: 1, s: 0, sp: 1.5, ph: 0, wait: 0, x: 1e6, z: 1e6, h: 0, road: false, sc: 1, hold: 0, kn: 0, imm: 0, k: null, act: { on: false } });
-  const paint = (i, sh, pa, sk, ha, shoe, sleeves) => { mT.setColorAt(i, col(sh)); mH.setColorAt(i, col(sk)); mHair.setColorAt(i, col(ha)); for (const k of [0, 1]) { mL.setColorAt(i * 2 + k, col(pa)); mS.setColorAt(i * 2 + k, col(shoe)); mA.setColorAt(i * 2 + k, col(sleeves ? sh : sk)); mHand.setColorAt(i * 2 + k, col(sk)); } for (const m of [mT, mH, mHair, mL, mS, mA, mHand]) if (m.instanceColor) m.instanceColor.needsUpdate = true; };
-  const hide = i => { mT.setMatrixAt(i, GONE); mH.setMatrixAt(i, GONE); mHair.setMatrixAt(i, GONE); for (const k of [0, 1]) { mL.setMatrixAt(i * 2 + k, GONE); mS.setMatrixAt(i * 2 + k, GONE); mA.setMatrixAt(i * 2 + k, GONE); mHand.setMatrixAt(i * 2 + k, GONE); } };
-  for (let k = 0; k < ACT; k++) { paint(COUNT + k, 0xffffff, 0xffffff, 0xffffff, 0xffffff, 0xffffff, 1); hide(COUNT + k); }
+  for (let k = 0; k < ACT; k++) list.push({ e: walkable[0], dir: 1, s: 0, sp: 1.5, ph: 0, wait: 0, x: 1e6, z: 1e6, h: 0, road: false, sc: 1, hold: 0, kn: 0, imm: 0, k: null, act: { on: false }, man: CROWD.add() });
   function cast(o) {              // someone new on the street: { x, z, h, look: [shirt, trousers, skin, hair, shoes, sleeves], sc, sp, wave } -> them, or null if all are out already
     const k = list.findIndex((p, i) => i >= COUNT && !p.act.on); if (k < 0) return null; const p = list[k], L = o.look || [0x23262b, 0x1c1c1e, 0xd9a47e, 0x1b1512, 0x1a1a1c, 1];
-    paint(k, L[0], L[1], L[2], L[3], L[4], L[5]); Object.assign(p, { x: o.x, z: o.z, h: o.h || 0, sc: o.sc || 1, sp: o.sp || 1.5, ph: 0, kn: 0, imm: 0, k: null, road: false }); p.act = { on: true, to: null, then: null, face: o.h || 0, wave: !!o.wave, look: L, tag: o.tag }; return p;
+    figure(p, L, L.join()); p.man.ph = 0; Object.assign(p, { x: o.x, z: o.z, h: o.h || 0, sc: o.sc || 1, sp: o.sp || 1.5, ph: 0, kn: 0, imm: 0, k: null, road: false }); p.act = { on: true, to: null, then: null, face: o.h || 0, wave: !!o.wave, look: L, tag: o.tag }; return p;
   }
-  function uncast(p) { for (let i = COUNT; i < list.length; i++) { const q = list[i]; if (p && q !== p) continue; q.act.on = false; q.act.to = q.act.then = null; q.x = q.z = 1e6; q.road = false; q.kn = 0; hide(i); } }
+  function uncast(p) { for (let i = COUNT; i < list.length; i++) { const q = list[i]; if (p && q !== p) continue; q.act.on = false; q.act.to = q.act.then = null; q.x = q.z = 1e6; q.road = false; q.kn = 0; q.man.on = false; } }
   function curbside(x, z) { const w = wayBack(x, z); return w && Math.hypot(w.x - x, w.z - z) < 30 ? w : null; }      // the nearest point of a sidewalk to a point of the street, if there is one near by
   function mayCross(p, e, t) {
     if (e.sig) return sigGreenLeft(e.sig[0], e.sig[1], t) > e.len / p.sp * 0.7;
@@ -767,6 +729,7 @@ const PEDS = (() => {
     }
     return be ? { e: be, s: bs, x: bx, z: bz } : null;
   }
+  const MID = new THREE.Matrix4().makeTranslation(0, -0.95, 0);
   function fallen(p, i, dt, t) {  // one step for someone who has been knocked down (kn 1 to 4), and where every part of them is
     const K = p.k, sc = p.sc;
     if (p.kn <= 2) {
@@ -786,21 +749,9 @@ const PEDS = (() => {
       if (u >= 1) { const w = wayBack(K.x, K.z) || { e: p.e, s: clamp(p.s, 0, p.e.len), x: pointAt(p.e.pts, p.e.cum, clamp(p.s, 0, p.e.len))[0], z: pointAt(p.e.pts, p.e.cum, clamp(p.s, 0, p.e.len))[1] }; K.te = w.e; K.ts = w.s; K.tx = w.x; K.tz = w.z; p.kn = 5; p.x = K.x; p.z = K.z; p.h = K.psi; return false; }
     }
     p.x = K.x; p.z = K.z; p.road = onRoad(K.x, K.z);
-    // where the parts are: the whole figure turned over by th about its middle (head over heels, or sideways), with its arms and legs thrown about while it is in the air
-    const cn = Math.cos(K.th), sn = Math.sin(K.th), cp = Math.cos(K.psi), sps = Math.sin(K.psi), fl = K.fl, up = p.kn === 4 ? 1 - Math.min(1, K.t) : 1, wv = t * 12 + i;
-    const part = (ox, oy, rx, rz) => {
-      let lx = ox * sc, ly, lz = 0, RX, RZ; const dy = (oy - 0.95) * sc;
-      if (K.ax) { ly = lx * sn + dy * cn; lx = lx * cn - dy * sn; RX = 0; RZ = K.th + rz; } else { ly = dy * cn; lz = dy * sn; RX = K.th + rx; RZ = rz; }
-      return mtx(K.x + lx * cp + lz * sps, K.y + ly, K.z - lx * sps + lz * cp, K.psi, sc, sc, sc, RX, RZ);
-    };
-    const hm = part(0, 1.58, 0, 0); mT.setMatrixAt(i, part(0, 1.13, 0, 0)); mH.setMatrixAt(i, hm); mHair.setMatrixAt(i, hm);
-    for (const k of [0, 1]) {
-      const sd = k ? -1 : 1, s1 = Math.sin(wv + k * 2.1), s2 = Math.sin(wv * 0.83 + k * 1.3);
-      const aRx = K.ax ? 0 : (-1.5 + 1.0 * s1) * fl + (-0.25 * sd) * (1 - fl) * up, aRz = sd * ((K.ax ? 1.3 + 0.6 * s1 : 0.7) * fl + 0.85 * (1 - fl) * up);
-      const lRx = K.ax ? 0 : sd * 0.7 * s2 * fl, lRz = sd * ((K.ax ? 0.4 + 0.25 * s2 : 0.18) * fl + 0.1 * (1 - fl) * up);
-      const lm = part(0.085 * sd, 0.84, lRx, lRz), am = part(0.235 * sd, 1.4, aRx, aRz);
-      mL.setMatrixAt(i * 2 + k, lm); mS.setMatrixAt(i * 2 + k, lm); mA.setMatrixAt(i * 2 + k, am); mHand.setMatrixAt(i * 2 + k, am);
-    }
+    // the whole figure turned over by th about its middle (head over heels, or sideways), with its arms and legs thrown about while it is in the air
+    const m = p.man, b = p.fit.build * sc, hy = sc * (p.fit.f ? 0.955 : 1); m.y = onRoad(K.x, K.z) ? 0 : CURB; m.flat = true; m.go = undefined;
+    m.m.copy(mtx(K.x, K.y - 0.95 * (sc - hy) * Math.abs(Math.cos(K.th)), K.z, K.psi, b, hy, b, K.ax ? 0 : K.th, K.ax ? K.th : 0)).multiply(MID); MAN.limp(m.v, K.ax, K.fl, p.kn === 4 ? 1 - Math.min(1, K.t) : 1, t * 12 + i);
     return true;
   }
   const hot = [];                 // the round parts of the cars that could knock someone down this step: any that is sliding after a crash, or off the lanes and moving
@@ -814,14 +765,14 @@ const PEDS = (() => {
       }
       if (p.kn && p.kn < 5) { if (fallen(p, i, dt, t)) { if (p.kn !== 1 && p.imm <= 0 && Math.abs(p.x - P.x) < 45 && Math.abs(p.z - P.z) < 45) DYN.push({ x: p.x, z: p.z, r: 0.55, ped: true, p }); continue; } }   // (someone on the ground is still in the way of a car)
       if (p.act) {                  // someone a mission has put here: where they are sent, in a straight line (they are near the car, on open ground)
-        const a = p.act; if (!a.on) { hide(i); continue; } if (p.kn === 5) p.kn = 0; moving = false;
+        const a = p.act; if (!a.on) { p.man.on = false; continue; } if (p.kn === 5) p.kn = 0; moving = false;
         if (a.pup) moving = a.mv > 0.25;   // the player, out of the car: put where the game has them each step (86_city.js), and only drawn here
         else if (a.to) {
           const dx = a.to[0] - p.x, dz = a.to[1] - p.z, d = Math.hypot(dx, dz), stp = p.sp * dt;
           if (d <= stp + 0.08) { p.x = a.to[0]; p.z = a.to[1]; a.to = null; if (a.then) { const f = a.then; a.then = null; f(p); } }
           else { const sx = dx / d * stp, sz = dz / d * stp; if (!a.gnd || onGround(p.x + sx, p.z + sz)) { p.x += sx; p.z += sz; } else if (onGround(p.x + sx, p.z)) p.x += sx; else if (onGround(p.x, p.z + sz)) p.z += sz;   /* (gnd: one who keeps out of walls, sliding along them: someone running after the player) */ let dh = Math.atan2(dx, dz) - p.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI; p.h += dh * Math.min(1, dt * 9); moving = true; }
         } else { let dh = a.face - p.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI; p.h += dh * Math.min(1, dt * 5); }
-        if (!a.on) { hide(i); continue; } p.road = onRoad(p.x, p.z);
+        if (!a.on) { p.man.on = false; continue; } p.road = onRoad(p.x, p.z);
       } else if (p.kn === 5) {      // on their feet again: straight to the sidewalk, and on along it
         const K = p.k, dx = K.tx - p.x, dz = K.tz - p.z, d = Math.hypot(dx, dz), st = p.sp * dt;
         if (d <= st + 0.05) { p.kn = 0; p.e = K.te; p.s = K.ts; p.x = K.tx; p.z = K.tz; }
@@ -844,18 +795,11 @@ const PEDS = (() => {
       if (p.act) { }
       else if (p.kn === 5) p.road = onRoad(p.x, p.z);
       else { const q = pointAt(p.e.pts, p.e.cum, clamp(p.s, 0, p.e.len)); p.x = q[0]; p.z = q[1]; const th = (p.dir > 0 ? q[2] : q[2] + 180) * D2R; let dh = th - p.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI; p.h += dh * Math.min(1, dt * 6); p.road = !!p.e.k && onRoad(p.x, p.z); }
-      const run = !!p.act && moving && p.sp > 4;   // (running: longer, quicker strides, and leaning into it)
-      if (moving) p.ph += Math.min(p.sp, p.act ? 4.4 : 2.6) * dt * 3.2; const hail = p.act && p.act.wave && !moving;      // (someone waiting to be picked up has an arm in the air)
-      const base = p.road ? 0 : CURB, sw = moving ? Math.sin(p.ph) : 0, rt = [Math.cos(p.h), -Math.sin(p.h)], sc = p.sc;
-      const bob = moving ? Math.abs(Math.cos(p.ph)) * 0.025 * sc : 0, by = base + bob, hm = mtx(p.x, by + 1.58 * sc, p.z, p.h + (moving ? 0 : Math.sin(t * 0.4 + i) * 0.5), sc, sc, sc);
-      mT.setMatrixAt(i, mtx(p.x, by + 1.13 * sc, p.z, p.h, sc, sc, sc, run ? 0.2 : moving ? 0.05 : 0)); mH.setMatrixAt(i, hm); mHair.setMatrixAt(i, hm);
-      for (const k of [0, 1]) {
-        const sd = k ? -1 : 1, lm = mtx(p.x + rt[0] * 0.085 * sc * sd, by + 0.84 * sc, p.z + rt[1] * 0.085 * sc * sd, p.h, sc, sc, sc, -sw * (run ? 0.85 : 0.5) * sd), am = hail && !k ? mtx(p.x + rt[0] * 0.235 * sc * sd, by + 1.4 * sc, p.z + rt[1] * 0.235 * sc * sd, p.h, sc, sc, sc, 0, sd * (2.55 + 0.3 * Math.sin(t * 9 + i))) : mtx(p.x + rt[0] * 0.235 * sc * sd, by + 1.4 * sc, p.z + rt[1] * 0.235 * sc * sd, p.h, sc, sc, sc, sw * (run ? 0.95 : 0.42) * sd, -0.06 * sd);
-        mL.setMatrixAt(i * 2 + k, lm); mS.setMatrixAt(i * 2 + k, lm); mA.setMatrixAt(i * 2 + k, am); mHand.setMatrixAt(i * 2 + k, am);
-      }
+      const m = p.man, base = p.road ? 0 : CURB, up = base - m.y, b = p.fit.build * p.sc, hy = p.sc * (p.fit.f ? 0.955 : 1); m.y = Math.abs(up) > 0.3 ? base : m.y + clamp(up, -1.4 * dt, 1.4 * dt); m.on = true; m.flat = false;      // (up a curb, and down it)
+      const dy = MAN.move(m, dt, t, { on: moving, v: p.sp, run: !!p.act && moving && p.sp > 2.2, back: !!p.act && p.act.pup && P.v < 0, wave: !!p.act && p.act.wave && !moving, seed: i, fit: p.fit });      // (someone waiting to be picked up has an arm in the air)
+      m.m.copy(mtx(p.x, m.y + dy * hy, p.z, p.h, b, hy, b));
       if (p.road || (Math.abs(p.x - P.x) < 45 && Math.abs(p.z - P.z) < 45)) DYN.push({ x: p.x, z: p.z, r: 0.45, ped: true, p });   // in the way of the player's car, wherever it drives (and on the road, of everyone's)
     }
-    for (const m of [mT, mH, mHair, mL, mS, mA, mHand]) m.instanceMatrix.needsUpdate = true;
   }
   return { list, update, knock, ACT, cast, uncast, curbside, actors: () => list.slice(COUNT) };
 })();

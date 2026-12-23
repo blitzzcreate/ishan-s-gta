@@ -44,14 +44,13 @@ const SIDE = (() => {
     const G = X.group(), m = { x, z, text, bg, y, ring: X.ring(G, x, z, r, bg), icon: X.icon(G, x, z, text, bg, y, size), drop() { for (const o of [m.ring, m.icon]) if (o.parent) o.parent.remove(o); m.ring.geometry.dispose(); m.ring.material.dispose(); m.icon.material.dispose(); const i = MK.indexOf(m); if (i >= 0) MK.splice(i, 1); } };
     MK.push(m); return m;
   }
-  function prop(body, color, ghost) {   // a car with nobody in it, to stand somewhere or be moved about (ghost: see-through, the car a rival's run is shown by)
-    const cg = carGeometry(body, 1), g = new THREE.Group(), pm = new THREE.MeshStandardMaterial(ghost ? { color, emissive: color, emissiveIntensity: 0.35, roughness: 0.4, transparent: true, opacity: 0.45, depthWrite: false } : { color, roughness: 0.32, metalness: 0.55 });
-    for (const [geo, mat] of [[cg.paint, pm], [cg.low, ghost ? pm : carDetailMat], [cg.glass, ghost ? pm : carGlassMat]]) { const o = new THREE.Mesh(geo, mat); if (ghost) o.renderOrder = 5; else o.castShadow = true; g.add(o); }
-    g.rotation.order = 'YXZ'; X.group().add(g); const c = { g, cg, x: 0, z: 0, h: 0, hl: (cg.zF - cg.zR) / 2, set(x, z, h) { c.x = x; c.z = z; c.h = h; g.position.set(x, 0, z); g.rotation.y = h; }, drop() { if (g.parent) g.parent.remove(g); pm.dispose(); } }; return c;
+  function prop(body, color, ghost, manned) {   // a car with nobody in it (or somebody: manned), to stand somewhere or be moved about (ghost: see-through, the car a rival's run is shown by)
+    const cg = carGeometry(body, 1), gh = ghost ? carGhost(body, C(color)) : null, g = gh ? gh.g : new THREE.Group(), F = FLEET; g.rotation.order = 'YXZ'; X.group().add(g); const car = gh ? null : F.add({ type: body, color, g, empty: !manned });
+    return { g, cg, car, x: 0, z: 0, h: 0, hl: (cg.zF - cg.zR) / 2, set(x, z, h) { this.x = x; this.z = z; this.h = h; g.position.set(x, 0, z); g.rotation.y = h; }, drop() { if (g.parent) g.parent.remove(g); if (car) F.drop(car); if (gh) gh.m.dispose(); } };
   }
   function solid(x, z, h) { const c = X.park(x, z, h), T = TOWNS[TOWN.id].x; c.drop = () => { for (const o of c.ob) T.ogDrop(o); const i = T.TRAF.blocks.indexOf(c.b); if (i >= 0) T.TRAF.blocks.splice(i, 1); }; return c; }   // something for a car to run into, and for the traffic to stop for, where a car of this file's stands
   function figure(c, look, wave) { const T = TOWNS[TOWN.id].x, p = PEDS.cast({ x: c.x, z: c.z, h: c.h, look, sp: 2.6, wave: !!wave }), a = p ? p.act : null; return { p, a, live: () => !!p && p.act === a && a.on, drop() { if (p && p.act === a && a.on) T.PEDS.uncast(p); } }; }   // somebody standing in the street
-  function bay(q) { const geo = new THREE.PlaneGeometry(2.4, 5).rotateX(-Math.PI / 2), m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: COL.valet, transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false, fog: false })), e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0xffffff, toneMapped: false, fog: false })); m.add(e); m.position.set(q.x, 0.07, q.z); m.rotation.y = q.h * D2; m.renderOrder = 3; X.group().add(m); return { drop() { if (m.parent) m.parent.remove(m); geo.dispose(); m.material.dispose(); e.geometry.dispose(); e.material.dispose(); } }; }   // the place a guest's car is to stand, painted on the road
+  function bay(q) { const m = MARKS.bay(2.4, 5, COL.valet); m.position.set(q.x, 0.05, q.z); m.rotation.y = q.h * D2; X.group().add(m); return { drop() { if (m.parent) m.parent.remove(m); m.geometry.dispose(); m.material.dispose(); } }; }   // the place a guest's car is to stand, painted on the road
   const uncam = o => { if (o.cam) { o.cam.o.d = o.cam.d; o.cam.o.h = o.cam.h; o.cam = null; } };   // the camera back where it sits behind this car as a rule (towing, it is higher and further back, to see over what is on the bar)
   const scrap = o => { uncam(o); for (const k of ['mk', 'who', 'car', 'sol', 'ghost', 'bay']) if (o[k]) { o[k].drop(); o[k] = null; } };
   const go = (name, q) => { NAV.go({ name, x: q.x, z: q.z, h: q.h || 0, quiet: true, tgt: null }); X.noGps(); const st = NAV.state(); return st.state === 'go' && st.len > 5 ? st.len : far(q.x, q.z) * 1.35; };   // the arrows on the road, to a place -> how far it is by road
@@ -268,7 +267,7 @@ const SIDE = (() => {
     const open = X.did('showoff'), racing = !!JOB && JOB.kind === 'race';
     for (const r of F.rivals) {
       if (!open) continue; const h = r.h * D2, cx = r.x + Math.cos(h) * 2.4, cz = r.z - Math.sin(h) * 2.4; r.coolT = Math.max(0, r.coolT - dt);
-      if (!r.up) { r.up = true; r.car = prop(r.body, r.color); r.car.set(cx, cz, h); r.mk = mark(r.x, r.z, 'R', COL.race, 3.2, 3.5, 1.6); } if (!r.sol) r.sol = solid(cx, cz, h);
+      if (!r.up) { r.up = true; r.car = prop(r.body, r.color, false, true); r.car.set(cx, cz, h); r.mk = mark(r.x, r.z, 'R', COL.race, 3.2, 3.5, 1.6); } if (!r.sol) r.sol = solid(cx, cz, h);
       const d = far(r.x, r.z), live = r.who && r.who.live(); if (d < 130 && !live && !racing) r.who = figure(curbAt(r), r.look, false); else if (live && d > 170) { r.who.drop(); r.who = null; }
     }
     if (F.stand && !F.stand.mk && X.did('name')) F.stand.mk = mark(F.stand.x, F.stand.z, 'V', COL.valet, 3.2, 3.5, 1.6);
@@ -315,7 +314,7 @@ const SIDE = (() => {
   // (86_city.js, UPS) makes a business half as likely to be the one they pick, and brings a car fewer. ph.t_hit: when, in time played, they come next
   // =====================================================================================
   let TURF = null;   // the crew outside the business that is shut, while the player is in its town: { id, f, n, cars: [{ car, sol, mk, hp }], men: [figure], done }
-  const SUIT = [0x1f2937, 0x1f2937, 0xd9a47e, 0x1b1512, 0x101114, 1], townOf = id => id.split('_')[1];
+  const SUIT = [0x1f2937, 0x1f2937, 0xd9a47e, 0x1b1512, 0x101114, 1], townOf = id => id.split('_')[1]; MAN.know(SUIT, { f: 0, hair: 'slick', up: 3, low: 0, car: 0, face: 2, hand: 0, trim: 0xf2f2f0, build: 1.08 });
   function turfDrop() { const T = TURF; if (!T) return; TURF = null; for (const q of T.cars) scrap(q); for (const m of T.men) m.drop(); }
   function turf() {
     const s = X.S(), id = Object.keys(s.shut)[0];

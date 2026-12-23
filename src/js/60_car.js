@@ -76,106 +76,57 @@ let hero = null;
 function paintLike(m, R) {       // a paint material in a ride's color and finish
   const f = FINISHES[R.finish] || FINISHES.gloss; m.color.copy(C(R.color)); m.metalness = f.metalness; m.roughness = f.roughness; m.clearcoat = f.clearcoat; m.clearcoatRoughness = f.clearcoatRoughness;
 }
+const DRIVER = [0x20242b, 0xb9805c, 0x16110e, 0x1b2233];       // who drives it: jacket, skin, hair, trousers
 function buildCar(R, show) {     // a whole car for a ride: the one being driven, or (show) one standing in the garage
-  const cg = carGeometry(R.car, 2), s = cg.spec, S = cg.S, hw = s.W / 2, cb = s.cabin, own = { geo: [], mat: [] }, K = R.kit || {};
-  const oy = cb[3][1] - 1.0 + (s.sit || 0), oz = S.zg1 - 0.85;   // where this cabin sits compared with the sedan the interior was laid out for
+  const cg = carGeometry(R.car, 2), s = cg.spec, S = cg.S, hw = s.W / 2, own = { geo: [], mat: [] }, K = R.kit || {}, oy = cg.oy, oz = cg.oz;   // (oy, oz: where this cabin sits compared with the sedan the interior was laid out for)
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const keep = m => { own.mat.push(m); return m; }, mine = g => { own.geo.push(g); return g; };
-  const paintMat = keep(new THREE.MeshPhysicalMaterial({ envMapIntensity: 1.35 })); paintLike(paintMat, R);
-  const add = (g, m, cast = true, parent = body) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = true; parent.add(o); return o; };
-  add(cg.paint, paintMat); add(cg.detail, carDetailMat);
-  const glassMat = keep(new THREE.MeshPhysicalMaterial({ color: C(0x1c262e), metalness: 0.9, roughness: 0.05, transparent: true, opacity: 0.74, envMapIntensity: 1.5, depthWrite: false }));
-  const glass = add(cg.glass, glassMat, false); glass.renderOrder = 6;
-  const ao = new THREE.Mesh(mine(carAOGeo(cg)), carAOMat); ao.renderOrder = 2; root.add(ao);
-  // exterior trim: handles, wipers, fog lamps, grille bars, aerial, exhaust, boot seam and badge
-  const hd = new PB(), dk = col(0x17181a), chrome = col(0xc9ccd0), gw = 2 * (cg.hl.x - cg.hl.w / 2) - 0.07;
-  for (const [x, y, z] of cg.handles) for (const sx of [-1, 1]) hd.box(sx * (x + 0.006), y, z, 0.022, 0.03, 0.16, 0, chrome);
-  for (const sx of [-1, 1]) { hd.box(sx * 0.4, S.topY(S.zg1 - 0.05, 0.4) + 0.022, S.zg1 - 0.05, 0.52, 0.018, 0.025, sx * 0.1, dk); hd.box(sx * (cg.hl.x + 0.02), cg.plateF.y + 0.05, cg.zF + 0.002, 0.16, 0.05, 0.03, 0, col(0xdfe3e6)); }
-  hd.box(0, Math.max(cb[1][1], cb[2][1]) + 0.062, (cb[1][0] + cb[2][0]) / 2 - 0.25, 0.05, 0.07, 0.2, 0, dk); for (let k = 0; k < 4; k++) hd.box(0, cg.hl.y - 0.03 + k * 0.02, cg.zF + 0.004, gw, 0.006, 0.012, 0, chrome);
-  hd.add(G.cyl, mtx(-0.5, S.yB(cg.zR) - 0.035, cg.zR + 0.075, 0, 0.032, 0.17, 0.032, Math.PI / 2), col(0x7d8085));
-  hd.box(0, cg.tl.y + cg.tl.h / 2 + 0.045, cg.zR - 0.001, 2 * cg.tl.x + cg.tl.w - 0.06, 0.007, 0.012, 0, dk); hd.box(0, cg.plateR.y + 0.205, cg.zR - 0.004, 0.09, 0.03, 0.012, 0, chrome);
-  add(mine(hd.geom()), carDetailMat);
-  // interior: floor, door trims, dash, console, seats, bulkheads, mirror
-  const it = new PB(), i1 = col(0x24262a), i2 = col(0x3a3d42), seat = col(0x4a4038), fy = S.yB(0) + 0.09, zA = cg.zc1 - 0.02, zB = cg.zc0 + 0.34, top = 0.97 + oy, fA = Math.max(zA - 0.2, s.bot[1][0]), fB = Math.min(zB + 0.1, s.bot[2][0]);
-  it.box(0, fy, (fA + fB) / 2, s.W - 0.28, 0.08, fB - fA, 0, i1); for (const sx of [-1, 1]) it.box(sx * (hw - 0.13), (fy + top) / 2, (zA + zB) / 2, 0.07, top - fy, zB - zA, 0, i2);
-  it.box(0, 0.72 + oy, 0.92 + oz, s.W - 0.3, 0.48, 0.1, 0, i1); it.box(0, 0.9 + oy, 0.68 + oz, s.W - 0.32, 0.16, 0.42, 0, i1, -0.1); it.box(-0.37, 0.985 + oy, 0.6 + oz, 0.36, 0.09, 0.22, 0, i2, -0.25);
-  it.box(0, 0.52 + oy, 0.05 + oz, 0.22, 0.3, 1.1, 0, i2);
-  for (const sx of [-0.37, 0.37]) { it.box(sx, 0.52 + oy, -0.05 + oz, 0.5, 0.14, 0.52, 0, seat); it.box(sx, 0.86 + oy, -0.32 + oz, 0.48, 0.62, 0.13, 0, seat, -0.2); it.box(sx, 1.2 + oy, -0.39 + oz, 0.26, 0.2, 0.1, 0, seat, -0.2); }
-  if (cg.zc1 < -1.4 + oz) {                         // room for a back seat, with a shelf or load cover behind it
-    it.box(0, 0.52 + oy, -0.98 + oz, s.W - 0.42, 0.14, 0.5, 0, seat); it.box(0, 0.84 + oy, -1.24 + oz, s.W - 0.42, 0.56, 0.13, 0, seat, -0.25);
-    const z0 = cg.zc1 + 0.02, z1 = -1.3 + oz; if (z1 - z0 > 0.1) it.box(0, 0.98 + oy, (z0 + z1) / 2, s.W - 0.34, 0.06, z1 - z0, 0, i1);
-  }
-  const ry = cb[2][1] - 0.08, rz = cb[2][0] + (cb[3][0] - cb[2][0]) * 0.08 / (cb[2][1] - cb[3][1]) + 0.01;
-  it.box(0, ry, rz, 0.17, 0.05, 0.03, 0, dk); it.box(0, 0.66 + oy, cg.zc1 + 0.06, s.W - 0.3, 0.7, 0.08, 0, i1); it.box(0, 0.62 + oy, cg.zc0 - 0.02, s.W - 0.3, 0.66, 0.06, 0, i1);
-  it.add(G.cyl, mtx(-0.37, 0.93 + oy, 0.62 + oz, 0, 0.022, 0.32, 0.022, Math.PI / 2 - 0.44), i2);
-  const trimMat = keep(std({ vertexColors: true, roughness: 0.9 })); add(mine(it.geom()), trimMat, false); add(cg.inner, trimMat, false);
-  const swPivot = new THREE.Group(); swPivot.position.set(-0.37, 0.96 + oy, 0.47 + oz); swPivot.rotation.x = 0.44; body.add(swPivot);
-  const swGeo = new PB(); swGeo.add(new THREE.TorusGeometry(0.175, 0.019, 8, 22).toNonIndexed(), new THREE.Matrix4(), i1); swGeo.box(0, 0, 0, 0.34, 0.035, 0.02, 0, i2); swGeo.box(0, -0.085, 0, 0.035, 0.17, 0.02, 0, i2); swGeo.add(G.cyl, mtx(0, 0, 0, 0, 0.05, 0.03, 0.05, Math.PI / 2), i2);
-  const sw = add(mine(swGeo.geom()), keep(std({ vertexColors: true, roughness: 0.7 })), false, swPivot);
-  // number plates and the instrument cluster
-  const pc = mkCanvas(256, 128), pg = pc.getContext('2d'); drawPlate(pg, R.plate); const plateTex = texFrom(pc);
-  const plq = new QB(); plq.sign(0, cg.plateR.y, cg.zR, 180, 0.31, 0.155, [0, 0, 1, 1], 0.012); plq.sign(0, cg.plateF.y, cg.zF, 0, 0.31, 0.155, [0, 0, 1, 1], 0.012);
-  add(mine(plq.geom()), keep(std({ map: plateTex, roughness: 0.5 })), false);
-  const cc = mkCanvas(256, 96), cgx = cc.getContext('2d'), clusterTex = texFrom(cc); const clq = new QB(); clq.sign(-0.37, 0.99 + oy, 0.66 + oz, 180, 0.3, 0.1125, [0, 0, 1, 1]);
+  const add = (g, m, cast = !!show, parent = body) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = true; parent.add(o); return o; };
+  // one material does all of it but the glass: paint, trim, lamps, tires, seats (45_carparts.js). lamp: how bright its head, tail, brake and reversing lamps are
+  const paintMat = keep(carMat({ hero: 1 })), lamp = paintMat.lamp.value; paintLike(paintMat, R); lamp.set(0.05, 0, 0, 0);
+  add(carLean(K.cop ? carWith(R.car, 2, true).geo : cg.all), paintMat); const glass = add(carLean(cg.glass), keep(carMat({ hero: 1, glass: 1 })), false); glass.renderOrder = 6;
+  if (!show) { const sh = new THREE.Mesh(mine(share(carShade(carGeometry(R.car, 1).all, 0.018, true))), SHADE_ONLY); sh.castShadow = true; body.add(sh); }       // (on the street a simpler car throws its shadow, with nothing where the glass is, so that light falls on the seats)
+  root.add(carAO(cg));
+  // the steering wheel, and whoever sits at it (not seen from where they sit themselves: headLight)
+  const swPivot = new THREE.Group(); swPivot.position.set(-0.37, 0.96 + oy, 0.47 + oz); swPivot.rotation.x = 0.44; body.add(swPivot); const sw = add(mine(carHub(carSteering())), paintMat, false, swPivot);
+  let driver = null; if (!show) { const pb = new PB('human'); carPerson(cg, pb, -0.37, true, DRIVER.map(col)); driver = add(mine(carHub(pb.geom())), paintMat, false); }
+  let arms = null; if (!show) { const A = carArms(DRIVER.map(col)), hand = A.hand.map(g => add(mine(g), paintMat, false, swPivot)), sleeve = [0, 1].map(() => add(A.sleeve, paintMat, false)); mine(A.sleeve); arms = { hand, sleeve, elbow: [-1, 1].map(m => new THREE.Vector3(-0.37 + m * 0.265, 0.735 + oy, 0.02 + oz)), on(yes) { for (const o of hand.concat(sleeve)) o.visible = yes; } }; arms.on(false); }      // (what the driver sees of themselves)
+  // number plates, the instruments and the map beside them
+  const pc = mkCanvas(256, 128), pg = pc.getContext('2d'); drawPlate(pg, R.plate); const plateTex = texFrom(pc), plq = new QB(), plateMat = keep(std({ map: plateTex, emissiveMap: plateTex, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.42 }));
+  plq.sign(0, cg.plateR.y, cg.plateR.z, 180, 0.31, 0.155, [0, 0, 1, 1], 0.004); plq.sign(0, cg.plateF.y, cg.plateF.z, 0, 0.31, 0.155, [0, 0, 1, 1], 0.004); add(mine(plq.geom()), plateMat, false);
+  const cc = mkCanvas(512, 192), cgx = cc.getContext('2d'), clusterTex = texFrom(cc); const clq = new QB(); clq.sign(-0.37, 0.99 + oy, 0.66 + oz, 180, 0.3, 0.1125, [0, 0, 1, 1]);
   add(mine(clq.geom()), keep(new THREE.MeshBasicMaterial({ map: clusterTex, toneMapped: false })), false);
-  // lights
-  const hlMat = keep(std({ color: 0xffffff, emissive: 0xfff1d0, emissiveIntensity: 0, roughness: 0.2 })), tlMat = keep(std({ color: 0x8c1010, emissive: 0xff1616, emissiveIntensity: 0, roughness: 0.3 })), rvMat = keep(std({ color: 0xe8e8e8, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.3 }));
-  const lg = (w, h, d) => mine(new THREE.BoxGeometry(w, h, d));
-  const H = cg.hl, T = cg.tl;
-  for (const sx of [-1, 1]) { const a = add(lg(H.w - 0.08, H.h, 0.03), hlMat, false); a.position.set(sx * (H.x - 0.04), H.y, cg.zF + 0.002); const b = add(lg(T.w - 0.09, T.h, 0.03), tlMat, false); b.position.set(sx * (T.x + 0.045), T.y, cg.zR - 0.002); const c = add(lg(0.08, T.h, 0.03), rvMat, false); c.position.set(sx * (T.x - T.w / 2 + 0.04), T.y, cg.zR - 0.002); }
-  const spot = show ? null : new THREE.SpotLight(0xfff0d6, 0, 70, 0.62, 0.55, 1.4); if (spot) { spot.position.set(0, 0.8, cg.zF); spot.target.position.set(0, -0.6, cg.zF + 24); root.add(spot); root.add(spot.target); }   // a car on show lights nothing but itself
-  const beam = show ? null : new THREE.Mesh(mine(new THREE.PlaneGeometry(11, 30).rotateX(Math.PI / 2)), keep(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, map: (() => { const c = mkCanvas(128, 256), g = c.getContext('2d'); g.save(); g.translate(64, 256); g.scale(1, 3.9); const gr = g.createRadialGradient(0, 0, 2, 0, 0, 62); gr.addColorStop(0, 'rgba(255,244,220,0.5)'); gr.addColorStop(0.45, 'rgba(255,244,220,0.2)'); gr.addColorStop(1, 'rgba(255,244,220,0)'); g.fillStyle = gr; g.fillRect(-64, -66, 128, 66); g.restore(); return new THREE.CanvasTexture(c); })(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })));
-  if (beam) { beam.position.set(0, 0.2, cg.zF + 15); beam.visible = false; beam.renderOrder = 4; root.add(beam); }
-  // wheels
-  const ww = s.ww || 0.235, wg = mine((() => { const pb = new PB(), r = s.wr, cy = taper(1, 1, 22), dark = K.rims !== undefined; pb.add(cy, mtx(0, 0, 0, 0, r, ww, r, 0, Math.PI / 2), col(0x121212)); pb.add(cy, mtx(0, 0, 0, 0, r * 0.64, ww + 0.011, r * 0.64, 0, Math.PI / 2), col(dark ? K.rims : 0xc6cacf)); for (let k = 0; k < 5; k++) { const a = k * Math.PI * 2 / 5; pb.box(0, Math.cos(a) * r * 0.36, Math.sin(a) * r * 0.36, ww + 0.017, r * 0.52, 0.045, 0, col(dark ? 0x5a5e65 : 0x2b2d31), a); } pb.add(cy, mtx(0, 0, 0, 0, r * 0.16, ww + 0.025, r * 0.16, 0, Math.PI / 2), col(0x9da2a8)); return pb.geom(); })());
-  const wheels = cg.wheels.map(([x, z]) => { const piv = new THREE.Group(); piv.position.set(x, s.wr, z); root.add(piv); const m = add(wg, carDetailMat, true, piv); return { piv, m, front: z > 0 }; });
-  // extras some cars carry: a roof in a second color, stripes, a spoiler, a rack and what rides on it, a bull bar and roof lamps, a spare, a snorkel
-  const kp = new PB(), pp = new PB(), white = col(0xffffff), steel = col(0x9aa0a6), zr0 = cb[1][0], zr1 = cb[2][0];
-  const { roofAt, roofY } = carRoof(cg);   // the roof skin as the cabin loft draws it (46_police.js)
-  let roofMat = null, stripeMat = null; const stp = new PB();
-  if (K.roof !== undefined) { roofMat = keep(new THREE.MeshPhysicalMaterial({ envMapIntensity: 1.35 })); paintLike(roofMat, { color: K.roof, finish: 'gloss' }); add(cg.roof, roofMat, false); }
-  if (K.stripes !== undefined) {   // a pair of stripes over the hood, the roof and the tail
-    const sc = white, up = [0, 1, 0], run = (z0, z1, yf) => {
-      if (z1 - z0 < 0.12) return; const n = Math.ceil((z1 - z0) / 0.07);
-      for (const sx of [-1, 1]) for (let i = 0; i < n; i++) { const za = z0 + (z1 - z0) * i / n, zb = z0 + (z1 - z0) * (i + 1) / n, xa = sx * 0.045, xb = sx * 0.21, A = [xa, yf(za, xa) + 0.005, za], B = [xb, yf(za, xb) + 0.005, za], Cc = [xb, yf(zb, xb) + 0.005, zb], D = [xa, yf(zb, xa) + 0.005, zb]; pbTri(stp, A, B, Cc, up, up, up, sc); pbTri(stp, A, Cc, D, up, up, up, sc); }
-    };
-    run(S.zg1 + 0.08, cg.zF - 0.04, S.topY); run(cg.zR + 0.04, S.zg0 - 0.05, S.topY); run(zr0 + 0.03, zr1 - 0.03, roofY);
-    if (stp.p.length) { stripeMat = keep(std({ color: K.stripes, roughness: 0.45, metalness: 0.3 })); add(mine(stp.geom()), stripeMat, false); }   // a material of their own, so their color can change without a new car
-  }
-  if (K.wing) {
-    const zt = cg.zR + (K.wing > 1 ? 0.32 : 0.09), yt = S.topY(zt, 0), w = 2 * S.W(zt) - 0.14;
-    if (K.wing > 1) { for (const sx of [-1, 1]) { kp.box(sx * 0.5, yt + 0.1, zt, 0.035, 0.26, 0.14, 0, dk); kp.box(sx * (w / 2 + 0.012), yt + 0.25, zt - 0.03, 0.025, 0.14, 0.38, 0, dk); } pp.box(0, yt + 0.245, zt - 0.03, w, 0.03, 0.32, 0, white, 0.1); }
-    else pp.box(0, yt + 0.03, zt, w - 0.12, 0.045, 0.17, 0, white, 0.3);
-  }
-  if (K.splitter) kp.box(0, S.yB(cg.zF) + 0.02, cg.zF - 0.04, 2 * S.W(cg.zF - 0.2) - 0.06, 0.03, 0.22, 0, dk);
-  if (K.rack) {
-    const za = zr0 + 0.14, zb = zr1 - 0.12, zm = (za + zb) / 2, len = zb - za, hx = Math.min(roofAt(za).xe, roofAt(zb).xe) - 0.07, yr = Math.max(roofY(za, hx), roofY(zm, hx), roofY(zb, hx)) + 0.06, ry = yr + 0.045;
-    for (const sx of [-1, 1]) { kp.box(sx * hx, yr, zm, 0.035, 0.03, len, 0, dk); for (const f of [0.04, 0.5, 0.96]) kp.box(sx * hx, yr - 0.035, za + len * f, 0.03, 0.06, 0.08, 0, dk); }
-    for (const f of [0.2, 0.8]) kp.box(0, yr + 0.028, za + len * f, 2 * hx + 0.1, 0.026, 0.055, 0, steel);
-    if (K.load === 'box') { const L = Math.min(1.75, len * 0.92), c1 = col(0x202226); kp.box(0, ry + 0.14, zm - 0.04, 0.8, 0.26, L, 0, c1); kp.box(0, ry + 0.29, zm - 0.07, 0.66, 0.06, L - 0.24, 0, c1); kp.box(0, ry + 0.13, zm + L / 2 - 0.02, 0.74, 0.17, 0.3, 0, c1, 0.45); kp.box(0, ry + 0.2, zm - 0.04, 0.812, 0.012, L - 0.06, 0, steel); }
-    if (K.load === 'board') { const c1 = col(0xf4efe2), zc = zm - 0.1; kp.box(0, ry + 0.045, zc, 0.52, 0.065, 1.25, 0, c1); kp.box(0, ry + 0.065, zc + 0.82, 0.38, 0.055, 0.5, 0, c1, -0.1); kp.box(0, ry + 0.045, zc - 0.8, 0.4, 0.06, 0.42, 0, c1); kp.box(0, ry + 0.082, zc, 0.09, 0.012, 1.9, 0, col(0xff5fa8)); kp.box(0, ry + 0.12, zc - 0.86, 0.02, 0.1, 0.16, 0, dk); }
-    if (K.load === 'kayak') { const c1 = col(0xd8321e), zc = zm + 0.4; kp.box(0, ry + 0.15, zc, 0.56, 0.28, 1.5, 0, c1); for (const sg of [-1, 1]) { kp.box(0, ry + 0.16, zc + sg * 1.1, 0.4, 0.22, 0.75, 0, c1); kp.box(0, ry + 0.18, zc + sg * 1.62, 0.22, 0.15, 0.36, 0, c1); } kp.box(0, ry + 0.295, zc, 0.36, 0.02, 0.7, 0, dk); }
-  }
-  if (K.bars) {                    // a bull bar round the plate, and four lamps on the roof that come on with the headlights
-    const zb = cg.zF + 0.1, y0 = S.yB(cg.zF) + 0.03, yh = cg.hl.y + 0.15, wf = S.W(cg.zF - 0.15) - 0.05;
-    for (const sx of [-1, 1]) { kp.box(sx * (0.2 + (wf - 0.2) / 2), y0 + 0.07, zb - 0.03, wf - 0.2, 0.13, 0.11, 0, dk); kp.box(sx * 0.37, (y0 + yh) / 2 + 0.03, zb, 0.05, yh - y0 - 0.02, 0.05, 0, dk); }
-    kp.box(0, yh, zb, 0.79, 0.05, 0.05, 0, dk); kp.box(0, (y0 + yh) / 2 + 0.075, zb, 0.74, 0.035, 0.04, 0, dk);
-    const zl = zr1 - 0.2, yl = roofY(zl, 0.4) + 0.05; kp.box(0, yl, zl, 1.12, 0.03, 0.06, 0, dk); for (const sx of [-1, 1]) kp.box(sx * 0.5, yl - 0.03, zl, 0.04, 0.05, 0.05, 0, dk);
-    for (const x of [-0.39, -0.13, 0.13, 0.39]) { kp.box(x, yl + 0.075, zl - 0.005, 0.21, 0.12, 0.08, 0, dk); const f = add(lg(0.16, 0.085, 0.02), hlMat, false); f.position.set(x, yl + 0.075, zl + 0.04); }
-  }
-  if (K.spare) { const ys = Math.max(cg.plateR.y + 0.205 + s.wr, S.yB(cg.zR) + s.wr + 0.1), sp = add(wg, carDetailMat); sp.rotation.y = Math.PI / 2; sp.position.set(0.1, ys, cg.zR - ww / 2 - 0.035); kp.box(0.1, ys, cg.zR - 0.02, 0.22, 0.22, 0.06, 0, dk); }
-  if (K.snorkel) { const dz = cb[2][0] - cb[3][0], dy = cb[2][1] - cb[3][1], x = S.W(S.zg1) - 0.03; kp.box(x, cb[3][1] + dy / 2 + 0.06, S.zg1 + dz / 2 + 0.03, 0.07, Math.hypot(dz, dy) + 0.1, 0.07, 0, dk, Math.atan2(dz, dy)); kp.box(x, cb[2][1] + 0.1, cb[2][0] + 0.05, 0.09, 0.11, 0.14, 0, dk); kp.box(x - 0.02, cb[3][1], S.zg1 + 0.22, 0.05, 0.07, 0.4, 0, dk); }
-  if (kp.p.length) add(mine(kp.geom()), carDetailMat); if (pp.p.length) add(mine(pp.geom()), paintMat);
-  const cop = K.cop ? copDress(body, cg, root) : null;   // police dress: white doors and roof, a push bar and a light bar (46_police.js); its lamps are worked by whoever is using it
-  const me = { root, body, wheels, sw, beam, cop, paintMat, roofMat, stripeMat, tlMat, rvMat, cgx, clusterTex, plateTex, plateG: pg, plateText: R.plate, spec: s, cg, tune: tuneOf(R), tailBase: 0, own,
+  let mapTex = null, mapMat = null; if (!show) { mapTex = new THREE.CanvasTexture($('mini')); mapTex.encoding = THREE.sRGBEncoding; mapTex.minFilter = THREE.LinearFilter; mapTex.generateMipmaps = false; const q = new QB(); q.sign(0.005, 0.992 + oy, 0.66 + oz, 180, 0.31, 0.118, [0, 0.31, 1, 0.69]); add(mine(q.geom()), mapMat = keep(new THREE.MeshBasicMaterial({ map: mapTex, color: 0x9a9a9a, toneMapped: false })), false); }      // (drawn from the small map in the corner of the screen: 80_hud.js)
+  const beam = show ? null : new THREE.Object3D(); if (beam) { beam.visible = false; beam.power = 0; beam.position.set(0, cg.hl.y, cg.zF); root.add(beam); }   // where the headlamps' light comes from; it lights what is ahead by way of headLight(), below
+  const wg = carWheels(cg, K.rims), wheels = cg.wheels.map(([x, z]) => { const piv = new THREE.Group(), sd = x > 0 ? 1 : -1, front = z > 0; piv.position.set(x, S.wr, z); root.add(piv); add(wg.brake[(front ? 1 : 0) + ',' + sd], paintMat, false, piv); return { piv, m: add(wg.w[sd > 0 ? 0 : 1], paintMat, !!show, piv), front, tx: sd * (S.W(z) - 0.15) }; });      // (tx: how far out it meets a curb, for the driving)
+  // extras some cars carry (47_carkit.js), a roof in a second color, stripes
+  const kp = new PB('gloss'); carKit(cg, K, kp); if (kp.p.length) add(mine(carHub(kp.geom())), paintMat, true); let roofMat = null, stripeMat = null;
+  if (K.spare) { const sp = add(wg.w[0], paintMat, true); sp.rotation.y = Math.PI / 2; sp.position.set(0.1, Math.max(cg.plateR.y + 0.205 + S.wr, S.yB(cg.zR) + S.wr + 0.1), cg.zR - cg.ww / 2 - 0.04); }
+  if (K.roof !== undefined) { roofMat = keep(carMat({ hero: 1 })); paintLike(roofMat, { color: K.roof, finish: 'gloss' }); add(carLean(cg.roof), roofMat, false); }
+  if (K.stripes !== undefined) { const st = new PB('body'); carStripes(cg, st); stripeMat = keep(carMat({ hero: 1 })); paintLike(stripeMat, { color: K.stripes, finish: 'gloss' }); stripeMat.metalness = 0.1; add(mine(carHub(st.geom())), stripeMat, false); }   // (a material of their own, so their color can change without a new car)
+  const cop = K.cop ? copDress(body, cg, root) : null;   // the lamps of a police car's light bar (46_police.js), worked by whoever is using them
+  const me = { root, body, wheels, sw, swPivot, arms, beam, cop, driver, paintMat, roofMat, stripeMat, lamp, cgx, clusterTex, mapTex, plateTex, plateG: pg, plateText: R.plate, spec: s, cg, tune: tuneOf(R), own,
     hb: { w: hw - 0.07, l: (cg.zF - cg.zR) / 2 - 0.13 }, base: s.axF - s.axR, eye: { x: -0.37, y: 1.235 + oy, z: -0.16 + oz }, chase: { d: 7.4 + (cg.zF - cg.zR - 4.6) * 0.9, h: 2.75 + oy * 0.8 } };
-  me.lights = n => { hlMat.emissiveIntensity = n > 0 ? 4.5 : 0.0; me.tailBase = n > 0 ? 0.9 : 0; if (show) { tlMat.emissiveIntensity = me.tailBase; return; } spot.intensity = n >= 1 ? 2.6 : n > 0 ? 1.1 : 0; beam.visible = n > 0; beam.material.opacity = n >= 1 ? 1 : 0.3; };
-  if (show) me.lights(0); else { me.hook = t => me.lights(MODE === 'garage' ? 1 : NIGHT.sleep ? 0 : t.night); NIGHT.hooks.push(me.hook); me.lights(TOD.night); }
+  me.lights = n => { lamp.x = n > 0 ? 1 : 0.05; lamp.y = n > 0 ? 1 : 0; plateMat.emissiveIntensity = n > 0 ? 0.22 : 0; if (show) return; beam.visible = n > 0; beam.power = n >= 1 ? 1 : n > 0 ? 0.55 : 0; };
+  if (show) me.lights(0); else { me.hook = t => { me.lights(MODE === 'garage' ? 1 : NIGHT.sleep ? 0 : t.night); mapMat.color.setScalar(lerp(0.60, 0.20, t.night)); }; NIGHT.hooks.push(me.hook); me.lights(TOD.night); mapMat.color.setScalar(lerp(0.60, 0.20, TOD.night)); }
   return me;
+}
+const _hq = new THREE.Vector3(), _hw = new THREE.Vector3(), _hz = new THREE.Vector3(0, 0, 1);
+function poseArms(h) {           // the hands go round with the wheel, as far as arms do, and after that let it slip through them; each sleeve runs from its wrist to where the elbow is
+  const A = h.arms, a = 0.62 * Math.tanh(h.sw.rotation.z / 0.62), b = a * 0.62, ox = 0.182 * (Math.cos(a) - Math.cos(b)), oy = 0.182 * (Math.sin(a) - Math.sin(b));      // (b: a hand itself turns less than it is carried round, for the sake of its wrist) h.swPivot.updateMatrix();
+  for (let i = 0; i < 2; i++) {
+    const m = i ? 1 : -1, H = A.hand[i], S = A.sleeve[i]; H.rotation.z = b; H.position.set(m * ox, m * oy, 0); H.updateMatrix(); _hw.set(m * (0.182 + 0.150 * 0.232), -0.072, -0.150 * 0.973).applyMatrix4(H.matrix).applyMatrix4(h.swPivot.matrix);      // (the wrist: 48_carfleet.js, carArms)
+    S.position.copy(_hw); _hq.copy(A.elbow[i]).sub(_hw); S.quaternion.setFromUnitVectors(_hz, _hq.normalize());
+  }
+}
+function headLight() {           // before each picture: where the headlamps of the car in play are, which way they point and how bright they are
+  if (hero && hero.driver) { const inside = camMode === 1 && MODE !== 'home'; hero.driver.visible = !AFOOT && !inside; if (hero.arms) { hero.arms.on(inside && !AFOOT); if (inside) poseArms(hero); } if (inside && !AFOOT) hero.mapTex.needsUpdate = true; }      // (the map on the dash is the small one from the corner of the screen)
+  const b = hero && hero.beam, on = b && b.visible && hero.root.visible && hero.root.parent; if (!on) { GU.uHeadP.value.w = 0; return; }
+  hero.root.updateMatrixWorld(); b.getWorldPosition(_hq); GU.uHeadP.value.set(_hq.x, _hq.y, _hq.z, b.power); _hq.set(0, 0, 1).transformDirection(hero.root.matrixWorld); GU.uHeadD.value.set(_hq.x, 0, _hq.z, 0);
 }
 function dropHero(h) {           // take a car out of the world and free what only it used
   if (h.root.parent) h.root.parent.remove(h.root); const i = NIGHT.hooks.indexOf(h.hook); if (i >= 0) NIGHT.hooks.splice(i, 1);
-  for (const g of h.own.geo) g.dispose(); for (const m of h.own.mat) { if (m.map) m.map.dispose(); m.dispose(); } h.clusterTex.dispose();
+  for (const g of h.own.geo) g.dispose(); for (const m of h.own.mat) { if (m.map) m.map.dispose(); m.dispose(); }
 }
 const kitShape = k => { const o = Object.assign({}, k || {}); if (o.roof !== undefined) o.roof = 1; if (o.stripes !== undefined) o.stripes = 1; return JSON.stringify(o); };   // the extras without their colors: when only a color differs the car need not be rebuilt
 function tintKit(m, K) { if (m.roofMat && K.roof !== undefined) paintLike(m.roofMat, { color: K.roof, finish: 'gloss' }); if (m.stripeMat && K.stripes !== undefined) m.stripeMat.color.copy(C(K.stripes)); }
@@ -421,11 +372,11 @@ function curbStrike(c, lx, lz, up, sp, lay) {   // one wheel meets a curb (up) o
   if (lay) { const g = c.v < 0 ? -1 : 1; WRECK.ranOver(lay, Math.sin(c.h) * g, Math.cos(c.h) * g, sp); }
 }
 function curbs(c, dt) {
-  const W = hero.wheels, s = Math.sin(c.h), co = Math.cos(c.h), sp = Math.abs(c.v), wr = hero.spec.wr, h = Math.min(dt, 1 / 30);
+  const W = hero.wheels, s = Math.sin(c.h), co = Math.cos(c.h), sp = Math.abs(c.v), wr = hero.cg.S.wr, h = Math.min(dt, 1 / 30);      // (wr: how big the wheels are drawn)
   const tele = !c.curbed || Math.hypot(c.x - c.cx, c.z - c.cz) > 2.5; c.cx = c.x; c.cz = c.z; c.curbed = true; c.ct += dt;   // put down somewhere new (the start, the far side of the gate): no blow for that
   let yF = 0, yR = 0, yL = 0, yT = 0, xw = 0.75;
   for (const w of W) {
-    const lx = w.piv.position.x, lz = w.piv.position.z, wx = c.x + co * lx + s * lz, wz = c.z - s * lx + co * lz, lie = tele || w.g === undefined ? WRECK.over(wx, wz) : WRECK.over(wx, wz, w.wx, w.wz), g = (onRoad(wx, wz) ? 0 : CURB) + lie; w.wx = wx; w.wz = wz;   // (lie: a pole or a trunk that has been knocked down lies under it)
+    const lx = w.tx, lz = w.piv.position.z, wx = c.x + co * lx + s * lz, wz = c.z - s * lx + co * lz, lie = tele || w.g === undefined ? WRECK.over(wx, wz) : WRECK.over(wx, wz, w.wx, w.wz), g = (onRoad(wx, wz) ? 0 : CURB) + lie; w.wx = wx; w.wz = wz;   // (lie: a pole or a trunk that has been knocked down lies under it)
     if (tele || w.g === undefined) { w.g = w.y = g; w.t = -1; }
     else if (g !== w.g) { const up = g > w.g; w.g = g; if (sp > 0.5 && c.ct - w.t > 0.15) { w.t = c.ct; curbStrike(c, lx, lz, up, sp, up && lie ? WRECK.under() : null); } }   // (a wheel running along the very edge of a curb does not rattle)
     const rate = Math.max(0.7, sp * 0.6); w.y += clamp(g - w.y, -rate * dt, rate * dt);   // the wheel is up the step within a hand's width of road
@@ -504,29 +455,30 @@ function stepPlayer(dt) {
   c.roll += (clamp(c.v * yaw * 0.0085, -0.06, 0.06) - c.roll) * Math.min(1, dt * 5);
   c.spin += c.v * dt / hero.spec.wr; c.bump = Math.max(0, c.bump - dt * 3);
   const r = hero.root;
-  if (R.pose) { R.pose(c, r); if (c.curbed) { c.curbed = false; c.sy = c.svy = c.sp = c.svp = c.sr = c.svr = c.gy = c.cj = c.cjv = 0; for (const w of hero.wheels) { w.piv.position.y = hero.spec.wr; w.g = undefined; } } }   // (a circuit has no curbs to climb)
+  if (R.pose) { R.pose(c, r); if (c.curbed) { c.curbed = false; c.sy = c.svy = c.sp = c.svp = c.sr = c.svr = c.gy = c.cj = c.cjv = 0; for (const w of hero.wheels) { w.piv.position.y = hero.cg.S.wr; w.g = undefined; } } }   // (a circuit has no curbs to climb)
   else { curbs(c, dt); r.position.set(c.x, c.gy, c.z); r.rotation.y = c.h; }
   hero.body.rotation.x = c.pitch + c.sp; hero.body.rotation.z = c.roll + c.sr; hero.body.position.y = -Math.abs(c.roll) * 0.25 + c.sy - c.gy;
-  for (const w of hero.wheels) { w.m.rotation.x = c.spin; if (w.front) w.piv.rotation.y = c.steer; }
+  for (const w of hero.wheels) { w.m.rotation.x = c.spin * hero.spec.wr / hero.cg.S.wr; if (w.front) w.piv.rotation.y = c.steer; }
   hero.sw.rotation.z = -c.steer * 7;
   { const sp = Math.hypot(c.v, c.kl); c.lock = street && hand && sp > 3; c.skid = street ? Math.max(clamp((Math.abs(c.kl) - 1.2) / 4.5, 0, 1), c.lock ? clamp(sp / 16, 0.35, 1) : 0) : 0; if (onSkid) onSkid(c, sp); }   // how hard the tires are sliding: sideways, or locked by the handbrake (80_hud.js: the marks they leave, and the noise)
   const braking = hand || (down && c.v > 0.3) || (up && c.v < -0.3);
-  hero.tlMat.emissiveIntensity = braking ? 4.2 : hero.tailBase; hero.rvMat.emissiveIntensity = c.v < -0.2 ? 3 : 0;
+  hero.lamp.z = braking ? 1 : 0; hero.lamp.w = c.v < -0.2 ? 1 : 0;
 }
 
 // ----------------------------------------------------------------------------- cameras
 let camMode = TEST.cam || 0, camInit = false, camH = P.h; const camPos = new THREE.Vector3(), camT = new THREE.Vector3();
 const CAM_NAMES = ['Chase', 'Driver', 'Overhead'];
 function updateCamera(dt) {
-  if (AFOOT) { CITY.cam(dt); return; }
+  const see = GU.uSee.value; see.w = 0; if (AFOOT) { CITY.cam(dt); see.set(-P.x, 1.1, P.z, 1); return; }
   let dh = P.h - 0.6 * P.dr - camH; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI; camH += dh * (camInit ? Math.min(1, dt * 4.5) : 1);
   const sh = P.bump * 0.12 * Math.sin(performance.now() * 0.09), HT = RULES.height, gy = HT ? HT(P.x, P.z) : 0;   // gy: how high the road is under the car
   camera.up.set(0, 1, 0);
   if (camMode === 0) {
     const hx = Math.sin(camH), hz = Math.cos(camH); let dist = hero.chase.d + Math.abs(P.v) * 0.06;
     if (RULES.solid) for (let k = 0; k < 5; k++) { if (!RULES.solid(P.x - hx * dist, P.z - hz * dist)) break; dist -= 1.25; }
+    let lid = 99; if (RULES.solid) for (let k = 0; k < 6; k++) { const q = (dist + 2.5) * k / 5; lid = Math.min(lid, lidAt(P.x - hx * q, P.z - hz * q)); }      // (under a carport, or behind a car that is under one)
     const bx = P.x - hx * dist, bz = P.z - hz * dist, ax = P.x + Math.sin(P.h) * 5, az = P.z + Math.cos(P.h) * 5;
-    camT.set(-bx, (HT ? Math.max(HT(bx, bz), gy - 1.5) : 0) + hero.chase.h + sh + P.sy, bz); camPos.lerp(camT, camInit ? Math.min(1, dt * 7) : 1); camera.position.copy(camPos); camera.position.y += P.cj;
+    camT.set(-bx, Math.min((HT ? Math.max(HT(bx, bz), gy - 1.5) : 0) + hero.chase.h + sh + P.sy, lid - 0.55), bz); camPos.lerp(camT, camInit ? Math.min(1, dt * 7) : 1); camera.position.copy(camPos); camera.position.y += P.cj; see.set(-P.x, gy + 0.85 + P.sy, P.z, 1);
     camera.lookAt(-ax, (HT ? HT(ax, az) : 0) + 1.2 + P.sy - P.sp * 3.5, az); camera.near = 0.2;   // (the picture nods with the car when a curb throws its nose up)
     const fov = 58 + Math.min(12, Math.abs(P.v) * 0.42); if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
   } else if (camMode === 1) {

@@ -4,47 +4,8 @@
 // player builds. The car that is picked rolls forward onto the turntable.
 // =====================================================================================
 const GARAGE = (() => {
-  const gs = new THREE.Scene(), cam = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 120), PINKC = C(0xff3d95);
-  gs.background = C(0x0a0c10);
-  // studio reflections: a few soft light panels in a dark room, so paint and glass pick up clean highlights
-  gs.environment = (() => {
-    const s = new THREE.Scene(); s.background = new THREE.Color(0.012, 0.013, 0.016);
-    const panel = (w, h, x, y, z, rx, ry, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(k, k, k * 1.04), side: THREE.DoubleSide })); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); s.add(m); };
-    panel(10, 3.2, 0, 6.5, 0.5, Math.PI / 2, 0, 7); panel(5, 2.2, -8.5, 3, 1.5, 0, Math.PI / 2, 4); panel(5, 2.2, 8.5, 3, -1.5, 0, -Math.PI / 2, 4); panel(8, 1.1, 0, 2.6, -9, 0, 0, 2.2); panel(8, 1.6, 0, 3.2, 9.5, 0, Math.PI, 1.4); panel(40, 40, 0, -0.4, 0, -Math.PI / 2, 0, 0.05);
-    return pmrem.fromScene(s, 0.035).texture;
-  })();
-  gs.add(new THREE.HemisphereLight(0xdfe8ff, 0x1c2026, 0.5));
-  const key = new THREE.SpotLight(0xffffff, 2.3, 40, 0.62, 0.65, 1.2); key.position.set(3.5, 9.5, 6.5); key.target.position.set(0, 0.5, 0); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0005; key.shadow.normalBias = 0.03; key.shadow.camera.near = 3; key.shadow.camera.far = 24; gs.add(key); gs.add(key.target);
-  const rim = new THREE.DirectionalLight(0xbcd0ff, 0.75); rim.position.set(-7, 5, -8); gs.add(rim);
-  // the room: floor, turntable, walls with light bars, ceiling panels, a sign, and a few things a garage has lying about
-  const room = new PB(), glow = new PB(), wall = col(0x171a20), trim = col(0x23272e), lit = col(0xffffff);
-  const floorTex = TX.concrete.clone(); floorTex.needsUpdate = true; floorTex.repeat.set(7, 7);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(44, 44).rotateX(-Math.PI / 2), std({ map: floorTex, color: 0x4a4f58, roughness: 0.36, metalness: 0.3, envMapIntensity: 0.85 })); floor.receiveShadow = true; gs.add(floor);
-  const table = new THREE.Mesh(new THREE.CylinderGeometry(3.45, 3.5, 0.07, 72), std({ color: 0x2a2e36, roughness: 0.28, metalness: 0.7 })); table.position.y = 0.035; table.receiveShadow = true; gs.add(table);
-  const ringMat = new THREE.MeshBasicMaterial({ color: PINKC, toneMapped: false });
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(3.5, 0.028, 8, 120).rotateX(Math.PI / 2), ringMat); ring.position.y = 0.075; gs.add(ring);
-  room.box(0, 3.4, -8, 30, 6.8, 0.3, 0, wall); room.box(-12, 3.4, 0, 0.3, 6.8, 30, 0, wall); room.box(12, 3.4, 0, 0.3, 6.8, 30, 0, wall); room.box(0, 6.9, 0, 30, 0.2, 30, 0, col(0x101216));
-  for (const x of [-9, -4.5, 4.5, 9]) room.box(x, 3.4, -7.8, 0.35, 6.8, 0.2, 0, trim);
-  for (const y of [1.5, 3.7]) for (const x of [-6.75, 0, 6.75]) glow.box(x, y, -7.82, 3.7, 0.09, 0.05, 0, lit);
-  for (const z of [-4, 0.5, 5]) for (const x of [-4.2, 4.2]) glow.box(x, 6.78, z, 3.4, 0.05, 1.0, 0, lit);
-  room.box(0, 0.08, -7.6, 30, 0.16, 0.5, 0, trim);
-  // tire stack, tool chest, shelves with boxes, a floor jack, cones
-  const rubber = col(0x0f1012), red = col(0xa3161c), steel = col(0x8b9096), box1 = col(0x6d5a43), box2 = col(0x3d4a5c);
-  const tire = new THREE.TorusGeometry(0.31, 0.125, 10, 22).rotateX(Math.PI / 2).toNonIndexed();
-  for (const [x, z, n] of [[-10.8, -6.2, 4], [-9.9, -6.5, 3], [-10.4, -5.3, 2]]) for (let i = 0; i < n; i++) room.add(tire, mtx(x + (i % 2) * 0.03, 0.13 + i * 0.255, z), rubber);
-  room.box(8.6, 0.55, -6.9, 1.5, 1.1, 0.6, 0, red); for (let i = 0; i < 4; i++) { room.box(8.6, 0.2 + i * 0.24, -6.59, 1.36, 0.02, 0.02, 0, col(0x4d0a0d)); room.box(8.6, 0.3 + i * 0.24, -6.58, 0.5, 0.03, 0.03, 0, steel); } room.box(8.6, 1.13, -6.9, 1.56, 0.05, 0.66, 0, steel);
-  for (const y of [1.2, 2.0, 2.8]) room.box(-5.6, y, -7.55, 3.2, 0.05, 0.45, 0, steel); for (const x of [-7.15, -4.05]) room.box(x, 1.5, -7.55, 0.06, 3.0, 0.45, 0, steel);
-  { const r = mulberry(31); for (const y of [1.225, 2.025, 2.825]) for (let x = -6.9; x < -4.4; x += 0.5 + r() * 0.35) { const w = 0.3 + r() * 0.2, h = 0.22 + r() * 0.3; room.box(x, y + h / 2, -7.55, w, h, 0.32, 0, r() < 0.5 ? box1 : box2); } }
-  room.box(10.3, 0.09, -5.9, 0.34, 0.1, 1.1, 0.5, red); room.box(10.06, 0.3, -5.5, 0.05, 0.05, 0.9, 0.5, steel, -0.5);
-  for (const [x, z] of [[10.4, -3.2], [10.7, -2.5]]) { room.cyl(x, 0, z, 0.2, 0.03, col(0xd95f0e)); room.cyl(x, 0.03, z, 0.14, 0.5, col(0xf26a1b), 0.03); }
-  const rm = new THREE.Mesh(room.geom(), std({ vertexColors: true, roughness: 0.82, metalness: 0.1 })); rm.receiveShadow = true; rm.castShadow = true; gs.add(rm);
-  gs.add(new THREE.Mesh(glow.geom(), new THREE.MeshBasicMaterial({ color: 0xf2f6ff, toneMapped: false })));
-  { // the sign on the back wall, redrawn once the road-sign typeface has arrived
-    const c = mkCanvas(1024, 192), g = c.getContext('2d'), tex = texFrom(c);
-    const paint = () => { g.clearRect(0, 0, 1024, 192); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 150px Overpass,"Arial Narrow",system-ui,sans-serif'; g.fillText('GARAGE', 512, 104); tex.needsUpdate = true; };
-    paint(); try { if (document.fonts && document.fonts.load) document.fonts.load('900 150px Overpass').then(paint, () => { }); } catch (e) { }
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.05), new THREE.MeshBasicMaterial({ map: tex, color: PINKC, transparent: true, toneMapped: false })); sign.position.set(0, 4.75, -7.8); gs.add(sign);
-  }
+  const gs = new THREE.Scene(), cam = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 120);
+  const ROOM = showroom(gs);      // the room itself: 85_showroom.js
   const mount = new THREE.Group(); mount.scale.x = -1; mount.position.y = 0.07; gs.add(mount);   // mirrored like the street, so the cars look the same in both
 
   // ----------------------------------------------------------------------------- the lineup
@@ -72,8 +33,25 @@ const GARAGE = (() => {
     const q = slots[i]; if (!q.hold) { q.hold = new THREE.Group(); mount.add(q.hold); } if (q.m) dropHero(q.m);
     q.m = buildCar(SLOTS[i], true); q.hold.add(q.m.root); q.lit = false;
   }
-  // a side view drawn from the same lines the body is lofted from, in the car's own colors; every picture is to one scale
-  function icon(R) {
+  // ---- pictures for the menus: taken of the cars themselves, in this room's light, and kept; every one is to one scale
+  const PICS = new Map(), WANT = new Map(), shotCam = new THREE.PerspectiveCamera(4.86, 5.6 / 2.32, 5, 60), stage = new THREE.Group(); let busy = 0; stage.scale.x = -1; stage.position.y = 0.07; gs.add(stage);
+  { const a = 0.62, e = 0.10, d = 28, y = 1.14; shotCam.position.set(-Math.cos(a) * Math.cos(e) * d, y + Math.sin(e) * d, Math.sin(a) * Math.cos(e) * d); shotCam.lookAt(0, y, 0); }
+  const picKey = R => [R.car, R.color, R.finish || 'gloss', (R.plate || '').replace(/[^\w ]/g, ''), JSON.stringify(R.kit || {}).replace(/"/g, '')].join(' '), picHTML = src => '<svg viewBox="0 0 5.6 2.32" aria-hidden="true"><image href="' + src + '" width="5.6" height="2.32"/></svg>';
+  function shoot(R, k = picKey(R)) {
+    if (PICS.has(k)) return PICS.get(k); const own = slots.find((q, i) => q.m && picKey(SLOTS[i]) === k), m = own ? own.m : buildCar(R, true), G = [GU.uHeadP, GU.uSpotP, GU.uLampK], g = G.map(u => u.value.clone()), wet = GU.uWet.value, ex = renderer.toneMappingExposure, z = (m.cg.zF + m.cg.zR) / 2;
+    stage.add(m.root); m.root.position.z -= z; m.lights(1); for (const u of G) u.value.set(0, 0, 0, 0); GU.uWet.value = 0; renderer.toneMappingExposure = 0.86; let c = null;
+    try { c = ROOM.studio(stage, () => POST.snap(gs, shotCam, 800, 332, ROOM.look.grade)); } finally { m.root.position.z += z; if (own) { own.hold.add(m.root); m.lights(own.lit ? 1 : 0); } else dropHero(m); G.forEach((u, i) => u.value.copy(g[i])); GU.uWet.value = wet; renderer.toneMappingExposure = ex; }
+    const src = c.toDataURL(); PICS.set(k, src); if (PICS.size > 40) PICS.delete(PICS.keys().next().value); return src;
+  }
+  function icon(R, now) {        // (now: take it at once. Otherwise it is taken when there is a moment, and the drawn side view stands in for it until then)
+    const k = picKey(R); if (!POST.on) return side(R); if (now || PICS.has(k)) return picHTML(shoot(R, k)); WANT.set(k, Object.assign({}, R)); if (!busy) busy = setTimeout(develop, 60); return side(R).replace('<svg ', '<svg data-pic="' + k + '" ');
+  }
+  function develop() {
+    busy = 0; const w = WANT.entries().next().value; if (!w) return; WANT.delete(w[0]); const at = [...document.querySelectorAll('svg[data-pic]')].filter(e => e.getAttribute('data-pic') === w[0]);
+    if (at.length) { const h = picHTML(shoot(w[1], w[0])); for (const e of at) e.outerHTML = h; } if (WANT.size) busy = setTimeout(develop, 30);      // (nobody waits for it any more: it is left)
+  }
+  // a side view drawn from the same lines the body is lofted from, in the car's own colors
+  function side(R) {
     const s = CAR_SPEC[R.car], S = carShape(s), K = R.kit || {}, zR = S.zR, zF = S.zF, c = s.cabin, P = hex(R.color), Rf = K.roof !== undefined ? hex(K.roof) : P, f = v => v.toFixed(3), X = z => f(2.8 + z), Y = y => f(2.24 - y);
     let d = ''; const n = 44; for (let i = 0; i <= n; i++) { const z = zR + (zF - zR) * i / n; d += (i ? 'L' : 'M') + X(z) + ' ' + Y(S.sec(z).yt); } for (let i = 2 * n; i >= 0; i--) { const z = zR + (zF - zR) * i / (2 * n); d += 'L' + X(z) + ' ' + Y(S.yB(z)); }
     const yb = z => c[0][1] + (c[3][1] - c[0][1]) * (z - c[0][0]) / (c[3][0] - c[0][0]) + 0.025, edge = (a, b, sh, y) => { const t = (y - a[1]) / (b[1] - a[1]); return [a[0] + sh + (b[0] - a[0]) * t, y]; };
@@ -124,7 +102,7 @@ const GARAGE = (() => {
   accLab.appendChild(mk('span', '', '2nd color')); accLab.appendChild(accHue); accMix.appendChild(accLab); second.appendChild(acc); second.appendChild(accMix); kitEl.appendChild(second);
   const segRow = (label, key, items) => { const row = mk('div', 'row'), seg = mk('div', 'seg'); seg.setAttribute('role', 'radiogroup'); seg.setAttribute('aria-label', label); row.appendChild(mk('span', '', label)); for (const [l, v] of items) { const b = mk('button', '', l); b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.v = v; b.addEventListener('click', () => choose({ opts: { [key]: v } })); seg.appendChild(b); } row.appendChild(seg); kitEl.appendChild(row); return seg; };
   const segs = { wing: segRow('Spoiler', 'wing', [['None', 0], ['Lip', 1], ['Wing', 2]]), top: segRow('Roof', 'top', [['Bare', 'none'], ['Rack', 'rack'], ['Box', 'box'], ['Board', 'board'], ['Kayak', 'kayak']]), rims: segRow('Wheels', 'rims', [['Silver', 'silver'], ['Black', 'black'], ['Gold', 'gold'], ['White', 'white']]) };
-  function draw(i) { cards[i].pic.innerHTML = icon(SLOTS[i]); }
+  let shown = false, soonPic = 0; const draw = i => { cards[i].pic.innerHTML = shown ? icon(SLOTS[i], true) : side(SLOTS[i]); };      // (the first visit takes the pictures: before that nobody sees them)
   for (let i = 0; i < N; i++) draw(i);
   function refresh() {
     const R = SLOTS[sel], own = R === OWN; el.box.dataset.view = view; el.box.dataset.own = own ? 1 : 0;
@@ -145,7 +123,7 @@ const GARAGE = (() => {
     mixEl.h.value = mix[0]; mixEl.s.value = mix[1]; mixEl.l.value = mix[2]; mixEl.s.style.background = 'linear-gradient(90deg,hsl(' + mix[0] + ',0%,' + mix[2] + '%),hsl(' + mix[0] + ',100%,' + mix[2] + '%))'; mixEl.l.style.background = 'linear-gradient(90deg,#000,hsl(' + mix[0] + ',' + mix[1] + '%,50%),#fff)';
     for (const b of chips.children) b.setAttribute('aria-pressed', String(!!OWN.opts[b.dataset.k])); for (const k in segs) for (const b of segs[k].children) b.setAttribute('aria-checked', String(b.dataset.v === String(OWN.opts[k])));
     for (const b of acc.children) b.setAttribute('aria-checked', String(+b.dataset.c === OWN.accent)); kitEl.classList.toggle('two', OWN.opts.stripes || OWN.opts.roof); if (document.activeElement !== accHue) accHue.value = int2hsl(OWN.accent)[0];
-    ringMat.color.copy(C(R.color));
+    ROOM.tint(C(R.color));
   }
   function drive() {             // the car on the turntable is the car that goes out on the road
     const R = SLOTS[sel]; setRide({ car: R.car, engine: R.engine || null, color: R.color, finish: R.finish, plate: R.plate, kit: R.kit || {} }); RIDE.id = R.id;
@@ -158,7 +136,7 @@ const GARAGE = (() => {
     const was = kitShape(OWN.kit), plate0 = OWN.plate, body = o.car && o.car !== OWN.car, { opts, ...rest } = o; if (opts) Object.assign(OWN.opts, opts); Object.assign(OWN, rest);
     OWN.plate = plateText(OWN.plate) || 'KRK 2026'; OWN.label = carName(OWN.label); OWN.kit = kitOf(); const i = N - 1, q = slots[i], fresh = body || kitShape(OWN.kit) !== was;   // a second color that only changes its shade is paint too
     if (q.m) { if (fresh) stand(i); else { paintLike(q.m.paintMat, OWN); tintKit(q.m, OWN.kit); if (OWN.plate !== plate0) { drawPlate(q.m.plateG, OWN.plate); q.m.plateTex.needsUpdate = true; } } }
-    draw(i); if (sel === i) drive(); refresh(); if (onChange) onChange();
+    if (shown) { clearTimeout(soonPic); soonPic = setTimeout(draw, 150, i); } else draw(i); if (sel === i) drive(); refresh(); if (onChange) onChange();      // (its picture is taken once the scales come to rest)
   }
   el.plate.addEventListener('input', () => { choose({ plate: el.plate.value }); });
   el.plate.addEventListener('blur', () => { el.plate.value = OWN.plate; });
@@ -175,23 +153,24 @@ const GARAGE = (() => {
     cam.position.set(dx, 2.5 + dy * 0.35, dist); look.set(dx, 1.25 + dy, 0); cam.lookAt(look); cam.updateProjectionMatrix();
   }
   function enter() {
-    inside = true; view = 'lineup'; for (let i = 0; i < N; i++) if (!slots[i].m) stand(i);
+    inside = true; view = 'lineup'; for (let i = 0; i < N; i++) if (!slots[i].m) stand(i); if (!shown) { shown = true; for (let i = 0; i < N; i++) draw(i); }
     rowPos = sel; spin = REST; idle = 0; slots.forEach((q, i) => { q.k = i === sel ? 1 : 0; q.yaw = REST; }); layout(); refresh(); update(0, 0);
   }
   function exit() { inside = false; drag = null; }
   function update(dt, t) {
     if (!drag) { idle += dt; if (idle > 1.2) spin += dt * 0.32; }
     rowPos += (sel - rowPos) * Math.min(1, dt * 6); if (calm || Math.abs(sel - rowPos) < 0.002) rowPos = sel;
-    let away = false; for (let i = 0; i < N; i++) if (i !== sel && slots[i].k > 0.15) away = true;   // the car that was out goes back before the next comes forward
+    let away = false, seen = 0; for (let i = 0; i < N; i++) if (i !== sel && slots[i].k > 0.15) away = true;   // the car that was out goes back before the next comes forward
     for (let i = 0; i < N; i++) {
       const q = slots[i]; if (!q.m) continue;
       if (calm) q.k = i === sel ? 1 : 0; else if (i === sel) { if (!away) q.k = Math.min(1, q.k + dt * 2.6); } else q.k = Math.max(0, q.k - dt * 3.4);
       const e = q.k * q.k * (3 - 2 * q.k), x = (i - rowPos) * GAP * (1 - e);
       if (i === sel && q.k >= 1) q.yaw = spin; else q.yaw += wrap((i === sel ? spin : REST) - q.yaw) * Math.min(1, dt * 6);
       q.hold.position.set(-x, -0.07 * (1 - e), ROWZ * (1 - e)); q.hold.rotation.y = -q.yaw; q.hold.visible = Math.abs(x) < 8.6;        // two each side of the turntable; beyond that the room's own clutter is in the way
+      if (q.hold.visible && seen < 6) ROOM.car(seen++, x, ROWZ * (1 - e), q.yaw);
       const lit = i === sel && q.k > 0.6; if (lit !== q.lit) { q.lit = lit; q.m.lights(lit ? 1 : 0); }
     }
-    ring.scale.setScalar(1 + 0.004 * Math.sin(t * 2));
+    while (seen < 6) ROOM.car(seen++, 0, 99, 0); ROOM.pulse(t);
   }
   const cv = renderer.domElement;
   cv.addEventListener('pointerdown', e => { if (MODE !== 'garage') return; drag = { x: e.clientX, s: spin }; idle = 0; try { cv.setPointerCapture(e.pointerId); } catch (err) { } });
@@ -199,7 +178,7 @@ const GARAGE = (() => {
   for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, () => { drag = null; });
   addEventListener('resize', () => { if (inside) layout(); });
   return {
-    scene: gs, camera: cam, enter, exit, update, refresh, layout, rideText, choose, pick, show, icon, own: OWN, slots: SLOTS,   // (icon: the side view of a car, which Leo's garage draws its shelves with too: 86_city.js)
+    scene: gs, camera: cam, look: ROOM.look, enter, exit, update, refresh, layout, rideText, choose, pick, show, icon, own: OWN, slots: SLOTS,   // (icon: the side view of a car, which Leo's garage draws its shelves with too: 86_city.js)
     step: d => { if (view === 'own') { const K = Object.keys(CARS); choose({ car: K[(K.indexOf(OWN.car) + d + K.length) % K.length] }); } else { const on = el.roster.contains(document.activeElement); pick(sel + d); if (on) cards[sel].b.focus({ preventScroll: true }); } },   // the arrow keys: along the row, or through the bodies
     pickId: id => { const i = SLOTS.findIndex(R => R.id === id); if (i >= 0) pick(i); },
     back: () => { if (view !== 'own') return false; show('lineup'); return true; },                                                                              // out of the builder, back to the row

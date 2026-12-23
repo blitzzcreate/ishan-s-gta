@@ -137,6 +137,7 @@ const MISSION = (() => {
     contact: [[0x6f7378, 0x4a4038, 0xd9a47e, 0x2e2018, 0x5a5a5e, 1]],
     teo: [SAGA.CAST.Teo.look],
   };
+  for (const L of FOLK.crew) MAN.know(L, { f: 0, up: 2, low: 0, car: 0, hand: 0, hair: L[3] === 0x1b1512 ? 'beanie' : 'cap', trim: 0x1c1c1e }); MAN.know(FOLK.cook[0], { f: 0, up: 0, low: 0, car: 0, hand: 0, hair: 'beanie', trim: 0xf4f4f0 }); MAN.know(FOLK.guest[0], { up: 3, low: 0, car: 0, hand: 0, hair: 'slick', f: 0, trim: 0xf2f2f0 });
   const WHO = { crew: ['the crew', 'Crew'], cook: ['the cook', 'Order'], customer: ['the customer', 'Customer'], party: ['the party', 'Party'], guest: ['the guest', 'Guest'], contact: ['your man', 'Contact'], teo: ['Teo', 'Teo'] };
   const el = { n: $('msN'), t: $('msT'), l: $('msL'), bar: $('msBar'), tm: $('msTm'), msg: $('msMsg'), heat: $('msHeat'), cut: $('msCut'), res: $('mxRes'), rK: $('mxRK'), rT: $('mxRT'), rS: $('mxRS'), rQ: $('mxRQ'),
     k: $('mxK'), jt: $('mxT'), q: $('mxQ'), doL: $('mxDo'), exH: $('mxEH'), exL: $('mxEx'), need: $('mxNeed'), go: $('mxGo'), goT: $('mxGoT'), back: $('mxBack') };
@@ -161,15 +162,12 @@ const MISSION = (() => {
   function put(x, z, h) { Object.assign(P, { x, z, h: h * D2R, v: 0, steer: 0, kl: 0, kw: 0, pin: 0, pinT: 0, pinS: 0, pinB: false, pinK: 0, holdT: 0, dr: 0, skid: 0 }); camInit = false; }
 
   // ---- things in the world: a column of light over the next stop, and a marker over the car that is being followed
-  const beamTex = (() => { const c = mkCanvas(4, 64), g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(255,255,255,0.8)'); g.fillStyle = gr; g.fillRect(0, 0, 4, 64); return new THREE.CanvasTexture(c); })();
-  const beacon = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 28, 28, 1, true), new THREE.MeshBasicMaterial({ map: beamTex, color: 0xff3d95, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }));
-  beacon.visible = false; beacon.renderOrder = 4;
+  const beacon = MARKS.column(2.4, 28, 0xff3d95, { mid: true });
+  beacon.visible = false;
   function beaconAt() { const q = NAV.at(-0.01), pl = S.pl, g = S.gate; if (beacon.parent !== world) world.add(beacon); beacon.position.set(g ? g.x : q ? q[0] : pl.x, 14, g ? g.z : q ? q[1] : pl.z); beacon.visible = !g; }   // (a gate is its own light)
-  const markTex = (() => { const c = mkCanvas(64, 64), g = c.getContext('2d'); g.fillStyle = '#ffd23d'; g.strokeStyle = '#15181d'; g.lineWidth = 6; g.lineJoin = 'round'; g.beginPath(); g.moveTo(32, 58); g.lineTo(7, 12); g.lineTo(57, 12); g.closePath(); g.fill(); g.stroke(); return new THREE.CanvasTexture(c); })();
-  const mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex, transparent: true, depthWrite: false, toneMapped: false, fog: false })); mark.scale.set(1.5, 1.5, 1); mark.renderOrder = 6;
+  const mark = MARKS.sprite(MARKS.pointer('#ffd23d', '#15181d'), 1.7);
   function marked(c) { if (mark.parent) mark.parent.remove(mark); if (c) { c.g.add(mark); mark.position.set(0, 3.3, 0); } }
-  const tagTex = (() => { const c = mkCanvas(64, 64), g = c.getContext('2d'); g.fillStyle = '#ff3d95'; g.strokeStyle = '#ffffff'; g.lineWidth = 6; g.lineJoin = 'round'; g.beginPath(); g.moveTo(32, 58); g.lineTo(7, 12); g.lineTo(57, 12); g.closePath(); g.fill(); g.stroke(); return new THREE.CanvasTexture(c); })();
-  const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tagTex, transparent: true, depthWrite: false, toneMapped: false, fog: false })); tag.scale.set(1.25, 1.25, 1); tag.renderOrder = 6; tag.visible = false;   // over the people who are waiting for the car
+  const tag = MARKS.sprite(MARKS.pointer('#ff3d95', '#ffffff'), 1.4); tag.visible = false;   // over the people who are waiting for the car
   function tagAt(x, z) { if (x === undefined) { tag.visible = false; return; } if (tag.parent !== world) world.add(tag); tag.position.set(x, 2.75, z); tag.visible = true; }
 
   // ---- cars: one to follow or to catch, and the police

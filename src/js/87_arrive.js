@@ -36,7 +36,7 @@ const FX = (() => {
   function begin() {              // the first frames are drawn and the loading screen is clearing
     ready = true; if (!intro || MODE !== 'home') { done(); return; }
     frozen = typeof cfg.intro === 'number'; t = frozen ? cfg.intro : 0;
-    const m = new THREE.SpriteMaterial({ map: flareTex(), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0, color: 0xfff1dc });
+    const m = new THREE.SpriteMaterial({ ...ADDED, map: flareTex(), fog: false, opacity: 0, color: 0xfff1dc });
     flares = [-1, 1].map(sx => { const s = new THREE.Sprite(m); s.position.set(sx * (hero.cg.hl.x - 0.04), hero.cg.hl.y, hero.cg.zF + 0.08); s.scale.set(0.01, 0.01, 1); hero.root.add(s); return s; });
   }
   const busy = () => t >= 0 && !shown;
@@ -60,7 +60,7 @@ const FX = (() => {
       const r = r1 + (FAR - r1) * (1 - e), a = Math.atan2(dx, dz) + SWEEP * (1 - e);
       camera.position.set(cx + Math.sin(a) * r, hp.y + (HIGH - hp.y) * (1 - e), cz + Math.cos(a) * r);
       look.set(cx - 9, 8, cz + 38).lerp(HOME.cam.tgt, win(t, T * 0.22, T));
-      camera.up.set(0, 1, 0); camera.lookAt(look); camera.fov = 46 + ((innerWidth < innerHeight ? 52 : 33) - 46) * (1 - win(t, T * 0.3, T)); camera.updateProjectionMatrix();
+      camera.up.set(0, 1, 0); camera.lookAt(look); camera.fov += ((innerWidth < innerHeight ? 52 : 33) - camera.fov) * (1 - win(t, T * 0.3, T)); camera.updateProjectionMatrix();
       lights(t); if (!shown && t >= SHOW) reveal(); if (t >= T + 1.3) done();
     } else if (gDur) {
       gT += dt; const k = 1 - S(sat(gT / gDur)); if (k <= 0) { gDur = 0; return; }
@@ -68,7 +68,7 @@ const FX = (() => {
     }
   }
   function garageIn() { gt = live && ready ? 0 : 9; }
-  function garage(dt) { if (gt < 0.9) { gt += dt; renderer.toneMappingExposure = 0.95 * (0.2 + 0.8 * S(sat(gt / 0.9))); } }   // the garage lights come up
+  function garage(dt) { if (gt < 0.9) { gt += dt; renderer.toneMappingExposure = 0.86 * (0.2 + 0.8 * S(sat(gt / 0.9))); } }   // the garage lights come up
 
   // any key or a tap skips the flight; nothing else happens on that press
   window.addEventListener('keydown', e => {

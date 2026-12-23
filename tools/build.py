@@ -21,23 +21,24 @@ CSS = ['10_hud', '20_home', '25_arrive', '30_city', '32_storymap', '34_talk', '3
 TOWNS = ['kirkland', 'redmond', 'bellevue']
 
 # Runs once.
-SHARED = ['10_core', '15_towninfo', '20_environment', '44_carbody', '46_police', '60_car']
+SHARED = ['10_core', '12_render', '14_surfaces', '16_decals', '18_solid', '19_tunnel', '15_towninfo', '20_environment', '42_facade', '43_flora', '44_carbody', '45_carparts', '46_police',
+          '47_carkit', '48_carfleet', '49_people', '51_train', '60_car']
 
 # Wrapped together in makeTownInner(), which runs once for each town.
-TOWN = ['22_towncore', '30_ground', '40_buildings', '50_props', '52_railway', '73_gate',
+TOWN = ['22_towncore', '24_light', '26_trim', '30_ground', '40_buildings', '49_furniture', '50_props', '32_meadow', '34_outskirts', '51_roofs', '52_railway', '73_gate',
         '55_towncoll', '56_wreck', '70_traffic', '72_townmap']
 
 # Runs once, after the towns' code.
-GAME = ['74_towns', '76_nav', '80_hud', '85_bigmap', '86_garage', '86_hunt', '86_chase',
-        '86_story', '86_mission', '86_city', '86_side', '86_heat', '86_race', '87_arrive',
+GAME = ['74_towns', '75_marks', '76_nav', '78_effects', '80_hud', '85_bigmap', '85_showroom', '86_garage', '86_hunt', '86_chase',
+        '86_story', '86_mission', '86_city', '86_side', '86_heli', '86_heat', '86_circuit', '86_circuit_stand', '86_circuit_land', '86_race', '87_arrive',
         '87_home', '88_warp', '90_main']
 
 # What the town files hand to the rest of the game. Each name here must be defined at the
 # top level of a TOWN file; outside those files it stands for the town in play.
-TOWN_EXPORTS = ['EDGE', 'GATES', 'MAPIMG', 'OGRID', 'PEDS', 'START', 'STOPS', 'TOWN_NAME',
-                'TRAF', 'TREES', 'WRECK', 'buildingAt', 'cullTown', 'groundS', 'ogAdd',
-                'ogDrop', 'onGround', 'onGroundS', 'onRoad', 'roadAtPoint', 'sigState',
-                'townStats', 'updateRail', 'updateSignals']
+TOWN_EXPORTS = ['EDGE', 'FLEET', 'GATES', 'MAPIMG', 'OGRID', 'PEDS', 'START', 'STOPS', 'TOWN_NAME',
+                'TRAF', 'WRECK', 'buildingAt', 'cullTown', 'groundS', 'lidAt', 'ogAdd',
+                'ogDrop', 'onGrass', 'onGround', 'onGroundS', 'onRoad', 'roadAtPoint', 'sigState',
+                'townStats', 'updateRail', 'updateSignals', 'woodsAt']
 
 
 def read(path):
@@ -91,7 +92,6 @@ def build():
     page = read('page.html') + '\n'
     for mark, text in (('/*{{css}}*/', '\n'.join(read(f'css/{n}.css') for n in CSS)),
                        ('//{{loaderror}}', read('js/00_loaderror.js')),
-                       ('//{{sky}}', read('vendor/sky.js') + '\n'),
                        ('//{{game}}', game())):
         if page.count(mark) != 1:
             sys.exit(f'build: src/page.html should have {mark} in it exactly once')

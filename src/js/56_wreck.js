@@ -37,17 +37,19 @@ const WRECK = (() => {
   const room = () => down.length < MAX || down.some(d => d.rest && d.t > 4 && hidden(d));
   // a piece of one of the merged batches (a PB or QB that has been made into a mesh), lifted out as a geometry of its own about the foot of the thing, and
   // blanked where it was (every corner moved to one point: nothing is drawn). What was there is kept, to be put back
-  function lift(batch, a, e, b, keep, uvToo, dark) {
-    const g = batch.made.geometry, P3 = g.attributes.position, N3 = g.attributes.normal, n = e - a, pos = new Float32Array(n), old = P3.array.slice(a, e);
-    for (let i = 0; i < n; i += 3) { pos[i] = old[i] - b.x; pos[i + 1] = old[i + 1] - b.y; pos[i + 2] = old[i + 2] - b.z; P3.array[a + i] = b.x; P3.array[a + i + 1] = b.y - 3; P3.array[a + i + 2] = b.z; }
+  function lift(batch, a, e, b, keep, uvToo, dark, t0, t1) {
+    const g = batch.made.geometry, P3 = g.attributes.position, N3 = g.attributes.normal, old = P3.array.slice(a, e);
+    // (a to e: its corners. t0 to t1: which of them its triangles have, one after another; where nothing is said of that, they are just as they stand)
+    const I = uvToo ? null : g.index.array.slice(t0, t1), n = I ? I.length * 3 : e - a, pick = (A, s) => { if (!I) return A.slice(a / 3 * s, e / 3 * s); const q = new A.constructor(I.length * s); for (let i = 0; i < I.length; i++) for (let k = 0; k < s; k++) q[i * s + k] = A[I[i] * s + k]; return q; }, pos = pick(P3.array, 3);
+    for (let i = 0; i < n; i += 3) { pos[i] -= b.x; pos[i + 1] -= b.y; pos[i + 2] -= b.z; } for (let i = a; i < e; i += 3) { P3.array[i] = b.x; P3.array[i + 1] = b.y - 3; P3.array[i + 2] = b.z; }
     P3.needsUpdate = true; keep.push([P3, a, old]);
-    const out = { pos, nor: N3.array.slice(a, e) };
-    if (uvToo) out.uv = g.attributes.uv.array.slice(a / 3 * 2, e / 3 * 2); else { out.col = g.attributes.color.array.slice(a, e); if (dark) for (let i = 0; i < n; i++) out.col[i] *= 0.16; }   // (dark: a lamp's lens, out)
+    const out = { pos, nor: pick(N3.array, 3) };
+    if (uvToo) { out.uv = pick(g.attributes.uv.array, 2); if (g.attributes.aBg) for (const k of ['aBg', 'aFg']) out[k] = pick(g.attributes[k].array, 4); } else { out.col = pick(g.attributes.color.array, 3); out.mt = g.attributes.mt ? pick(g.attributes.mt.array, 4) : new Uint8Array(n / 3 * 4).fill(60).map((v, i) => i % 4 === 1 ? v : 0); if (dark) for (let i = 0; i < n; i++) out.col[i] *= 0.16; }   // (dark: a lamp's lens, out)
     return out;
   }
-  const join = (list, key) => { let n = 0; for (const q of list) n += q[key].length; const out = new Float32Array(n); n = 0; for (const q of list) { out.set(q[key], n); n += q[key].length; } return out; };
-  function solidMesh(list, mat) { if (!list.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(join(list, 'pos'), 3)); g.setAttribute('normal', new THREE.BufferAttribute(join(list, 'nor'), 3)); g.setAttribute('color', new THREE.BufferAttribute(join(list, 'col'), 3)); const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; return m; }
-  function faceMesh(q, mat) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(q.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(q.nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(q.uv, 2)); const m = new THREE.Mesh(g, mat); m.castShadow = true; m.frustumCulled = false; return m; }
+  const join = (list, key) => { let n = 0; for (const q of list) n += q[key].length; const out = new list[0][key].constructor(n); n = 0; for (const q of list) { out.set(q[key], n); n += q[key].length; } return out; };
+  function solidMesh(list, mat) { if (!list.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(join(list, 'pos'), 3)); g.setAttribute('normal', new THREE.BufferAttribute(join(list, 'nor'), 3)); g.setAttribute('color', new THREE.BufferAttribute(join(list, 'col'), 3)); g.setAttribute('mt', new THREE.BufferAttribute(join(list, 'mt'), 4)); const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; return m; }
+  function faceMesh(q, mat) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(q.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(q.nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(q.uv, 2)); for (const k of ['aBg', 'aFg']) if (q[k]) g.setAttribute(k, new THREE.BufferAttribute(q[k], 4, true)); const m = new THREE.Mesh(g, mat); m.castShadow = true; m.frustumCulled = false; return m; }
   // It breaks off. (vx, vz): how fast the blow has left its foot going -> false if it has to stay up after all (too many things are down already, all of them in sight)
   function fell(o, vx, vz) {
     const b = o.brk; if (b.out) return true;
@@ -55,16 +57,15 @@ const WRECK = (() => {
     const s = SPEC[b.kind], sp = Math.hypot(vx, vz) || 1, g = new THREE.Group(), keep = [], made = []; let dx = vx / sp, dz = vz / sp;
     // which way it goes over: the way it was pushed, unless a building stands there (then to one side of that, the nearest that is clear)
     for (const a of [0, 0.6, -0.6, 1.2, -1.2, 1.75, -1.75]) { const c = Math.cos(a), sn = Math.sin(a), ex = dx * c - dz * sn, ez = dx * sn + dz * c; if (!buildingAt(b.x + ex * b.H * 0.45, b.z + ez * b.H * 0.45) && !buildingAt(b.x + ex * b.H * 0.9, b.z + ez * b.H * 0.9)) { dx = ex; dz = ez; break; } }
-    if (b.tree) {                // a tree: its crown and trunk are single instances of the town's (drawn with the same materials), the town's own put out of sight
-      const t = b.tree, one = (geo, mat, item, tint) => { const m = new THREE.InstancedMesh(geo, mat, 1); _m.copy(item.m); _m.elements[12] -= b.x; _m.elements[13] -= b.y; _m.elements[14] -= b.z; m.setMatrixAt(0, _m); if (tint) m.setColorAt(0, item.c); m.frustumCulled = false; m.castShadow = true; m.receiveShadow = false; g.add(m); return m; };
-      one(t.cg, TREES.leafMat, t.crown, true).customDepthMaterial = TREES.leafDepth; one(t.tg, TREES.barkMat, t.trunk, false); SQ.put(t.crown, HIDE); SQ.put(t.trunk, HIDE);
+    if (b.tree) {                // a tree: one of the many the town draws at once; it gets a mesh of its own (drawn with the same material), and the town's is put out of sight
+      const t = b.tree, m = new THREE.InstancedMesh(t.k.full, t.k.mat, 1); _m.copy(t.m); _m.elements[12] -= b.x; _m.elements[13] -= b.y; _m.elements[14] -= b.z; m.setMatrixAt(0, _m); m.setColorAt(0, t.c); m.frustumCulled = false; m.castShadow = true; m.receiveShadow = false; m.customDepthMaterial = FLORA.depth; g.add(m); SQ.put(t, HIDE);
     } else {                     // a lamp or a sign: its parts are lifted out of the merged meshes they were built into
       const metal = [], paint = [];
-      for (const [pb, a, e] of b.parts) if (e > a && pb.made) (pb === METAL ? metal : paint).push(lift(pb, a, e, b, keep, false, pb === GLOW));
+      for (const [pb, a, e, t0, t1] of b.parts) if (e > a && pb.made) (pb === METAL ? metal : paint).push(lift(pb, a, e, b, keep, false, pb === GLOW, t0, t1));
       for (const [mesh, list] of [[solidMesh(metal, METAL.made.material), metal], [solidMesh(paint, PAINT.made.material), paint]]) if (mesh) { g.add(mesh); made.push(mesh.geometry); }
       for (const [qb, a, e] of b.faces) if (e > a && qb.made) { const m = faceMesh(lift(qb, a, e, b, keep, true), qb.made.material); g.add(m); made.push(m.geometry); }
       if (b.halo && b.halo[1] > b.halo[0] && POOLS.halo) { const H3 = POOLS.halo.geometry.attributes.position, a = b.halo[0], old = H3.array.slice(a, b.halo[1]); for (let i = a + 1; i < b.halo[1]; i += 3) H3.array[i] = -999; H3.needsUpdate = true; keep.push([H3, a, old]); }   // its glow, out
-      if (b.pool && b.pool[1] > b.pool[0] && POOLS.made) { const Q3 = POOLS.made.geometry.attributes.position, a = b.pool[0], old = Q3.array.slice(a, b.pool[1]); for (let i = a; i < b.pool[1]; i += 3) { Q3.array[i] = b.x; Q3.array[i + 1] = b.y - 3; Q3.array[i + 2] = b.z; } Q3.needsUpdate = true; keep.push([Q3, a, old]); }   // and the light it threw on the ground
+      if (b.lm !== undefined) LMAP.put(b.lm, false);     // and the light it threw on the ground
     }
     g.position.set(b.x, b.y, b.z); world.add(g); ogDrop(o);
     const k = Math.min(1, s.go / sp), d = { o, b, s, g, keep, made, dx, dz, px: b.x, pz: b.z, vx: vx * k, vz: vz * k, th: 0.02, om: clamp(1.8 * sp / (b.H * b.H), 0.25, 3), yaw: 0, yt: 0, t: 0, rest: false, hit: false, look: 0, len: b.H * s.len * Math.sin(s.lie) };
@@ -83,8 +84,8 @@ const WRECK = (() => {
   }
   function restore(d) {          // standing again, as it was
     const b = d.b; world.remove(d.g); for (const g of d.made) g.dispose();
-    for (const [attr, a, old] of d.keep) { attr.array.set(old, a); attr.needsUpdate = true; }
-    if (b.tree) { SQ.put(b.tree.crown, b.tree.crown.m); SQ.put(b.tree.trunk, b.tree.trunk.m); for (const m of d.g.children) m.dispose && m.dispose(); }
+    for (const [attr, a, old] of d.keep) { attr.array.set(old, a); attr.needsUpdate = true; } if (b.lm !== undefined) LMAP.put(b.lm, true);
+    if (b.tree) { SQ.put(b.tree, b.tree.m); for (const m of d.g.children) m.dispose && m.dispose(); }
     ogAdd(d.o); b.out = null; const i = down.indexOf(d); if (i >= 0) down.splice(i, 1);
   }
   // ---- what is down is still there to be driven over. A wheel that meets a pole or a bare trunk lying on the ground is lifted over it (60_car.js: curbs)
@@ -146,5 +147,5 @@ const WRECK = (() => {
   }
   const restoreAll = () => { for (const d of down.slice()) restore(d); };
   TOWN_HOOKS.push((t, was) => { if (was && was.world === world) restoreAll(); });   // when the player leaves this town, everything in it is found standing again
-  return { need, room, body, fell, update, restoreAll, over, ranOver, under: () => under, down, list: BRK, SPEC, pools: POOLS };
+  return { need, room, body, fell, update, restoreAll, over, ranOver, under: () => under, down, list: BRK, SPEC };
 })();

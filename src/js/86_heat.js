@@ -16,7 +16,7 @@ const HEAVY = (() => {
   }
   function block(q) {              // two cars nose to tail across the street at q (which is on one of its lanes: the middle of the street is to the left of it)
     const h = q.h * D2, lx = -Math.cos(h), lz = Math.sin(h), B = { x: q.x, z: q.z, t: 0, cars: [] };
-    for (const o of [-0.6, 4]) { const x = q.x + lx * o, z = q.z + lz * o, c = SIDE.kit.prop('sedan', COP_BLACK); c.set(x, z, h + Math.PI / 2); c.cop = copDress(c.g, c.cg); B.cars.push({ c, s: SIDE.kit.solid(x, z, h + Math.PI / 2) }); }
+    for (const o of [-0.6, 4]) { const x = q.x + lx * o, z = q.z + lz * o, c = SIDE.kit.prop('sedan', COP_BLACK, false, true); c.set(x, z, h + Math.PI / 2); c.cop = copDress(c.g, c.cg, c.g, c.car); B.cars.push({ c, s: SIDE.kit.solid(x, z, h + Math.PI / 2) }); }
     BLOCKS.push(B);
   }
   function unblock(B) { for (const q of B.cars) { q.c.drop(); q.s.drop(); } const i = BLOCKS.indexOf(B); if (i >= 0) BLOCKS.splice(i, 1); }
@@ -26,25 +26,18 @@ const HEAVY = (() => {
     const q = ahead(); if (!q) return; block(q); blkT = 20 - 4 * (stars - 4) + 6 * rnd(); X.say('They are blocking the road ahead', 2.2, true);
   }
   // ---- the helicopter
-  function make() {
-    const G = new THREE.Group(), navy = new THREE.MeshStandardMaterial({ color: 0x16202e, roughness: 0.5, metalness: 0.4 }), white = new THREE.MeshStandardMaterial({ color: 0xe9edf2, roughness: 0.5 }), glass = new THREE.MeshStandardMaterial({ color: 0x0c1116, roughness: 0.1, metalness: 0.9 });
-    const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); G.add(m); return m; }, beam = { color: 0xcfe6ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false };
-    add(new THREE.SphereGeometry(1, 16, 12).scale(1.15, 1.1, 2.1), navy, 0, 0, 0); add(new THREE.SphereGeometry(1, 12, 10).scale(0.96, 0.8, 1), glass, 0, 0.14, 1.22); add(new THREE.BoxGeometry(2.34, 0.3, 2.3), white, 0, -0.3, -0.25);   // the body, its glass, and a band round it
-    add(new THREE.BoxGeometry(0.26, 0.3, 4.2), navy, 0, 0.25, -3.7); add(new THREE.BoxGeometry(0.08, 1.2, 0.7), white, 0, 0.8, -5.5); add(new THREE.BoxGeometry(0.06, 1.3, 0.14), navy, 0.16, 0.8, -5.5);                                    // the tail, its fin, and the little rotor on it
-    for (const sx of [-1, 1]) { add(new THREE.BoxGeometry(0.1, 0.1, 3.2), navy, sx * 0.95, -1.4, 0.1); for (const sz of [0.9, -0.7]) add(new THREE.BoxGeometry(0.08, 0.55, 0.08), navy, sx * 0.9, -1.12, sz); }                               // the skids
-    const rotor = new THREE.Group(); rotor.position.set(0, 1.3, 0); rotor.add(new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.05, 0.3), navy)); rotor.add(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, 9.6), navy)); G.add(rotor); add(new THREE.CylinderGeometry(0.1, 0.1, 0.4, 8), navy, 0, 1.1, 0);
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 20, 1, true).translate(0, -0.5, 0), new THREE.MeshBasicMaterial(Object.assign({ opacity: 0.1, side: THREE.DoubleSide }, beam))), pool = new THREE.Mesh(new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial(Object.assign({ opacity: 0.28 }, beam)));   // its light: a cone down to the ground, and the pool it throws there
-    cone.renderOrder = 5; pool.renderOrder = 4; G.rotation.order = 'YXZ'; return { G, rotor, cone, pool };
-  }
   function chop(vol) {             // the beat of its rotor: low, and no louder than it is near
     if (!snd) { if (!AUD.on || vol <= 0) return; try { const ctx = AUD.ctx, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain(), out = ctx.createGain(); s.buffer = AUD.nb; s.loop = true; f.type = 'lowpass'; f.frequency.value = 170; g.gain.value = 0.5; l.type = 'sine'; l.frequency.value = 11; lg.gain.value = 0.5; l.connect(lg); lg.connect(g.gain); out.gain.value = 0; s.connect(f); f.connect(g); g.connect(out); out.connect(AUD.master); s.start(); l.start(); snd = out; } catch (e) { snd = null; return; } }
     try { snd.gain.setTargetAtTime(vol, AUD.ctx.currentTime, 0.25); } catch (e) { }
   }
-  function away(wait) { if (!H) return; for (const o of [H.G, H.cone, H.pool]) { o.visible = false; if (o.parent) o.parent.remove(o); } H = null; heliT = wait; chop(0); }
+  function ready() {               // it is a lot to build: that is done while the screen is black, on the way into these streets, and it is drawn once there, so that no chase stalls on it
+    if (HELI) return; HELI = heliModel(); const v = new THREE.Vector3(0, 0, -20).applyMatrix4(camera.matrixWorld), o = [HELI.G, HELI.cone]; HELI.G.position.set(-v.x, v.y, v.z); for (const q of o) world.add(q); HELI.lamp(0, 0, -v.x, v.z, 7, false); POST.render(scene, camera); HELI.off(); for (const q of o) { q.visible = false; world.remove(q); }
+  }
+  function away(wait) { if (!H) return; H.off(); for (const o of [H.G, H.cone]) { o.visible = false; if (o.parent) o.parent.remove(o); } H = null; heliT = wait; chop(0); }
   function air(dt, stars, met, ground) {
     if (!H) {                      // none up: with five stars, and the player seen, one comes
       if (stars < 5 || !met) { heliT = Math.min(heliT, 4); return; } if ((heliT -= dt) > 0) return;
-      H = HELI || (HELI = make()); const G = X.group(), a = rnd() * 6.283; for (const o of [H.G, H.cone, H.pool]) { o.visible = true; G.add(o); }
+      H = HELI; const G = X.group(), a = rnd() * 6.283; for (const o of [H.G, H.cone]) { o.visible = true; G.add(o); }
       Object.assign(H, { x: P.x + Math.sin(a) * 240, z: P.z + Math.cos(a) * 240, y: 62, h: a + Math.PI, lx: P.x + Math.sin(a) * 215, lz: P.z + Math.cos(a) * 215, kx: P.x, kz: P.z, on: false, lost: 0, out: 0, age: 0 }); X.say('A helicopter is on its way', 2.2, true); return;
     }
     H.age += dt; if (stars < 5 && !H.out) H.out = 0.01;
@@ -58,14 +51,12 @@ const HEAVY = (() => {
       const bx = H.lx - Math.sin(H.h) * 24, bz = H.lz - Math.cos(H.h) * 24, k = Math.min(1, dt * 1.3); H.x += (bx - H.x) * k; H.z += (bz - H.z) * k; H.y += (38 + Math.sin(H.age * 0.9) * 1.2 - H.y) * Math.min(1, dt * 0.8);
     }
     H.G.position.set(H.x, H.y, H.z); H.G.rotation.set(0.12, H.h, 0); H.rotor.rotation.y += dt * 26;
-    const vx = H.lx - H.x, vy = -H.y + 0.1, vz = H.lz - H.z, len = Math.hypot(vx, vy, vz) || 1; H.cone.position.set(H.x, H.y - 1, H.z); H.cone.scale.set(7, len, 7); H.cone.quaternion.setFromUnitVectors(DOWN, AIM.set(vx / len, vy / len, vz / len));
-    H.pool.position.set(H.lx, 0.09, H.lz); H.pool.scale.set(7, 1, 7); H.pool.material.opacity = H.on ? 0.4 : 0.24; chop(0.085 * clamp(1 - Math.hypot(far(H.x, H.z), H.y) / 260, 0, 1));
+    H.lamp(t, dt, H.lx, H.lz, 7, H.on); chop(0.085 * clamp(1 - Math.hypot(far(H.x, H.z), H.y) / 260, 0, 1));
   }
-  const DOWN = new THREE.Vector3(0, -1, 0), AIM = new THREE.Vector3();
   function stop(why) {             // the chase is over, or has left for another town: the street is cleared of it
     for (const B of BLOCKS.slice()) unblock(B); blkT = 5; away(why === 'town' ? 25 : 0);
   }
-  return { plug: x => { X = x; }, stop, sees: () => !!H && H.on, up: () => !!H && !H.out,
+  return { plug: x => { X = x; ready(); }, stop, sees: () => !!H && H.on, up: () => !!H && !H.out,
     update(dt, stars, met, ground) { t += dt; blocks(dt, stars, met); air(dt, stars, met, ground); },
     pins(put) { for (const B of BLOCKS) put(B.x, B.z, '', '#3b6cff', false, 7); if (H) put(H.lx, H.lz, '', '#bfe3ff', false, 8); },
     state: () => ({ blocks: BLOCKS.map(B => [Math.round(B.x), Math.round(B.z)]), heli: H ? (H.out ? 'out' : H.on ? 'on' : 'up') : '', light: H ? [+H.lx.toFixed(1), +H.lz.toFixed(1)] : null, at: H ? [+H.x.toFixed(1), +H.y.toFixed(1), +H.z.toFixed(1)] : null }) };

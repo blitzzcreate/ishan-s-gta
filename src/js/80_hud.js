@@ -49,6 +49,16 @@ function gearbox(dt) {
   GB.rpm += (want + GB.blip * E.red * 0.12 - GB.rpm) * Math.min(1, dt * (GB.cut > 0 ? 14 : 9));
   return GB;
 }
+function drawCluster(g, m, gear, rev, max) {      // the instruments behind the wheel: the speed between two arcs, how fast it is on the left and how hard the engine turns on the right (rev: 0 to 20), and the gear
+  const W = 512, H = 192, cx = 256, cy = 100, text = (s, x, y, size, color, w = 700) => { g.font = w + ' ' + size + 'px Overpass,system-ui,sans-serif'; g.fillStyle = color; g.fillText(s, x, y); }; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#030508'; g.fillRect(0, 0, W, H); const q = g.createRadialGradient(cx, cy + 10, 20, cx, cy + 10, 240); q.addColorStop(0, 'rgba(255,61,149,.16)'); q.addColorStop(1, 'rgba(255,61,149,0)'); g.fillStyle = q; g.fillRect(0, 0, W, H);
+  const arc = (side, k, lit) => { for (let i = 0; i < 20; i++) { const a = (side < 0 ? Math.PI - 0.98 : 0.98) + side * -1 * (i + 0.5) / 20 * 1.96, r0 = 108, r1 = i % 5 === 4 ? 130 : 125, c = Math.cos(a), s = Math.sin(a), y = 0.72; g.strokeStyle = i < k ? lit(i) : 'rgba(255,255,255,.13)'; g.lineWidth = 6; g.beginPath(); g.moveTo(cx + c * r0, cy + s * r0 * y); g.lineTo(cx + c * r1, cy + s * r1 * y); g.stroke(); } };
+  arc(-1, clamp(m / max, 0, 1) * 20, () => '#ff5fa8'); arc(1, rev, i => i > 16 ? '#ff3b30' : i > 13 ? '#ffb020' : '#7fd4ff');
+  text(String(m), cx, cy - 6, 96, '#ffffff', 800); text('MPH', cx, cy + 56, 19, '#8fa0b3');
+  text(gear, 424, cy - 8, 58, gear === 'R' ? '#ff6b5e' : '#ffffff', 800); text('GEAR', 424, cy + 36, 17, '#7d8b9a');
+  g.lineWidth = 3.5; g.lineCap = 'round'; const on = NIGHT.level > 0, c = on ? '#37d67a' : 'rgba(255,255,255,.12)'; g.strokeStyle = c; g.beginPath(); g.arc(94, cy - 22, 13, -Math.PI / 2, Math.PI / 2); g.closePath(); g.stroke(); for (let i = -1; i < 2; i++) { g.beginPath(); g.moveTo(83, cy - 22 + i * 9); g.lineTo(66, cy - 18 + i * 9); g.stroke(); }      // the headlamps are on
+  g.strokeStyle = keys.hand ? '#ff3b30' : 'rgba(255,255,255,.12)'; g.beginPath(); g.arc(86, cy + 28, 15, 0, 6.2832); g.stroke(); text('P', 86, cy + 29.5, 20, g.strokeStyle, 800); g.lineCap = 'butt';      // the handbrake is on
+}
 function updateDash(dt) {       // speedometer, gear, the dash inside the car, and fading messages: the same in town and on the circuit
   const mph = Math.hypot(P.v, P.kl) * 2.237, h = HUD;
   { const want = RULES === STREET && hero.tune.top * 2.237 > 121 ? 160 : 120; if (h.max !== want) speedoDial(want); }   // (in town, a dial that reaches the car's top speed)
@@ -56,7 +66,7 @@ function updateDash(dt) {       // speedometer, gear, the dash inside the car, a
   const m = Math.round(mph); if (m !== h.last.m) { h.mph.textContent = m; h.last.m = m; }
   gearbox(dt); const gear = P.v < -0.2 ? 'R' : (Math.abs(P.v) < 0.05 && !keys.up) ? 'P' : String(GB.g); if (gear !== h.last.g) { h.gear.textContent = gear; h.last.g = gear; }
   if (h.toastT > 0) { h.toastT -= dt; if (h.toastT <= 0) h.toast.style.opacity = 0; }
-  if (camMode === 1 && (m !== h.last.cm || HUD_CLUSTER < 0)) { h.last.cm = m; HUD_CLUSTER = m; const g = hero.cgx; g.fillStyle = '#05070a'; g.fillRect(0, 0, 256, 96); g.fillStyle = '#ff7ab8'; g.font = 'bold 60px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(m), 112, 50); g.font = '20px system-ui,sans-serif'; g.fillStyle = '#c9d2dc'; g.fillText('mph', 186, 60); g.fillText(gear, 232, 30); hero.clusterTex.needsUpdate = true; }
+  if (camMode === 1) { const rev = Math.round(clamp(GB.rpm / (ENGINES[hero.tune.engine] || ENGINES.v6).red, 0, 1) * 20), now = [m, gear, rev, keys.hand, NIGHT.level > 0, h.max].join(); if (now !== h.last.cm || HUD_CLUSTER < 0) { h.last.cm = now; HUD_CLUSTER = m; drawCluster(hero.cgx, m, gear, rev, h.max); hero.clusterTex.needsUpdate = true; } }
   return mph;
 }
 function updateHUD(dt, t) {
@@ -227,109 +237,6 @@ function thump(strength) {
   if (!AUD.on) return; try { const ctx = AUD.ctx, s = ctx.createBufferSource(); s.buffer = AUD.nb; const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 180; const g = ctx.createGain(); g.gain.setValueAtTime(Math.min(0.9, 0.25 + strength * 0.05), ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.28); s.connect(f); f.connect(g); g.connect(AUD.master); s.start(); s.stop(ctx.currentTime + 0.3); } catch (e) { }
 }
 onBump = (speed) => thump(speed);
-// Bits thrown out by a hard crash: glass, plastic and the red of a lamp, and sparks where metal has scraped. Small points that fly out, fall, bounce once and are gone.
-const DEBRIS = (() => {
-  const N = 140, pos = new Float32Array(N * 3), colr = new Float32Array(N * 3), vel = new Float32Array(N * 3), life = new Float32Array(N), g = new THREE.BufferGeometry(); let next = 0;
-  for (let i = 0; i < N; i++) pos[i * 3 + 1] = -99; g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(colr, 3));
-  const pts = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.11, vertexColors: true, sizeAttenuation: true })); pts.frustumCulled = false; pts.visible = false; scene.add(pts);
-  function burst(x, z, power, vx, vz, kind) {   // from a point (on the town's plan) where things going this way on average have met this hard
-    if (MODE !== 'drive' || !world.visible) return; const leafy = kind === 'wood' || kind === 'tree' || kind === 'timber' || kind === 'brush', n = kind === 'brush' ? 6 : Math.round(clamp(power * (kind === 'car' ? 4 : leafy ? 4.5 : 2.2), 5, leafy ? 46 : 40)), dim = NIGHT.level >= 1 ? 0.3 : NIGHT.level > 0 ? 0.6 : 1, sp = 1.4 + power * 0.32;   // (leafy: off a tree come leaves and splinters, and nothing that sparks)
-    for (let k = 0; k < n; k++) {
-      const i = next, j = i * 3, a = Math.random() * 6.283, s = sp * (0.25 + Math.random()), spark = !leafy && Math.random() < (kind === 'car' ? 0.2 : 0.5), q = Math.random(); next = (next + 1) % N;
-      pos[j] = -(x + (Math.random() - 0.5) * (leafy ? 2.4 : 0.6)); pos[j + 1] = 0.3 + Math.random() * (leafy ? 2.6 : 0.6); pos[j + 2] = z + (Math.random() - 0.5) * (leafy ? 2.4 : 0.6);   // (the town is mirrored: east is the other way in the scene)
-      vel[j] = -(vx * 0.45 + Math.cos(a) * s); vel[j + 1] = 0.8 + Math.random() * (1.8 + power * 0.22); vel[j + 2] = vz * 0.45 + Math.sin(a) * s; life[i] = spark ? 0.2 + Math.random() * 0.3 : 0.8 + Math.random() * 0.9;
-      const c = leafy ? (q < 0.7 ? [(0.2 + 0.2 * q) * dim, (0.42 + 0.3 * q) * dim, 0.16 * dim] : [0.42 * dim, 0.3 * dim, 0.18 * dim]) : spark ? [1, 0.74, 0.32] : q < 0.55 ? [0.8 * dim, 0.88 * dim, 0.92 * dim] : q < 0.82 ? [0.13 * dim, 0.13 * dim, 0.14 * dim] : [0.85 * dim, 0.14 * dim, 0.1 * dim]; colr[j] = c[0]; colr[j + 1] = c[1]; colr[j + 2] = c[2];
-      if (leafy) life[i] += 0.8;
-    }
-    g.attributes.color.needsUpdate = true; pts.visible = true;
-  }
-  function update(dt) {
-    if (!pts.visible) return; let any = false;
-    for (let i = 0, j = 0; i < N; i++, j += 3) {
-      if (life[i] <= 0) continue; life[i] -= dt; if (life[i] <= 0) { pos[j + 1] = -99; continue; } any = true; vel[j + 1] -= 9.81 * dt; pos[j] += vel[j] * dt; pos[j + 1] += vel[j + 1] * dt; pos[j + 2] += vel[j + 2] * dt;
-      if (pos[j + 1] < 0.03) { pos[j + 1] = 0.03; vel[j + 1] *= -0.3; vel[j] *= 0.5; vel[j + 2] *= 0.5; }
-    }
-    g.attributes.position.needsUpdate = true; if (!any) pts.visible = false;
-  }
-  function clear() { if (!pts.visible) return; for (let i = 0; i < N; i++) { life[i] = 0; pos[i * 3 + 1] = -99; } g.attributes.position.needsUpdate = true; pts.visible = false; }
-  return { burst, update, clear, live: () => { let n = 0; for (let i = 0; i < N; i++) if (life[i] > 0) n++; return n; } };
-})();
-// Tire marks. Where a tire slides it leaves rubber on the ground: a dark band as wide as the tire, laid down in short pieces behind each wheel that is sliding (the
-// rear pair first and darkest, all four in a hard slide), darker the harder it slides. They do not last: each piece starts to fade after eleven seconds and is gone twenty seconds after it was laid.
-const SKID = (() => {
-  const N = 3200, LIFE = 20, pos = new Float32Array(N * 18), inf = new Float32Array(N * 12).fill(-1e9), g = new THREE.BufferGeometry(); let next = 0, T = 0, lastT = -1e9;
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('inf', new THREE.BufferAttribute(inf, 2));   // inf: when it was laid, and how dark it is
-  const mat = new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
-    vertexShader: 'attribute vec2 inf; uniform float uT; varying float vA; void main() { vA = inf.y * (1.0 - smoothstep(' + (LIFE * 0.55).toFixed(1) + ', ' + LIFE.toFixed(1) + ', uT - inf.x)); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'varying float vA; void main() { if (vA < 0.01) discard; gl_FragColor = vec4(0.03, 0.03, 0.035, vA); }' });
-  const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 1; scene.add(mesh);
-  const W = [0, 1, 2, 3].map(() => ({ on: false, has: false, x: 0, z: 0, y: 0, e: [0, 0, 0, 0] }));   // each wheel: where its mark has got to, and the edge it ends in
-  function quad(a, b, y0, y1, k) {   // a piece of mark from the edge a (two points: x, z, x, z) at height y0 to the edge b at y1; k: how dark
-    const j = next * 18, i = next * 12, Q = [a[0], y0, a[1], a[2], y0, a[3], b[2], y1, b[3], a[0], y0, a[1], b[2], y1, b[3], b[0], y1, b[1]]; next = (next + 1) % N;
-    for (let q = 0; q < 6; q++) { pos[j + q * 3] = -Q[q * 3]; pos[j + q * 3 + 1] = Q[q * 3 + 1]; pos[j + q * 3 + 2] = Q[q * 3 + 2]; inf[i + q * 2] = T; inf[i + q * 2 + 1] = k; }   // (the town is mirrored: scene x = -east)
-    g.attributes.position.needsUpdate = true; g.attributes.inf.needsUpdate = true; lastT = T;
-  }
-  function lay(c, sp) {          // every step of the player's car (60_car.js: onSkid)
-    const ws = hero.wheels, seg = clamp(sp * 0.022, 0.18, 0.7);
-    for (let i = 0; i < ws.length && i < 4; i++) {
-      const w = ws[i], q = W[i], k = MODE !== 'drive' || w.wx === undefined ? 0 : w.front ? (c.lock ? 0 : clamp((c.skid - 0.4) * 0.9, 0, 0.42)) : clamp(c.skid * 0.95, 0, 0.64);   // (the front tires mark only in a hard slide, and not when it is the handbrake that has the rear ones locked)
-      if (k < 0.06) { q.on = false; continue; }
-      const y = (w.g || 0) + 0.022; if (!q.on || Math.abs(w.wx - q.x) + Math.abs(w.wz - q.z) > 4) { q.on = true; q.has = false; q.x = w.wx; q.z = w.wz; q.y = y; continue; }
-      const dx = w.wx - q.x, dz = w.wz - q.z, d = Math.hypot(dx, dz); if (d < seg) continue;
-      const nx = -dz / d * 0.105, nz = dx / d * 0.105, b = [w.wx - nx, w.wz - nz, w.wx + nx, w.wz + nz], a = q.has ? q.e : [q.x - nx, q.z - nz, q.x + nx, q.z + nz];
-      quad(a, b, q.y, y, k); q.e = b; q.has = true; q.x = w.wx; q.z = w.wz; q.y = y;
-    }
-  }
-  function update(dt) { T += dt; mat.uniforms.uT.value = T; mesh.visible = world.visible && T - lastT < LIFE; }
-  function clear() { if (lastT < -1e8) return; inf.fill(-1e9); g.attributes.inf.needsUpdate = true; lastT = -1e9; mesh.visible = false; for (const q of W) q.on = false; }
-  return { lay, update, clear, mesh, live: () => { let n = 0; for (let i = 0; i < N; i++) if (T - inf[i * 12] < LIFE) n++; return n; } };
-})();
-onSkid = (c, sp) => SKID.lay(c, sp);
-TOWN_HOOKS.push(() => SKID.clear());   // another town: its streets are clean
-// Tire smoke. In a hard slide (well sideways, or the rear wheels locked at speed) the rear tires give off gray-white smoke: soft puffs that start small at the tire,
-// get carried a little the way the car was going, rise, spread out and thin away over two to three seconds. The harder the slide, the more and the thicker.
-const SMOKE = (() => {
-  const N = 600, pos = new Float32Array(N * 12), cor = new Float32Array(N * 8), inf = new Float32Array(N * 16), vel = new Float32Array(N * 3), idx = new Uint16Array(N * 6), g = new THREE.BufferGeometry(); let next = 0, T = 0, lastT = -1e9; const acc = [0, 0];
-  for (let i = 0; i < N; i++) { cor.set([-1, -1, 1, -1, 1, 1, -1, 1], i * 8); idx.set([0, 1, 2, 0, 2, 3].map(v => v + i * 4), i * 6); for (let v = 0; v < 4; v++) inf[i * 16 + v * 4] = -1e9; }
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('cor', new THREE.BufferAttribute(cor, 2)); g.setAttribute('inf', new THREE.BufferAttribute(inf, 4)); g.setIndex(new THREE.BufferAttribute(idx, 1));   // inf: born, how long it lives, how thick, a seed
-  const TINT = { day: [0.82, 0.82, 0.84], sunset: [0.8, 0.72, 0.68], night: [0.3, 0.32, 0.38] };
-  const mat = new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uC: { value: new THREE.Color(0.82, 0.82, 0.84) } }, transparent: true, depthWrite: false,
-    vertexShader: 'attribute vec2 cor; attribute vec4 inf; uniform float uT; varying float vA, vR; varying vec2 vP; void main() { float a = (uT - inf.x) / inf.y;'
-      + ' if (a < 0.0 || a > 1.0) { vA = 0.0; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }'
-      + ' vec4 mv = modelViewMatrix * vec4(position, 1.0); float r = 0.35 + 2.1 * sqrt(a); mv.xy += cor * r;'   // (a square that always faces the camera, growing as the puff spreads)
-      + ' vA = inf.z * min(1.0, a * 7.0) * pow(1.0 - a, 1.5) * smoothstep(1.5, 4.5, -mv.z); vR = inf.w; vP = cor; gl_Position = projectionMatrix * mv; }',   // (thinned right in front of the camera so it never fogs the whole picture)
-    fragmentShader: 'uniform vec3 uC; varying float vA, vR; varying vec2 vP; void main() { float r = length(vP); if (vA < 0.004 || r > 1.0) discard;'
-      + ' float n = 0.8 + 0.2 * sin(atan(vP.y, vP.x) * 3.0 + r * 5.0 + vR * 40.0);'   // (a little unevenness so the puffs do not look like disks)
-      + ' gl_FragColor = vec4(uC * (0.9 + 0.1 * n), vA * n * pow(1.0 - r, 1.6)); }' });
-  const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 2; scene.add(mesh);
-  function puff(x, y, z, vx, vz, k) {
-    const i = next; next = (next + 1) % N; const r = Math.random, o = i * 12, life = 2.2 + r() * 1.2, th = (0.42 + 0.38 * k) * (0.7 + 0.3 * r()), sd = r();
-    pos[o] = -x + (r() - 0.5) * 0.3; pos[o + 1] = y + 0.3; pos[o + 2] = z + (r() - 0.5) * 0.3; for (let v = 1; v < 4; v++) pos.copyWithin(o + v * 3, o, o + 3);
-    vel[i * 3] = -(vx * 0.35 + (r() - 0.5) * 1.4); vel[i * 3 + 1] = 0.45 + r() * 0.5; vel[i * 3 + 2] = vz * 0.35 + (r() - 0.5) * 1.4;
-    for (let v = 0; v < 4; v++) inf.set([T, life, th, sd], i * 16 + v * 4); lastT = T;
-  }
-  function update(dt) {
-    T += dt; mat.uniforms.uT.value = T;
-    if (MODE === 'drive' && world.visible) {
-      const sp = Math.hypot(P.v, P.kl), side = clamp((P.skid - 0.45) * 1.8, 0, 1), lock = P.lock ? clamp((sp - 8) / 14, 0, 0.7) : 0, k = Math.max(side, lock);
-      if (k > 0.02 && sp > 4) {
-        const s = Math.sin(P.h), c = Math.cos(P.h), vx = s * P.v + c * P.kl, vz = c * P.v - s * P.kl; let j = 0;
-        for (const w of hero.wheels) { if (w.front || w.wx === undefined || j > 1) continue;
-          acc[j] += dt * 36 * k; while (acc[j] >= 1) { acc[j] -= 1; puff(w.wx, w.g || 0, w.wz, vx, vz, k); } j++; }
-      } else acc[0] = acc[1] = 0;
-    }
-    const live = T - lastT < 3.5; mesh.visible = live && world.visible;
-    if (live) { const f = Math.exp(-1.6 * dt);
-      for (let i = 0; i < N; i++) { if (T - inf[i * 16] > inf[i * 16 + 1]) continue; const q = i * 3, o = i * 12; vel[q] *= f; vel[q + 2] *= f; vel[q + 1] = vel[q + 1] * f + 0.25 * dt;
-        pos[o] += vel[q] * dt; pos[o + 1] += vel[q + 1] * dt; pos[o + 2] += vel[q + 2] * dt; for (let v = 1; v < 4; v++) pos.copyWithin(o + v * 3, o, o + 3); }
-      g.attributes.position.needsUpdate = true; g.attributes.inf.needsUpdate = true;
-      const t = TINT[todName] || TINT.day; mat.uniforms.uC.value.setRGB(t[0], t[1], t[2]); }
-  }
-  function clear() { if (lastT < -1e8) return; for (let i = 0; i < N * 4; i++) inf[i * 4] = -1e9; g.attributes.inf.needsUpdate = true; lastT = -1e9; mesh.visible = false; }
-  function burst(x, z, vx, vz, k) { const n = Math.round(4 + 10 * k); for (let i = 0; i < n; i++) puff(x + (Math.random() - 0.5) * 1.2, 0.1, z + (Math.random() - 0.5) * 1.2, vx * 1.6, vz * 1.6, k * 0.8); }   // a hard crash throws up a cloud of dust and grit where the cars met
-  return { update, clear, burst, live: () => { let n = 0; for (let i = 0; i < N; i++) if (T - inf[i * 16] <= inf[i * 16 + 1]) n++; return n; }, mesh };
-})();
-TOWN_HOOKS.push(() => SMOKE.clear());
 let crashAt = -1, crashVol = 0;
 onCrash = (kind, power, dist = 0, px, pz, vx = 0, vz = 0) => {
   if (px !== undefined && kind !== 'ped' && power > 2.4 && dist < 120) DEBRIS.burst(px, pz, power, vx, vz, kind);
