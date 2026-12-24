@@ -93,6 +93,8 @@ const INSIDE = (() => {
       } };
     // a counter toward the hall: one stands before it on its own floor, and stays in the hall
     if (R.front.counter) { S.holds = () => false; S.opens = (x, z) => { const [u, v] = p.toDoor(x, z); return v > -t - 0.05 && v < 0.5 && Math.abs(u) < p.o.hw; }; }
+    // (what is cut off in it from its ways in: 86_foot.js, pockets; into a home one comes at its `exit`. A piece of work for some milliseconds: it waits its turn)
+    if (!R.front || !R.front.counter) INTERIOR.jobs.push({ room: R, f() { const from = []; if (p.bare) { const m = p.marks('exit')[0]; if (m) from.push(m.at || [m.x, m.y + (m.y > R.d / 2 ? -0.7 : 0.7)]); } else for (const q of p.gates) for (let v = 0.05; v < 1.6; v += 0.05) for (const u of [0, -0.5, 0.5, -0.9, 0.9]) from.push([q.x + u * q.half * q.ux - v * q.uy, q.y + u * q.half * q.uy + v * q.ux]); S.pocket = FOOT.pockets(S, p, from, O || [-W, 0, W, R.d]); } });
     return FOOT.site(S);
   }
 
@@ -169,7 +171,12 @@ const INSIDE = (() => {
     FOOT.push += clamp(hand - FOOT.push, -dt * 4.5, dt * 5.5);
   }
   // Whoever stands in a building where no room is any more (which should not happen) is put out on the sidewalk, at the door they came in by
-  let adrift = 0; function astray() { adrift = AFOOT && !FOOT.room && !FOOT.riding() && (FOOT.up < FOOT.HIGH || MALL.on) && !onGroundS(P.x, P.z) && !FOOT.free(P.x, P.z) ? adrift + 1 : 0; if (adrift < 4) return; adrift = 0; const out = HALL.out(P.x, P.z); if (out) { FOOT.put(out[0], out[1], out[2], out[3] || 0); return; } const p = of(TOWN.id).filter(p => !p.mall).sort((a, b) => Math.hypot(a.x0 - P.x, a.z0 - P.z) - Math.hypot(b.x0 - P.x, b.z0 - P.z))[0]; if (!p || Math.hypot(p.x0 - P.x, p.z0 - P.z) > 25) return; const [x, z] = p.way()[1]; FOOT.put(x, z, p.h); }
+  // And whoever stands in a room where no way leads out (FOOT.pockets), on their own feet, is put to the nearest spot that has one
+  // (and whoever has pushed for two seconds and is still on the same spot, because they stand in a gap with no way out: beside it)
+  let adrift = 0, caught = 0, hung = 0, hx = 0, hz = 0; function astray() {
+    const S = FOOT.room, M = FOOT.ME, own = AFOOT && !TEST.nogate && !FOOT.led && !FOOT.riding() && !M.hold && !M.sits && !M.act && !(typeof WARES !== 'undefined' && WARES.on); if (hung > 0 && Math.hypot(P.x - hx, P.z - hz) > 0.4) hung = 0; hung = own && (keys.up || keys.down || keys.left || keys.right) ? hung + 1 : Math.min(hung, 0); if (hung < 2) { hx = P.x; hz = P.z; } if (hung >= 9) { hung = -12; const q = FOOT.loosen(); if (q) { FOOT.put(q[0], q[1], P.h, q[2] - FOOT.street(q[0], q[1])); return; } }
+    caught = own && S && S.shut && S.shut(P.x, P.z) ? caught + 1 : 0; if (caught >= 3) { caught = 0; const q = S.back(P.x, P.z); if (q) { FOOT.put(q[0], q[1], P.h, S.up - FOOT.street(q[0], q[1])); return; } }
+    adrift = AFOOT && !FOOT.room && !FOOT.riding() && (FOOT.up < FOOT.HIGH || MALL.on) && !onGroundS(P.x, P.z) && !FOOT.free(P.x, P.z) ? adrift + 1 : 0; if (adrift < 4) return; adrift = 0; const out = HALL.out(P.x, P.z); if (out) { FOOT.put(out[0], out[1], out[2], out[3] || 0); return; } const p = of(TOWN.id).filter(p => !p.mall).sort((a, b) => Math.hypot(a.x0 - P.x, a.z0 - P.z) - Math.hypot(b.x0 - P.x, b.z0 - P.z))[0]; if (!p || Math.hypot(p.x0 - P.x, p.z0 - P.z) > 25) return; const [x, z] = p.way()[1]; FOOT.put(x, z, p.h); }
   function update(dt) {            // each step of the street
     SHOPFRONT.step(); HALL.step(dt); if ((lookT -= dt) <= 0) { TWIN.step(); lookT = 0.25; look(); astray(); } doors(dt); const s = FOOT.room, p = s ? s.place : null; if (p !== at) { if (at) left(); if (p) came(p); } if (GUESTS) GUESTS.update(dt); if (typeof OUTDOORS !== 'undefined') OUTDOORS.update(dt);
   }

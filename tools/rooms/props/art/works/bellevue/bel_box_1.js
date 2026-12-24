@@ -1,0 +1,5 @@
+// Two cabinets of the traffic signals wrapped in printed film: flowers in thick quick strokes. (Our own version: same place, size, subject, kind of paint and colors. Pictures and division are ours: on the large one a single giant blossom, its heart on the upper corner between left side, front and lid, its petals running over all of them, a bee on it and a hummingbird that comes round the corner; on the small one what one sees lying on one's back in a meadow, small as an ant: a hole full of sky, round it grass, stems and flowers from below that lean together. See bel_box_1.py.)
+const { large, small, block } = require('./works/bellevue/_cabinet.js');
+work('bel_box_1', { own: 1, at: [-97.3, 507.8, 0], title: 'Colors of Joy I, II', by: 'Rohini Mathur, 2022', place: 'NE 10th St, north side, between Bellevue Way and 106th Ave NE', round: [[-1.375, -0.525, 1.375, 0.525, 0.45], [-1.15, -0.34, 1.05, 0.34, 2.1]] }, s => {
+  block(s, 2.75, 1.05, 0.45); large(s, 'big', -0.575, 0.45, 0, { eyes: ['#c8502c', '#5a7a4a'], eyeAt: [-0.10, -0.20] }); small(s, 'small', 0.735, 0.45, 0, { vent: 'left' });
+});

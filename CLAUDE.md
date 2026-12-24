@@ -128,12 +128,12 @@ The stores:
 
 ## The art in the streets
 
-Works of art stand where they stand in life: panels and glass at the stations, crosswalks, painted cabinets, benches, stone lions. Most of them belong to living artists, and the game is public. So ours have the same spot, size, kind, subject, material and colors, but the pose, the composition and every shape are our own. The test: lay ours over a photograph of the original, from the side everybody knows. If the outlines fall on each other, or the parts follow each other one by one, it's too close and stays out. A mirrored copy is a copy too. Plain things such as clocks, plinths and buildings may look like the real ones. There are no signatures, no emblems and no faces of real people. `CREDITS.md` names every work and its artist. Keep to that when you add one, unless the artist allows a copy.
+Works of art stand where they stand in life: bronzes, steel, glass, fountains, murals, painted cabinets, crosswalks, the panels at the stations. Most of them belong to living artists, and the game is public. So ours have the same spot, size, kind, subject, material and colors, but the pose, the composition and every shape are our own. The test: lay ours over a photograph of the original, from the side everybody knows. If the outlines fall on each other, or the parts follow each other one by one, it's too close and stays out. A mirrored copy is a copy too. Plain things such as clocks, plinths and buildings may look like the real ones. There are no signatures, no emblems and no faces of real people. `CREDITS.md` names every work and its artist. Keep to that when you add one, unless the artist allows a copy.
 
 - `tools/rooms/props/art` makes them, in Node and Python, without Blender. Start with `HOWTO.md` there. Each work is one file in `works/<town>/`, and a second one paints its picture if it has one. `pack.js` puts a town together: it writes `src/data/art.json`, the packs `pic_art*` and the list in `CREDITS.md`, so don't edit those by hand.
 - `55_art` (`ART`) draws them, all of a town in one call and what is glass in a second one. Each work has three versions, for close by, across the street and far off. From a car one mostly sees the second, so look at that one too. Without its packs a town keeps the plain shapes of the map.
 - A work can take the place of a plain shape of the map (`was`), and what a car runs into moves along with it. New obstacles are `soft`: the player's car hits them, traffic doesn't know them and drives as before. People walk around what a work lists in `round`.
-- `40_halls` (`HALLS`): halls behind glass that one only looks into, such as the lobby on Bellevue Way.
+- `40_halls` (`HALLS`): halls behind glass that one only looks into, such as the lobby on Bellevue Way with the chandelier.
 - `TEST.noart` leaves the art out.
 
 ## People

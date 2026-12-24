@@ -1,0 +1,7 @@
+// Two cabinets of the traffic signals wrapped in printed film, painted in loose wet strokes in blue, turquoise and wine red: people in the city in the rain. (Our own version: same place, size, subject, kind of paint and colors. The pictures, their division and everything in them are ours: on the large one a single scene without frames runs round all four sides and over the lid, a wet crossing seen from above with umbrellas and their reflections; the small one is a fogged window seen from inside, wiped clear by a hand. See bel_box_7.py.)
+// The doors of the large one look to the back, toward the wall; two white caps of pipes stand between them, as in the photograph.
+const { large, small, block } = require('./works/bellevue/_cabinet.js');
+work('bel_box_7', { own: 1, at: [-191.4, 76.5, 270], title: 'The Shoppers, The Sidewalk, Passerby and three more', by: 'Rey Daoed, 2022', place: 'NE 6th St and Bellevue Way NE, southeast corner', round: [[-1.55, -0.525, 1.55, 0.525, 0.45], [-1.30, -0.34, 1.20, 0.34, 2.1]] }, s => {
+  block(s, 3.10, 1.05, 0.45); large(s, 'big', -0.725, 0.45, 0, { eyes: ['#2f6f86', '#9aa0a0'], eyeAt: [0.02, -0.20], turned: 1 }); small(s, 'small', 0.875, 0.45, 0, { vent: 0, handle: 0 });
+  if (!s.l) { s.paint('#d9d9d4', { r: 0.6 }); for (const [x, z, r] of [[0.10, 0.10, 0.045], [0.27, 0.02, 0.040]]) s.lathe([[r * 0.85, 0.45], [r * 0.85, 0.505], [r * 1.12, 0.510], [r * 0.86, 0.545], [0, 0.556]], 6, { x, z }); }
+});

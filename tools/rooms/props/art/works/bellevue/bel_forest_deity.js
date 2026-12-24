@@ -1,0 +1,48 @@
+// Forest Deity: the snag of an old cedar with its own roots, out of whose red wood a great calm face has been carved, by the west drive of the Square. Ours has that tree, size, wood and weathering and is another being: a broad sleeping face low in the trunk,
+// looking straight ahead out of a hood of bark, its hair running down on both sides and on into the roots; above it the tree is broken off hollow, and an owl sits on the rim. Nothing of the original's carving is repeated; no crest of a family is on it.
+const { net, runs, step, bump, lerp, along, clamp } = require('./works/bellevue/_tools.js');
+work('bel_forest_deity', { at: [-504.0, 277.1, 100], was: 'art 2', own: 1, title: 'Forest Deity', by: 'Dudley Carter, 1947', place: 'Bellevue Square, by the west drive', round: [[-0.85, -0.85, 0.85, 0.85, 4.4]], lamps: [[-0.5, 0.5, 2.3, '#ffe2b8', 1.1, 6], [1.7, 0.5, 1.8, '#ffe2b8', 0.9, 6]] }, s => {
+  const L = s.l, R0 = 0.60, wrap = a => ((a + 540) % 360) - 180, ring = (a, k, y, o) => noise(Math.cos(a * RAD) * k + o, Math.sin(a * RAD) * k + o, y), PH = 4.4;
+  const trunk = along([[0, 0.50], [0.6, 0.52], [1.2, 0.575], [1.8, 0.63], [2.4, 0.64], [2.9, 0.59], [3.4, 0.515], [4.4, 0.47]]);
+  // the roots: [which way it leaves the trunk, which way its toe points (degrees, 0 the front), how far it reaches, how high it begins, how wide its toe is]. Two come forward like arms round whoever stands before it
+  const ROOTS = [[-33, -47, 1.12, 1.30, 11], [30, 43, 0.98, 1.20, 12], [0, 3, 0.40, 0.85, 13], [76, 84, 0.66, 1.25, 13], [-76, -92, 0.80, 1.20, 12], [118, 126, 0.92, 1.45, 12], [158, 168, 0.55, 1.15, 14], [-118, -133, 0.72, 1.35, 13], [-158, -170, 0.88, 1.25, 12]];
+  const top = a => 3.62 + 0.72 * bump(wrap(a + 118), 46) + 0.46 * bump(wrap(a - 128), 30) - 0.10 * bump(wrap(a - 38), 26) + 0.10 * ring(a, 5, 1, 3) + 0.07 * ring(a, 13, 2, 9);
+  // ---- the face: p along the round, q up from its middle, both in meters
+  const FY = 2.14, inFace = (p, q) => Math.hypot(p / 0.53, q / (q > 0 ? 0.80 : 0.74)), lipY = p => -0.350 + 1.75 * p * p;
+  const face = (p, q) => {
+    const m = Math.abs(p), e = inFace(p, q); let d = -0.085 * step(1.13, 0.99, e) + 0.115 * Math.sqrt(Math.max(0, 1 - e * e * 0.92));                      // sunk under the hood, and round again
+    d += 0.030 * bump(q - (0.285 - 2.6 * (m - 0.205) ** 2), 0.040) * step(0.03, 0.09, m) * step(0.45, 0.37, m) - 0.036 * bump(m - 0.215, 0.13) * bump(q - 0.155, 0.055);      // the brow, one long arch on each side, and the hollow under it
+    const ex = (m - 0.220) / 0.142, ey = (q - 0.050 + 0.10 * (m - 0.20)) / 0.092; d += 0.058 * Math.sqrt(Math.max(0, 1 - ex * ex - ey * ey));                    // the closed eyes
+    const w = lerp(0.036, 0.078, step(0.22, -0.12, q)); d += lerp(0.034, 0.108, step(0.26, -0.11, q)) * step(w * 1.55, w * 0.35, m) * step(-0.185, -0.140, q) * step(0.36, 0.20, q) + 0.036 * bump(m - 0.088, 0.034) * bump(q + 0.132, 0.036);      // a broad nose, its wings
+    d += 0.026 * bump(m - 0.30, 0.10) * bump(q + 0.13, 0.12); const l = q - lipY(p), k = step(0.180, 0.095, m); d += k * (0.050 * bump(l - 0.036, 0.028) * (1 - 0.35 * bump(m, 0.025)) + 0.062 * bump(l + 0.050, 0.036) - 0.036 * bump(l, 0.013)) - 0.024 * bump(m - 0.190, 0.028) * bump(l, 0.040) - 0.022 * k * bump(l + 0.110, 0.026);      // full lips, their corners turned up
+    return d + 0.044 * bump(m, 0.13) * bump(q + 0.555, 0.075);                                                                                                  // the chin
+  };
+  // the hair: strands that leave the parting over the brow, run round the hood and down, and widen into the roots
+  const hairAt = (p, q) => step(0.98, 1.12, inFace(p, q)) * step(1.80, 1.45, Math.abs(p) + Math.max(0, q - 0.4) * 0.5) * step(1.26, 0.92, q), strand = (p, q) => { const m = Math.abs(p); return (m * lerp(1, 0.72, step(-0.6, -1.7, q)) + 0.055 * Math.sin(q * 3.1 + m * 2) + 0.42 * Math.max(0, q - 0.45) ** 1.4) / 0.092; };
+  const skin = (a, y) => { const p = wrap(a) * RAD * R0, q = y - FY; let r = trunk(y) + 0.022 * ring(a, 2.2, y * 0.7, 4) - 0.018 * Math.max(0, 1 - Math.abs(ring(a, 10, y * 0.55, 7.5)) * 3) * (1 - hairAt(p, q));
+    const core = r; for (const [n, m, l, h, w] of ROOTS) { const b = lerp(m, n, step(0.15, 1.2, y)) + 6 * noise(n, y * 1.5, 3), t = clamp(1 - (y - 0.10) / h), W = lerp(w, 21, step(0, 1.25, y)), d = wrap(a - b) / W, k = 1 - d * d; if (k > 0) r = Math.max(r, core + (0.13 * step(0, 0.35, t) + l * t ** 2.7 * (1 - 0.22 * bump(y, 0.05))) * Math.sqrt(k)); }
+    if (Math.abs(p) < 1.75 && q > -1.75 && q < 1.4) { const h = hairAt(p, q); r += h * (0.030 + 0.020 * Math.cos(6.28319 * strand(p, q))) * step(-1.72, -1.2, q); if (inFace(p, q) < 1.2) r += face(p, q); }
+    return r; };
+  const at = (a, r, y) => { const c = 0.05 * step(0.8, 4, y); return [r * Math.sin(a * RAD) + 0.06 * step(1.5, 4.3, y), y, r * Math.cos(a * RAD) - c]; }, onPic = (a, y) => [clamp((a + 180) / 360, 0.002, 0.998), clamp(y / PH, 0.002, 0.998)];
+  s.picture({ r: 0.86 }); const dark = (a, y) => 0.52 + 8 * (skin(a, y) - (skin(a - 3.2, y) + skin(a + 3.2, y) + skin(a, y - 0.025) + skin(a, y + 0.025)) / 4);
+  // ---- lower tree and roots, all round
+  net(s, Array.from({ length: 73 }, (_, i) => -180 + i * 5), runs([[0, 0.14, 2], [0.14, 0.70, 4], [0.70, 1.16, 3]]), (a, y) => at(a, skin(a, y), y), { uv: onPic, tone: (a, y) => dark(a, y) + 0.30 * noise(a * 0.21, y * 0.8, 6) - 0.10 * step(0.35, 0, y), keep: [1, [3, 3], [9, 4]] });
+  // ---- the front with the face, close lines where it is fine; it begins a little inside the lower net
+  const U = runs([[-104, -60, 7], [-60, -8, 18], [-8, 8, 6], [8, 60, 18], [60, 104, 7]]), Vv = runs([[1.10, 1.158, 1], [1.158, 1.45, 3], [1.45, 1.74, 5], [1.74, 1.90, 6], [1.90, 2.06, 5], [2.06, 2.28, 8], [2.28, 2.50, 5], [2.50, 3.05, 6], [3.05, 3.42, 3]]);
+  net(s, U, Vv, (a, y) => at(a, skin(a, y) - (y < 1.14 ? 0.014 : 0), y), { uv: onPic, tone: dark, keep: [1, [2, 2], [8, 8]] });
+  // ---- the back, and the broken crown above all of it, splintered and hollow
+  for (const B of [[92, 180, 7], [-180, -92, 7]]) net(s, runs([B]), [1.10, ...runs([[1.158, 3.42, 8]])], (a, y) => at(a, skin(a, y) - (y < 1.14 || Math.abs(a) < 95 ? 0.014 : 0), y), { uv: onPic, tone: dark, keep: [1, [2, 2], [7, 4]] });
+  const crown = L ? [36, 14][L - 1] : 60, C = Array.from({ length: crown + 1 }, (_, i) => -180 + 360 * i / crown), jag = a => top(a) + (L ? 0 : 0.055 * ((Math.round((a + 180) / 5) * 7 % 5) / 4 - 0.5)), inner = a => skin(a, 3.6) - 0.085 - 0.03 * ring(a, 4, 5, 2);
+  net(s, C, [0, 0.35, 0.7, 1], (a, v) => { const y = lerp(3.36, jag(a), v); return at(a, skin(a, Math.min(y, 3.9)) - 0.045 * v * v - (v < 0.01 ? 0.010 : 0), y); }, { uv: (a, v) => onPic(a, lerp(3.36, jag(a), v)), tone: (a, v) => lerp(dark(a, 3.4), 0.46 + 0.25 * ring(a, 12, v, 5), v), keep: [1, 1, [1, 3]] });
+  s.paint('#3a2820', { r: 0.95, c2: '#1a120e', much: 0.6, skin: 'wood' }); net(s, C, [0, 0.55, 1], (a, v) => { const y = lerp(jag(a), 3.05, v); return at(a, lerp(skin(a, 3.7) - 0.045, inner(a) * (1 - 0.5 * step(0.6, 1, v)), step(0, 0.3, v)), y); }, { uv: (a, v) => [a * RAD * 0.5, v * 0.7], tone: (a, v) => 0.62 - 0.45 * v, keep: [1, 1, 1] });
+  { const c = s.v([0.05, 3.05, -0.04], [0, 1, 0], 0, 0), n = L ? 8 : 16, P = Array.from({ length: n }, (_, i) => { const a = i / n * 360 - 180; return s.v(at(a, inner(a) * 0.52, 3.055), [0, 1, 0], Math.sin(a * RAD), Math.cos(a * RAD)); }); s.tone = 0.1; P.forEach((p, i) => s.I.push(c, p, P[(i + 1) % n])); s.tone = 0.5; }
+  // ---- the owl on the low side of the rim, carved like the face, looking down to the right
+  const a0 = 36, o = at(a0, skin(a0, 3.6) - 0.06, top(a0) - 0.02); s.at(o[0], o[1], o[2], 8, s => {
+    s.paint('#6e4a3d', { r: 0.82, c2: '#2b1a15', much: 0.6, skin: 'wood' }); if (L > 1) return s.lathe([[0, 0.70], [0.11, 0.66], [0.155, 0.55], [0.12, 0.44], [0.175, 0.26], [0.11, 0]].reverse(), 7);
+    const b = body().melt(0.05).ball([0, 0.24, -0.02], [0.165, 0.265, 0.155]).ball([0, 0.545, 0.02], [0.158, 0.138, 0.140], 0.05).slab([0, 0.03, -0.17], [0.075, 0.14, 0.030], 0.03, 0.04, [-22, 0, 0]).melt(0.02).both(b => b.ball([0.150, 0.27, -0.035], [0.050, 0.210, 0.125], 0.02, [6, 0, 5]).bone([0.105, 0.640, 0.02], [0.128, 0.715, 0.0], 0.034, 0.010).ball([0.068, 0.560, 0.105], [0.066, 0.066, 0.050], 0.012).bone([0.055, 0.02, 0.10], [0.055, -0.03, 0.12], 0.030, 0.026)).bone([0, 0.545, 0.150], [0, 0.475, 0.185], 0.026, 0.008);
+    b.rough((x, y, z) => 0.0055 * Math.cos(y * 62 + 5 * Math.abs(x)) * step(0.42, 0.34, y) * step(-0.05, 0.03, z)); s.flesh(b, L ? 0.065 : 0.034);
+    if (!L) for (const x of [-0.069, 0.069]) s.at(x, 0.566, 0.146, x * 260, s => { s.paint('#4a2d25', { r: 0.8 }).lathe([[0.066, -0.020], [0.063, 0.010], [0.050, 0.013], [0.040, 0.002], [0.026, 0.000], [0.024, 0.012], [0, 0.017]], 12); }, 90); });
+  // ---- the bed of bark round its feet, the two lamps
+  s.paint('#1f1712', { r: 1, c2: '#3b2b20', much: 0.7, skin: 'concrete' }); net(s, Array.from({ length: 21 }, (_, i) => i * 18), [0, 0.7, 1], (a, v) => { const r = (1.95 + 0.35 * noise(Math.cos(a * RAD) * 1.5 + 5, Math.sin(a * RAD) * 1.5, 2)) * (1 - v); return [r * Math.sin(a * RAD), v < 0.01 ? -0.01 : 0.02 + 0.09 * v, r * Math.cos(a * RAD)]; }, { keep: [1, 2, 4] });
+  if (!L) for (const [x, z, t] of [[-0.6, 2.05, 15], [1.55, 1.50, 45]]) s.at(x, 0.04, z, t + 180, s => { s.paint('#1f2c46', { r: 0.35 }).rod([[0, 0, 0], [0, 0.16, 0]], 0.018, 6); s.at(0, 0.21, 0, 0, s => { s.paint('#1f2c46', { r: 0.35 }).lathe([[0, -0.11], [0.05, -0.10], [0.058, 0.09], [0.066, 0.14], [0.05, 0.14], [0.046, 0.10]], 10); s.paint('#fff0d0', { glow: 6, night: 1, r: 0.2 }).lathe([[0.046, 0.10], [0, 0.10]], 10); }, 38); });
+});

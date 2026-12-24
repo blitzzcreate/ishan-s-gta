@@ -1,0 +1,5 @@
+// Two cabinets of the traffic signals wrapped in printed film: a garden of cut paper on coarse linen, earth and sun. (Our own version: same place, size, subject, kind of picture and colors. Pictures and division are ours: on the large one half a sun rises at the foot, its rays are long leaves that bend and climb round the box over layers of torn hills, between them fly birds of folded paper; the small one is a cut through the ground, layers of soil with lines like a song and seeds on them, bulbs that sprout, a bird that sings. See bel_box_8.py.)
+const { large, small, block } = require('./works/bellevue/_cabinet.js');
+work('bel_box_8', { own: 1, at: [-16.2, -91.5, 180], title: 'All Day Long the Earth Sings, The Sun Beckons', by: 'Amy Ferron, 2022', place: 'NE 4th St and 106th Ave NE, northwest corner', round: [[-1.375, -0.525, 1.375, 0.525, 0.38], [-1.15, -0.34, 1.05, 0.34, 2.03]] }, s => {
+  block(s, 2.75, 1.05, 0.38); large(s, 'big', -0.575, 0.38, 0); small(s, 'small', 0.735, 0.38, 0, { vent: 'left' });
+});

@@ -1,0 +1,5 @@
+// Two cabinets of the traffic signals wrapped in printed film: animals in clothes cross the street, cheerful, flat colors with clean dark outlines, turquoise and yellow. (Our own version: same place, size, subject and colors. Picture and division are ours: the crossing runs toward us like rays from a point far off, and everybody comes straight out of the picture: a heron with a tie and a bowler on a scooter, a frog under a leaf, five ducklings with satchels on a rope; the small cabinet is a traffic light with a squirrel as warden in its middle lamp. See bel_box_2.py.)
+const { large, small, block } = require('./works/bellevue/_cabinet.js');
+work('bel_box_2', { own: 1, at: [174.6, 488.7, 180], title: 'A Tutti Frutti Crossing', by: 'Carmel Mercado, 2022', place: 'NE 10th St, south side, west of the corner with 108th Ave NE', round: [[-1.375, -0.525, 1.375, 0.525, 0.45], [-1.15, -0.34, 1.05, 0.34, 2.1]] }, s => {
+  block(s, 2.75, 1.05, 0.45); large(s, 'big', -0.575, 0.45, 0, { eyes: ['#1f8f9c', null], eyeAt: [-0.10, 0] }); small(s, 'small', 0.735, 0.45, 0, { vent: 'left' });
+});

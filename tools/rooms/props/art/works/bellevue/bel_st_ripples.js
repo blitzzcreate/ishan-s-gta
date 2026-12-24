@@ -1,0 +1,3 @@
+// Ripples, the floor of the street hall of Bellevue Downtown Station: still water in gray terrazzo into which something has fallen. Ours has the same size, place, stone and idea and a picture of its own: three drops have fallen, one after the other and none of them in the middle;
+// their rings run through one another, and light lies on the crests in short sickles instead of long white rings.
+work('bel_st_ripples', { at: [575.6, 51.0, 0], y: 0.03, title: 'Ripples', by: 'Paul and Marina Marioni, 2023', place: 'Bellevue Downtown Station', flat: 1, car: 0, inside: 1, plate: 0 }, s => { s.picture({ r: 0.72, skin: 'wax' }).face([-7, 0, 7], [7, 0, 7], [7, 0, -7], [-7, 0, -7]); });

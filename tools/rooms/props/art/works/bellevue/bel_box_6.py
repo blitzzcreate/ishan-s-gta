@@ -1,0 +1,48 @@
+# Colors one can see through, like silk before a window: every ribbon takes away its part of the white behind it, so where two cross a third color comes to be, and where the cloth lies in a fold it is deeper. The large cabinet: ribbons that fall from the lid, sway, turn over and gather at the foot, with their pale shadows on the wall and loose threads. The small one: the same cloth from near, four lengths hung in swags from two corners, one below the other, their hems stitched. All our own.
+import importlib.util as iu, math, pathlib
+import numpy as np
+from scipy import ndimage as nd
+_s = iu.spec_from_file_location('brushes', pathlib.Path(__file__).with_name('_brushes.py')); B = iu.module_from_spec(_s); _s.loader.exec_module(B)
+PARTS, PX = {'big': B.sheet_size(B.BIG), 'small': B.sheet_size(B.LITTLE)}, 172
+VIOLET, GREEN, TURQ, LEMON, MAGENTA, NAVY, CORAL, SKY = '#7436b0', '#4fa832', '#12aab0', '#ecdf0c', '#d81f7c', '#26308c', '#f2543a', '#5fb4ea'; TAU = 2 * math.pi
+def folds_of(r, u, S, n, lo=-0.85, hi=0.85, deep=(0.35, 0.95), wide=(0.10, 0.34), sway=0.10):      # how much cloth lies there: hard on one side of every fold, fading on the other; and where it shines
+    k, w = np.zeros_like(u), np.zeros_like(u)
+    for i in range(n): c = lo + (hi - lo) * (i + 0.5) / n + r.uniform(-0.12, 0.12) * (hi - lo) / 1.7 + sway * np.sin(TAU * (r.uniform(0.5, 1.5) * S + r.random())); e = (u - c) * r.choice([-1, 1]); a, b = r.uniform(*deep), r.uniform(*wide); a = a * (0.65 + 0.35 * np.sin(TAU * (r.uniform(0.7, 2.0) * S + r.random()))); k += a * np.where(e > 0, np.exp(-np.abs(e) / b), np.exp(-(e / (b * 0.16)) ** 2)); w += a * np.exp(-((e + b * 0.42) / (b * 0.26)) ** 2)
+    return k, w
+def glaze(q, w, c, k, A, shine=None, body=0.0):      # takes the light away that this cloth does not let through; body: how much of its own color it shows whatever lies behind it
+    e = np.exp(np.log(np.clip(B.rgb(c) / 255, 0.03, 1)) * k[..., None]); q.a[w] += ((q.a[w] * (1 - body) + 246 * body) * e - q.a[w]) * A[..., None]
+    if shine is not None: q.a[w] += (255 - q.a[w]) * (A * np.clip(shine, 0, 1) * 0.30)[..., None]
+def veil(q, P, W, c, n=3, dens=0.80, twist=0.0, ph=0.0, shadow=0.16, body=0.0):      # one ribbon along P, W wide; it turns over `twist` times
+    r = q.r; Q = np.array([q.to(*p) for p in B.curve(P, 14)], 'f4'); s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(Q, axis=0).T))]); m = int(s[-1] / 1.5) + 3; t = np.linspace(0, s[-1], m); Q = np.stack([np.interp(t, s, Q[:, 0]), np.interp(t, s, Q[:, 1])], 1).astype('f4'); g = np.gradient(Q, axis=0); g /= np.maximum(np.hypot(g[:, 0], g[:, 1]), 1e-6)[:, None]; tt = np.linspace(0, 1, m); turn = np.cos(math.pi * twist * tt + ph)
+    half = (np.interp(tt, np.linspace(0, 1, len(W)), W) * (0.12 + 0.88 * np.abs(turn) if twist else 1) * q.k / 2).astype('f4'); R = float(half.max()) + 10; x0, y0, x1, y1 = max(0, int(Q[:, 0].min() - R)), max(0, int(Q[:, 1].min() - R)), min(q.W, int(Q[:, 0].max() + R)), min(q.H, int(Q[:, 1].max() + R))
+    if x1 - x0 < 2 or y1 - y0 < 2: return
+    yy, xx = np.mgrid[y0:y1, x0:x1].astype('f4') + 0.5; best, at = np.full(xx.shape, 1e9, 'f4'), np.zeros(xx.shape, int)
+    for i in range(m): d = np.hypot(xx - Q[i, 0], yy - Q[i, 1]) - 0.35 * half[i]; k = d < best; best[k] = d[k]; at[k] = i
+    U = (yy - Q[at, 1]) * g[at, 0] - (xx - Q[at, 0]) * g[at, 1]; D = np.hypot(xx - Q[at, 0], yy - Q[at, 1]); h = half[at]; A = np.clip(h - D + 0.5, 0, 1); w = (slice(y0, y1), slice(x0, x1)); S = tt[at]
+    if shadow: sh = nd.gaussian_filter(nd.shift(A, (7, 5), order=1), 3.2); q.a[w] *= 1 - (sh * shadow)[..., None] * np.array([1.0, 1.05, 0.62], 'f4')
+    sg = np.where(turn[at] >= 0, 1.0, -1.0) if twist else 1.0; u = U / np.maximum(h, 0.6) * sg; k, sh = folds_of(r, u, S, n); k = (0.40 + 0.34 * np.abs(u) ** 9 + k) * (1 - 0.30 * B.step(0.80, 0.92, S) * (twist > 0)) + (0.55 * np.clip(1 - np.abs(turn[at]) / 0.45, 0, 1) if twist else 0); glaze(q, w, c, k * dens * (1.0 if not twist else np.where(sg > 0, 1.0, 0.72)), A, sh * 0.8, body)
+def thread(q, x, y, c, long=0.5, w=0.0042):      # a loose thread in one long lazy curve
+    s = q.r.choice([-1, 1]) * q.r.uniform(0.05, 0.11); q.line([(x, y), (x + s, y - long * 0.22), (x - s * 0.5, y - long * 0.48), (x + s * 0.7, y - long * 0.76), (x + s * 1.5, y - long)], (w, w * 0.6), c, much=0.95)
+def train(q, x, dir, l): r = q.r; return [(x + dir * 0.03, 0.20), (x + dir * l * 0.32, 0.105), (x + dir * l * 0.66, 0.085 + r.uniform(-0.01, 0.02)), (x + dir * l, 0.045)]      # the end of a ribbon runs out along the ground
+def big(q):
+    r = q.r; q.fill('#f0eff4'); q.cloudy(['#e6e4ee', '#f7f6f8', '#eceaf3', '#dfdceb', '#f4f3f7'], 0.40, 1, 0.55, much=0.9)
+    F = [      # color, the way it falls, how wide, folds, how often it turns over, where in its turn it begins
+        (SKY, [(0.44, 2.40), (0.36, 1.95), (0.45, 1.62), (0.26, 1.24), (-0.02, 0.92), (-0.20, 0.50), (-0.16, 0.10), (-0.20, -0.12)], [0.24, 0.24, 0.24, 0.22], 4, 0, 0), (TURQ, [(0.98, 2.40), (1.03, 1.95), (0.93, 1.62), (0.70, 1.16), (0.34, 0.72), (0.13, 0.30), (0.08, -0.14)], [0.40, 0.42, 0.42, 0.34], 6, 0, 0), (LEMON, [(0.08, 2.40), (0.06, 1.95), (0.17, 1.62), (0.33, 1.10), (0.60, 0.64), (0.69, 0.24), (0.68, -0.14)], [0.44, 0.46, 0.44, 0.34], 6, 0, 0),
+        (VIOLET, [(1.18, 2.40), (1.10, 1.95), (1.17, 1.62), (1.03, 1.20), (1.17, 0.76), (1.02, 0.36), (1.08, -0.10)], [0.27, 0.28, 0.26, 0.22], 4, 0, 0), (GREEN, [(0.29, 2.40), (0.25, 2.00), (0.31, 1.62), (0.44, 1.34), (0.36, 1.02), (0.50, 0.72), (0.40, 0.40)] + train(q, 0.42, 1, 0.42), [0.11, 0.12, 0.12, 0.11], 2, 3.2, 0.2), (CORAL, [(0.00, 2.40), (0.09, 2.00), (0.02, 1.62), (0.16, 1.26), (0.06, 0.90), (0.24, 0.56), (0.20, 0.34)] + train(q, 0.18, -1, 0.40), [0.13, 0.14, 0.14, 0.12], 2, 3.6, 0.7),
+        (MAGENTA, [(0.62, 2.40), (0.68, 1.98), (0.59, 1.62), (0.86, 1.24), (0.79, 0.84), (1.05, 0.52), (0.98, 0.30)] + train(q, 0.95, -1, 0.46), [0.20, 0.21, 0.20, 0.17], 3, 2.8, 0.6), (NAVY, [(0.74, 2.40), (0.64, 2.02), (0.67, 1.62), (0.50, 1.38), (0.55, 1.10), (0.73, 1.02), (0.79, 1.17), (0.64, 1.25), (0.50, 1.05), (0.55, 0.74), (0.45, 0.44), (0.60, 0.24)] + train(q, 0.66, 1, 0.40), [0.080, 0.085, 0.085, 0.075], 2, 4.6, 0.4)]
+    # the other sides: they fall from the edge of the lid there, some straight, some across
+    for c, xs, w, tw in ((TURQ, (-0.62, -0.50, -0.30, -0.16), 0.30, 0), (LEMON, (-0.12, -0.26, -0.44, -0.40), 0.24, 0), (MAGENTA, (-0.36, -0.22, -0.44, -0.24), 0.14, 2.6), (NAVY, (-0.52, -0.60, -0.40, -0.54), 0.07, 3.4), (VIOLET, (1.24, 1.36, 1.24, 1.38), 0.26, 0), (TURQ, (1.70, 1.62, 1.42, 1.34), 0.30, 0), (CORAL, (1.40, 1.54, 1.60, 1.78), 0.13, 2.8), (SKY, (1.76, 1.82, 1.72, 1.84), 0.20, 0), (LEMON, (1.96, 2.08, 2.34, 2.52), 0.38, 0), (TURQ, (2.62, 2.48, 2.22, 2.06), 0.36, 0), (GREEN, (2.10, 2.00, 2.12, 1.98), 0.12, 2.8), (MAGENTA, (2.34, 2.52, 2.42, 2.64), 0.18, 2.4), (VIOLET, (2.80, 2.70, 2.84, 2.74), 0.26, 0), (SKY, (2.94, 2.88, 2.94, 2.86), 0.20, 0), (NAVY, (2.50, 2.38, 2.56, 2.40), 0.075, 3.6)): a, b, d, e = xs; F.append((c, [(a, 1.74), (b, 1.30), (d, 0.82)] + ([(e, 0.36)] + train(q, e, r.choice([-1, 1]), 0.30) if tw else [(e, 0.34), (e + 0.02, -0.12)]), [w, w * 1.04, w, w * 0.85], 5 if w > 0.28 else 3 if w > 0.16 else 2, tw, r.random() * 2))
+    for c, P, W, n, tw, ph in F: veil(q, P, W + [W[-1] * 0.8, W[-1] * 0.25] if tw else W, c, n, 0.86 if not tw else 0.80, tw, ph, body=0.62 if tw else 0.06)
+    for _ in range(12): thread(q, r.uniform(-0.65, 2.95), r.uniform(0.75, 1.6), r.choice([NAVY, GREEN, MAGENTA, NAVY, CORAL, VIOLET]), r.uniform(0.35, 0.65))
+def little(q):
+    r = q.r; X, Y = q.grid(); q.fill('#f1f0f4'); q.cloudy(['#e4e2ee', '#f7f6f8', '#eceaf3', '#dcd9ea'], 0.40, 1, 0.40, much=0.9); X, Y = X + 0.010 * q.field(0.35, 5, 2), Y + 0.012 * q.field(0.30, 6, 2); full = (slice(0, q.H), slice(0, q.W))
+    for a, b, top in ((-0.545, 0.660, 1.455), (0.660, 1.855, 1.455)):      # from corner to corner
+        m = (a + b) / 2; h = (b - a) / 2; z = (X - m) / h; f = np.maximum(1 - np.abs(z) ** 2.2, 0.012); D = (top - Y) / f; on = (np.abs(z) < 1).astype('f4'); px = f * q.k      # D: how deep the swag hangs in its middle
+        for c, d0, d1, n in ((SKY, 0.045, 0.40, 5), (TURQ, 0.17, 0.66, 7), (VIOLET, 0.56, 0.94, 6), (NAVY, 0.72, 1.06, 4), (MAGENTA, 0.90, 1.36, 7), (CORAL, 1.14, 1.60, 5), (LEMON, 1.36, 5.0, 12)):
+            e0, e1 = d0 + 0.020 * np.sin(3.1 * z + r.random() * 6), d1 + 0.024 * np.sin(2.6 * z + r.random() * 6); hi = min(d1, d0 + 1.7); A = np.clip((D - e0) * px + 0.5, 0, 1) * np.clip((e1 - D) * px + 0.5, 0, 1) * on; u = (D - e0) / (hi - d0) * 2 - 1; k, sh = folds_of(r, u, z * 0.35, n, wide=(0.05, 0.24), sway=0.05); s0 = nd.gaussian_filter(nd.shift(A, (8, 0), order=1), 3.0) * (1 - A); q.a *= 1 - (s0 * 0.22 * on)[..., None] * np.array([1.0, 1.05, 0.62], 'f4')
+            glaze(q, full, c, (0.42 + k * 0.92 + 0.5 * np.exp(-((e1 - D) * px / 2.2) ** 2)) * 0.92, A, sh * 0.85); st = on * np.exp(-((e1 - 0.030 - D) * px / 0.62) ** 2) * ((X / 0.030) % 1 < 0.58); q.wash(st.astype('f4'), '#ffffff', 0.85)      # its hem, sewn by hand
+        q.wash((np.exp(-(((X - b) / 0.030) ** 2 + ((Y - top) / 0.034) ** 2))).astype('f4'), NAVY, 0.45)
+    for x in (0.660, -0.545, 1.855): q.disk(x + 0.004, 1.448, 0.026, '#3a2a5a', much=0.35); q.disk(x, 1.455, 0.024, '#c8cdd8'); q.disk(x - 0.006, 1.462, 0.010, '#ffffff')      # the pins it hangs from
+    thread(q, 0.075, 0.70, NAVY, 0.42); thread(q, 1.02, 0.74, NAVY, 0.40)
+def paint(p, part):
+    q = B.Wrap(B.BIG if part == 'big' else B.LITTLE, seed=63 if part == 'big' else 64); (big if part == 'big' else little)(q); q.hardware(); q.lay(p, deep=1.16, pure=1.02)
