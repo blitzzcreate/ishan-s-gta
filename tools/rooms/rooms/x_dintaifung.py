@@ -11,7 +11,7 @@ HX = -5.2; HL, HR = HX - 2.7, HX + 2.7; ZS, ZT, VR = 2.78, 3.73, 0.95      # the
 GY, WALL = 0.24, 0.24; WX0, WX1, WZ0, WZ1 = 1.35, 6.75, 0.80, 3.34      # the doors stand this far behind the inner face of the wall; the windows of the dining room
 SX = 24.0      # where the middle of the room is along the side of the house (22: the one that looks east), from its left end
 ROOM = dict(w=17.0, d=18.8, h=3.95, front=dict(glass=[HX - 2.65, WX1], sill=0.0, head=3.55, door=[HX - 1.35, HX + 1.35], hinge='l', wall=WALL, own=True, leaves=2, stand=84, at=dict(b='161929514', wall=22, s=SX), gate=dict(a=[HX - 1.35, GY + 0.08], b=[HX + 1.35, GY + 0.08]), cuts=[[22, SX - 8.7, SX + 8.7, 5.95]]),
-            panes=[dict(a=[WX0 + 0.06 + i * 1.35, 0.0], b=[WX0 + 1.29 + i * 1.35, 0.0], z0=WZ0 + 0.06, z1=WZ1 - 0.06) for i in range(4)] + [dict(a=[HX - 2.6, 0.0], b=[HX + 2.6, 0.0], z0=0.0, z1=3.42)])      # (the last one: the whole gate. It lies before the doors, not behind them, so that daylight falls on these as well)
+            panes=[dict(a=[WX0 + 1.29 + i * 1.35, 0.0], b=[WX0 + 0.06 + i * 1.35, 0.0], z0=WZ0 + 0.06, z1=WZ1 - 0.06) for i in range(4)] + [dict(a=[HX + 2.6, 0.0], b=[HX - 2.6, 0.0], z0=0.0, z1=3.42)])      # (the last one: the whole gate. It lies before the doors, not behind them, so that daylight falls on these as well)
 GAIN = 3.2
 LOOKS = [dict(id='house', suits=['taiwanese'])]
 

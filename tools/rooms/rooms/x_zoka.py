@@ -14,7 +14,7 @@ N0, ND, NN = Vector((2.725 + CX, 1.818 - T)), Vector((0.17117, 0.98524)), Vector
 C0 = Vector((CX, -T)); CD = (N0 - C0).normalized(); CN = Vector((-CD.y, CD.x))      # the cut corner between the two
 cw = lambda n, b=0.0: N0 + ND * n + NN * b      # n meters along Central Way, b behind the outer face
 TAU_ = math.pi * 2
-VINES = dict(z_vines_long=(1.20, 9), z_vines=(0.80, 7), z_vines_short=(0.42, 6))      # how far they hang down, how many
+VINES = dict(z_vines_long=(1.20, 14), z_vines=(0.80, 11), z_vines_short=(0.42, 9))      # how far they hang down, how many
 def cross(p, u, q, v): d = u.x * v.y - u.y * v.x; t = ((q.x - p.x) * v.y - (q.y - p.y) * v.x) / d; return p + u * t
 K1, K2, K3 = cross(C0 + CN * T, CD, Vector((0, 0)), Vector((1, 0))), cross(C0 + CN * T, CD, cw(0, T), ND), cw(11.0, T); K4 = Vector((0.60, K3.y + (K3.x - 0.60) * 0.17374))      # the inner corners
 B0, B1 = Vector((-5.72, 0.0)), Vector((-3.95, 7.34))      # the boards behind the bar
@@ -38,7 +38,7 @@ GAIN = 2.6      # how much brighter all lamps are than the numbers below say: th
 def build(K):
     lamp = K.lamp; K.lamp = lambda kind, x, y, z, lm=800, k=2900, **q: lamp(kind, x, y, z, lm=lm * GAIN, k=2750 + (k - 2300) * 0.6, **q)
     f = P.fixtures(K); wood = lambda t, r=1.0: K.mat('wood_oak', tint=t, rough=r)
-    m = dict(K=K, f=f, rnd=K.rnd, wall=K.mat('plaster_smooth', tint='#f4f2ee', slot='wall'), trim=K.paint('#f1efea', 0.40, name='trim'), brown=K.paint('#33291f', 0.72, name='ceiling'), black=K.paint('#17171a', 0.45, name='black'), blackwood=K.mat('wood_oak', plain=1, tint='#19191b', rough=0.95, bump=0.7), oak=wood('#cf9455'), oak2=wood('#c08142'), oak3=wood('#dba76a'), rough=wood('#b98149', 1.15), steel=K.paint('#bcbfc1', 0.27, 1.0, name='steel_satin'), chrome=K.paint('#c9ccce', 0.16, 1.0, name='chrome'),
+    m = dict(K=K, f=f, rnd=K.rnd, wall=K.mat('plaster_smooth', tint='#f4f2ee', slot='wall'), trim=K.paint('#f1efea', 0.40, name='trim'), brown=K.paint('#33291f', 0.72, name='ceiling'), black=K.paint('#17171a', 0.45, name='black'), blackwood=K.mat('wood_oak', plain=1, tint='#19191b', rough=0.95, bump=0.7), oak=S.dyed(K, 'wood_oak', '#d29a5c'), oak2=S.dyed(K, 'wood_oak', '#c48850'), oak3=S.dyed(K, 'wood_oak', '#dfae74'), rough=wood('#b98149', 1.15), steel=K.paint('#bcbfc1', 0.27, 1.0, name='steel_satin'), chrome=K.paint('#c9ccce', 0.16, 1.0, name='chrome'),
         slate=K.mat('tile_slate_rust', slot='floor'), tile=K.mat('tile_white'), white=K.paint('#eceae4', 0.35, name='white'), pot=K.paint('#efece4', 0.55, name='pot_white'), blue=K.paint('#1d5fa6', 0.22, coat=0.5, name='blue'), dark=K.paint('#101011', 0.8, name='dark'), brass=K.paint('#b58a45', 0.28, 1.0, name='brass'), gray=K.paint('#4b4d4f', 0.6, name='gray'), glass=K.glass('#f3f9f7', 0.0))
     m.update(FB=S.wall_at(K, R0, R1), FA=S.wall_at(K, R1, R2), BW=S.wall_at(K, B0, B1), MW=S.wall_at(K, B1, M1), OW=S.wall_at(K, M1, O1), XW=S.wall_at(K, O1, K4), RW=S.wall_at(K, K4, K3), AE=At(K, 0, -T, 180), AC=S.wall_at(K, C0, N0), AN=S.wall_at(K, N0, cw(LONG)))
     P.ghosts(K, SIZES); plants(K, m)
@@ -224,7 +224,7 @@ def letter_mat(K, rows):
     im = im.crop((0, 0, W, 512)) if y + px < 510 else im; k = Hh / im.height; K.kept['tiles_uv'] = {n: (a, 1 - (1 - b) * k, c, 1 - (1 - d) * k, w) for n, (a, b, c, d, w) in uv.items()}; return S.picture(K, 'zoka_letters', im, 0.55, cut=True, fine=(720, 66))
 
 def plants(K, m):      # the pots and plants of the house, each made once
-    K.kept['greens'] = G_.Greens(K, m['pot'], 'z'); P.own(K, 'z_snake', lambda A: G_.snake(A, 3)); P.own(K, 'z_snake_tall', lambda A: G_.snake(A, 7, 11, 0.62, 0.036, 0.065, 0.14, 0.26)); P.own(K, 'z_fern', lambda A: G_.fronds(A, 11, 40, 0.16, 0.30, 0.016, '#5c8a3c', 4))
+    K.kept['greens'] = G_.Greens(K, m['pot'], 'z'); P.own(K, 'z_snake', lambda A: G_.snake(A, 3, 20, 0.30, 0.060, 0.12)); P.own(K, 'z_snake_tall', lambda A: G_.snake(A, 7, 11, 0.62, 0.036, 0.065, 0.14, 0.26)); P.own(K, 'z_fern', lambda A: G_.fronds(A, 11, 40, 0.16, 0.30, 0.016, '#5c8a3c', 4))
 
 
 def niche(K, BW, wall, white, oak, oak2, oak3, black, rnd, f, **_):      # the white corner between the boards and the window: live-edge shelves with plants, a green board to write on
@@ -245,14 +245,14 @@ def niche(K, BW, wall, white, oak, oak2, oak3, black, rnd, f, **_):      # the w
     for n, a, h in (('coffee_brewer', 0.45, 180), ('coffee_brewer', 0.75, 180), ('w_paper_cups', 1.10, 0), ('w_paper_cups', 1.32, 20), ('jar_beans', 1.62, 0), ('jar_beans', 1.80, 0), ('syrup_bottles', 2.30, 180), ('w_paper_cups', 2.75, 10)): BW.put(W_.name(K, n[2:]) if n[:2] == 'w_' else n, a, b - 0.30, 0.932, h, solid=False)
 
 
-def strip_front(K, A, L, mats, rnd, first=True, whole=False):      # strips of oak on black, staggered like the lines of a letter
-    for i in range(7):
-        z1 = 0.876 - i * 0.095; a = 0.0 if first and i in (0, 3) else rnd.uniform(0.0, 0.5)
-        if whole and i == 0: S.slat(A, 'strip', 0, z1 - 0.07, L * 0.62, z1, 0.022, mats[0], 0.002); S.slat(A, 'strip', L * 0.62 + 0.001, z1 - 0.07, L, z1, 0.022, mats[2], 0.002); continue
-        while a < L - 0.12:
-            w = rnd.choice((0.38, 0.7, 1.05, 1.5, 2.0, 2.6)) * rnd.uniform(0.85, 1.15); a1 = min(L - (0 if rnd.random() < 0.6 else 0.05), a + w)
-            if L - a1 < 0.2: a1 = L
-            S.slat(A, 'strip', a, z1 - 0.07, a1, z1, 0.022, rnd.choice(mats), 0.002); a = a1 + rnd.choice((0.12, 0.2, 0.34, 0.5)) * rnd.uniform(0.9, 1.2)
+# The front of the bar: boards of oak on black, as they run in the photographs, row under row from the top: [from, to] in meters from the left end of each side. (None: a plain dark board, on the side of the till)
+ROWS_B = [[(0, 1.31), (1.47, 2.36), (2.50, 3.735)], None, [(0, 1.22), (1.41, 3.42)], [(0, 1.55), (1.77, 3.735)], [(0.39, 2.13), (2.45, 3.735)], [(0, 1.30), (1.53, 3.24), (3.41, 3.735)], [(0.45, 3.735)]]
+ROWS_A = [[(0, 1.655), (1.805, 3.68)], [(0, 0.515), (0.685, 1.915), (2.015, 3.09), (3.46, 3.68)], [(0, 1.13), (1.32, 3.68)], [(0, 0.21), (0.40, 2.26), (2.665, 3.68)], [(0, 1.705), (1.875, 3.68)], [(0, 2.93)], [(0, 0.84), (1.16, 3.68)]]
+def strip_front(A, rows, seams, mats, rnd):      # (it is put together of panels: at a seam all rows change their wood)
+    for i, row in enumerate(rows):
+        for a0, a1 in row or []:
+            c = [a0] + [q for q in seams if a0 + 0.08 < q < a1 - 0.08] + [a1]; z = 0.843 - i * 0.0893
+            for b0, b1 in zip(c, c[1:]): S.slat(A, 'strip', b0 + (0.0008 if b0 != a0 else 0), z - 0.032, b1, z + 0.032, 0.022, rnd.choice(mats), 0.002)
 
 def bar(K, FA, FB, black, steel, chrome, oak, oak2, oak3, white, dark, wall, rnd, **_):
     import mathutils
@@ -262,8 +262,10 @@ def bar(K, FA, FB, black, steel, chrome, oak, oak2, oak3, white, dark, wall, rnd
     prism('body', 0.03, DEEP - 0.05, 0.0, 0.885, black, 0.002); prism('top', -0.028, DEEP, 0.888, 0.922, black, 0.004)
     # the middle of the top is steel, let in flush with a lip in front
     a0, a1 = 0.85, FA.long - 0.55; FA.box('steel', a0, -0.034, 0.884, a1, DEEP - 0.1, 0.9245, steel, 0.003, 0)
-    A, B = FA.at(0, 0.03), FB.at(0, 0.03); strip_front(K, A, FA.long, [oak, oak2, oak3], rnd); strip_front(K, B, FB.long, [oak2, oak, oak3], rnd, True, True)
-    FA.box('perch', 0.35, -0.10, 0.55, 1.62, 0.03, 0.60, black, 0.004); FB.box('perch', 0.0, -0.085, 0.655, FB.long - 0.45, 0.03, 0.695, black, 0.004); FB.box('lip', 0.0, -0.090, 0.682, FB.long - 0.45, -0.081, 0.698, steel, 0.001)
+    strip_front(FA.at(0, 0.03), ROWS_A, (0.75, 2.14), [oak, oak2, oak3], rnd); strip_front(FB.at(0, 0.03), ROWS_B, (1.05, 2.76), [oak, oak3], rnd)
+    FA.box('perch', 0.68, -0.10, 0.598, 2.15, 0.03, 0.634, black, 0.004)      # a ledge for cups
+    # on the side of the till a batten lies on the edge of the top, and the second row is one dark board with a rail of steel under it
+    FB.box('batten', 0, -0.026, 0.9222, 2.80, 0.016, 0.942, oak3, 0.003, 0); FB.box('dark', 0, -0.008, 0.716, 3.73, 0.03, 0.802, K.paint('#2a211d', 0.42, name='dark_board'), 0.003); FB.box('angle', 0, -0.034, 0.690, 3.73, 0.0, 0.7145, black, 0.002); [FB.box('rail', 0, -0.0355, z, 3.73, -0.030, z + 0.003, steel, 0) for z in (0.690, 0.712)]
     for d, h in ((R0, 0),): FB.box('end', -0.002, 0.03, 0, 0.012, DEEP - 0.05, 0.885, black, 0.002)
     # solid: four boxes that follow the bend
     for A, l in ((FA, FA.long), (FB, FB.long)): A.block(0, -0.03, l, DEEP, 0.92)
@@ -293,7 +295,7 @@ def cup_blue(A, m, drink=None, saucer=True):      # the wide blue cups of the ho
     if drink: A.turn('coffee', [[0.0, 0.0515], [0.0448, 0.0510]][::-1], 0, 0, z, drink, 18); A.turn('leaf', [[0.0, 0.0519], [0.022, 0.0517]][::-1], 0.002, 0.004, z, A.K.paint('#e9d3ae', 0.5, name='milk'), 12)
 
 def on_bar(K, FA, FB, steel, chrome, black, dark, blue, white, pot_=None, oak=None, oak2=None, glass=None, rnd=None, brass=None, gray=None, f=None, **m):
-    potw, clay = m['pot'], K.paint('#a8573a', 0.75, name='clay_pot'); z = 0.9225; own = lambda n, g: P.own(K, 'z_' + n, g)
+    pics = K.kept['pics'] = S.picture(K, 'zoka_pics', None, 0.6, fine=(704, 68)); potw, clay = m['pot'], K.paint('#a8573a', 0.75, name='clay_pot'); z = 0.9225; own = lambda n, g: P.own(K, 'z_' + n, g)
     mach = own('machine', lambda A: machine(A, steel, chrome, black, dark, blue, white)); FA.put(mach, 2.02, 0.36, z, 180, solid=False); K.mark('steam', *FA.xy(2.2, 0.6), z + 0.25)
     b_cup, b_dry = own('cup', lambda A: cup_blue(A, blue, K.paint('#a86f3c', 0.4, name='crema'))), own('cup_dry', lambda A: cup_blue(A, blue, None, False)); w_dry = W_.name(K, 'cup_dry')
     for i in range(7): FA.put(b_dry if i % 3 else w_dry, 1.64 + i * 0.125, 0.22 + rnd.uniform(-0.02, 0.02), z + 0.457, rnd.uniform(0, 360), 1.0 if i % 3 else 1.1, solid=False); FA.put(w_dry if i % 2 else b_dry, 1.67 + i * 0.118, 0.40, z + 0.457, rnd.uniform(0, 360), solid=False)
@@ -307,16 +309,18 @@ def on_bar(K, FA, FB, steel, chrome, black, dark, blue, white, pot_=None, oak=No
     bd = own('chalk_sign', lambda A: (A.prism('back', 0, [(0.0, 0.0), (0.012, 0.0), (0.112, 0.30), (0.10, 0.304)], -0.11, 0.11, black, 0.002), A.quad('slot_list', [(-0.092, -0.001 + 0.006, 0.02), (0.092, 0.005, 0.02), (0.092, 0.095, 0.29), (-0.092, 0.095, 0.29)], K.slot('list', 0.184, 0.285), uv=[(0, 0), (1, 0), (1, 1), (0, 1)]))); FB.put(bd, 3.62, 0.36, z, 200, solid=False)
     FA.put(own('jug_white', lambda A: (A.turn('jug', [[0.0, 0.0], [0.052, 0.0], [0.055, 0.005], [0.055, 0.17], [0.045, 0.20], [0.046, 0.215], [0.0, 0.22]], 0, 0, 0, white, 20), A.pipe('ear', [(0.05, 0, 0.17), (0.09, 0, 0.165), (0.09, 0, 0.08), (0.053, 0, 0.06)], 0.007, white, 8, 3), A.pipe('spout', [(-0.045, 0, 0.19), (-0.07, 0, 0.215)], 0.014, white, 8, 1))), 3.46, 0.20, z, 20, solid=False)
     box = own('napkin_box', lambda A: (A.box('box', -0.09, -0.07, 0, 0.09, 0.07, 0.15, oak, 0.004, 0), A.box('paper', -0.075, -0.055, 0.15, 0.075, 0.055, 0.162, white, 0.004), A.face('card', -0.05, 0.03, 0.05, 0.12, -0.0712, white))); FA.put(box, 1.28, 0.10, z, 184, solid=False)
-    fr = own('frame_sign', lambda A: (A.prism('back', 0, [(0.0, 0.0), (0.02, 0.0), (0.10, 0.22), (0.082, 0.226)], -0.13, 0.13, oak2, 0.003), A.quad('ink', [(-0.11, 0.004, 0.02), (0.11, 0.004, 0.02), (0.11, 0.074, 0.21), (-0.11, 0.074, 0.21)], K.mat('chalkboard')))); FA.put(fr, 3.24, 0.18, z, 168, solid=False)
+    fr = own('frame_sign', lambda A: (A.prism('back', 0, [(0.0, 0.0), (0.02, 0.0), (0.10, 0.22), (0.082, 0.226)], -0.13, 0.13, oak2, 0.003), A.quad('ink', [(-0.11, 0.004, 0.02), (0.11, 0.004, 0.02), (0.11, 0.074, 0.21), (-0.11, 0.074, 0.21)], pics, uv=[(512 / 704, 1 - 160 / 384), (1, 1 - 160 / 384), (1, 1), (512 / 704, 1)]))); FA.put(fr, 3.24, 0.18, z, 168, solid=False)
     FA.put('drip_stand', 2.98, 0.66, z, 0, solid=False); FA.put('kettle', 3.28, 0.60, z, 120, solid=False); FA.put(b_cup, 2.98, 0.22, z, 30, solid=False); FA.put('straws', 2.56, 0.12, z, 0, 1.0, solid=False); FA.put('vase_small', 2.53, 0.30, z, 0, solid=False); FA.put('napkins', 1.52, 0.12, z, 10, solid=False)
     post = own('guard_post', lambda A: (A.box('post', -0.022, -0.012, 0, 0.022, 0.012, 0.62, white, 0.003), A.box('foot', -0.045, -0.035, 0, 0.045, 0.035, 0.008, white, 0.002)))
-    for a in (0.10, 1.18, 2.26): FB.put(post, a, 0.07, z, 180, solid=False)
-    for a in (0.12, 1.20): FB.face('guard', a + 0.022, z + 0.05, a + 1.036, z + 0.60, 0.07, glass)
+    for a in (0.12, 1.48, 2.84): FB.put(post, a, 0.07, z, 180, solid=False)
+    for a in (0.12, 1.48): FB.face('guard', a + 0.022, z + 0.05, a + 1.336, z + 0.60, 0.07, glass)
+    # a screen at the end where one comes in
+    T_ = FB.at(0.80, 0.24, 5, z); T_.box('back', -0.322, 0, 0.018, 0.322, 0.035, 0.386, black, 0.005); T_.quad('farm', [(-0.311, -0.0012, 0.029), (0.311, -0.0012, 0.029), (0.311, -0.0012, 0.378), (-0.311, -0.0012, 0.378)], S.picture(K, 'zoka_farm', None, 0.25, glow=1.6, fine=(448, 66)), uv=[(0, 0), (1, 0), (1, 1), (0, 1)]); [T_.pipe('leg', [(x, -0.09, 0.004), (x, 0.015, 0.05), (x, 0.11, 0.004)], 0.006, black, 6, 1) for x in (-0.22, 0.22)]
     plate = own('board_oak', lambda A: A.box('board', -0.20, -0.13, 0, 0.20, 0.13, 0.016, oak2, 0.005, 0)); tag = own('tag', lambda A: A.prism('tag', 0, [(0, 0), (0.02, 0), (0.004, 0.075), (0.0, 0.075)], -0.04, 0.04, K.paint('#caa27a', 0.8, name='kraft'), 0.0006))
-    for a, n, c in ((0.36, 'croissant', 7), (0.82, 'muffin', 8), (1.42, 'cookie', 9), (1.90, 'roll', 6)):
+    for a, n, c in ((1.40, 'croissant', 7), (1.84, 'muffin', 8), (2.26, 'cookie', 9)):
         FB.put(plate, a, 0.32, z, 180, solid=False); FB.put(tag, a - 0.12, 0.165, z + 0.0, 180 + rnd.uniform(-8, 8), solid=False)
         for i in range(c): v = FB.p(a - 0.13 + (i % 3) * 0.125 + rnd.uniform(-0.012, 0.012), 0.255 + (i // 3 % 2) * 0.125 + rnd.uniform(-0.01, 0.01), z + 0.016 + (0.035 if i > 5 else 0)); W_.put(K, n, v.x, v.y, v.z, rnd.uniform(0, 360))
-    [FB.put(s_blue if i % 2 else s_white, 2.36 + i * 0.105, 0.60, z, 0, solid=False) for i in range(3)]; FB.put('stack_lids', 2.42, 0.42, z, 0, solid=False)
+    [FB.put(s_white if i % 2 else s_blue, 1.88 + i * 0.105, 0.58, z, 0, solid=False) for i in range(4)]; FB.put('stack_lids', 2.38, 0.60, z, 0, solid=False)
     v = FB.p(3.20, -0.46); K.mark('order', v.x, v.y, 0.92, FB.deg(0), at=FB.xy(2.96, 0.14)); [K.mark('idle', *q, 0, h, role='queue', n=i) for i, (q, h) in enumerate((((0.95, 3.55), 250), ((1.55, 2.62), 215), ((1.95, 1.75), 200)))]; K.mark('idle', 1.55, 7.35, 0, 262, role='bar')
     a, b = FB.xy(3.1, DEEP + 0.42), FA.xy(2.05, DEEP + 0.42); K.mark('stand', a[0], a[1], 0, FB.deg(180), role='cashier'); K.mark('stand', b[0], b[1], 0, FA.deg(180), role='barista'); c = FA.xy(2.9, DEEP + 1.3); K.mark('stand', c[0], c[1], 0, 285, role='barista')
 
@@ -344,7 +348,7 @@ def mirrors(K, MW, OW, RW, XW, rough, oak, oak2, black, white, rnd, f, **m):
     framed(K, MW, 0.52, 2.32, 1.70, 3.52, rough); hexa = P.own(K, 'z_hex', lambda A: A.prism('hex', 1, [(0.105 * math.cos(math.radians(60 * i)), 0.105 * math.sin(math.radians(60 * i))) for i in range(6)], -0.022, 0, black, 0.002))
     for a, z in ((2.48, 1.56), (2.642, 1.467), (2.48, 1.374), (2.642, 1.28)): MW.put(hexa, a, 0, z, 180, solid=False)
     P.board(MW, 'art5', 0.34, 1.52, 0.22, 0.28, white, frame=0.006, deep=0.008); P.cabinet(MW.at(0, -0.5), 0.35, 2.55, 0, 0.90, 0.5, black, f['steel'], [(0.8, 'pair'), (0.6, 'drawers'), (0.8, 'pair')], toe_mat=black); MW.box('top', 0.32, -0.53, 0.90, 2.58, 0, 0.93, black, 0.004); MW.block(0.35, -0.5, 2.55, 0, 0.93); MW.put('microwave', 0.8, -0.3, 0.93, 180, 0.6, solid=False); MW.put('coffee_grinder', 1.5, -0.25, 0.93, 180, solid=False); MW.put('containers', 2.2, -0.25, 0.93, 180, 0.8, solid=False)
-    P.board(OW, 'art1', 0.79, 2.595, 1.2, 0.9, black, frame=0.006, deep=0.03)
+    OW.box('frame', 0.19, -0.03, 2.145, 1.39, 0, 3.045, black, 0.003); OW.quad('peak', [(0.196, -0.0312, 2.151), (1.384, -0.0312, 2.151), (1.384, -0.0312, 3.039), (0.196, -0.0312, 3.039)], K.kept['pics'], uv=[(0.002, 0), (510 / 704, 0), (510 / 704, 1), (0.002, 1)])
     for i, z in enumerate((3.47, 3.08, 2.68, 2.24, 1.80)): OW.box('shelf', 1.46, -0.22, z - 0.06, 2.24, 0, z, (oak, oak2)[i % 2], 0.004, 0)
     for n, a, z, h, s in (('z_vines_long', 1.68, 2.24, 182, 1.0), ('z_vines_long', 2.04, 2.24, 170, 1.12), ('z_vines', 1.86, 1.80, 186, 0.9), ('jug', 1.68, 2.68, 200, 0.75), ('w_mug', 1.90, 2.68, 60, 1.2), ('w_mug', 2.02, 2.68, 20, 1.2), ('w_bag', 2.13, 2.68, 180, 1), ('z_vines_short', 1.64, 3.08, 175, 0.8), ('w_bag', 1.88, 3.08, 175, 1.1), ('w_bag', 2.0, 3.08, 184, 1.1), ('w_bag', 2.12, 3.08, 180, 1.1), ('plant_small_b', 1.75, 3.47, 30, 1.0), ('w_jar', 2.02, 3.47, 0, 1.1)):
         if n[:7] == 'z_vines': K.kept['greens'].vines(OW, a, -0.11, z, VINES[n][0] * s, VINES[n][1], s, h); continue
@@ -372,7 +376,7 @@ def chair_slat(A, black, worn):      # the black chairs: flat upright slats betw
     A.box('lower', -0.2, 0.184, 0.475, 0.2, 0.202, 0.515, black, 0.003, 0)
 
 def slab(K, oak, oak3, black, rnd, blue, f, **m):      # two slabs of one tree, one on a piece of its trunk, one on thick legs
-    top, bark, inside, crack = K.mat('wood_slab'), K.mat('wood_oak', tint='#a9773f', rough=1.25, bump=1.6), K.mat('wood_oak', tint='#c69a62', rough=1.1), K.paint('#3a2a1c', 0.85, name='crack'); z = 0.765; th = 0.075; u = ND; v = Vector((u.y, -u.x)); chair = P.own(K, 'chair_slat', lambda A: chair_slat(A, m['blackwood'], black), solid=[[-0.23, -0.22, 0.23, 0.25, 0.9]], seat=dict(x=0, y=0, z=0.45, h=180)); K.kept['chair'] = chair
+    top, bark, inside, crack = K.mat('wood_slab'), S.dyed(K, 'wood_oak', '#bd8a50', rough=1.2, bump=1.6), S.dyed(K, 'wood_oak', '#c69a62', rough=1.1), K.paint('#3a2a1c', 0.85, name='crack'); z = 0.765; th = 0.075; u = ND; v = Vector((u.y, -u.x)); chair = P.own(K, 'chair_slat', lambda A: chair_slat(A, m['blackwood'], black), solid=[[-0.23, -0.22, 0.23, 0.25, 0.9]], seat=dict(x=0, y=0, z=0.45, h=180)); K.kept['chair'] = chair
     def one(c, half, wide, seed, seam):      # c: its middle; it lies along Central Way
         r = random.Random(seed); A = S.wall_at(K, c - u * half, c + u * half); n = 26; ph = [r.uniform(0, 6) for _ in range(5)]; edge = lambda s, t: wide / 2 * (1 - 0.16 * abs(t) ** 6) + 0.045 * math.sin(3.1 * t + ph[0] + s) + 0.022 * math.sin(8.2 * t + ph[1] - s) + 0.010 * math.sin(19 * t + ph[2] + 2 * s)
         q = [(half + half * t, -edge(1, t)) for t in [2 * i / n - 1 for i in range(n + 1)]] + [(half + half * t, edge(-1, t)) for t in [1 - 2 * i / n for i in range(n + 1)]]; k = len(q); mid = [(half + (x - half) * 0.985, y * 0.975) for x, y in q]; low = [(half + (x - half) * 0.955, y * 0.94) for x, y in q]; V = [(x, y, z) for x, y in mid] + [(x, y, z - 0.012) for x, y in q] + [(x, y, z - th) for x, y in low]
@@ -448,11 +452,11 @@ def rail(K, brass, oak, oak2, white, black, blue, gray, rnd, FB, **m):      # sw
 # ------------------------------------------------------------------------- overhead
 def caged(A, black, wire):      # a bulb with a glowing thread in a small wire cage, on a black cord; it hangs 1.62 m down from 0
     z = -1.62; A.turn('rose', [[0.0, -0.022], [0.045, -0.022], [0.05, -0.012], [0.05, 0]], 0, 0, 0, black, 16); A.pipe('cord', [(0, 0, -0.02), (0, 0, z + 0.15)], 0.0028, black, 5, 1); A.turn('socket', [[0.010, 0.165], [0.018, 0.155], [0.0205, 0.13], [0.0205, 0.085], [0.030, 0.078], [0.030, 0.066], [0.0, 0.064]][::-1], 0, 0, z, black, 14)
-    A.turn('bulb', [[0.0, -0.062], [0.018, -0.056], [0.029, -0.038], [0.0315, -0.012], [0.026, 0.02], [0.016, 0.05], [0.0135, 0.07]], 0, 0, z, K_glass(A.K), 14); [A.pipe('thread', [(q * 0.004, 0, 0.045 + z), (q * 0.013, 0.004, 0.01 + z), (q * 0.010, -0.004, -0.03 + z)], 0.0016, A.K.glow('#ffb25a', 60), 4, 2) for q in (-1, 1)]
+    A.turn('bulb', [[0.0, -0.062], [0.018, -0.056], [0.029, -0.038], [0.0315, -0.012], [0.026, 0.02], [0.016, 0.05], [0.0135, 0.07]], 0, 0, z, amber(A.K), 14); [A.pipe('thread', [(q * 0.004, 0, 0.045 + z), (q * 0.013, 0.004, 0.01 + z), (q * 0.010, -0.004, -0.03 + z)], 0.0016, A.K.glow('#ffd9a0', 60), 4, 2) for q in (-1, 1)]
     n = 8; ring = lambda r, zz: A.pipe('ring', [(r * math.cos(TAU_ * i / n), r * math.sin(TAU_ * i / n), z + zz) for i in range(n)], 0.0017, wire, 4, 1, cyclic=True); [ring(r, zz) for r, zz in ((0.036, 0.062), (0.060, 0.0), (0.070, -0.045), (0.056, -0.088))]
     for i in range(n): t = TAU_ * i / n; c, s = math.cos(t), math.sin(t); A.pipe('wire', [(0.030 * c, 0.030 * s, z + 0.072), (0.036 * c, 0.036 * s, z + 0.062), (0.060 * c, 0.060 * s, z), (0.070 * c, 0.070 * s, z - 0.045), (0.056 * c, 0.056 * s, z - 0.088)], 0.0017, wire, 4, 1)
-def K_glass(K): return K.glass('#ffe9c8', 0.0)
-def bare(A, black): z = -1.45; A.turn('rose', [[0.0, -0.022], [0.045, -0.022], [0.05, -0.012], [0.05, 0]], 0, 0, 0, black, 16); A.pipe('cord', [(0, 0, -0.02), (0, 0, z + 0.12)], 0.0028, black, 5, 1); A.turn('socket', [[0.008, 0.135], [0.0185, 0.125], [0.0195, 0.055], [0.0, 0.05]][::-1], 0, 0, z, black, 14); A.turn('bulb', [[0.0, -0.062], [0.018, -0.056], [0.029, -0.038], [0.0315, -0.012], [0.026, 0.02], [0.016, 0.05]], 0, 0, z, K_glass(A.K), 14); [A.pipe('thread', [(q * 0.004, 0, 0.04 + z), (q * 0.013, 0.004, 0.01 + z), (q * 0.010, -0.004, -0.03 + z)], 0.0016, A.K.glow('#ffb25a', 60), 4, 2) for q in (-1, 1)]
+def amber(K): return K.glow('#ff9d33', 7)
+def bare(A, black): z = -1.45; A.turn('rose', [[0.0, -0.022], [0.045, -0.022], [0.05, -0.012], [0.05, 0]], 0, 0, 0, black, 16); A.pipe('cord', [(0, 0, -0.02), (0, 0, z + 0.12)], 0.0028, black, 5, 1); A.turn('socket', [[0.008, 0.135], [0.0185, 0.125], [0.0195, 0.055], [0.0, 0.05]][::-1], 0, 0, z, black, 14); A.turn('bulb', [[0.0, -0.062], [0.018, -0.056], [0.029, -0.038], [0.0315, -0.012], [0.026, 0.02], [0.016, 0.05]], 0, 0, z, amber(A.K), 14); [A.pipe('thread', [(q * 0.004, 0, 0.04 + z), (q * 0.013, 0.004, 0.01 + z), (q * 0.010, -0.004, -0.03 + z)], 0.0016, A.K.glow('#ffd9a0', 60), 4, 2) for q in (-1, 1)]
 
 def diffuser(A, m, r=0.42):      # round, in rings, at the lower end of a branch of the duct
     A.turn('collar', [[0.265, 0.62], [0.265, 0.07], [0.285, 0.035], [r, 0.012], [r + 0.012, 0.0], [r, -0.012], [r * 0.86, -0.004]][::-1], 0, 0, 0, m, 28); [A.turn('ring', [[q, 0.022], [q - 0.035, -0.012], [q - 0.055, -0.010], [q - 0.03, 0.028]][::-1], 0, 0, 0, m, 24) for q in (r * 0.84, r * 0.64, r * 0.44)]; A.turn('eye', [[0.0, -0.008], [0.05, -0.006], [0.07, 0.012], [0.0, 0.03]], 0, 0, 0, m, 20); A.turn('black', [[0.0, 0.05], [0.264, 0.05]][::-1], 0, 0, 0, A.K.paint('#0b0b0b', 0.9, name='dark'), 20)
@@ -463,7 +467,7 @@ def overhead(K, brown, black, wall, rnd, f, white, AN, **m):
     for q in (p1, p2): Z_.turn('joint', [[0.0, -r - 0.01], [r * 0.7, -r * 0.72], [r + 0.012, -r * 0.2], [r + 0.012, r * 0.2], [r * 0.7, r * 0.72], [0.0, r + 0.01]], q.x, q.y, z, duct, 20)
     dif = P.own(K, 'z_diffuser', lambda A: diffuser(A, duct)); Z_.pipe('elbow', [(p0.x + 0.02, p0.y, z), (p0.x - 0.20, p0.y, z - 0.05), (p0.x - 0.28, p0.y, z - 0.30), (p0.x - 0.28, p0.y, z - 0.42)], r, duct, 20, 4); K.put(dif, p0.x - 0.28, p0.y, 3.42, solid=False)
     for n in (2.6, 6.6, 9.9): q = c(n); K.put(dif, q.x, q.y, 3.42, solid=False)
-    wire = K.paint('#6b4a34', 0.4, 0.7, name='wire'); cage, plain = P.own(K, 'z_caged', lambda A: caged(A, black, wire)), P.own(K, 'z_bare', lambda A: bare(A, black))
+    wire = K.paint('#43281a', 0.45, 0.5, name='wire'); cage, plain = P.own(K, 'z_caged', lambda A: caged(A, black, wire)), P.own(K, 'z_bare', lambda A: bare(A, black))
     for x, y, zz in ((-1.23, 3.45, 2.75), (-0.47, 4.38, 2.78), (-3.10, 3.09, 2.69), (-0.03, 5.52, 2.82), (0.45, 6.75, 2.80), (0.85, 8.05, 2.74), (-2.0, 4.75, 2.62)): K.put(cage, x, y, zz + 1.62 if zz + 1.62 <= H + 0.2 else H, h=rnd.uniform(0, 360), solid=False); K.lamp('bulb', x, y, zz, lm=380, k=2500, r=0.03)
     for x, y, zz in ((-1.42, 1.62, 2.88), (-3.80, 2.03, 2.86), (3.05, 3.55, 2.72), (3.45, 6.35, 2.66), (2.55, 7.6, 2.78), (3.95, 9.35, 2.60), (2.3, 10.4, 2.7), (4.5, 11.3, 2.75), (1.55, 11.9, 2.62)): K.put(plain, x, y, min(H, zz + 1.45), solid=False); K.lamp('bulb', x, y, zz, lm=260, k=2500, r=0.03)
     lens = K.glow('#ffe6c4', 14); q = lambda A, a, b, z: list(A.p(a, b, z)); BW, MW, OW, RW, FA, FB = [m[k] for k in ('BW', 'MW', 'OW', 'RW', 'FA', 'FB')]; t = lambda A, a0, a1, b, z, aims, lm=1150: P.track(K, A.xy(a0, b), A.xy(a1, b), z, aims, black, lens, lm=lm, k=3100, deg=40, top=H)

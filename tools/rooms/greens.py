@@ -6,7 +6,7 @@ import json, math, random
 from mathutils import Vector
 import parts as P
 TAU = math.pi * 2
-POTHOS = ('#4f8a33', '#6aa43e', '#3f7430', '#83b94e')
+POTHOS = ('#437a2a', '#5a9335', '#336326', '#73a844')
 
 
 def leafy(K, color, rough=0.36): m = K.paint(color, rough, name='leaf_' + color[1:]); m['room'] = json.dumps(dict(json.loads(m['room']), two=1, sort='leaf')); return m

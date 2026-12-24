@@ -9,7 +9,7 @@ from mathutils import Vector, noise
 BAY, WALL = 1.567, 0.24; SX = 30.8; DOOR = -0.783; X1 = 6.6      # eight bays from post to post, six of them before the room; the way in is in the third of those; X1: where the front ends
 Z0, Z1 = 0.60, 2.40      # the windows
 ROOM = dict(w=9.4, d=11.0, h=2.74, front=dict(glass=[-4.62, 4.62], sill=0.0, head=2.42, door=[DOOR - 0.47, DOOR + 0.47], hinge='l', wall=WALL, own=True, awn=1.62, at=dict(b='35877901', wall=1, s=SX), cuts=[[1, SX - 7.1, SX + X1, 4.3]]),
-            panes=[dict(a=[a, 0.0], b=[b, 0.0], z0=Z0, z1=Z1) for a, b in ((-4.58, -3.25), (-3.01, -1.68), (0.12, 1.45), (1.69, 3.01), (3.25, 4.58))] + [dict(a=[DOOR - 0.36, 0.0], b=[DOOR + 0.36, 0.0], z0=1.0, z1=1.95)])
+            panes=[dict(a=[b, 0.0], b=[a, 0.0], z0=Z0, z1=Z1) for a, b in ((-4.58, -3.25), (-3.01, -1.68), (0.12, 1.45), (1.69, 3.01), (3.25, 4.58))] + [dict(a=[DOOR + 0.36, 0.0], b=[DOOR - 0.36, 0.0], z0=1.0, z1=1.95)])
 GAIN = 2.0
 LOOKS = [dict(id='house', suits=['british'])]
 

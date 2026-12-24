@@ -70,7 +70,7 @@ const INSIDE = (() => {
     const hung = []; if (R.thing && R.pack) for (const c of R.pack.copies || []) { const T = R.thing(R.pack.props[c.p]); if (!T || !T.box) continue; const s = c.s || 1, at = c.m ? [c.m[3], c.m[7], c.m[11]] : c.at, lo = at[1] + T.box.min.y * s, hi = at[1] + T.box.max.y * s, r = Math.max(T.box.max.x - T.box.min.x, T.box.max.z - T.box.min.z) / 2 * s; if (lo < 1.25 || lo > 2.9 || r > 0.8 || r < 0.03) continue; const q = V(at[0], -at[2]); hung.push([q[0], q[1], r, up + Math.max(lo, 0), up + hi]); }
     const inside = (a, b, m) => O ? inPoly(a, b, O) || m > 0 && nearTo(O, a, b) < m : b > -m && b < R.d + m && a > -W - m && a < W + m;      // in the room, or no farther from it than m
     const S = { town: p.town, up, mid: p.bare ? null : V(g.x, g.y), deep: (x, z) => p.bare ? p.toRoom(x, z)[1] : p.toDoor(x, z)[1], box: [x0 - 0.5, z0 - 0.5, x1 + 0.5, z1 + 0.5], ground: R.ground || 'wood', walls, blocks, place: p, lock: null,
-      y(x, z) { const [a, b] = p.toRoom(x, z); if (inside(a, b, 0.03) || niche && inPoly(a, b, niche)) return up; if (p.bare) return null; const [u, v] = p.toDoor(x, z); return v < 0.1 && v > -t - 0.5 && Math.abs(u) < half + 0.4 ? up : null; },
+      y(x, z) { const [a, b] = p.toRoom(x, z); if (inside(a, b, 0.03) || niche && inPoly(a, b, niche)) return up; if (p.bare) return null; const [u, v] = p.toDoor(x, z); return v < 0.1 && v > -t - 0.5 && Math.abs(u) < half + 0.4 ? (v < -t && p.o && p.o.low ? up - CURB : up) : null; },      // (low: asphalt before the door: up it goes on its step)
       holds(x, z) { const [a, b] = p.toRoom(x, z); if (inside(a, b, 0.1)) return true; if (p.bare) return false; const [u, v] = p.toDoor(x, z); return v < 0.2 && v > -t * 0.6 && Math.abs(u) < half + 0.1; },
       opens(x, z) { if (S.holds(x, z)) return true; if (!niche) return false; const [a, b] = p.toRoom(x, z); return b > -t - 0.05 && inPoly(a, b, niche); },      // where one may walk though the map has a house there: the room, and the niche before its door
       bodies: all => (GUESTS && GUESTS.bodies && (all || at === p) ? GUESTS.bodies(p) || [] : []).map(q => { const v = V(q.x, q.y); return [v[0], v[1], q.r]; }),
@@ -137,13 +137,14 @@ const INSIDE = (() => {
     } catch (e) { }
   }
   const stands = f => f.stand ? -f.stand * D2R / 1.48 : 0;      // (a door that stands open all day, so many degrees into the room)
+  function bolt(p, shut) { if (shut === !!p.site.lock) return; const g = p.gate, S = p.site, t = p.room.front.wall / 2; if (shut) S.walls.push(S.lock = { a: p.fromDoor(-g.half, -t), b: p.fromDoor(g.half, -t), y0: p.up, y1: p.up + 3 }); else { S.walls.splice(S.walls.indexOf(S.lock), 1); S.lock = null; } }      // (while the police are after the player nobody lets them in)
   function doors(dt) {
-    let hand = 0; for (const p of near) { const F = p.front; if (!F) continue; const f = p.room.front, g = p.gate, more = g.half - 0.5, face = p.out, [x, y] = p.toDoor(P.x, P.z), m = Math.max(0, Math.abs(x) - more), foot = AFOOT && Math.abs(FOOT.feet - p.up) < 1, inn = y > -f.wall / 2; p.locked = !inn && wanted();
+    let hand = 0; for (const p of near) { const F = p.front; if (!F) continue; const f = p.room.front, g = p.gate, more = g.half - 0.5, face = p.out, [x, y] = p.toDoor(P.x, P.z), m = Math.max(0, Math.abs(x) - more), foot = AFOOT && Math.abs(FOOT.feet - p.up) < 1, inn = y > -f.wall / 2; p.locked = !inn && wanted(); if (f.leaves === 0) { bolt(p, p.locked); continue; }      // (a store that is open over its whole width has no door)
       if (foot && !p.locked && m < 1.15 && y > -2.1 && y < 1.9) { const v = FOOT.ME.real, a = P.h - face, to = (inn ? 1 : -1) * Math.cos(a) * v; if (F.turn !== 0 || Math.abs(y + f.wall / 2) < 1.1 || to > 0.4 || v > 0.4) F.hold = Math.max(F.hold, 0.25); if (Math.abs(F.turn) < 0.02 && F.hold > 0) F.dir = inn ? 1 : -1; }
       if (GUESTS && GUESTS.bodies && F.turn === 0 || F.hold < 0.3) for (const b of p.site.bodies(true)) { const [bx, by] = p.toDoor(b[0], b[1]); if (Math.abs(bx) < 0.9 + more && by > -1.5 && by < 1.4) { F.hold = Math.max(F.hold, 0.4); if (!F.turn) F.dir = by > -f.wall / 2 ? 1 : -1; } }      // (guests come and go)
       F.hold -= dt; const rest = p.locked ? 0 : stands(f), want = rest || (F.hold > 0 ? F.dir : 0), d = want - F.turn, r = want ? 3.4 : Math.abs(F.turn) > 0.12 ? 0.85 : 0.45; if (d) { const was = F.turn; F.set(Math.abs(d) < r * dt ? want : F.turn + Math.sign(d) * r * dt); if (!rest && !was && F.turn) hear(p, 'open'); else if (was && !F.turn) hear(p, 'shut'); }
       if (foot && !p.locked && m < 0.8 && F.turn) { const z = inn ? y + 0.1 : -y - f.wall + 0.1; if (Math.cos(P.h - face) * (inn ? 1 : -1) > 0.3 && FOOT.ME.real > 0.3) hand = Math.max(hand, clamp((1.35 - z) / 0.45, 0, 1) * clamp((z + 0.05) / 0.3, 0, 1)); }
-      const shut = p.locked && Math.abs(F.turn) < 0.1; if (shut !== !!p.site.lock) { if (shut) { const a = p.fromDoor(-g.half, -f.wall / 2), b = p.fromDoor(g.half, -f.wall / 2); p.site.walls.push(p.site.lock = { a, b, y0: p.up, y1: p.up + 3 }); } else { p.site.walls.splice(p.site.walls.indexOf(p.site.lock), 1); p.site.lock = null; } }
+      bolt(p, p.locked && Math.abs(F.turn) < 0.1);
     }
     FOOT.push += clamp(hand - FOOT.push, -dt * 4.5, dt * 5.5);
   }
@@ -154,7 +155,7 @@ const INSIDE = (() => {
   }
   // Before a picture is drawn. A room is drawn only where something of it can be seen: from within, or through its front when that is turned this way and in the picture. Whose light falls on people: the room the player is in, else the nearest.
   // The eye gets used to a room within a second or two, and to the street again
-  let used = 0, within = null; const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), ball = new THREE.Sphere();      // within: the room the camera is in
+  let used = 0, within = null, gaze = 0; const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), ball = new THREE.Sphere();      // within: the room the camera is in. gaze: 0 to 1, how far somebody in there has turned to what is out of the window (87_dwell.js)
   // whether its front is turned to the camera and in the picture
   const inPicture = p => { const R = p.room || p.o && p.o.room; if (p.bare || !R || !R.front) return false; const [x, y] = p.toRoom(-camera.position.x, camera.position.z), f = R.front, m = p.toWorld((f.glass[0] + f.glass[1]) / 2, 0, f.head / 2), P = f.own && (p.room ? p.room.pack && p.room.pack.panes : R.panes); look3();
     // (glass on more than one side: any of it that is turned to the camera. a, b: its left and right end as seen from inside)
@@ -168,7 +169,7 @@ const INSIDE = (() => {
       let see = here(p); if (see) within = p; else see = inPicture(p); p.G.visible = see; if (p.front && !p.o.twin) p.front.G.visible = see; if (see && p.front && !!p.room.isFar !== !!p.front.isFar) lettersOf(p.front, !!p.room.isFar);
       const v = p.veil; if (v) { v.k = see ? clamp(v.k + (v.to - v.k > 0 ? 1 : -1) * dt / 0.7, 0, 1) : v.to; v.m.material.opacity = v.k * v.k * (3 - 2 * v.k); if (v.k === v.to) { if (v.to) drop(p); else unveil(p); } }
     }
-    const want = within && !within.room.plain ? 1 : 0; used += (want - used) * (1 - Math.exp(-dt * (want ? 1.9 : 2.6))); if (Math.abs(want - used) < 0.004) used = want; INTERIOR.eye(used);
+    const want = within && !within.room.plain ? 1 - gaze : 0; used += (want - used) * (1 - Math.exp(-dt * (want ? 1.9 : 2.6))); if (Math.abs(want - used) < 0.004) used = want; INTERIOR.eye(used);
     if (GUESTS) GUESTS.frame(dt, host.visible);
     const lit = !host.visible ? null : at || within || near.filter(p => !p.bare).sort((a, b) => a.off - b.off)[0]; INTERIOR.volume(lit && !lit.room.plain ? lit.room : null); FOOT.whole(() => INTERIOR.frame(dt, camera));
   }
@@ -216,5 +217,5 @@ const INSIDE = (() => {
   FOOT.offer(() => { if (!AFOOT) return null; const p = near.find(p => p.locked && Math.abs(p.toDoor(P.x, P.z)[1]) < 1.6 && Math.abs(p.toDoor(P.x, P.z)[0]) < 1.4); return p ? { key: 'E', text: 'Lose the police first', no: true } : null; });
   // Somebody stands at a door whose room is still on its way: on a slow line the rooms come long after the streets, and one takes a second or two to build
   FOOT.offer(() => { if (!AFOOT || !can || !TOWN) return null; const p = of(TOWN.id).find(p => { if (p.bare || p.state !== 'coming' && (p.state !== 'far' || !able(p) && document.readyState !== 'loading')) return false; const [u, v] = p.toDoor(P.x, P.z); return v < 0.3 && v > -1.9 && Math.abs(u) < p.gate.half + 0.7; }); return p ? { key: 'E', text: 'This door opens in a moment', no: true } : null; });
-  return { can, get at() { return at; }, get within() { return within; }, get used() { return used; }, through, hide, show, glass, away, get places() { return Object.keys(TOWNS).flatMap(of); }, near, opens, mini, on, open, update, frame, of, state: () => ({ at: at && at.name, near: near.map(p => p.name + (p.off === undefined ? '' : ' ' + p.off.toFixed(0))), coming: of(TOWN.id).filter(p => p.state === 'coming').map(p => p.name) }) };
+  return { can, get at() { return at; }, get within() { return within; }, get used() { return used; }, get gaze() { return gaze; }, set gaze(k) { gaze = clamp(k, 0, 1); }, through, hide, show, glass, away, get places() { return Object.keys(TOWNS).flatMap(of); }, near, opens, mini, on, open, update, frame, of, state: () => ({ at: at && at.name, near: near.map(p => p.name + (p.off === undefined ? '' : ' ' + p.off.toFixed(0))), coming: of(TOWN.id).filter(p => p.state === 'coming').map(p => p.name) }) };
 })();

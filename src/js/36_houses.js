@@ -1,7 +1,7 @@
 // =====================================================================================
 // What the buildings of the towns look like in life, read off street photographs, by the number each has on the map. Made by tools/walls/houses.py; whoever finds something wrong may well change it here.
 //   w: what the wall is made of (17_walls.js: WALL.of) and its color in daylight; l: the street floor, where that is another; o: a second material, and where: b every other bay, h bands, t the top floor (t2, t3: the upper two, three, above a cornice), c a corner, g the gable;
-//   f: a band along the ground and how high it is (m); p: the piers between shop windows and how wide they are (m); n: window frames: w white, d dark, b bronze, o wood; g: what the windows are like: store (shop windows), punched, ribbon,
+//   f: a band along the ground and how high it is (m); p: the piers between shop windows and how wide they are (m); n: window frames: w white, d dark, b bronze, o wood; g: what the windows are like: store (shop windows), punched, ribbon, x none,
 //   curtain, bays; c: the top edge: p plain, s stepped, d deep, m metal; k: a canopy of s steel, w wood, g glass; a: awnings: sh slanting, do domed, st striped; r: rails of b bars, g glass, w white; b: balconies, 0 none to 3 many;
 //   s: floors; h: height (m); t: roof: f flat, g gable, h hip, m mansard, s shed, and its color; e: the street floor: s shop windows, w windows, p parking, c closed, a arcade; i: lamps on the wall; m: 0: no sloping band round its top, whatever the map says; q: how sure (left out: sure)
 // =====================================================================================
@@ -234,7 +234,7 @@ const HOUSES = (() => {
       '1551183801': { w: ['panel', '#d2cfc8'], l: ['brick', '#4a3a34'], o: ['panel', '#44464a', 'b'], n: 'd', g: 'p', r: 'b', b: 2, s: 8, h: 27.0, t: ['f', '#b4b0a8'], e: 's', q: 0.2 }
     },
     bellevue: {
-      '29234887': { w: ['brick', '#8a5440'], o: ['brick', '#a9735a', 'h'], f: ['conc', '#9a968e', 0.5], n: 'd', g: 'p', s: 3, h: 17.0, t: 'f', e: 'c' },
+      '29234887': { w: ['brick', '#8a5440'], o: ['brick', '#a9735a', 'h'], f: ['conc', '#9a968e', 0.5], n: 'd', g: 'x', s: 3, h: 17.0, t: 'f', e: 'c' },
       '30758766': { w: ['stucco', '#cdbb98'], f: ['conc', '#9a968e', 0.3], p: ['stucco', '#b7a486', 0.8], n: 'd', g: 's', c: ['s', '#e3d8c0'], s: 1, h: 7.0, t: 'f', e: 's' },
       '30758875': { w: ['brick', '#8c5444'], o: ['panel', '#d5d6d2', 'g'], f: ['brick', '#7a4a3c', 0.4], n: 'w', g: 'c', k: ['g', '#c9cfd0'], s: 2, h: 13.0, t: ['g', '#8d9294'], e: 's' },
       '30832059': { w: ['brick', '#8e4c3a'], f: ['conc', '#9a968e', 0.4], n: 'w', g: 'p', c: ['p', '#e6e2d8'], s: 1, h: 7.5, t: ['g', '#5a5148'], e: 'w' },
@@ -247,7 +247,7 @@ const HOUSES = (() => {
       '31538831': { w: ['panel', '#8a7c5a'], l: ['painted', '#b9b4a4'], o: ['painted', '#c9c2ac', 'h'], n: 'b', g: 'r', c: ['p', '#6a604a'], s: 2, h: 8.0, t: 'f', e: 's' },
       '31538842': { w: ['painted', '#e4e2dc'], f: ['conc', '#9a968e', 0.3], n: 'w', g: 's', c: ['m', '#2e2e30'], r: 'w', s: 1, h: 4.0, t: 'f', e: 's' },
       '32613545': { w: ['brick', '#9a5644'], o: ['ribs', '#b4785c', 't'], f: ['brick', '#8a4c3c', 0.4], p: ['brick', '#9a5644', 0.8], n: 'd', g: 's', c: ['m', '#9a2a28'], s: 1, h: 6.5, t: ['m', '#b4785c'], e: 's' },
-      '33106348': { w: ['brick', '#8c5440'], o: ['stucco', '#d6cbb4', 'h'], f: ['conc', '#9a968e', 0.4], p: ['brick', '#8c5440', 1.0], n: 'd', g: 's', k: ['g', '#c9cfd0'], s: 3, h: 16.0, t: 'f', e: 's' },
+      '33106348': { w: ['brick', '#8c5440'], o: ['brick', '#a9735a', 'h'], f: ['conc', '#9a968e', 0.4], p: ['brick', '#8c5440', 1.0], n: 'd', g: 'x', k: ['g', '#c9cfd0'], s: 3, h: 16.0, t: 'f', e: 's' },
       '33115668': { w: ['panel', '#e8e6e0'], l: ['ledge', '#b89a6c'], f: ['conc', '#a8a49a', 0.3], n: 'd', g: 'r', c: ['d', '#e8e6e0'], s: 2, h: 8.0, t: 'f', e: 'w' },
       '33115737': { w: ['lime', '#b4b2ac'], l: ['granite', '#9c9a96'], f: ['granite', '#77756f', 0.4], p: ['granite', '#a8a6a0', 0.7], n: 'w', g: 'c', c: ['p', '#9c9a96'], s: 3, h: 15.0, t: 'f', e: 'a' },
       '33613428': { w: ['granite', '#c09a82'], l: ['granite', '#8a7a6c'], o: ['lime', '#e2dccf', 'h'], f: ['granite', '#6a5e56', 0.5], p: ['granite', '#9a8676', 0.8], n: 'd', g: 'p', c: ['s', '#e2dccf'], k: ['g', '#8a9092'], s: 6, h: 24.0, t: 'f', e: 's' },
@@ -259,7 +259,7 @@ const HOUSES = (() => {
       '33613566': { w: ['float', '#d6cbae'], l: ['painted', '#5a4a3a'], f: ['ledge', '#77706a', 0.8], n: 'd', g: 'p', c: ['p', '#d6cbae'], r: 'b', b: 3, s: 5, h: 16.0, t: 'f', e: 'c' },
       '33723986': { w: ['panel', '#3a3432'], l: ['conc', '#6a645c'], n: 'b', g: 'r', c: ['p', '#2e2a28'], s: 2, h: 8.0, t: 'f', e: 'w' },
       '33723993': { w: ['conc', '#c2bcae'], n: 'b', g: 'r', c: ['p', '#b4ae9e'], k: ['s', '#8a867c'], r: 'b', s: 2, h: 9.0, t: 'f', e: 'p' },
-      '33723996': { w: ['painted', '#e6e2da'], o: ['painted', '#3a302c', 't'], f: ['conc', '#9a968e', 0.2], p: ['painted', '#e6e2da', 0.4], n: 'd', g: 's', c: ['d', '#3a302c'], k: ['w', '#3a302c'], s: 1, h: 6.0, t: ['h', '#3a3634'], e: 's' },
+      '33723996': { w: ['painted', '#e6e2da'], o: ['painted', '#3a302c', 't'], f: ['conc', '#9a968e', 0.2], p: ['painted', '#e6e2da', 0.4], n: 'd', g: 's', c: ['d', '#3a302c'], k: ['w', '#3a302c'], s: 1, h: 6.0, t: ['m', '#3a3634'], e: 's' },
       '33723997': { w: ['boards', '#8c8272'], f: ['conc', '#8d877c', 0.3], n: 'w', g: 'p', c: ['d', '#6a6258'], s: 2, h: 7.0, t: ['h', '#6a6a6c'], e: 'p' },
       '33724000': { w: ['boards', '#8c8272'], f: ['conc', '#8d877c', 0.3], n: 'w', g: 'p', c: ['d', '#6a6258'], s: 2, h: 7.0, t: ['h', '#6a6a6c'], e: 'p' },
       '33724002': { w: ['boards', '#8c8272'], f: ['conc', '#8d877c', 0.3], n: 'w', g: 'p', c: ['d', '#6a6258'], s: 2, h: 7.0, t: ['h', '#6a6a6c'], e: 'p' },

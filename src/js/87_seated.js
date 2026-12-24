@@ -43,8 +43,8 @@ const SEATED = (() => {
     const s = S.seat, p = s.place, f = F(), w = MANNERS.settle(f, u, s.mark, S.at, dt, S.t, { mood: 'easy' }), q = p ? p.toWorld(w[0], w[1]) : [w[0], w[1]]; soften(f); f.at(q[0], s.up + w[2], q[1], p ? p.heading(w[3]) : w[3]); f.show(true); S.where = [q[0], q[1]]; if (S.chair && w[4] !== undefined) { const h = (s.mark.h || 0) * D2R; S.chair.position.set(S.home.x - Math.sin(h) * w[4], S.home.y, S.home.z + Math.cos(h) * w[4]); }
   }
   function soften(f) { if (S.mix <= 0) return; const k = ease(S.mix); for (let i = 0; i < 48; i++) if (i !== 16) f.v[i] += (S.from[i] - f.v[i]) * k; }
-  // whoever sits under the lamp over a table gets used to how bright its top is: the picture is half a stop darker then (53_interior.js)
-  function dims(on) { const R = S.seat && S.seat.place && S.seat.place.room; if (R) R.seated = on && S.seat.table && !S.o.stand ? (todName === 'day' ? 0.9 : 0.72) : 1; }
+  // whoever sits under the lamp over a table gets used to how bright its top is: the picture is a third of a stop darker then (53_interior.js)
+  function dims(on) { const R = S.seat && S.seat.place && S.seat.place.room; if (R) R.seated = on && S.seat.table && !S.o.stand ? (todName === 'day' ? 0.92 : 0.8) : 1; }
   function over() { dims(false); if (S.chair && S.home) S.chair.position.copy(S.home); const s = S.seat; if (s && !S.o.stand && typeof GUESTS !== 'undefined' && GUESTS && GUESTS.keep) GUESTS.keep(s.mark, false); bare(0); const o = S.o; if (o.stand) { F().look = null; FOOT.view.a = s.h; FOOT.view.still = 0.5; camInit = false; } S.state = ''; S.seat = S.chair = null; S.o = {}; FOOT.ME.sits = false; FOOT.hold(false); letGo(); if (o.gone) o.gone(); }
   function drop() { if (!S.state) return; const s = S.seat, was = S.state, a = AFOOT && s && was !== 'walk' && was !== 'before' && !S.o.stand; if (a) { P.x = s.at[0]; P.z = s.at[1]; P.h = s.h; } F().hip = null; F().go = undefined; over(); if (a) FOOT.stay && FOOT.stay(); }
   function update(dt) {

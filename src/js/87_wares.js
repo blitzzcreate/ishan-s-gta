@@ -208,7 +208,7 @@ const WARES = (() => {
     const off = hung ? 1.28 : 0.98; aim(spot(q.x - dx * (far + off) + dy * s, q.y - dy * (far + off) - dx * s, 1.60), spot(q.x - dx * far + dy * s, q.y - dy * far - dx * s, h1 - (hung ? 0.50 : 0.02)), hung ? 46 : 38);
   }
   function take() { const q = hand.q; if (!q) return; const i = arm.findIndex(a => same(a, q)); if (i >= 0) arm.splice(i, 1); else if (arm.length >= MOST) { toast('Your arm is full. Try some of it on first', '#39424e', 2.4); return; } else arm.push({ g: q.g, c: q.c }); rustle(1.3); ui.piece(q); stale = true; }
-  function buy() { const q = hand.q; if (!q || have(q)) return; if (pay([q])) { const i = arm.findIndex(a => same(a, q)); if (i >= 0) arm.splice(i, 1); stale = true; bagged(1); } ui.piece(q); }
+  function buy() { const q = hand.q; if (!q || have(q)) return; if (pay([q])) { const i = arm.findIndex(a => same(a, q)); if (i >= 0) arm.splice(i, 1); stale = true; bagged(1, true); } ui.piece(q); }
   function stop() { back(); if (rack && GUESTS.aside) GUESTS.aside(null); if (dressing && on === 'fit') dressing.close(); on = ''; rack = null; ui.open(false); letgo(); if (stale) { stale = false; load(); } }
 
   // ----------------------------------------------------------------------------- the fitting room: in, the curtain shut, and before the mirror

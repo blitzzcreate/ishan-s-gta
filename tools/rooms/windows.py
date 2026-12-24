@@ -23,7 +23,8 @@ names = sorted({p.name[:-8] for p in IN.glob('*_day.png')}); rooms, sheet, fits 
 for i, n in enumerate(names):
     p = next((q for d in DIRS if (q := d / f"room_{n.rstrip('2')}.bin").exists()), None)
     if not p: sys.exit(f"windows: there is no room_{n.rstrip('2')}.bin")
-    h = head(p); D, N, S = load(f'{n}_day'), load(f'{n}_night'), load(f'{n}_sunset'); y = i * TH; sheet[y:y + TH, :TW * VN] = D; sheet[y:y + TH, TW * VN:] = N
+    h = head(p); D, N = load(f'{n}_day'), load(f'{n}_night'); S = load(f'{n}_sunset') if (IN / f'{n}_sunset.png').exists() else np.sqrt(D ** 2 * 0.65 + N ** 2 * 0.58);      # (without one: as it is in most rooms)
+    y = i * TH; sheet[y:y + TH, :TW * VN] = D; sheet[y:y + TH, TW * VN:] = N
     A = np.stack([(D ** 2).mean(axis=2).ravel(), (N ** 2).mean(axis=2).ravel()], 1); k = np.linalg.lstsq(A, (S ** 2).mean(axis=2).ravel(), rcond=None)[0]; fits.append(k); look = (h.get('looks') or [{}])[LOOK if n.endswith('2') else 0]; slots = {}
     for m in h['mats']:
         s = m.get('slot')

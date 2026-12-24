@@ -19,7 +19,7 @@ E0, E1, E2, E3, E4 = [Vector(v) for v in ((WL, 1.93), (X(3.01), 2.08), (X(3.56),
 DEEP, TOP, TOP2 = 0.70, 1.06, 0.93
 OUTLINE = [[WL, 0], [WR, 0], [WR, D2], [HB, D2], [HB, DH], [HA, DH], [HA, D1], [WL, D1]]
 ROOM = dict(w=7.9, d=DH + 0.05, h=H, seed=5, outline=[[round(a, 3), round(b, 3)] for a, b in OUTLINE], front=dict(glass=[round(WIN[0], 3), round(WIN[1], 3)], sill=SILL, head=HEAD, door=[round(v, 3) for v in DOOR], hinge='r', wall=T, own=True, stand=80, at=dict(b='107390089', wall=5, s=4.225), cuts=[[5, 0, 8.46, UP], [4, 14.78 - 5.6, 14.8, UP]]))
-LOOKS = [dict(id='ladro', suits=['cafe'], art1='forest', art2='leaf', art3='bird', nameBack='#24221f', nameInk='#f0a640', letters=2)]
+LOOKS = [dict(id='ladro', suits=['cafe'], art1='forest', art2='leaf', art3='bird', nameBack='#24221f', nameInk='#f0a640', boardBack='#f0dcbe', boardInk='#3a2b22', letters=2)]
 SIZES = dict(coffee_grinder=(0.2, 0.25, 0.55), till=(0.34, 0.19, 0.23))
 
 
@@ -27,8 +27,8 @@ GAIN = 2.2      # how much brighter all lamps are than the numbers below say: th
 def build(K):
     lamp = K.lamp; K.lamp = lambda kind, x, y, z, lm=800, k=2900, **q: lamp(kind, x, y, z, lm=lm * GAIN, k=2750 + (k - 2300) * 0.65, **q)
     f = P.fixtures(K); wood = lambda t, r=1.0, **k: K.mat('wood_oak', tint=t, rough=r, **k)
-    m = dict(K=K, f=f, rnd=K.rnd, blue=S.dyed(K, 'plaster_smooth', '#6b7a90', slot='wall'), cream=S.dyed(K, 'plaster_lime', '#d8d0b8', rough=0.8), yellow=K.paint('#d6a62a', 0.5, name='mustard'), floor=S.dyed(K, 'concrete_floor', '#6f563c', rough=0.75, slot='floor'), marble=K.mat('marble_gray'), black=K.paint('#17171a', 0.55, name='black'), board=K.paint('#1a1a1c', 0.75, name='board_black'), terra=K.paint('#b5673b', 0.6, name='terra'), steel=K.paint('#bcbfc1', 0.27, 1.0, name='steel_satin'), chrome=K.paint('#c9ccce', 0.16, 1.0, name='chrome'),
-        maroon=S.dyed(K, 'wood_oak', '#4a2326', rough=0.8), oak=wood('#c7935a'), white=K.paint('#efede7', 0.4, name='white'), green=K.paint('#5b6a63', 0.45, name='frame_green'), stucco=S.dyed(K, 'out_stucco', '#a9aa98'), orange=K.paint('#ee8a27', 0.5, name='orange'), dark=K.paint('#101011', 0.8, name='dark'), glass=K.glass('#f3f9f7', 0.0), silver=K.paint('#aeb1b3', 0.42, 0.85, name='zinc'))
+    m = dict(K=K, f=f, rnd=K.rnd, blue=S.dyed(K, 'plaster_smooth', '#6b7c98', bump=0.35, slot='wall'), cream=S.dyed(K, 'plaster_lime', '#d8d0b8', rough=0.8), yellow=K.paint('#e0b01c', 0.5, name='mustard'), floor=S.dyed(K, 'concrete_stained', '#7a6547', slot='floor'), marble=K.mat('marble_gray'), black=K.paint('#17171a', 0.55, name='black'), board=K.paint('#1a1a1c', 0.75, name='board_black'), terra=K.paint('#b5673b', 0.6, name='terra'), steel=K.paint('#bcbfc1', 0.27, 1.0, name='steel_satin'), chrome=K.paint('#c9ccce', 0.16, 1.0, name='chrome'),
+        maroon=S.dyed(K, 'wood_oak', '#4a2326', rough=0.8), oak=wood('#c7935a'), white=K.paint('#efede7', 0.4, name='white'), green=K.paint('#5b6a63', 0.45, name='frame_green'), stucco=S.dyed(K, 'out_stucco', '#b4b29c'), orange=K.paint('#ee8a27', 0.5, name='orange'), dark=K.paint('#101011', 0.8, name='dark'), glass=K.glass('#f3f9f7', 0.0), silver=K.paint('#aeb1b3', 0.42, 0.85, name='zinc'))
     m.update(A=At(K, 0, -T, 180), L=At(K, WL, 0, 90), R=At(K, WR, 0, 270), B=At(K, 0, D1), C=At(K, 0, D2), F0=S.wall_at(K, E0, E1), F1=S.wall_at(K, E1, E2), F2=S.wall_at(K, E2, E3), F3=S.wall_at(K, E3, E4)); P.ghosts(K, SIZES)
     for part in (shell, front, bar, on_bar, cases, behind, right, seats, lamps, passage): part(**m)
     ways(K); P.wear(K, 0.12); S.finish(K); P.tidy(K)
@@ -172,7 +172,7 @@ def bell(A, white, metal):      # a small glass bell on a cloth cord, under a ro
 
 def school(A, brass):      # a schoolhouse lamp: a broad shade of yellow glass, white where the light comes through, on a rod; 1.02 m down
     z = -1.02; K = A.K; A.turn('rose', [[0.0, -0.02], [0.10, -0.02], [0.115, -0.028], [0.19, -0.022], [0.215, -0.008], [0.22, 0.0]], 0, 0, 0, K.paint('#e7e0cd', 0.7, name='plaster_rose'), 32, smooth=30); A.turn('cup', [[0.0, -0.085], [0.03, -0.080], [0.055, -0.045], [0.058, -0.022]], 0, 0, 0, brass, 20); A.pipe('rod', [(0, 0, -0.08), (0, 0, z + 0.13)], 0.011, brass, 10, 1); A.turn('gallery', [[0.0, 0.14], [0.03, 0.135], [0.055, 0.10], [0.085, 0.086], [0.088, 0.070], [0.0, 0.068]][::-1], 0, 0, z, brass, 24)
-    o = A.turn('shade', [[0.0, -0.145], [0.06, -0.135], [0.098, -0.108], [0.108, -0.088], [0.176, -0.066], [0.190, -0.050], [0.206, 0.020], [0.204, 0.034], [0.150, 0.058], [0.088, 0.074]], 0, 0, z, K.glow('#ffd838', 2.6), 32); A.turn('white', [[0.0, -0.1462], [0.061, -0.1362], [0.099, -0.1092]], 0, 0, z, K.glow('#fff1c4', 3.6), 28)
+    o = A.turn('shade', [[0.0, -0.145], [0.06, -0.135], [0.098, -0.108], [0.108, -0.088], [0.176, -0.066], [0.190, -0.050], [0.206, 0.020], [0.204, 0.034], [0.150, 0.058], [0.088, 0.074]], 0, 0, z, K.glow('#ffcf20', 1.3), 32); A.turn('white', [[0.0, -0.1462], [0.061, -0.1362], [0.099, -0.1092]], 0, 0, z, K.glow('#fff1c4', 3.6), 28)
 
 def on_bar(K, F0, F1, F2, F3, steel, chrome, black, white, orange, marble, oak, rnd, dark, f, glass, **m):
     own = lambda n, g: P.own(K, 'l_' + n, g); w = lambda A, n, a, b, h=0, s=1.0, z=TOP, **k: A.put(n, a, b, z, h, s, solid=False, **k); L0, L1, L2 = (E1 - E0).length, (E2 - E1).length, (E3 - E2).length

@@ -37,7 +37,7 @@ const PLACES = (() => {
   const SMALLER = { trattoria: ['spice', 'grill'], lotus: ['izakaya', 'spice', 'grill'], steak: ['spice'], izakaya: ['spice', 'grill'], spice: ['grill'], pub: ['cafe'] }, LAST = 'scoop';      // where the building is too small for the room it should have: others that would do, and the smallest of all, before there is none
 
   // Where the fronts of a town go. D: its map, BLD: its buildings (P: the outline, outside on the right of each wall), paved: whether a spot is street
-  // -> [{ poi, kind, room, b, i: the number of the wall, s: how far along it (m) the middle of the room is, lo, hi: the opening, to the left and right from there, hw: half its width, x, z: that spot, h: where the front looks, up: how high the floor is }, ...]
+  // -> [{ poi, kind, room, b, i: the number of the wall, s: how far along it (m) the middle of the room is, lo, hi: the opening, to the left and right from there, hw: half its width, x, z: that spot, h: where the front looks, up: how high the floor is (that of the ground under the houses, which is everywhere as high as the sidewalk), low: whether there is asphalt before the door, so that one steps up }, ...]
   const STEP = 0.25, REACH = 7, FAR = 16;      // a front is moved along its wall by no more than that from where its name is on the map (FAR: one with a room of its own, or that would find no place otherwise)
   function find(D, BLD, paved, town) {
     const by = new Map(BLD.map(b => [b.id, b])), walls = new Map(), list = [], out = [];
@@ -77,7 +77,7 @@ const PLACES = (() => {
     for (const q of list) { q.at = told(q) || spots(q, q.kind); for (const k of ROOM_OWN[q.kind] ? [roomOf(q.p)].concat(SMALLER[roomOf(q.p)] || []) : SMALLER[q.kind] || []) if (!q.at.length && ROOM[k]) { const L = spots(q, k); if (L.length) { q.kind = k; q.at = L; } } }      // (own wall first)
     list.sort((a, b) => (b.told || 0) - (a.told || 0) || a.at.length - b.at.length || a.s - b.s);      // whoever has the least choice comes first
     const take = (q, [, s, w]) => {
-      const R = ROOM[q.kind], hw = (R.front.glass[1] - R.front.glass[0]) / 2, c = at(w, s, 0), e = at(w, s + (R.front.door[0] + R.front.door[1]) / 2, 0.7), o = { id: q.p.name + '@' + Math.round(q.p.x) + ',' + Math.round(q.p.z), poi: q.p, kind: q.kind, wish: q.wish, room: R, b: w.b, i: w.i, s, hw, lo: R.front.glass[0], hi: R.front.glass[1], x: c[0], z: c[1], h: w.h, twin: !!q.told, up: (paved(e[0], e[1]) ? 0 : CURB) + 0.02, like: q.like, frame: frameOf(q.kind, q.p.name, q.like), dx: w.dx, dz: w.dz, a: w.a };
+      const R = ROOM[q.kind], hw = (R.front.glass[1] - R.front.glass[0]) / 2, c = at(w, s, 0), e = at(w, s + (R.front.door[0] + R.front.door[1]) / 2, 0.7), o = { id: q.p.name + '@' + Math.round(q.p.x) + ',' + Math.round(q.p.z), poi: q.p, kind: q.kind, wish: q.wish, room: R, b: w.b, i: w.i, s, hw, lo: R.front.glass[0], hi: R.front.glass[1], x: c[0], z: c[1], h: w.h, twin: !!q.told, up: CURB + 0.02, low: paved(e[0], e[1]), like: q.like, frame: frameOf(q.kind, q.p.name, q.like), dx: w.dx, dz: w.dz, a: w.a };
       o.top = o.up + R.front.head + 0.08; o.kindN = flatOf(R.front, o.frame.make); w.cut.push(o); out.push(o);
       if (o.twin) for (const [i, a, b] of R.front.cuts || []) theWall(w.b, i).cut.push({ s: (a + b) / 2, hw: (b - a) / 2 - 0.4 });      // (a copied house has more of the walls than its opening, and round the corner too: nobody else's front goes there. They are taken first)
     }, late = [];
@@ -96,6 +96,8 @@ const PLACES = (() => {
   const RUN = { playfair: 1.03, playfairI: 0.9, cormorant: 0.98, cormorantI: 0.9, josefin: 0.94, josefinB: 0.98, oswald: 0.72, caveat: 0.86, pacifico: 0.94, slab: 1.08, mincho: 1.02, mont: 1.14, montL: 1.08, inter: 1.06, round: 1.06, anton: 0.76, bebas: 0.74, didone: 1.0, engraved: 1.22, dancing: 0.86, limel: 1.06 }, wide = (s, face) => [...s].reduce((q, c) => q + (/[iljtfI1.,'’|!:· ]/.test(c) ? 0.29 : /[mwMW&]/.test(c) ? 0.86 : /[A-Z]/.test(c) ? 0.67 : 0.53), 0) * (RUN[face] || 1);
   // What the picture of a room behind a flat front (42_facade.js) is tinted with, so that it goes with the colors that place has: how much more or less light its walls, floor and the rest give back than those of the room the picture was taken in
   const SHARE = { wall: 0.34, wall2: 0.12, floor: 0.20, ceil: 0.10, panel: 0.07, wood: 0.08, front: 0.05, seat: 0.04 }, lin = h => { const c = C(hex(h)); return [c.r, c.g, c.b]; };
+  // The panes of a copied house, each from its left end to its right as seen from inside, whichever way round the room's script told them: by that one knows which way they look (87_inside.js: inPicture), and whether the sun comes in by them
+  const turned = (L, d) => { for (const q of L || []) if (q.a) { const x = q.b[0] - q.a[0], y = q.b[1] - q.a[1]; if (((q.a[1] + q.b[1]) / 2 - d / 2) * x - (q.a[0] + q.b[0]) / 2 * y < 0) [q.a, q.b] = [q.b, q.a]; } return L; }; for (const k in ROOM_OWN) turned(ROOM_OWN[k].panes, ROOM_OWN[k].d);
   // which picture of its room a place shows: of most rooms there are two, in other colors and with other guests
   // (a copy of a real one that has no picture of its own shows that of the room its kitchen would have)
   const shot = o => { const R = WINDOWS.rooms || {}, k = R[o.kind] || !ROOM_OWN[o.kind] || !o.poi ? o.kind : roomOf(o.poi) || 'cafe', b = R[k + '2']; return b && hashStr(o.id + 'shot') < 0.5 ? b : R[k] || null; };
@@ -106,5 +108,5 @@ const PLACES = (() => {
   }
   // the same opening, asked by whoever builds on that wall: whether something at the spot s along wall i of building b, half as wide as w, would be in it
   const inOpening = (b, i, s, w = 0) => (b.open || []).find(o => o.i === i && (o.span ? s > o.s + o.span[0] - w && s < o.s + o.span[1] + w : s > o.s + o.lo - w && s < o.s + o.hi + w)) || null;
-  return { ROOM, FRONTS, PANES, hex, like, wallOf, roomOf, find, inOpening, tint, shot, write, wide, lettered: false };      // (lettered: whether the lettering of the places has come, 87_print.js)
+  return { ROOM, FRONTS, PANES, hex, like, wallOf, roomOf, find, inOpening, tint, shot, turned, write, wide, lettered: false };      // (lettered: whether the lettering of the places has come, 87_print.js)
 })();

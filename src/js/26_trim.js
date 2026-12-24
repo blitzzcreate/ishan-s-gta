@@ -194,7 +194,7 @@ function crown(b, wall, glass) {
 }
 // ---- a pitched roof with some thickness to it: eaves, soffits, gutters, boards up the gables, a ridge, a chimney
 function gableRoof(b, r, tint, gq) {
-  const [cx, cz, lng, sht, ang] = b.rect, u = fwd(ang), v = rightOf(ang), oh = 0.55, ha = lng / 2 + oh, hw = sht / 2 + oh, ey = b.h, rise = sht * 0.3, sl = rise / (sht / 2), ye = ey - sl * oh, ry = ey + rise, th = 0.17, wt = hashStr(b.id + 'w') < 0.75 ? col(0xefece4) : TRIMC[1], rad = ang * D2R;
+  const [cx, cz, lng, sht, ang] = b.rect, u = fwd(ang), v = rightOf(ang), oh = 0.55, ha = lng / 2 + oh, hw = sht / 2 + oh, ey = b.h, rise = b.hip ? Math.min(sht * 0.3, 4.2) : sht * 0.3, sl = rise / (sht / 2), ye = ey - sl * oh, ry = ey + rise, th = 0.17, wt = hashStr(b.id + 'w') < 0.75 ? col(0xefece4) : TRIMC[1], rad = ang * D2R;
   const pt = (su, sv, y) => [cx + u[0] * ha * su + v[0] * hw * sv, y, cz + u[1] * ha * su + v[1] * hw * sv];
   if (b.hip) {      // all four sides slope in, and what is left of the ridge is as long as the house is longer than it is wide
     const k = Math.max(0.001, 1 - hw / ha), fascia = shade(wt, 0.95); for (const sv of [1, -1]) gq.quadUp(pt(-1, sv, ye + th), pt(1, sv, ye + th), pt(k, 0, ry + th), pt(-k, 0, ry + th), [0, 0, lng / 3, Math.hypot(hw, ry - ye) / 3]); for (const su of [1, -1]) gq.quadUp(pt(su, -1, ye + th), pt(su, 1, ye + th), pt(su * k, 0.001, ry + th), pt(su * k, -0.001, ry + th), [0, 0, sht / 3, Math.hypot(hw, ry - ye) / 3]);

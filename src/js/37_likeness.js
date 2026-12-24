@@ -315,7 +315,7 @@ const LIKENESS = (() => {
       stock: 'sport' },
     'Free People': { room: 'x_freepeople',
       front: { make: 'paint', color: '#f3f2ee', wall: { k: 'boards', c: '#f1f0ec' }, awning: false, panes: [4, 1], transom: [4, 1], sill: 0.1, base: { k: 'boards', c: '#f1f0ec' }, door: { n: 2, at: 'c', color: '#f3f2ee', panes: [1, 1] }, sign: false },
-      look: { wall: '#ffffff', wall2: '#f6eee8', wood: { lib: 'wood_floor', size: 1.7, tint: '#c19f7e' }, panel: '#ffffff', cloth: '#e7ad72', tile: '#fffffd', ceiling: '#ece6da', metal: '#a9834a', seat: '#b98a5a', lamps: 1.12, nameInk: '#8a7648' },
+      look: { wall: '#ffffff', wall2: '#f6eee8', wood: { lib: 'wood_floor', size: 1.7, tint: '#c19f7e' }, panel: '#ffffff', cloth: '#e7ad72', tile: '#fffffd', ceiling: '#ece6da', metal: '#a9834a', seat: '#b98a5a', lamps: 1.12, nameInk: '#8a7648', nameFace: 'caveat', nameText: 'free people' },
       stock: 'women' },
     'Fujiwara Omakase': { front: { make: 'oak', color: '#b08a5a', awning: false, sign: { text: 'FUJIWARA', face: 'engraved', color: '#2a2420', board: '#d8c49a', k: 0.16 } },
       look: { floor: '#f4f1eb', wall: { lib: 'plaster_smooth', size: 3, tint: '#fffdf3' }, wall2: { lib: 'wood_oak', size: 1, tint: '#bb9775' }, panel: '#8b6f50', tiles: '#c28e5e', cloth: '#d8c49a', wood: '#e1c7a1', ceil: '#a88660', front: { lib: 'wood_oak', size: 1, tint: '#e4caa4' }, top: { lib: 'wood_oak', size: 1, tint: '#f7e2bb' }, accent: '#7384ba', metal: '#1b1c1e', seat: '#5d4a3b', swap: { chair_curve: 'chair_wood', tv: '' }, lamps: 0.75, warm: '#ffeee3', nameInk: '#2a2420', nameBack: '#d8c49a' },
@@ -915,7 +915,7 @@ const LIKENESS = (() => {
   };
   const poiOf = p => p && p.poi || p || {}, of = (a, b) => { const town = typeof a === 'string' ? a : a && a.town || '', p = poiOf(typeof a === 'string' ? b : a), n = p.name || ''; return L[town + '/' + n] || L[n] || null; };
   function look(town, p, i) {      // (own: a copy of the real room, which has its colors by itself)
-    const e = of(town, p), l = e && e.look; if (!l) return i === undefined ? 0 : i; const own = typeof ROOM_OWN === 'object' && ROOM_OWN[e.room]; if (own && !e.stock) return i === undefined ? 0 : i; const o = own ? {} : Object.assign({}, l); if (e.stock) o.stock = e.stock; if (o.stock && !own) { try { if (WARES.swaps) o.swap = Object.assign({}, WARES.swaps(o.stock), o.swap); } catch (x) { } } return o;      // (what hangs on the rails goes by what the store sells)
+    const e = of(town, p), l = e && e.look; if (!l) return i === undefined ? 0 : i; const own = typeof ROOM_OWN === 'object' && ROOM_OWN[e.room]; if (own && !e.stock) return i === undefined ? 0 : i; const o = own ? {} : Object.assign({}, l); if (e.stock) o.stock = e.stock; if (own && l.nameFace) Object.assign(o, { nameFace: l.nameFace, nameText: l.nameText }); if (o.stock && !own) { try { if (WARES.swaps) o.swap = Object.assign({}, WARES.swaps(o.stock), o.swap); } catch (x) { } } return o;      // (what hangs on the rails goes by what the store sells)
   }
   return { of, look, all: L };
 })();

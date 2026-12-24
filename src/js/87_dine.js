@@ -153,6 +153,8 @@ const DINE = (() => {
   // ----------------------------------------------------------------------------- who serves
   const NAMES = ['Sam', 'Nadia', 'Marcus', 'June', 'Priya', 'Tomas', 'Elena', 'Kenji', 'Rosa', 'Theo', 'Mina', 'Oscar'], free = () => !isFinite(CITY.cash()), late = () => TOD.night > 0.4, self = p => { const s = KITCHEN.menu(poiOf(p)).serve; return !!till1(p) && (s ? s === 'counter' : /^(cafe|grill|scoop)$/.test(p.kind)); };      // (self: one orders at the counter there)
   function server(...roles) { if (!people()) return null; for (const r of roles) { const s = GUESTS.staff(r); if (s) { s.busy(true); return s; } } return null; }
+  // the same, with some patience: a room whose people are only just coming in has somebody a moment later
+  function* somebody(secs, ...roles) { let s = server(...roles); if (!s && people()) yield till(() => T.skip || (s = server(...roles)), secs); return s; }
   const back = s => { if (s && !s.gone) { s.look(null); s.home(() => s.busy(false)); } }, release = () => { if (T && T.server) { back(T.server); T.server = null; } };
 
   // ----------------------------------------------------------------------------- a story that runs beside the player: steps that take a while, or wait for something
@@ -212,7 +214,7 @@ const DINE = (() => {
   const comes = (s, then) => { const b = beside(); if (b) s.go(b.p, b.h, then); else s.go(seat(), undefined, then); };
   function* coming(s, most = 25) { let there = false; if (!s || s.gone) return; comes(s, () => { there = true; }); yield till(() => there || T.skip || s.gone, most); }
   function* serve() {
-    const s = T.server = server('server', 'host', 'bartender', 'cashier'); T.stage = 'order'; if (s) s.look('player'); yield* coming(s); if (!T) return;
+    T.stage = 'order'; const s = yield* somebody(6, 'server', 'host', 'bartender', 'cashier'); if (!T) return; T.server = s; if (s) s.look('player'); yield* coming(s); if (!T) return;
     if (!T.skip) { say(s, pickOf(['What can I get you?', 'All set? What’ll it be?', 'Have you decided?', 'Hi, I’m ' + T.who + '. What would you like?'], 'q' + T.poi.name + T.table)); yield slept(1.5); if (!T) return; if (s) s.note(true); you(asks()); yield slept(2.6); if (!T) return; if (s) s.note(false); say(s, pickOf(['Good choice. Coming right up.', 'Lovely. I’ll put that in.', 'Great. Give us a few minutes.', 'You got it.'], 'ok' + T.poi.name + T.order.length)); if (s) s.nod(); yield slept(0.6); if (!T) return; }
     // the menu goes with them
     { const c = T.card; if (s && !T.skip) { let got = false; const H = shell(c); s.take(H, () => { got = true; }, 'card'); yield till(() => got || T.skip, 3); if (!T) return; T.shell = H; } if (!s || T.skip) c.G.visible = false; yield 0.4; if (!T) return; }
@@ -298,7 +300,7 @@ const DINE = (() => {
     const front = people() && GUESTS.front, go = () => { if (!T || T.seat !== S) return; if (!SEATED.sit(S, { stand: { top: o.z || 1.05, edge, plate: [clamp(x, -0.15, 0.15), edge + 0.13] }, then: seated, tote: () => T ? T.tote : {}, pose, shot, keys, move, down, gone, mood: moods })) { T = null; if (front) front(false); return; } T.at = SEATED.at; setUp(false); document.body.classList.add('dining'); };
     if (front) { FOOT.hold(true); run((function* () { const t = time; yield () => !T || front(true) || time > t + 9; if (T) { FOOT.hold(false); go(); } })()); } else go(); return true;      // (whoever is being served just now takes their things and goes first)
   }
-  function* met() { const s = T.server = server('cashier', 'barista', 'bartender', 'server', 'host', 'cook'), b = crew(T.place)[0]; if (s) { s.look('player'); if (b && Math.hypot(s.at[0] - b.x, s.at[1] - b.y) > 0.4) s.go([b.x, b.y], b.h); } yield 0.3; if (!T) return; say(s, pickOf(late() ? ['Good evening. What can I get you?', 'Hi. What’ll it be?'] : ['Hi there. What can I get you?', 'Hello! What can I get started for you?', 'Hey. What’ll it be?'], 'hi' + T.poi.name + Math.floor(time))); yield till(() => T.card, 6); yield 0.9; if (T && T.phase === 'seated') openMenu(); }
+  function* met() { const s = yield* somebody(4, 'cashier', 'barista', 'bartender', 'server', 'host', 'cook'), b = T && crew(T.place)[0]; if (!T) { back(s); return; } T.server = s; if (s) { s.look('player'); if (b && Math.hypot(s.at[0] - b.x, s.at[1] - b.y) > 0.4) s.go([b.x, b.y], b.h); } yield 0.3; if (!T) return; say(s, pickOf(late() ? ['Good evening. What can I get you?', 'Hi. What’ll it be?'] : ['Hi there. What can I get you?', 'Hello! What can I get started for you?', 'Hey. What’ll it be?'], 'hi' + T.poi.name + Math.floor(time))); yield till(() => T.card, 6); yield 0.9; if (T && T.phase === 'seated') openMenu(); }
   function* sold() {
     const s = T.server, L = T.order; T.stage = 'order'; you(asks()); yield slept(2.0); if (!T) return; const can = L.length < 3 && L.every(i => OUT.test(i.food) || CUPS.test(i.food)); T.out = can && L.every(i => SAME.test(i.food));
     if (can && !T.out) { say(s, 'For here, or to go?', 60); T.phase = 'where'; yield () => !T || T.phase !== 'where'; if (!T) return; said = null; you(T.out ? 'To go, please.' : 'For here, please.'); yield slept(1.0); if (!T) return; }

@@ -9,7 +9,7 @@ from mathutils import Vector, noise
 SX = 33.4      # where the middle of the room is along the side of the house (3: the one on Park Lane), from its left end as seen from the street
 DX = 0.95; WALL = 0.24      # the middle of the door
 ROOM = dict(w=13.4, d=13.2, h=3.75, front=dict(glass=[-6.15, 6.15], sill=0.0, head=3.02, door=[DX - 0.52, DX + 0.52], hinge='r', wall=WALL, own=True, awn=1.3, at=dict(b='107363945', wall=3, s=SX), cuts=[[3, SX - 6.9, SX + 6.9, 5.35]]),
-            panes=[dict(a=[a, 0.0], b=[b, 0.0], z0=0.80, z1=2.92) for a, b in ((-6.06, -4.60), (-4.52, -3.06), (-2.98, -1.52), (-1.44, 0.02), (1.88, 3.24), (3.32, 4.66), (4.74, 6.08))] + [dict(a=[0.10, 0.0], b=[1.80, 0.0], z0=2.30, z1=2.92)])
+            panes=[dict(a=[b, 0.0], b=[a, 0.0], z0=0.80, z1=2.92) for a, b in ((-6.06, -4.60), (-4.52, -3.06), (-2.98, -1.52), (-1.44, 0.02), (1.88, 3.24), (3.32, 4.66), (4.74, 6.08))] + [dict(a=[1.80, 0.0], b=[0.10, 0.0], z0=2.30, z1=2.92)])
 GAIN = 3.5
 LOOKS = [dict(id='house', suits=['mexican'])]
 
@@ -53,7 +53,7 @@ def build(K):
             A.box('foot', a, 0.05, 0, b, 0.12, 0.10, K.paint('#6d6a66', 0.85), 0.004)
         A.box('step', -0.1, -0.10, -0.05, 2.0, 0.25, 0.0, K.paint('#8a8782', 0.8), 0.006)
         # red lights along the inside of the valance and up one side: small peppers of glass on a wire
-        pep = K.glow('#ff2a12', 5.0); pts = [(-6.2 + 12.4 * i / 52, -1.16 + 0.02 * math.sin(i * 1.7), 2.86 - 0.05 * abs(math.sin(i * math.pi / 6.5))) for i in range(53)]; A.pipe('wire', pts[::2], 0.004, iron, 4, 1)
+        pep = K.glow('#ff2a12', 1.8); pts = [(-6.2 + 12.4 * i / 52, -1.16 + 0.02 * math.sin(i * 1.7), 2.86 - 0.05 * abs(math.sin(i * math.pi / 6.5))) for i in range(53)]; A.pipe('wire', pts[::2], 0.004, iron, 4, 1)
         for i, (x, y, z) in enumerate(pts): A.turn('pepper', [[0.0, -0.088], [0.008, -0.070], [0.015, -0.040], [0.014, -0.018], [0.005, -0.006]], x, y, z, pep, 6); A.turn('stalk', [[0.007, -0.010], [0.004, 0.006]], x, y, z, iron, 5)
     X.front(K, outside)
     def door(A):      # hinged on the right as seen from the street: black steel and glass, a long bar to pull
@@ -84,6 +84,7 @@ def build(K):
         up_ = [((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))]
         for a, b in up_: K.add('shaft', [(a[0], a[1], J - 0.02), (b[0], b[1], J - 0.02), (b[0], b[1], H + 0.30), (a[0], a[1], H + 0.30)], [(3, 2, 1, 0)], m); K.add('shaft_o', [(p[0] + 0.02 * (b[1] - a[1] > 0) - 0.02 * (b[1] - a[1] < 0), p[1] - 0.02 * (b[0] - a[0] > 0) + 0.02 * (b[0] - a[0] < 0), z) for p, z in ((a, J - 0.02), (b, J - 0.02), (b, H), (a, H))], [(0, 1, 2, 3)], m); u_ = 0.02 * (b[1] - a[1]) / math.dist(a, b); v_ = -0.02 * (b[0] - a[0]) / math.dist(a, b); K.add('shaft_b', [(a[0], a[1], J - 0.02), (b[0], b[1], J - 0.02), (b[0] + u_, b[1] + v_, J - 0.02), (a[0] + u_, a[1] + v_, J - 0.02)], [(0, 1, 2, 3)], m)
         dn('sky', x0, y0, x1, y1, H + 0.30, glass); n = 3
+        X.front(K, lambda: A0.mesh('day', [(x0, y0, H + 0.36), (x0, y1, H + 0.36), (x1, y1, H + 0.36), (x1, y0, H + 0.36)], [(0, 1, 2, 3)], K.paint('#f4f6f8', 0.95), nor=[(0.02, 0.0, 1.0)] * 4, uv=[(0, 0), (0, 1), (1, 1), (1, 0)]))      # the town's house goes on above this ceiling: so a white sheet hangs there which belongs to the street and is lit as if it looked up. It is bright by day and dark by night, like the sky
         for i in range(1, n): A0.box('skybar', x0, y0 + (y1 - y0) * i / n - 0.02, H + 0.24, x1, y0 + (y1 - y0) * i / n + 0.02, H + 0.296, black, 0.002)
     P.beam(K, SPLIT - 0.12, 0, SPLIT + 0.12, D_, J - 0.22, H, nutd); [K.box('post', SPLIT - 0.07, y - 0.07, 0, SPLIT + 0.07, y + 0.07, J - 0.2, black, 0.006) for y in (4.35, 8.75)]; [K.block(SPLIT - 0.08, y - 0.08, SPLIT + 0.08, y + 0.08, 3.0) for y in (4.35, 8.75)]; P.beam(K, -W, 4.42, SPLIT - 0.12, 4.60, J - 0.16, J + 0.02, nutd); P.beam(K, -W, 11.0, SPLIT - 0.12, 11.18, J - 0.16, J + 0.02, nutd)
     for A, a0, a1 in ((L_, 0, D_), (F_, -W, SPLIT)): P.along(A, 'crown', a0, a1, J - 0.12, [[0, 0], [0, 0.03], [0.06, 0.05], [0.12, 0.05], [0.12, 0]], nutd); P.along(A, 'skirt', a0, a1, 0, [[0, 0.016], [0.13, 0.016], [0.14, 0.008], [0.14, 0]], nutd)

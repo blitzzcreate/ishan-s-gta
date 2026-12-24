@@ -90,5 +90,37 @@ def thru_sun(w=1024, h=270):      # the painted boards under the windows: big su
     save(im.resize((w, h), Image.LANCZOS), 'thru_sun')
 
 
-ALL = dict(ladro_front=ladro_front, ladro_end=ladro_end, thru_faces=thru_faces, thru_sun=thru_sun)
+# A land seen from the front: layer behind layer, each filled from its line down, lit from the upper left and paler the farther away it is
+def land(w, h, H, paint, sky, horizon, up, down):      # H: heights 0..1, one row a layer, the farthest first; paint(z, H, slope to the right, slope to us) -> colors
+    im = np.asarray(sky, float).copy(); D = len(H); gy = np.gradient(H, axis=0) * D / 60; gx = np.gradient(H, axis=1) * w / 60; ys = np.arange(h)[:, None]
+    for z in range(D): t = z / (D - 1); top = horizon + down * t - H[z] * up * (0.75 + 0.25 * t); c = paint(t, H[z], gx[z], gy[z], z); m = np.clip(ys - top[None] + 0.5, 0, 1)[..., None]; im = im * (1 - m) + c[None] * m
+    return im
+def cloud(h, w, k, seed, fall=2.1): r = np.random.default_rng(seed).standard_normal((h, w)); fx, fy = np.meshgrid(np.fft.fftfreq(w) * w, np.fft.fftfreq(h) * h * k); q = np.fft.ifft2(np.fft.fft2(r) / np.maximum(1, np.hypot(fx, fy)) ** (fall / 2 + 0.55)).real; return (q - q.mean()) / q.std()
+
+def zoka_pics(w=704, h=384):      # left the picture on the wall beside the bar: a gray mountain with old snow under a coral sky; right the letter board that stands on the bar
+    s = 2; W, Hh = 512 * s, h * s; D = 260; x = np.linspace(0, 1, W); z = np.linspace(0, 1, D)[:, None]; peak = lambda cx, cz, r, k: k * np.maximum(0, 1 - np.hypot((x - cx) / r, (z - cz) / 0.55)) ** 1.15
+    n1, n2 = cloud(D, W, 0.5, 4), cloud(D, W, 0.5, 9, 1.7); hill = np.maximum.reduce([peak(0.44, 0.42, 0.46, 1.0), peak(0.80, 0.35, 0.34, 0.66), peak(0.10, 0.40, 0.30, 0.52)]); H = np.clip(hill * (1 + 0.10 * n1) + 0.055 * n1 + 0.028 * n2 - 0.10 * np.abs(n1) * hill, 0, 2)
+    y = np.linspace(0, 1, Hh)[:, None, None]; sky = np.array([205, 78, 66]) * (1 - y) + np.array([244, 160, 128]) * y; sky = np.clip(sky + 5 * cloud(Hh, W, 3.0, 12)[..., None], 0, 255)
+    def rock(t, a, gx, gz, k): lit = np.clip(0.76 - 0.40 * gx + 0.12 * gz, 0.24, 1.2); snow = np.clip((a - 0.30) * 2.6 + 0.62 * n2[k] - 0.36 * np.abs(gx) + 0.22, 0, 1); c = np.array([104, 103, 108]) * (1 - snow[:, None]) + np.array([236, 233, 232]) * snow[:, None]; c = c * lit[:, None]; far = 0.38 * (1 - t); return c * (1 - far) + np.array([214, 150, 132]) * far
+    im = Image.fromarray(np.clip(land(W, Hh, H, rock, np.broadcast_to(sky, (Hh, W, 3)), Hh * 0.74, Hh * 0.52, Hh * 0.30), 0, 255).astype('u1')).filter(ImageFilter.GaussianBlur(1.1)).resize((512, h), Image.LANCZOS)
+    out = Image.new('RGB', (w, h), (22, 22, 24)); out.paste(im, (0, 0)); from PIL import ImageFont
+    s = 3; b = Image.new('RGB', (192 * s, 164 * s), (24, 24, 26)); g = ImageDraw.Draw(b); [g.line([(0, k * 5 * s), (192 * s, k * 5 * s)], fill=(12, 12, 13), width=s) for k in range(34)]; f = ImageFont.truetype(str(LIB / 'fonts' / 'inter_700.ttf'), 15 * s)
+    for i, t in enumerate(('GOOD DAYS START', 'WITH A SLOW POUR', 'AND A LONG', 'TABLE BY THE', 'WINDOW')):
+        q = [(c, g.textlength(c, font=f)) for c in t]; k = 1.2 * s; at = 96 * s - sum(v + k for _, v in q) / 2
+        for c, v in q: g.text((at, (18 + i * 27) * s), c, font=f, fill=(238, 236, 230)); at += v + k
+    out.paste(b.resize((192, 164), Image.LANCZOS), (512, 0)); save(out, 'zoka_pics')
+
+def zoka_farm(w=448, h=252):      # what the screen on the bar shows: a coffee farm on green hills in the morning
+    s = 2; W, Hh = w * s, h * s; D = 200; x = np.linspace(0, 1, W); z = np.linspace(0, 1, D)[:, None]; n1 = cloud(D, W, 0.35, 21, 2.6); H = np.clip(0.52 + 0.20 * n1 - 0.42 * z + 0.30 * np.exp(-((x - 0.72) / 0.22) ** 2) * (1 - z), 0, 2); n2 = cloud(D, W, 0.5, 23, 1.2)
+    y = np.linspace(0, 1, Hh)[:, None, None]; sky = np.array([170, 204, 226]) * (1 - y) + np.array([255, 236, 196]) * np.minimum(1, y * 1.8)
+    def green(t, a, gx, gz, k): row = np.clip(0.5 + 1.6 * np.sin((k * 0.55 + a * 46)), 0, 1) * np.clip(t * 1.7 - 0.15, 0, 1); lit = np.clip(0.80 - 0.34 * gx + 0.10 * n2[k], 0.35, 1.25); c = (np.array([92, 128, 58]) * (1 - row[:, None]) + np.array([40, 84, 38]) * row[:, None]) * lit[:, None]; far = 0.78 * (1 - t) ** 1.5; return c * (1 - far) + np.array([186, 208, 206]) * far
+    im = Image.fromarray(np.clip(land(W, Hh, H, green, np.broadcast_to(sky, (Hh, W, 3)), Hh * 0.52, Hh * 0.42, Hh * 0.62), 0, 255).astype('u1')).filter(ImageFilter.GaussianBlur(1.0)); g = ImageDraw.Draw(im); r = random.Random(5); P = spline([(-10, 206), (70, 176), (150, 168), (236, 190)]); g.line([(a * s, b * s) for a, b in P], fill=(92, 70, 48), width=5 * s, joint='curve')
+    for i in range(9):      # a branch close by: leaves with a pale rib, cherries in bunches
+        a, b = P[int((0.06 + i * 0.105) * (len(P) - 1))]; d = (-62 if i % 2 else 58) + r.uniform(-14, 14); L = r.uniform(40, 54); co, si = math.cos(math.radians(d)), -math.sin(math.radians(d)); at = lambda u, v: ((a + (co * u + si * v) * L) * s, (b + (si * u - co * v) * L) * s); q = [at(k / 16, 0.21 * math.sin(math.pi * (k / 16) ** 0.8)) for k in range(17)]; e = [at(k / 16, -0.21 * math.sin(math.pi * (k / 16) ** 0.8)) for k in range(17)]; v = r.uniform(0.85, 1.15)
+        g.polygon(q + e[::-1], fill=tuple(int(c * v) for c in (34, 88, 42))); g.polygon(q + [at(1, 0), at(0, 0)], fill=tuple(int(c * v) for c in (52, 116, 54))); g.line([at(0, 0), at(0.95, 0)], fill=(150, 184, 112), width=s)
+        for _ in range(4): cx, cy, R = (a + r.uniform(-9, 9)) * s, (b + r.uniform(1, 13)) * s, r.uniform(5.2, 6.6) * s; g.ellipse([cx - R, cy - R, cx + R, cy + R], fill=r.choice(((176, 28, 30), (200, 44, 34), (150, 20, 28), (206, 92, 36)))); g.ellipse([cx - R * 0.5, cy - R * 0.6, cx - R * 0.05, cy - R * 0.2], fill=(246, 178, 160))
+    from PIL import ImageFont; f = ImageFont.truetype(str(LIB / 'fonts' / 'inter_700.ttf'), 17 * s); t = 'From the hills to your cup'; k = g.textlength(t, font=f); g.text((W / 2 - k / 2 + s, 219 * s + s), t, font=f, fill=(20, 26, 20)); g.text((W / 2 - k / 2, 219 * s), t, font=f, fill=(250, 250, 246)); save(im.resize((w, h), Image.LANCZOS), 'zoka_farm')
+
+
+ALL = dict(ladro_front=ladro_front, ladro_end=ladro_end, thru_faces=thru_faces, thru_sun=thru_sun, zoka_pics=zoka_pics, zoka_farm=zoka_farm)
 if __name__ == '__main__': [ALL[q]() for q in (sys.argv[1:] or ALL)]
