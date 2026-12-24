@@ -6,19 +6,19 @@ MARK = 0xc83c3c      # (the color that stands for "whatever color this copy has"
 def shade(c, k): return '#' + ''.join('%02x' % max(0, min(255, round(int(c[i:i + 2], 16) * k))) for i in (1, 3, 5))
 
 
-def rail(K, id, x, y0, y1, z, pieces, step=0.042, h=180, out=None, gaps=2):      # what hangs on a rail along y: pieces: (what, how many of it, its color): the sizes of one piece hang together. The first of all is seen from the front, the others from the side. -> where each piece is
-    # Nobody hangs things up evenly: people have looked through them. There are gaps, hangers that stand askew beside one, and one piece turned round to face the room. out: (which of the pieces, the heading it looks to): it needs a gap of its own
+def rail(K, id, x, y0, y1, z, pieces, step=0.042, h=180, out=None, gaps=2, first=True):      # what hangs on a rail along y: pieces: (what, how many of it, its color): the sizes of one piece hang together. The first of all is seen from the front, the others from the side. -> where each piece is
+    # Nobody hangs things up evenly: people have looked through them. There are gaps, hangers that stand askew beside one, and one piece turned round to face the room. out: (which of the pieces, the heading it looks to): it needs a gap of its own. first=False: nobody sees the first of them from the front
     r = K.rnd; n = sum(p[1] for p in pieces); free = y1 - y0 - 0.12; gap, lean, first = [], [], []; k = 0
     for a, (_kind, m, _t) in enumerate(pieces):
-        for b in range(m): first.append((a, b)); gap.append(r.uniform(0.66, 1.42)); lean.append(r.gauss(0, 3.0)); k += 1
+        for b in range(m): first.append((a, b)); gap.append(r.uniform(0.66, 1.42)); lean.append(r.gauss(0, 4.6)); k += 1
     spots = [i for i in range(2, n - 2) if first[i][1] == 0]; r.shuffle(spots); wide = {i: r.uniform(1.6, 3.4) for i in spots[:gaps]}
     for i, w in wide.items(): gap[i] += w; lean[i] += r.uniform(5, 13); lean[i - 1] -= r.uniform(4, 11)      # (beside a gap they turn toward it)
     room = 0.40 if out else 0; k = min(step * 1.25, (free - room) / sum(gap)); y = y0 + 0.06 + (free - room - k * sum(gap)) * r.uniform(0.0, 0.5); at = []; i = 0
     for a, (kind, m, tone) in enumerate(pieces):
         ys = []
         for b in range(m):
-            face = i == 0; turned = out and out[0] == a and b == 0; y += k * gap[i] + (0.035 if i == 1 else 0) + (0.20 if turned else 0)
-            K.put('hung_' + kind + ('' if face or turned else '_side'), x + r.uniform(-0.012, 0.012), y, z, out[1] + r.uniform(-9, 9) if turned else h + (r.uniform(-4, 4) if face else lean[i]), s=r.uniform(0.962, 1.036), solid=False, tint=shade(tone, r.uniform(0.95, 1.05)), id=f'{id}_{a}_{b}'); ys.append(y); y += 0.20 if turned else 0; i += 1
+            face = i == 0 and first; turned = out and out[0] == a and b == 0; y += k * gap[i] + (0.035 if i == 1 else 0) + (0.20 if turned else 0)
+            K.put('hung_' + kind + ('' if face or turned else '_side'), x + r.gauss(0, 0.013), y, z, out[1] + r.uniform(-9, 9) if turned else h + (r.uniform(-4, 4) if face else lean[i]), s=r.uniform(0.930, 1.045), solid=False, tint=shade(tone, r.uniform(0.95, 1.05)), id=f'{id}_{a}_{b}'); ys.append(y); y += 0.20 if turned else 0; i += 1
         at.append([kind, round(x, 3), round(ys[0] if out and out[0] == a else sum(ys) / len(ys), 3), z, tone])
     return at
 
@@ -36,10 +36,15 @@ DOLLS = dict(
     doll_f=dict(frame=1, stance='hip', wear=[('track', dict(coat='track', coatC=MARK, coat2=0xf4f2ec)), ('tank', dict(top='tank', topC=MARK)), ('leggings', dict(legs='leggings', legsC=MARK)), ('runners', dict(shoes='runners', shoesC=MARK, shoes2=0xe06a3a))]),
     doll_g=dict(frame=1, stance='relaxed', sits=True, wear=[('roll', dict(top='turtle', topC=MARK)), ('palazzo', dict(legs='palazzo', legsC=MARK)), ('ankle', dict(shoes='ankle', shoesC=MARK, shoes2=0x1a1412))]),
     doll_i=dict(frame=0.1, stance='relaxed', sits=True, wear=[('denim', dict(coat='denimjacket', coatC=MARK)), ('tee', dict(top='tee', topC=MARK)), ('jeans', dict(legs='jeans', legsC=MARK)), ('court', dict(shoes='sneakers', shoesC=MARK, shoes2=0x2f5a44))]),
+    doll_j=dict(frame=0.1, stance='pockets', wear=[('denim', dict(coat='denimjacket', coatC=MARK)), ('tee', dict(top='tee', topC=MARK)), ('jeans', dict(legs='jeans', legsC=MARK)), ('court', dict(shoes='sneakers', shoesC=MARK, shoes2=0x2f5a44))]),
+    doll_k=dict(frame=1, stance='relaxed', wear=[('longtee', dict(top='longtee', topC=MARK, tuck=True)), ('widejeans', dict(legs='wide', legsC=MARK)), ('chunky', dict(shoes='chunky', shoesC=MARK, shoes2=0x17181b))]),
+    doll_l=dict(frame=1, stance='hip', wear=[('denim', dict(coat='denimjacket', coatC=MARK)), ('tee', dict(top='tee', topC=MARK, tuck=True)), ('slim', dict(legs='slim', legsC=MARK)), ('ankle', dict(shoes='ankle', shoesC=MARK, shoes2=0x1a1412))]),
+    doll_m=dict(frame=1, stance='relaxed', wear=[('daydress', dict(top='dress', topC=MARK)), ('tall', dict(shoes='tall', shoesC=MARK, shoes2=0x17181b))]),
+    doll_n=dict(frame=1, stance='hip', wear=[('blouse', dict(top='blouse', topC=MARK, tuck=True)), ('midi', dict(legs='midi', legsC=MARK)), ('ankle', dict(shoes='ankle', shoesC=MARK, shoes2=0x1a1412))]),
     doll_h=dict(frame=0.1, stance='relaxed', half=True, wear=[('blazer', dict(coat='blazer', coatC=MARK)), ('poplin', dict(top='shirt', topC=MARK)), ('tie', dict(neck='tie', neckC=MARK))]),
     doll_d=dict(frame=1, stance='relaxed', wear=[('cable', dict(top='cable', topC=MARK)), ('leatherskirt', dict(legs='leatherskirt', legsC=MARK)), ('tall', dict(shoes='tall', shoesC=MARK, shoes2=0x17181b))]))
 
 
 def doll(K, id, name, x, y, z, h, tints):      # a mannequin and what it has on, every piece a copy of its own on the same spot. tints: a color for each piece
     K.put(name + '_body', x, y, z, h, solid=False); K.block(x - 0.24, y - 0.18, x + 0.24, y + 0.18, 1.8 if z < 0.2 else 1.6); w = DOLLS[name]['wear']; [K.put(f'{name}_{k}', x, y, z, h, solid=False, tint=tints[k % len(tints)], id=f'{id}_{k}_0') for k in range(len(w))]
-    K.mark('rack', x, y, z, 180, id=id, sort='mannequin', at=[round(x, 3), round(y, 3)], face=h, w=0.7, holds=[['#' + g, round(x, 3), round(y, 3), z, tints[k % len(tints)]] for k, (g, _w) in enumerate(w)])
+    K.mark('rack', x, y + (0.45 if 0.05 < z < 1 else 0), z, 180, id=id, sort='mannequin', mid=[round(x, 3), round(y, 3)], face=h, w=0.7, holds=[['#' + g, round(x, 3), round(y, 3), z, tints[k % len(tints)]] for k, (g, _w) in enumerate(w)])

@@ -7,22 +7,23 @@ CALM = dict(silk=1, jersey=1, cotton=1, nylon=1)      # how often the smallest c
 
 
 def wooden(K, w=0.215, drop=0.060, thick=0.0165, top=TOP, bar=False, wood=None, steel=None, bow=0.010, hook=True, clips=None, few=False):      # a hanger: -> (what the cloth lies on, everything there is of it)
-    wood = wood or K.paint('#7d5a3a', 0.42, coat=0.35, slot='wood'); steel = steel or K.paint('#c9c6bf', 0.24, 1.0); V, F = [], []; n, m = (13, 6) if few else (25, 10)
+    wood = wood or K.paint('#7d5a3a', 0.42, coat=0.35, slot='wood'); steel = steel or K.paint('#c9c6bf', 0.24, 1.0); V, F = [], []; n, m = (7, 4) if few else (19, 8) if hook else (25, 10)      # (the form under the cloth stays as it is, or all the cloth would have to fall again)
+   
     for i in range(n):
         t = -1 + 2 * i / (n - 1); a = abs(t); x = t * w; z = top - drop * a ** 1.35; r = 0.0075 + (thick - 0.0075) * a ** 1.6; e = min(1, (1 - a) / 0.05) ** 0.5; r *= max(0.25, e)
         for j in range(m): q = j / m * 2 * math.pi; V.append((x, r * math.cos(q) - bow * a ** 2, z - 0.011 + 0.011 * math.sin(q) * max(0.35, e)))
     for i in range(n - 1): F += [(i * m + j, i * m + (j + 1) % m, (i + 1) * m + (j + 1) % m, (i + 1) * m + j) for j in range(m)]
     F += [tuple(range(m)), tuple((n - 1) * m + j for j in reversed(range(m)))]; h = K.smooth(K.add('hanger', V, F, wood))
     if not hook: return h, [h]
-    r = RAIL + 0.0018; q = [(0, 0, top - 0.006), (0, 0, top + 0.022), (0.004, 0, -0.030)] + [(r * math.sin(a), 0, r * math.cos(a)) for a in (math.radians(v) for v in range(150, -100, -50 if few else -25))]
-    out = [h, K.pipe('hook', q, 0.0017, steel, 4 if few else 8, res=2 if few else 3)]
+    r = RAIL + 0.0018; q = [(0, 0, top - 0.006), (0, 0, top + 0.022), (0.004, 0, -0.030)] + [(r * math.sin(a), 0, r * math.cos(a)) for a in (math.radians(v) for v in range(150, -100, -80 if few else -30))]
+    out = [h, K.pipe('hook', q, 0.0017, steel, 3 if few else 6, res=1 if few else 2)]
     if bar: z = top - drop - 0.046; out.append(K.pipe('bar', [(-w * 0.86, 0, z + 0.034), (-w * 0.84, 0, z + 0.012), (-w * 0.80, 0, z), (w * 0.80, 0, z), (w * 0.84, 0, z + 0.012), (w * 0.86, 0, z + 0.034)], 0.0042, wood, 6 if few else 8, res=2))
     return h, out
 
 
 def clipped(K, w=0.19, z=-0.115, at=0.145, steel=None, few=False):      # a hanger of steel wire with two clips
-    steel = steel or K.paint('#c9c6bf', 0.24, 1.0); r = RAIL + 0.0018; n = 4 if few else 8
-    out = [K.pipe('hook', [(0, 0, z), (0, 0, z + 0.05), (0.004, 0, -0.030)] + [(r * math.sin(a), 0, r * math.cos(a)) for a in (math.radians(v) for v in range(150, -100, -50 if few else -25))], 0.0017, steel, n, res=2 if few else 3), K.pipe('bar', [(-w, 0, z), (w, 0, z)], 0.0026, steel, n, res=1)]
+    steel = steel or K.paint('#c9c6bf', 0.24, 1.0); r = RAIL + 0.0018; n = 3 if few else 6
+    out = [K.pipe('hook', [(0, 0, z), (0, 0, z + 0.05), (0.004, 0, -0.030)] + [(r * math.sin(a), 0, r * math.cos(a)) for a in (math.radians(v) for v in range(150, -100, -80 if few else -30))], 0.0017, steel, n, res=1 if few else 2), K.pipe('bar', [(-w, 0, z), (w, 0, z)], 0.0026, steel, n, res=1)]
     for s in (-1, 1): x = s * at; out += [K.box('clip', x - 0.011, -0.0062, z - 0.030, x + 0.011, 0.0062, z + 0.006, steel, 0.0025, 1)] + ([] if few else [K.box('pad', x - 0.0125, -0.0078, z - 0.036, x + 0.0125, 0.0078, z - 0.026, K.paint('#2b2a29', 0.7), 0.002, 1)])
     return out
 
@@ -129,9 +130,9 @@ class Top:      # cut, sewn and hung up: what all tops and coats have in common
     def label(T, mat=None):      # sewn in at the back of the neck
         nb = T.m['nb']; o = T.S.patch('back', [(-0.022, -nb - 0.030), (0.022, -nb - 0.030), (0.022, -nb - 0.010), (-0.022, -nb - 0.010)], mat or T.K.paint('#e9e4d8', 0.6), -0.0045, name='label', rim=False, off=(9, 0)); T.add.append(o)
 
-    def ready(T, tris, few=800, thick=0.0022, deep=0.014, half=0.030, soft=0.045, wave=0.004, hem=None):
+    def ready(T, tris, few=440, thick=0.0022, deep=0.014, half=0.030, soft=0.045, wave=0.004, hem=None):
         g = T.g; thin(g, few if T.side else tris); hems(g, hem, thick, 0 if T.side else deep); hasattr(T, 'h') and clear(g, T.h, 0.0035); above(g, T.add, 0.0010)
-        if T.side: [thin(o, max(14, int(len(o.data.polygons) * 0.13))) for o in T.add if len(o.data.polygons) > 30]
+        if T.side: [thin(o, max(10, int(len(o.data.polygons) * 0.07))) for o in T.add if len(o.data.polygons) > 20]
         o = join('prop', [g] + T.add + getattr(T, 'under', []) + T.parts)
         if T.side: flatten(o, half, soft, wave, T.seed)
         return join('prop', [o] + tag(T, o))
@@ -199,7 +200,7 @@ def coat(K, seed=5, side=False, tris=2900, cloth=None, frames=130, e=0.030, L=1.
     if L < 0.9: T.lay('front', [(0.085, -0.300), (0.180, -0.292), (0.180, -0.270), (0.085, -0.278)], cloth, 0.0030, name='welt', off=(4.9, 0))
     # the lining, seen through the neck: a second back, a little inside the first
     o = T.S.patch('back', [(-0.20, -0.42), (0.20, -0.42), (0.185, -0.07), (0.082, -0.020), (-0.082, -0.020), (-0.185, -0.07)], lining, -0.011, e=0.03, name='lining', rim=False, off=(8, 0)); o.data.flip_normals(); T.under.append(o)
-    return T.ready(tris, 760, thick=0.0034, half=0.036, soft=0.05)
+    return T.ready(tris, 440, thick=0.0034, half=0.036, soft=0.05)
 
 
 def blazer(K, **k): return coat(K, **dict(dict(L=0.75, vee=0.36, buttons=2, seed=6, cloth=K.mat('suiting', slot='tint'), tris=2700), **k))
@@ -214,14 +215,14 @@ def slip(K, seed=7, side=False, tris=2600, cloth=None, frames=130, e=0.028, L=1.
     for k in (0, -1):      # the straps go up over the hanger, a little inside of its ends
         a, b = at('front', k), at('back', k); s = 1 if a.x > 0 else -1; x = s * 0.128; z = TOP - 0.060 * (0.128 / w) ** 1.35 + 0.0125; T.add.append(K.pipe('strap', [a, (a.x * 0.6 + x * 0.4, -0.022, (a.z + z) / 2), (x, -0.012, z - 0.012), (x, 0, z), (x, 0.012, z - 0.012), (b.x * 0.6 + x * 0.4, 0.022, (b.z + z) / 2), b], 0.0026, cloth, 4 if side else 6, res=2 if side else 4))
     for p in ('front', 'back'): T.add.append(K.pipe('edge', T.S.line(p, C.panels[p]['edges'][3][1], 0.0004, 0.02), 0.0016, cloth, 4, res=1))
-    return T.ready(tris, 850, thick=0.0014, half=0.032)
+    return T.ready(tris, 440, thick=0.0014, half=0.032)
 
 
 def dress(K, seed=7, side=False, tris=2600, cloth=None, frames=130, e=0.028, L=1.08, kind='jersey'):      # a day dress with sleeves, narrow at the waist
     cloth = cloth or K.mat('cotton', slot='tint'); m = dict(wn=0.088, ws=0.205, sd=0.040, wb=0.250, ah=0.235, L=L, wh=0.370, nf=0.150, nb=0.018, vee=True, round_hem=0.03, Ls=0.40, wc=0.140, b=0.180); T = Top(K, 'dress', cloth, kind, seed, e, frames, m, side=side, w=0.195); T.ring(cloth, 0.009, 0.0016, 0.1, rows=4); [T.band('slv_' + q, -0.141, 0.141, -0.402, -0.375, cloth, 0.0016, name='cuff', off=(4.2, 0)) for q in 'rl']
     T.add.append(T.S.patch('front', [(-0.262, -0.440), (0.262, -0.440), (0.262, -0.412), (-0.262, -0.412)], cloth, 0.0020, name='belt', off=(4.4, 0))); T.add.append(T.S.patch('back', [(-0.262, -0.440), (0.262, -0.440), (0.262, -0.412), (-0.262, -0.412)], cloth, 0.0020, name='belt', off=(4.4, 0)))
     if not side: T.label()
-    return T.ready(tris, 850, thick=0.0016, half=0.032)
+    return T.ready(tris, 440, thick=0.0016, half=0.032)
 
 
 def below(K, name, cloth, kind, seed, frames, e, outline, y=0.022, side=False, hold=0.17, z=-0.128, few=False, press=None):      # what hangs from its waistband, held by two clips: outline(sign) -> edges of a panel
@@ -246,19 +247,19 @@ def trousers(K, seed=8, side=False, tris=2300, cloth=None, kind='wool', frames=1
         for p, xs in (('front', (-0.12, 0.12)), ('back', (-0.13, 0, 0.13))): [T.band(p, x - 0.006, x + 0.006, -0.046, 0.006, cloth, 0.0040, name='loop', off=(4.4, x)) for x in xs]
         if jeans:
             for s in (1, -1): P = [(s * 0.055, -0.225), (s * 0.120, -0.245), (s * 0.185, -0.225), (s * 0.190, -0.095), (s * 0.050, -0.095)]; T.lay('back', P if s > 0 else P[::-1], cloth, 0.0020, name='pocket', off=(4.6, s * 0.3))
-    return T.ready(tris, 800, thick=0.0026, deep=0.02, half=0.030, soft=0.04)
+    return T.ready(tris, 440, thick=0.0026, deep=0.02, half=0.030, soft=0.04)
 
 
 def skirt(K, seed=9, side=False, tris=2100, cloth=None, kind='silk', frames=120, e=0.028, L=0.74, waist=0.180, wide=0.42, pleats=0):
     cloth = cloth or K.mat('silk', slot='tint')
     def outline(s): return [('hem', curve((-wide, -L + 0.05), (-wide * 0.5, -L), (0, -L - 0.012), (wide * 0.5, -L), (wide, -L + 0.05))), ('s_r', curve((wide, -L + 0.05), (waist + 0.075, -0.20), (waist, 0))), ('waist', [(waist, 0), (-waist, 0)]), ('s_l', curve((-waist, 0), (-waist - 0.075, -0.20), (-wide, -L + 0.05)))]
-    T = below(K, 'skirt', cloth, kind, seed, frames, e, outline, side=side, hold=0.145); w = waist + 0.004; [T.band(p, -w, w, -0.036, 0.002, cloth, 0.0018, name='waistband', off=(4.0, 0)) for p in ('front', 'back')]; return T.ready(tris, 1000, thick=0.0016, half=0.030)
+    T = below(K, 'skirt', cloth, kind, seed, frames, e, outline, side=side, hold=0.145); w = waist + 0.004; [T.band(p, -w, w, -0.036, 0.002, cloth, 0.0018, name='waistband', off=(4.0, 0)) for p in ('front', 'back')]; return T.ready(tris, 440, thick=0.0016, half=0.030)
 
 
 def folded(K, seed=11, side=False, cloth=None, rib=None, w=0.285, d=0.335, high=0.056, parts=2, roll=True, neck=0.024, kind=None, jeans=False):      # folded as in a store: the sides behind, then over once (or twice): its round fold looks to -y, its neck lies on top at the back; 0, 0, 0 is the middle of its foot. parts: how many layers one sees at the sides; roll: in front they are one round edge
     from mathutils import noise
     cloth = cloth or K.mat('knit', slot='tint'); r = random.Random(seed); t = high / parts; wob = lambda p, s, k: noise.noise(Vector((p[0] * s + seed, p[1] * s, p[2] * s * 1.6))) * k; ease = lambda x: (lambda q: q * q * (3 - 2 * q))(min(1, max(0, x)))
-    ns, nt, ny, nb = (parts * 4 + 1, 5, 3, 2) if side else (parts * 6 + 1, 10, 7, 4); R = high * 0.46; lean = [r.uniform(-0.0035, 0.0035) for _ in range(parts)]
+    ns, nt, ny, nb = (parts * 3 + 1, 3, 2, 1) if side else (parts * 5 + 1, 8, 6, 3); R = high * 0.46; lean = [r.uniform(-0.0035, 0.0035) for _ in range(parts)]
     def edge(z, c):      # how far a side is drawn in at that height: two (three) round edges with a crease between them, or one
         k = min(parts - 1, int(z / t)); q = min(1, abs((z - (k + 0.5) * t) / (t / 2))); lobes = t * 0.52 * (1 - math.sqrt(1 - q ** 2.6)) + lean[k] * (1 - q); q = min(1, abs((z - high / 2) / (high / 2))); return lobes * c + (1 - c) * high * 0.42 * (1 - math.sqrt(1 - q ** 2.4))
     ys = [(-d / 2 + R * (1 - math.cos(a)), math.sin(a)) for a in (math.radians(v) for v in ((6, 40, 90) if side else (4, 20, 38, 58, 90)))] + [(-d / 2 + R + (d - R - 0.012) * (i + 1) / ny, 1.0) for i in range(ny)] + [(d / 2 - 0.004, 0.94), (d / 2, 0.80)]
@@ -304,7 +305,7 @@ def hoodie(K, seed=13, side=False, tris=2900, cloth=None, rib=None, frames=150, 
         C.sew('hood_r.back', 'hood_l.back'); C.chain([('front.neck', 0.5, 0.0), ('back.neck', 0.0, 0.5)], ['hood_r.base']); C.chain([('front.neck', 0.5, 1.0), ('back.neck', 1.0, 0.5)], ['hood_l.base'])
     T = Top(K, 'hoodie', cloth, 'knit', seed, e, frames, m, side=side, extra=hood); T.ribs(rib, 0.060, 0.0018)
     if not side: P = [(-0.165, -L + 0.062), (0.165, -L + 0.062), (0.165, -L + 0.120), (0.108, -L + 0.250), (-0.108, -L + 0.250), (-0.165, -L + 0.120)]; T.lay('front', P, cloth, 0.0030, name='pouch', off=(5.4, 0)); T.add += [K.pipe('cord', T.S.line('front', [(s * 0.034, -0.078), (s * 0.040, -0.160), (s * 0.036, -0.255 - 0.02 * s)], 0.0044, 0.02), 0.0024, K.paint('#e9e5db', 0.8), 6, res=2) for s in (1, -1)]
-    return T.ready(tris, 800, thick=0.0036, half=0.036)
+    return T.ready(tris, 440, thick=0.0036, half=0.036)
 
 
 def jacket(K, seed=14, side=False, tris=2800, cloth=None, rib=None, frames=130, e=0.027, L=0.68, down=False, kind='nylon', dark=None, metal=None):      # a zipped jacket with a stand-up collar. down: quilted and filled
@@ -319,7 +320,7 @@ def jacket(K, seed=14, side=False, tris=2800, cloth=None, rib=None, frames=130, 
     else: T.ribs(rib, 0.055, 0.0018); T.ring(rib, 0.055, 0.0040, 0.10)
     z = 0.0105 if down else 0.0016; T.band('front', -0.0085, 0.0085, -L + 0.004, -0.070, dark, z, name='tape', off=(5.0, 0)); T.band('front', -0.0024, 0.0024, -L + 0.004, -0.070, metal or K.paint('#b9bcc0', 0.3, 1.0), z + 0.0016, name='zip', off=(5.1, 0))
     if not side: [T.lay('front', [(s * 0.150 - 0.004, -L + 0.110), (s * 0.150 + 0.004, -L + 0.110), (s * 0.120 + 0.004, -L + 0.270), (s * 0.120 - 0.004, -L + 0.270)], dark, z + 0.0004, name='pocket', off=(5.2, s * 0.2)) for s in (1, -1)]
-    return T.ready(tris, 1500, thick=0.0030, half=0.042 if down else 0.034, soft=0.06 if down else 0.045)
+    return T.ready(tris, 620 if down else 460, thick=0.0030, half=0.042 if down else 0.034, soft=0.06 if down else 0.045)
 
 
 def puffer(K, **k): return jacket(K, **dict(dict(down=True, seed=15, L=0.70, e=0.024, tris=4600), **k))

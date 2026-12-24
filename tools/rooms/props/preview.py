@@ -3,7 +3,7 @@ import sys, json, os, math
 import numpy as np
 from pathlib import Path
 from PIL import Image, ImageDraw
-LIB = Path(os.environ.get('ROOMLIB', 'room_library/lib')); PREV = Path(os.environ.get('PROPWORK', Path(__file__).resolve().parents[4] / 'work')) / 'prev'
+LIB = Path(os.environ.get('ROOMLIB') or Path(__file__).resolve().parents[3] / 'lib'); PREV = Path(os.environ.get('PROPWORK', Path(__file__).resolve().parents[3] / 'work')) / 'prev'
 lin = lambda s: np.where(s <= 0.04045, s / 12.92, ((s + 0.055) / 1.055) ** 2.4); srg = lambda l: np.where(l <= 0.0031308, l * 12.92, 1.055 * np.clip(l, 0, None) ** (1 / 2.4) - 0.055)
 hexc = lambda h: lin(np.array([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)])) if isinstance(h, str) else np.array(h, float)
 _t = {}

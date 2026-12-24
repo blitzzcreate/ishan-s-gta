@@ -4,7 +4,7 @@ import numpy as np
 from pathlib import Path
 from PIL import Image
 Image.MAX_IMAGE_PIXELS = None
-LIB = Path(os.environ.get('ROOMLIB', 'room_library/lib')); SRC = LIB / 'src'
+LIB = Path(os.environ.get('ROOMLIB') or Path(__file__).resolve().parents[3] / 'lib'); SRC = LIB / 'src'
 TYPE = {5120: 'i1', 5121: 'u1', 5122: '<i2', 5123: '<u2', 5125: '<u4', 5126: '<f4'}; WIDE = dict(SCALAR=1, VEC2=2, VEC3=3, VEC4=4, MAT4=16)
 
 

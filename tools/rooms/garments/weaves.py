@@ -4,7 +4,7 @@ import sys, os, json, math
 import numpy as np
 from pathlib import Path
 from PIL import Image
-LIB = Path(os.environ.get('ROOMLIB', 'room_library/lib')) / 'mats'
+LIB = Path(os.environ.get('ROOMLIB') or Path(__file__).resolve().parents[3] / 'lib') / 'mats'
 N = 512
 
 

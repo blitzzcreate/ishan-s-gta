@@ -1,7 +1,7 @@
 # ph.py: Poly Haven (CC0): python3 ph.py tex <id> ... | model <id> ...: fetches the pictures (2k) or the model (1k pictures) once into lib/src/polyhaven/<id>/
 import sys, json, subprocess, os
 from pathlib import Path
-SRC = Path(os.environ.get('ROOMLIB', 'room_library/lib')) / 'src' / 'polyhaven'; API = 'https://api.polyhaven.com/files/'; UA = 'asset-fetch/1.0'
+SRC = Path(os.environ.get('ROOMLIB') or Path(__file__).resolve().parents[3] / 'lib') / 'src' / 'polyhaven'; API = 'https://api.polyhaven.com/files/'; UA = 'asset-fetch/1.0'
 
 def get(pairs):      # [[url, file], ...] at once
     todo = [(u, f) for u, f in pairs if not Path(f).exists()]

@@ -20,5 +20,6 @@ const TWIN = (() => {
   function clear() { for (const q of have.values()) { q.gone = true; if (q.Q) q.Q.free(); if (q.F) { host.remove(q.F.G); q.F.free(); } if (q.pack) INTERIOR.drop(q.pack); } have.clear(); }
   function step() { if (town !== TOWN.id) { clear(); town = TOWN.id; } if (busy || !INSIDE.can) return; const p = INSIDE.of(town).find(p => p.o.twin && !have.has(p.o)); if (p) put(p); }
   function frame() { host.visible = world.visible && (MODE === 'drive' || MODE === 'home'); for (const q of have.values()) if (q.on) { const s = Math.hypot(q.p.x0 + camera.position.x, q.p.z0 - camera.position.z) < SEE; q.F.G.visible = s; q.Q.G.visible = s; } }
-  return { step, frame, there: o => { const q = have.get(o); return q ? q.ready : Promise.resolve(null); }, front: o => { const q = have.get(o); return q && q.on ? q.F : null; }, room(o, yes) { const q = have.get(o); if (!q) return; q.room = yes; if (q.back) q.back.visible = !yes; if (!yes && q.Q) q.Q.set(rest(o)); } };
+  function there(o) { if (town !== TOWN.id) { clear(); town = TOWN.id; } let q = have.get(o); if (!q) { const p = INSIDE.can && INSIDE.of(town).find(p => p.o === o); if (p) q = put(p); } return q ? q.ready : Promise.resolve(null); }      // (somebody may stand at the door before its turn has come: then it is fetched at once)
+  return { step, frame, there, front: o => { const q = have.get(o); return q && q.on ? q.F : null; }, room(o, yes) { const q = have.get(o); if (!q) return; q.room = yes; if (q.back) q.back.visible = !yes; if (!yes && q.Q) q.Q.set(rest(o)); } };
 })();

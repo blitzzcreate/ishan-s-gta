@@ -1,5 +1,5 @@
 # make.py <name ...> [--quick] [--big]      makes garments for the library (props/<name>/): prop.blend, meta.json, look.png. The first time each takes half a minute, the cloth has to fall; after that its settled shape is known (lib/cloth/)
-import sys, time, math, json, os
+import sys, time, math, json, os, tempfile
 from pathlib import Path
 HERE = Path(__file__).resolve().parent; sys.path[:0] = [str(HERE), str(HERE.parent)]
 import bpy, kit, pieces as P, cloth
@@ -33,7 +33,7 @@ def one(name, pics=True):
     what, f, a, tint = MAKE[name]; a = dict(a); t = time.time(); K = kit.Kit(name, 4, 4, 3); K.front_of_test = lambda: None      # (a test picture without a front)
     if 'fabric' in a: a['cloth'] = K.mat(a.pop('fabric'), slot='tint')
     o = f(K, **a); me = o.data
-    if not a.get('side') and name.startswith('hung'): [m.__setitem__('room', json.dumps(dict(q, two=1))) for m, q in ((m, json.loads(m['room'])) for m in me.materials if m and 'room' in m) if q.get('slot') == 'tint']      # (one looks into its neck and its sleeves)
+    if name.startswith('hung') and (not a.get('side') or 'hoodie' in name): [m.__setitem__('room', json.dumps(dict(q, two=1))) for m, q in ((m, json.loads(m['room'])) for m in me.materials if m and 'room' in m) if q.get('slot') == 'tint']      # (one looks into its neck and its sleeves)
     side = a.get('side'); lying = not name.startswith('hung'); cloth.shade(K, o, between=0.040 if side else 0); me.calc_loop_triangles(); tris = len(me.loop_triangles); d = LIB / 'props' / name; d.mkdir(parents=True, exist_ok=True); o.name = 'prop'; o.location = (0, 0, 0)
     c = [v.co for v in me.vertices]; lo, hi = [min(p[i] for p in c) for i in range(3)], [max(p[i] for p in c) for i in range(3)]; size = [round(b - a_, 3) for a_, b in zip(lo, hi)]
     for q in list(o.keys()): del o[q]
@@ -50,7 +50,7 @@ def one(name, pics=True):
             if i: q = bpy.data.objects.new('n', me); K.col['props'].objects.link(q); q.location = (r.uniform(-0.006, 0.006), i * 0.045 + r.uniform(-0.006, 0.006), 0); q.rotation_euler[2] = math.radians(r.uniform(-6, 6)); q.color = (*[v * r.uniform(0.6, 1.5) for v in kit.srgb(tint)], 1)
     from PIL import Image
     im = []
-    for v in (('l',) if lying else ('q',) if side else ('f', 'c') if '--big' not in sys.argv else ('f', 'q', 'c')): p = '/tmp/_g_%s_%d.png' % (name, os.getpid()); K.shot(v, p, 'night', 20 if '--big' in sys.argv else 10, ((360, 480) if '--big' in sys.argv else (270, 360)) if not lying else (480, 360)); im.append(Image.open(p).convert('RGB').copy()); os.remove(p)
+    for v in (('l',) if lying else ('q',) if side else ('f', 'c') if '--big' not in sys.argv else ('f', 'q', 'c')): p = os.path.join(tempfile.gettempdir(), '_g_%s_%d.png' % (name, os.getpid())); K.shot(v, p, 'night', 20 if '--big' in sys.argv else 10, ((360, 480) if '--big' in sys.argv else (270, 360)) if not lying else (480, 360)); im.append(Image.open(p).convert('RGB').copy()); os.remove(p)
     s = Image.new('RGB', (sum(i.width for i in im), im[0].height)); x = 0
     for i in im: s.paste(i, (x, 0)); x += i.width
     s.save(d / 'look.png')

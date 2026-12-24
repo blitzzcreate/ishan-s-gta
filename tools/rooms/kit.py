@@ -8,7 +8,7 @@ import numpy as np
 from mathutils import Vector, Matrix
 from pathlib import Path
 
-LIB = Path(os.environ.get('ROOMLIB', 'room_library/lib'))      # props/<name>/, mats/<name>/, hdri/: too big for the repository. README.md says where all of it comes from
+LIB = Path(os.environ.get('ROOMLIB') or Path(__file__).resolve().parents[2] / 'lib')      # props/<name>/, mats/<name>/, hdri/: too big for the repository. README.md says where all of it comes from
 D2R = math.pi / 180
 
 

@@ -41,7 +41,7 @@ function nearestRoadDir(x, z, maxd = 40) { for (let d = 1.5; d <= maxd; d += 1.5
     else if (kind === 2) { const H = (6.2 + r() * 2.2) * sc; solid(H, 0.22); shade(H * 0.54, 0.4); }
     else { const s = (0.9 + r() * 0.8) * sc; stand(s * 1.2, s); }
   }
-  all.push(...SIDEWALK.green); FLORA.plant(all, SQ, world);      // (and what grows in the pots and hedges before the shops: 49_sidewalk.js)
+  all.push(...SIDEWALK.green, ...FRONTS.green); FLORA.plant(all, SQ, world);      // (and what grows in the pots and hedges before the shops: 49_sidewalk.js; and on their walls: 41_fronts.js)
 }
 
 yield;

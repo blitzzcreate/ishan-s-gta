@@ -6,7 +6,7 @@ from pathlib import Path
 from PIL import Image
 from scipy import ndimage as nd
 Image.MAX_IMAGE_PIXELS = None
-LIB = Path(os.environ.get('ROOMLIB', 'room_library/lib')); PH = LIB / 'src' / 'polyhaven'; BI = LIB / 'src' / 'bistro' / 'textures' / 'shared' / 'tiling'
+LIB = Path(os.environ.get('ROOMLIB') or Path(__file__).resolve().parents[3] / 'lib'); PH = LIB / 'src' / 'polyhaven'; BI = LIB / 'src' / 'bistro' / 'textures' / 'shared' / 'tiling'
 lin = lambda s: np.where(s <= 0.04045, s / 12.92, ((s + 0.055) / 1.055) ** 2.4)
 srg = lambda l: np.where(l <= 0.0031308, l * 12.92, 1.055 * np.clip(l, 0, None) ** (1 / 2.4) - 0.055)
 hexc = lambda h: lin(np.array([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]))

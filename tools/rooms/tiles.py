@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
-LIB = Path(os.environ.get('ROOMLIB', 'room_library/lib')) / 'mats'; TAU = 2 * np.pi
+LIB = Path(os.environ.get('ROOMLIB') or Path(__file__).resolve().parents[2] / 'lib') / 'mats'; TAU = 2 * np.pi
 
 
 def noise(n, scale, seed, sharp=1.0):      # clouds that join at the edges, about `scale` dots wide: mean 0, spread 1

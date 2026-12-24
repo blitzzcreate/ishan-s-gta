@@ -87,7 +87,7 @@ def build(K):
     # ox-blood boards all round up to a black rail, a dark molding under the ceiling
     def dado(A, a0, a1, z=1.08): P.beads(A, a0, a1, 0.0, z, ox, 0.095, 0.0, 0.003, 0.014); A.box('rail', a0, -0.034, z, a1, 0, z + 0.05, black, 0.005, 0); A.box('foot', a0, -0.022, 0, a1, 0, 0.11, black, 0.004, 0); A.box('mid', a0, -0.018, 0.52, a1, 0, 0.535, black, 0)
     crown = lambda A, a0, a1: P.along(A, 'crown', a0, a1, H - 0.075, [[0, 0.0], [0, 0.012], [0.03, 0.030], [0.075, 0.055], [0.075, 0.0]], dark); LW = At(K, -W, 0, 90)
-    dado(LW, 0, BK); crown(LW, 0, BK); dado(TW, -6.93, 0); crown(TW, -D_, 0); dado(TW, -D_, -7.87); [dado(IN, a_, b_, Z0 - 0.05 if low else 1.08) for a_, b_, low in ((-PX, -DOOR - 0.74 + 0.0, True), (-DOOR + 0.74, 4.7, True))]; crown(IN, -W, W); crown(SW, 0, D_); crown(At(K, W, 0, 270), -D_, 0)
+    dado(LW, 0, BK); crown(LW, 0, BK); dado(TW, -6.93, 0); crown(TW, -D_, 0); dado(TW, -D_, -7.87); [dado(IN, a_, b_, Z0 - 0.05 if low else 1.08) for a_, b_, low in ((-PX, -DOOR - 0.74 + 0.0, True), (-DOOR + 0.74, 4.7, True))]; crown(IN, -W, W); crown(SW, 0, D_); crown(At(K, W - 0.003, 0, 270), -D_, 0)
     [IN.box('sill', a_, -0.10, Z0 - 0.02, b_, 0.14, Z0 + 0.012, black, 0.005, 0) for a_, b_ in ((-1.49, -0.08), (1.64, 3.05), (3.21, 4.62), (-3.05, -1.65), (-4.62, -3.21))]
     # its far wall: a piece that stands forward with the screen on it, a recess beside it
     CX0, CX1, CY = -3.35, -1.35, 5.95; CF = At(K, 0, CY, 180); X.plate(CF, 'breast', [(CX0, 0), (CX1, 0), (CX1, H), (CX0, H)], [], 0.0, ochre); q('breast_r', [(CX1, CY, 0), (CX1, D_, 0), (CX1, D_, H), (CX1, CY, H)], ochre); q('breast_l', [(CX0, BK, 0), (CX0, CY, 0), (CX0, CY, H), (CX0, BK, H)], ochre); X.plate(At(K, 0, BK, 180), 'recess', [(-W, 0), (CX0, 0), (CX0, H), (-W, H)], [], 0.0, ochre); dado(CF, CX0, CX1); crown(CF, CX0, CX1); dado(At(K, 0, BK, 180), -W, CX0); crown(At(K, 0, BK, 180), -W, CX0); dado(At(K, CX0, 0, 270), -BK, -CY); crown(At(K, CX0, 0, 270), -BK, -CY); crown(At(K, CX1, 0, 90), CY, D_); K.wall([(-W, BK), (CX0, BK), (CX0, CY), (CX1, CY), (CX1, D_)])
@@ -122,12 +122,14 @@ def build(K):
         for s in (-1, 1):
             for d in (-0.31, 0.31):
                 k += 1; h = 180 if s > 0 else 0
-                if k in skip: K.put('bp_chair', x + d, y + s * 0.42, h=h); continue
-                D.seat(K, 'bp_chair', x + d, y + s * 0.38, h, t, 0.24, 0.48, by=0.03, deg=7, plate=0.19, at=[x + d, y + s * 1.10] if d < 0 and x < -3 else [x + d * 3.0, y + s * 0.70]); laid(x + d, y + s * 0.19, h)
+                if k in skip:
+                    if s < 0: K.put('bp_chair', x + d, y + s * 0.42, h=h)
+                    continue
+                D.seat(K, 'bp_chair', x + d, y + s * 0.38, h, t, 0.24, 0.48, by=0.03, deg=7, plate=0.19, at=[x + d, 2.38] if d < 0 and x < -3 else [x + d * 3.0, y + s * 0.70]); laid(x + d, y + s * 0.19, h)
     def two(x, y, t, sides):
         K.put('bp_t2', x, y, h=90); K.mark('table', x, y, 0.752, id=t, w=0.70, d=0.76); K.put('salt_pepper_glass', x + 0.10, y + 0.05, 0.753, h=20, solid=False); K.put('bp_posy', x + 0.12, y - 0.08, 0.753, solid=False)
         for h, at in sides: e = D.to(x, y, h, -0.38 if h in (0, 180) else -0.35); D.seat(K, 'bp_chair', e[0], e[1], h, t, 0.24, 0.48, by=0.03, deg=7, plate=0.18, at=at); laid(*D.to(x, y, h, -0.18), h)
-    four(-3.90, 1.08, 'a', (1,)); four(-3.90, 3.84, 'b', (3,)); four(-1.25, 3.75, 'c'); two(1.22, 1.75, 'd', ((0, [0.55, 1.05]), (180, [0.55, 2.45]))); two(1.22, 4.25, 'e', ((0, [0.55, 3.55]), (180, [0.55, 4.95])))
+    four(-3.90, 1.08, 'a', (1,)); four(-3.90, 3.66, 'b', (3,)); four(-1.25, 3.75, 'c'); two(1.22, 1.75, 'd', ((0, [0.55, 1.05]), (180, [0.55, 2.45]))); two(1.22, 4.25, 'e', ((0, [0.55, 3.55]), (180, [0.55, 4.95])))
     K.put('bp_t2', -4.02, 6.25, h=0); K.mark('table', -4.02, 6.25, 0.752, id='f', w=0.76, d=0.70); [(D.seat(K, 'bp_chair', -4.02 + 0.0, 5.90, 0, 'f', 0.24, 0.48, by=0.03, deg=7, plate=0.18, at=[-4.02, 5.05]), laid(-4.02, 6.07, 0))]; K.put('bp_posy', -3.9, 6.4, 0.753, solid=False)
 
     # ============================================================= on the walls: plates of brass and china in a row close under the ceiling, pictures, lamps with black shades
@@ -184,7 +186,7 @@ def build(K):
 
     # ---- who stands and walks where
     K.wall([(DOOR + 0.47, 0), (W, 0), (W, D_), (-W, D_), (-W, 0), (DOOR - 0.47, 0)]); way = lambda *p, **k: K.mark('way', 0, 0, pts=[list(q_) for q_ in p], **k)
-    way((DOOR, 0.45), (-0.80, 1.3), (-0.35, 2.45), (0.10, 3.0), (0.10, 4.6), (0.05, 5.45), (1.20, 5.9), (1.20, 7.4), (0.75, 8.6)); way((-0.35, 2.45), (-2.45, 2.42), (-2.55, 3.4), (-2.55, 5.1), (0.05, 5.45)); way((-0.80, 1.3), (-2.3, 1.45)); way((-2.45, 2.42), (-3.3, 2.44), (-4.2, 2.45)); way((-0.80, 1.3), (0.15, 1.25)); way((-2.55, 5.1), (-4.0, 4.85)); way((1.20, 7.4), (2.35, 7.4), (2.35, 5.4), (2.35, 3.0)); way((1.20, 7.4), (0.0, 7.45), (-0.2, 7.3), staff=1)
+    way((DOOR, 0.45), (-0.80, 1.3), (-0.35, 2.45), (0.10, 3.0), (0.10, 4.6), (0.05, 5.45), (1.20, 5.9), (1.20, 7.4), (0.75, 8.6)); way((-0.35, 2.45), (-2.45, 2.42), (-2.55, 3.4), (-2.55, 5.1), (0.05, 5.45)); way((-0.80, 1.3), (-2.3, 1.45)); way((-2.45, 2.42), (-3.3, 2.38), (-4.2, 2.38)); way((-0.80, 1.3), (0.15, 1.25)); way((-2.55, 5.1), (-4.0, 5.05)); way((1.20, 7.4), (2.35, 7.4), (2.35, 5.4), (2.35, 3.0)); way((1.20, 7.4), (0.0, 7.45), (-0.2, 7.3), staff=1)
     K.mark('stand', -0.15, 7.18, h=180, role='host'); K.mark('stand', 0.25, 5.30, h=180, role='server'); K.mark('order', -0.24, 5.62, 1.25, 0, at=[-0.24, 6.4]); K.mark('idle', 0.0, 1.55, h=0, role='queue', n=2); K.mark('idle', 2.45, 6.2, h=90, role='browse')
 
     K.cam('door', (-3.4, -8.6, 1.65), (-0.9, 0, 2.05), 24); K.cam('street', (6.8, -3.9, 1.6), (-3.2, -0.9, 2.05), 26); K.cam('in', (-0.15, 1.25, 1.55), (0.35, 6.3, 1.35), 22); K.cam('left', (0.9, 0.8, 1.5), (-3.9, 5.2, 1.35), 21); K.cam('shop', (2.3, 8.6, 1.55), (3.6, 1.0, 1.3), 22)

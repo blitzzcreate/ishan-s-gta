@@ -11,7 +11,7 @@ import numpy as np
 from pathlib import Path
 from PIL import Image
 
-LIB = Path(os.environ.get('ROOMLIB', 'room_library/lib')); SRC, OUT = LIB / 'src' / 'polyhaven', LIB / 'mats'
+LIB = Path(os.environ.get('ROOMLIB') or Path(__file__).resolve().parents[2] / 'lib'); SRC, OUT = LIB / 'src' / 'polyhaven', LIB / 'mats'
 lin = lambda c: np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4); srgb = lambda c: np.where(c <= 0.0031308, c * 12.92, 1.055 * np.maximum(c, 1e-9) ** (1 / 2.4) - 0.055)
 load = lambda n, k, m='RGB': np.asarray(Image.open(next(p for e in ('png', 'jpg') if (p := SRC / n / f'{k}.{e}').exists())).convert(m)).astype('f4') / 255
 LUM = np.array([0.2126, 0.7152, 0.0722], 'f4'); MID = 0.36      # MID: how bright (in light) the mean of a surface is in its picture: there is room for what is 2.7 times brighter

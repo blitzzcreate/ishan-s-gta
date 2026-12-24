@@ -57,7 +57,7 @@ def main(name, path):
     elif name in HATS or name in NECKS:
         o = taken.build(K, T, ['hat:' + HATS[name] if name in HATS else 'neck:' + NECKS[name]], 'ware_' + name, m, 512); c = [v.co for v in o.data.vertices]; low, mx, my = min(p.z for p in c), sum(p.x for p in c) / len(c), sum(p.y for p in c) / len(c)
         for v in o.data.vertices: v.co -= Vector((mx, my, low))
-        o = save(K, 'ware_' + name, [o], name, 1700); o.color = (*lin(0x8a6a48), 1); look(K, [o], 'ware_' + name, 0.42, 0.07)
+        o = save(K, 'ware_' + name, [o], name, one=name in NECKS, tris=900 if name in NECKS else 1700); o.color = (*lin(0x8a6a48), 1); look(K, [o], 'ware_' + name, 0.42, 0.07)
     elif name in BAGS:
         a = T.pieces['bag:' + BAGS[name]]; yaw = dict(tote=0.52, handbag=0.46).get(name)
         if yaw is not None:      # it hangs aslant beside the hip: set straight, and without what goes over the shoulder
@@ -65,11 +65,12 @@ def main(name, path):
                 p, n = q['p'], q['n']; c, s = math.cos(yaw), math.sin(yaw); R = np.array([[-c, s, 0], [-s, -c, 0], [0, 0, 1]]) @ np.diag([1, 1, 1.0]); q['p'] = p @ R.T; q['n'] = n @ R.T
             top = T.sole + (1.047 if name == 'tote' else 0.962); body = np.concatenate([q['p'][q['p'][:, 2] < top - 0.02] for q in a]); mid = (body.min(0) + body.max(0)) / 2; keep = (lambda p: p[2] < top) if name == 'tote' else (lambda p: p[2] < top or p[2] < T.sole + 1.036 and abs(p[0] - mid[0]) < 0.080)
         else:      # what is worn across the body hangs on a hook here: its strap goes up to one point
+            if name == 'messenger': c, s = math.cos(-0.10), math.sin(-0.10); R = np.array([[c, 0, -s], [0, 1, 0], [s, 0, c]]); [q.__setitem__('p', q['p'] @ R.T) or q.__setitem__('n', q['n'] @ R.T) for q in a]      # (it hangs a little aslant on whoever wears it)
             top = T.sole + dict(messenger=1.125, sling=1.10, backpack=9).get(name, 9); body = np.concatenate([q['p'][q['p'][:, 2] < top] for q in a]); mid = (body.min(0) + body.max(0)) / 2; peak = max(q['p'][:, 2].max() for q in a); keep = None
             if name == 'messenger': [q.__setitem__('ix', q['ix'][q['on'][q['ix']].all(1)]) for q in a]      # (it stands on a shelf, its strap behind it)
             elif name != 'backpack':
                 for q in a: p = q['p']; t = np.clip((p[:, 2] - top + 0.03) / (peak - top), 0, 1); k = (1 - t) ** 0.75; p[:, 0] = mid[0] + (p[:, 0] - mid[0]) * k; p[:, 1] = mid[1] + (p[:, 1] - mid[1]) * k + 0.012 * t * np.sign(p[:, 1] - mid[1])
-        o = taken.build(K, T, ['bag:' + BAGS[name]], 'ware_' + name, m, 512, keep=keep); low = min(v.co.z for v in o.data.vertices)
+        o = taken.build(K, T, ['bag:' + BAGS[name]], 'ware_' + name, m, 512, keep=keep, plain=name == 'tote'); low = min(v.co.z for v in o.data.vertices)
         for v in o.data.vertices: v.co -= Vector((mid[0], mid[1], low))
         more = []
         if name == 'tote': m2 = K.mat('leather', tint='#d8d8d8', slot='tint'); more = [K.pipe('handle', [(-0.085, e * 0.017, 0.325), (-0.084, e * 0.019, 0.368), (-0.074, e * (0.024 + 0.010 * (e > 0)), 0.452), (-0.040, e * 0.034, 0.512), (0.004, e * 0.040, 0.528), (0.046, e * 0.034, 0.508), (0.074, e * 0.024, 0.448), (0.081, e * 0.019, 0.366), (0.082, e * 0.017, 0.325)], 0.0058, m2, 8, res=4) for e in (1, -1)]

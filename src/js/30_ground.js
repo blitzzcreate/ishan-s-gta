@@ -48,11 +48,14 @@ const FAR_GLSL = `
 }`;
 const sideU = { value: new THREE.Vector4(0, 0, 0, 0) }, homes2U = { value: new THREE.Vector4(0, 0, 1, 1) };      // while two towns are in the picture (88_skyline.js): beyond the line between them this town's ground has the pattern of the other one. xy: from this town's place to the other's, z: the line, w: on which side of it (0: only this town)
 const homesU = { value: new THREE.Vector4(0, 0, 1, 1) };      // where the houses are real (34_outskirts.js: middle, half size), so that none are drawn on the ground
+// Slabs of cast concrete, two feet by one, laid like bricks with a joint as wide as a finger is thick, no two of quite the same gray
+const SLABS = `{ vec2 z = vec2( 0.61, 0.305 ), sq = vGP.xz / z; sq.x += mod( floor( sq.y ), 2.0 ) * 0.5; vec2 si = floor( sq ), sf = ( 0.5 - abs( fract( sq ) - 0.5 ) ) * z; float sw = max( fwidth( vGP.x ), fwidth( vGP.z ) ) * 0.5 + 1e-4; vec3 h = fract( vec3( si.xyx ) * vec3( 0.1031, 0.1030, 0.0973 ) ); h += dot( h, h.yzx + 33.33 ); h = fract( ( h.xxy + h.yzz ) * h.zyx );
+  vec2 sj = clamp( ( min( sf + sw, 0.0045 ) - max( sf - sw, - 0.0045 ) ) / ( 2.0 * sw ), 0.0, 1.0 ); diffuseColor.rgb *= mix( vec3( 1.0 ), ( 0.86 + 0.24 * h.x ) * mix( vec3( 1.035, 1.0, 0.95 ), vec3( 0.97, 1.0, 1.03 ), h.y ), clamp( 0.25 / sw - 0.2, 0.0, 1.0 ) ) * ( 1.0 - 0.62 * ( 1.0 - ( 1.0 - sj.x ) * ( 1.0 - sj.y ) ) ); }`;
 const MT = {
   asphalt: surfMat('asphalt', { color: 0xdcdce0, far: 0.55, wet: 1, side: DS }), lot: surfMat('asphalt', { color: 0xfffbf4, far: 0.7, wet: 0.9, side: DS }),
   gutter: surfMat('concrete', { color: 0xaeaca4, far: 0.6, wet: 1.15, side: DS }), paverRoad: surfMat('paver', { color: 0xcf9d86, turn: false, far: 0.4, wet: 0.9, side: DS }),
   curb: surfMat('concrete', { color: 0xe4e2da, far: 0.5, wet: 0.45, side: DS }), walk: surfMat('concrete', { color: 0xd9d5cb, far: 0.6, wet: 0.55, side: DS }),
-  paverwalk: surfMat('paver', { color: 0xd9b7a2, turn: false, far: 0.45, wet: 0.55, side: DS }), pave: surfMat('paver', { color: 0xc9c5ba, turn: false, far: 0.5, wet: 0.55, side: DS }),
+  paverwalk: surfMat('paver', { color: 0xd9b7a2, turn: false, far: 0.45, wet: 0.55, side: DS }), pave: surfMat('concrete', { color: 0xd3cec3, far: 0.6, wet: 0.55, side: DS, extra: SLABS }),
   gravel: surfMat('gravel', { far: 0.4, side: DS }), sand: surfMat('sand', { far: 0.35, side: DS }), dirt: surfMat('dirt', { far: 0.7, wet: 0.95, side: DS }),
   lawn: surfMat('grass', { color: 0xf2fae0, far: 0.5, tint2: 0xf2e6b0, side: DS }), park: surfMat('grass', { color: 0xe2efd0, far: 0.6, tint2: 0xeadfa8, side: DS }),
   grass: surfMat('grass', { color: 0xd8e2c0, far: 0.7, tint2: 0xe6d69c, side: DS }), median: surfMat('grass', { color: 0xcfdcb8, far: 0.7, tint2: 0xdccf96, side: DS }),

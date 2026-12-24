@@ -4,7 +4,7 @@
 #
 # How: everything that stands in the room becomes one mesh, laid out flat in pieces (pack.pieces), and Cycles works out the light that reaches each dot of it, once for each set: the lamps, the sky in the windows, the sun's patch on the floor.
 # What light meets on its way throws it back evenly in its own color (no gloss: gloss makes noise and hardly changes how a room is lit); what it is worked out for counts as white, so that the game may paint the room anew.
-import sys, os, argparse, math, time, json, warnings, hashlib, io
+import sys, os, argparse, math, time, json, warnings, hashlib, io, resource, ctypes
 from pathlib import Path
 warnings.filterwarnings('ignore'); HERE = Path(__file__).resolve().parent; sys.path.insert(0, str(HERE)); import bpy, bmesh, kit, make, pack
 import numpy as np
@@ -15,6 +15,10 @@ NEW = 4      # one more whenever the same room would now be lit otherwise
 GAP = 3      # empty dots round each piece while it is baked, so that the denoiser does not carry light from one to the next
 THREADS = int(os.environ.get('BL_THREADS', 2))
 cpu = lambda: sum(os.times()[:2])
+most = lambda: resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024      # the greatest memory so far (MB)
+def give_back():      # memory that is free goes back to the system at once: over a whole bake that is a third less
+    try: ctypes.CDLL('libc.so.6').malloc_trim(0)
+    except (OSError, AttributeError): pass
 SKY = (0.38, 0.21)      # the street as the sky's light sees it: housefronts across the street, and the ground; the sky itself is 1
 SUN = [[205, 38]]      # where the sun stands if nobody says: over the street, a little from the left, by day
 LUM = np.array([0.2126, 0.7152, 0.0722], 'f4')
@@ -123,7 +127,8 @@ class Bake:
         t = time.time(); sc = B.K.sc; sc.cycles.samples = 1; bpy.context.view_layer.objects.active = B.o; B.o.select_set(True); r = []
         for kind in ('POSITION', 'NORMAL'): bpy.ops.object.bake(type=kind, normal_space='OBJECT', uv_layer='lb', margin=0, use_clear=True); r.append((B.get(B.im), B.air()))
         hit = r[0][0][..., 3] > 0.5; P, N = r[0][0][..., :3].reshape(-1, 3), r[1][0][..., :3].reshape(-1, 3) * 2 - 1; N /= np.maximum(1e-6, np.linalg.norm(N, axis=1, keepdims=True)); B.P, B.N = P, N; ids, w, inside = B.ids.ravel(), B.w, B.inside
-        def ask(p, n):      # the way the dot looks, and if there is the back of something, three more ways
+        def ask(p, n): return np.concatenate([some(p[i:i + 20000], n[i:i + 20000]) for i in range(0, len(p), 20000)] or [np.zeros(0, bool)])      # (a few at a time: as lists they take a lot of memory)
+        def some(p, n):      # the way the dot looks, and if there is the back of something, three more ways
             q = p + n * 0.0003; a = np.where(np.abs(n[:, 2:]) < 0.9, [[0, 0, 1.0]], [[1.0, 0, 0]]); u = np.cross(n, a); u /= np.linalg.norm(u, axis=1, keepdims=True); v = np.cross(n, u); s = [(n * 0.6 + u * 0.8 * math.cos(x) + v * 0.8 * math.sin(x)).tolist() for x in (0.3, 2.4, 4.5)]
             return np.array([inside(a, b, near=0.004) and (inside(a, c, near=0.004) + inside(a, d, near=0.004) + inside(a, e, near=0.004) > 1) for a, b, c, d, e in zip(q.tolist(), n.tolist(), *s)], bool)
         on = np.nonzero(hit.ravel())[0]; bad = np.zeros(len(ids), 'f4'); bad[on] = ask(P[on], N[on]); H = hit.ravel(); k = np.zeros(len(ids), bool)
@@ -132,7 +137,7 @@ class Bake:
         if len(e):
             def step(d): a, b = np.clip(e + d, 0, len(ids) - 1), np.clip(e - d, 0, len(ids) - 1); f, g = H[a] & (ids[a] == ids[e]), H[b] & (ids[b] == ids[e]); return np.where(f[:, None], P[a] - P[e], np.where(g[:, None], P[e] - P[b], 0))
             dx, dy = step(1), step(w); bad[e] = np.mean([ask(P[e] + dx * a + dy * b, N[e]) for a in (-0.33, 0, 0.33) for b in (-0.33, 0, 0.33)], axis=0)
-        A = r[0][1].reshape(-1, 3).tolist(); air = np.array([sum(inside(p, d) for d in AXES) > 2 for p in A]).reshape(-1, 6); print('  hidden: %.0f%% of the dots, %d of %d points in the air; %.1f s' % (100 * bad[on].mean(), air.all(1).sum(), len(air), time.time() - t), flush=True); return bad.reshape(hit.shape), air, hit
+        A = r[0][1].reshape(-1, 3).tolist(); air = np.array([sum(inside(p, d) for d in AXES) > 2 for p in A]).reshape(-1, 6); print('  hidden: %.0f%% of the dots, %d of %d points in the air; %.1f s' % (100 * bad[on].mean(), air.all(1).sum(), len(air), time.time() - t), '%d MB' % most(), flush=True); give_back(); return bad.reshape(hit.shape), air, hit
 
     # The noise that is left is averaged away over the thing the light falls on, whichever pieces it is laid out in: over half a meter where the light changes slowly, over a few centimeters where it does not (at the edge of a shadow).
     # net: for one distance r, which dots belong together: those of the same thing in the same cell of a net r wide, for each of the three ways a spot may look (as in the grid), shared out between neighboring cells
@@ -176,7 +181,7 @@ class Bake:
         K, sc = B.K, B.K.sc; t, u = time.time(), cpu(); [setattr(o, 'hide_render', kind != 'lamps') for o in K.col['lamps'].objects]; [setattr(o, 'hide_render', kind != 'sky') for o in B.win]; lamp = None
         if kind == 'sun': az, el = [v * kit.D2R for v in sun]; lt = bpy.data.lights.new('sun', 'SUN'); lt.energy = math.pi; lt.angle = 0.01; lamp = bpy.data.objects.new('sun', lt); sc.collection.objects.link(lamp); lamp.rotation_euler = Vector((math.sin(az) * math.cos(el), math.cos(az) * math.cos(el), math.sin(el))).to_track_quat('Z', 'Y').to_euler()
         cy = sc.cycles; cy.samples = spp; cy.max_bounces = cy.diffuse_bounces = 0 if part == 'DIRECT' else bounces; bpy.context.view_layer.objects.active = B.o; B.o.select_set(True); bpy.ops.object.bake(type='DIFFUSE', pass_filter={part} if part else {'DIRECT', 'INDIRECT'}, uv_layer='lb', margin=0, use_clear=True)
-        a, p = B.get(B.im), B.air(); lamp and bpy.data.objects.remove(lamp); print('  %-6s %-8s at %d: %.1f s, %.1f of one processor' % (kind, (part or '').lower(), spp, time.time() - t, cpu() - u), flush=True); return a[..., :3], p
+        a, p = B.get(B.im), B.air(); lamp and bpy.data.objects.remove(lamp); print('  %-6s %-8s at %d: %.1f s, %.1f of one processor, %d MB at most so far' % (kind, (part or '').lower(), spp, time.time() - t, cpu() - u, most()), flush=True); give_back(); return a[..., :3], p
 
     def fill(B, L, ok):      # dots that were not reached, or that lie inside something, take from their neighbors in the same piece
         L = np.where(ok[..., None], L, 0).reshape(-1, 3).astype('f4'); ok = ok.ravel().copy(); ids = B.ids.ravel(); w, n = B.w, len(ids); L[ids < 0] = L[ok].mean(0); todo = np.nonzero(~ok & (ids >= 0))[0]
@@ -214,7 +219,7 @@ class Bake:
 def denoise(a):      # the denoiser that comes with Blender, by way of its compositor
     h, w = a.shape[:2]; sc = bpy.data.scenes.new('dn'); r = sc.render; r.engine = 'CYCLES'; r.compositor_device = 'CPU'; r.resolution_x, r.resolution_y = w, h; r.threads_mode = 'FIXED'; r.threads = THREADS; g = bpy.data.node_groups.new('dn', 'CompositorNodeTree'); sc.compositing_node_group = g; g.interface.new_socket('Image', in_out='OUTPUT', socket_type='NodeSocketColor'); N, L = g.nodes, g.links; im = bpy.data.images.new('dn', w, h, float_buffer=True, alpha=True); im.colorspace_settings.name = 'Non-Color'
     b = np.ones((h, w, 4), 'f4'); b[..., :3] = a; im.pixels.foreach_set(b.ravel()); im.update(); n, d, out = N.new('CompositorNodeImage'), N.new('CompositorNodeDenoise'), N.new('NodeGroupOutput'); n.image = im; L.new(n.outputs[0], d.inputs[0]); L.new(d.outputs[0], out.inputs[0]); sc.view_settings.view_transform = 'Raw'; s = r.image_settings; s.file_format = 'OPEN_EXR'; s.color_depth = '32'; s.exr_codec = 'NONE'
-    f = Path(bpy.app.tempdir or '/tmp') / ('dn%d.exr' % os.getpid()); r.filepath = str(f); bpy.ops.render.render(write_still=True, scene=sc.name); q = bpy.data.images.load(str(f)); q.colorspace_settings.name = 'Non-Color'; o = np.empty(w * h * 4, 'f4'); q.pixels.foreach_get(o); [bpy.data.images.remove(i) for i in (im, q)]; bpy.data.scenes.remove(sc); bpy.data.node_groups.remove(g); f.unlink(); return np.maximum(0, o.reshape(h, w, 4)[..., :3])
+    f = Path(bpy.app.tempdir or '/tmp') / ('dn%d.exr' % os.getpid()); r.filepath = str(f); bpy.ops.render.render(write_still=True, scene=sc.name); q = bpy.data.images.load(str(f)); q.colorspace_settings.name = 'Non-Color'; o = np.empty(w * h * 4, 'f4'); q.pixels.foreach_get(o); [bpy.data.images.remove(i) for i in (im, q)]; bpy.data.scenes.remove(sc); bpy.data.node_groups.remove(g); f.unlink(); give_back(); return np.maximum(0, o.reshape(h, w, 4)[..., :3])
 
 
 # ------------------------------------------------------------------------- into the pack
@@ -273,7 +278,7 @@ def pack_light(p, fine, grid, sets, known, F, got=None, home=False):      # home
 
 # ------------------------------------------------------------------------- all of it
 def light(K, plan, spp, px=22, sets=('lamps', 'sky', 'sun')):
-    t = time.time(); B = Bake(K, plan); print('one mesh: %d triangles, %d pieces, %d + %d points in the air; %.1f s' % (B.tris, B.ids.max() + 1, B.ng, B.nc, time.time() - t), flush=True); f, inside, hit = B.hidden(); ok = hit & (f < 0.6); free = np.maximum(1 - f, 0.3)[..., None]; t = time.time(); B.join(ok); nets = [B.net(ok, r) for r in (1.6 / px, 4 / px, 9 / px, 20 / px)]; print('  %d dots to light, %d things; %.1f s' % (ok.sum(), len(set(B.thing.tolist())), time.time() - t), flush=True); res = {}
+    t = time.time(); B = Bake(K, plan); print('one mesh: %d triangles, %d pieces, %d + %d points in the air; %.1f s' % (B.tris, B.ids.max() + 1, B.ng, B.nc, time.time() - t), flush=True); f, inside, hit = B.hidden(); ok = hit & (f < 0.6); free = np.maximum(1 - f, 0.3)[..., None]; t = time.time(); B.join(ok); nets = [B.net(ok, r) for r in (1.6 / px, 4 / px, 9 / px, 20 / px)]; give_back(); print('  %d dots to light, %d things; %.1f s' % (ok.sum(), len(set(B.thing.tolist())), time.time() - t), flush=True); res = {}
     for s in plan['shell']:      # said to whoever builds the room: things whose sides look inward
         n = sum((f[y:y + h, x:x + w] > 0.6).sum() for (w, h), (x, y) in zip(s['wh'], s['ab'] + GAP)); a = s['wh'].prod(1).sum(); a > 40 and n > 0.7 * a and print('  (inside something, or inside out: "%s")' % s['o'].name)
     shape = (*B.fine['n'][::-1], 6); hole = inside[:B.ng].reshape(shape) | (~within(B.air_at, K.outline)).reshape(*shape[:3], 1)

@@ -17,12 +17,13 @@ float wcov( float x, float a, float b, float w ) { return clamp( ( min( x + w, b
 float per( float x, float lo, float hi, float t, float w ) { x -= floor( x / t ) * t; return mix( wcov( x, lo, hi, w ) + wcov( x - t, lo, hi, w ) + wcov( x + t, lo, hi, w ), ( hi - lo ) / t, smoothstep( 0.22 * t, 0.5 * t, w ) ); }
 float wline( float x, float t, float h, float w ) { return per( x + h, 0.0, 2.0 * h, t, w ); }
 vec4 skC( float l, vec2 u, vec2 a, vec2 b ) { vec4 t = textureGrad( tSkinC, vec3( u, l ), a, b ); t.rgb *= 2.7778; return t; }
-vec2 skN( float l, vec2 u, vec2 a, vec2 b ) { return textureGrad( tSkinN, vec3( u, l ), a, b ).xy * 2.0 - 1.0; }
+float gAfar = 0.0;      // 1: so far off that nothing is left of the relief: then it isn't looked up
+vec2 skN( float l, vec2 u, vec2 a, vec2 b ) { return gAfar > 0.5 ? vec2( 0.0 ) : textureGrad( tSkinN, vec3( u, l ), a, b ).xy * 2.0 - 1.0; }
 // what goes with a whole wall (which bond, which mortar) is told by its color, so that it is the same on every floor of a house and on the piers before it
 float seedOf( vec3 c ) { return fract( dot( floor( sqrt( max( c, 0.0 ) ) * 255.0 + 0.02 ), vec3( 0.1731, 0.3177, 0.5313 ) ) ); }
 float gBond = 1.0;      // 0: bricks one over the other, not moved by half a brick from course to course
 void skinAt( float ty, vec2 m, vec2 dx, vec2 dy, float w, vec3 tint, float seed, out vec3 c, out vec3 n, out float ro, out float me ) {
- n = vec3( 0.0, 0.0, 1.0 ); me = 0.0; ro = 0.88; c = tint; vec4 t; vec2 u, a, b, q, id, f; float s = 1.0;
+ gAfar = step( 0.045, w ); n = vec3( 0.0, 0.0, 1.0 ); me = 0.0; ro = 0.88; c = tint; vec4 t; vec2 u, a, b, q, id, f; float s = 1.0;
  if ( ty < 3.5 ) {                          // bricks: 8 by 2 2/3 inches with their joint, or 12 inches long; every course moved by half a brick (long ones: by a third)
   vec2 z = ty > 2.5 ? vec2( 0.2985, 0.0677 ) : vec2( 0.2032, 0.0677 ); q = m / z; float row = floor( q.y ); q.x += gBond * ( ty > 2.5 ? row * 0.3333 : mod( row, 2.0 ) * 0.5 ); id = floor( q ); f = q - id; vec2 h = wh2( id + seed * 61.0 ), g = wh2( id.yx * 1.7 + 11.0 );
   if ( g.x > 0.5 ) { f.x = 1.0 - f.x; s = - 1.0; } u = ( floor( h * vec2( 4.0, 12.0 ) ) + f ) / vec2( 4.0, 12.0 ); a = dx / z / vec2( 4.0, 12.0 ); b = dy / z / vec2( 4.0, 12.0 ); t = skC( ${at('brick')}, u, a, b ); n.xy = skN( ${at('brick')}, u, a, b ) * vec2( s, 1.0 );

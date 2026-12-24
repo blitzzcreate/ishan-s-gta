@@ -1,10 +1,11 @@
 # leaves.py [cell ...]: the twigs that trees, hedges and beds of the streets are made of (src/js/43_flora.js): photographed leaves of Poly Haven (CC0), each a small bent sheet, set on twigs the way
 # they grow, looked at straight from above and written as one picture (color and cover) and one of the way every leaf is turned. python3 -I leaves.py -> work folder: twig_color.png, twig_normal.png
 import sys, os, math
+from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from scipy import ndimage as nd
-LIB = os.environ.get('ROOMLIB', 'room_library/lib'); PH = LIB + '/src/polyhaven/'
+LIB = (os.environ.get('ROOMLIB') or str(Path(__file__).resolve().parents[3] / 'lib')); PH = LIB + '/src/polyhaven/'
 OUT = os.environ.get('LEAVES_OUT', LIB + '/mats/twigs')
 U = 256; GW, GH = 8, 5; SS = 2      # the picture is laid out in fields of 256 dots, eight wide and five high; every field is drawn twice as fine and made smaller
 T_ = 1024 / 616                      # (places in the sheets of leaves were read off at that scale)
@@ -161,7 +162,9 @@ def cells(L):
     cell('ivy', 1, 4, 1, 20, lambda f: mass(f, L, ['h1'], 170, (0.13, 0.21), square=1, up=-0.3, tone=(0.65, 1.1)))
     cell('fern', 2, 4, 1, 21, lambda f: [f.leaf(L[['e1', 'e5', 'e4', 'e2', 'e12'][i % 5]], (0.5 + f.u(-0.05, 0.05), 0.0, f.u(-0.05, 0.05)), (i / 10 - 0.5) * 2.2 + f.u(-0.08, 0.08), f.u(0.72, 0.98) * (0.86 if abs(i - 5) > 3 else 1) * min(1, 0.49 / max(0.3, abs(math.sin((i / 10 - 0.5) * 2.2)))), pitch=f.u(0, 0.3), roll=f.u(-0.3, 0.3), bend=f.u(0.3, 0.9), wide=f.u(0.95, 1.2), tone=f.u(0.8, 1.1), n=9) for i in f.r.permutation(11)])
     cell('grass', 3, 4, 1, 22, lambda f: [f.leaf(L[['b1', 'b2', 'b9', 'b1', 'b2'][int(f.u(0, 5))]], (0.5 + f.u(-0.26, 0.26), -0.02, f.u(-0.2, 0.2)), f.u(-0.42, 0.42), f.u(0.62, 1.0), bend=f.u(0.0, 0.7), roll=f.u(-0.6, 0.6), wide=f.u(0.8, 1.5), tone=f.u(0.7, 1.15), n=8) for i in range(95)])
-    cell('bloom', 4, 4, 1, 23, lambda f: (mass(f, L, ['v7', 'v6', 'v17', 'v10', 'v19'], 150, (0.12, 0.17), square=1, up=0.4, tone=(0.6, 1.2)), [f.leaf(L[['f11', 'f16'][i % 2]], (f.u(0.05, 0.95), f.u(0.03, 0.88), 0.5 + f.u(0, 0.1)), f.u(-3, 3), f.u(0.13, 0.19), pitch=f.u(-0.4, 0.4), roll=f.u(-0.4, 0.4), bend=0.0, fold=0.1, tone=f.u(0.85, 1.1), n=3, own=1) for i in range(30)]), hue=0.5)
+    def flowers(f, n, size, R):      # blossoms among the leaves, thickest in the middle
+        for i in range(n): a, r, q = f.u(0, 6.283), R * math.sqrt(f.u(0, 1)), f.u(0, 6.283); l = f.u(*size); f.leaf(L[['f11', 'f16'][i % 2]], (0.5 + math.cos(a) * r - math.sin(q) * l / 2, 0.5 + math.sin(a) * r - math.cos(q) * l / 2, 0.5 + f.u(0, 0.1)), q, l, pitch=f.u(-0.5, 0.5), roll=f.u(-0.5, 0.5), bend=0.0, fold=0.1, tone=f.u(0.75, 1.1), n=3, own=1)
+    cell('bloom', 4, 4, 1, 23, lambda f: (mass(f, L, ['v7', 'v6', 'v17', 'v10', 'v19', 'i3'], 95, (0.12, 0.18), R=0.43, up=0.5, tone=(0.6, 1.2)), flowers(f, 25, (0.13, 0.19), 0.34)), hue=0.5)
     cell('litter', 5, 4, 1, 24, lambda f: [f.leaf(L[k], (x + 0.25, y + 0.035, 0), a, 0.40, bend=0.5, fold=0.12, wide=w, tone=t, tint=c, own=1, relief=1.0) for k, x, y, a, w, t, c in (('my', 0.0, 0.5, 0.1, 1.0, 0.80, (1.0, 0.88, 0.62)), ('sy', 0.5, 0.5, -0.12, 1.0, 0.66, (1.0, 0.80, 0.62)), ('m2', 0.0, 0.0, 0.15, 1.0, 0.62, (1.25, 0.74, 0.55)), ('i4', 0.5, 0.0, -0.2, 1.25, 0.72, (1.1, 0.82, 0.5)))])      # four leaves that have fallen
     cell('maple2', 6, 4, 1, 25, lambda f: broad(f, L, ['m1', 'm2'], (0.085, 0.125), 1.0, 9, 4, 0.52, sag=0.1, pair=True, yellow=('my', 0.05), stem=0.009, leader=0.9))
     cell('oval2', 7, 4, 1, 26, lambda f: broad(f, L, ['s1', 's2', 's3', 's4', 'i3'], (0.062, 0.10), 1.0, 21, 8, 0.50, sag=0.1, stalk=0.35, yellow=('sy', 0.03), stem=0.009, leader=0.92))

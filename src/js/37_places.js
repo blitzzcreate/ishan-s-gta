@@ -95,12 +95,14 @@ const PLACES = (() => {
   const RUN = { playfair: 1.03, playfairI: 0.9, cormorant: 0.98, cormorantI: 0.9, josefin: 0.94, josefinB: 0.98, oswald: 0.72, caveat: 0.86, pacifico: 0.94, slab: 1.08, mincho: 1.02, mont: 1.14, montL: 1.08, inter: 1.06, round: 1.06, anton: 0.76, bebas: 0.74, didone: 1.0, engraved: 1.22, dancing: 0.86, limel: 1.06 }, wide = (s, face) => [...s].reduce((q, c) => q + (/[iljtfI1.,'’|!:· ]/.test(c) ? 0.29 : /[mwMW&]/.test(c) ? 0.86 : /[A-Z]/.test(c) ? 0.67 : 0.53), 0) * (RUN[face] || 1);
   // What the picture of a room behind a flat front (42_facade.js) is tinted with, so that it goes with the colors that place has: how much more or less light its walls, floor and the rest give back than those of the room the picture was taken in
   const SHARE = { wall: 0.34, wall2: 0.12, floor: 0.20, ceil: 0.10, panel: 0.07, wood: 0.08, front: 0.05, seat: 0.04 }, lin = h => { const c = C(hex(h)); return [c.r, c.g, c.b]; };
+  // which picture of its room a place shows: of most rooms there are two, in other colors and with other guests
+  const shot = o => { const R = WINDOWS.rooms || {}, b = R[o.kind + '2']; return b && hashStr(o.id + 'shot') < 0.5 ? b : R[o.kind] || null; };
   function tint(o) {
-    const w = (WINDOWS.rooms || {})[o.kind], l = o.like && o.like.look, a = [0, 0, 0], b = [0, 0, 0]; if (!w || !l || o.kind !== o.wish) return [1, 1, 1];
+    const w = shot(o), l = o.like && o.like.look, a = [0, 0, 0], b = [0, 0, 0]; if (!w || !l || o.kind !== o.wish) return [1, 1, 1];
     for (const s in SHARE) { const q = w.slots[s]; if (!q) continue; const v = l[s], c = v === undefined ? q[1] : typeof v === 'string' ? lin(v).map((x, i) => x * q[0][i]) : lin(v.tint || v.color || '#ffffff').map((x, i) => x * ((v.lib ? WINDOWS.libs[v.lib] : q[0]) || q[0])[i]); for (let i = 0; i < 3; i++) { a[i] += SHARE[s] * c[i]; b[i] += SHARE[s] * q[1][i]; } }
     const warm = l.warm ? lin(l.warm) : [1, 1, 1], y = warm[0] * 0.2126 + warm[1] * 0.7152 + warm[2] * 0.0722, k = Math.sqrt(l.lamps || 1); return a.map((x, i) => clamp(x / Math.max(b[i], 1e-3) * lerp(1, warm[i] / y, 0.5) * k, 0.3, 2.4));
   }
   // the same opening, asked by whoever builds on that wall: whether something at the spot s along wall i of building b, half as wide as w, would be in it
   const inOpening = (b, i, s, w = 0) => (b.open || []).find(o => o.i === i && (o.span ? s > o.s + o.span[0] - w && s < o.s + o.span[1] + w : s > o.s + o.lo - w && s < o.s + o.hi + w)) || null;
-  return { ROOM, FRONTS, PANES, hex, like, wallOf, roomOf, find, inOpening, tint, write, wide, lettered: false };      // (lettered: whether the lettering of the places has come, 87_print.js)
+  return { ROOM, FRONTS, PANES, hex, like, wallOf, roomOf, find, inOpening, tint, shot, write, wide, lettered: false };      // (lettered: whether the lettering of the places has come, 87_print.js)
 })();

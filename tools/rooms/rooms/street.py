@@ -1,6 +1,6 @@
 # A store for sneakers, sport and the outdoors. Bare concrete, black steel, birch plywood, and lines of light that run across an open ceiling full of ducts. On the left a wall of shoes, one of each, every shelf lit from
 # within; in the middle a block of steps like those beside a playing field, to sit on and try them; on the right rails of hoodies and jackets between two posts; the lines of a court are painted on the floor.
-import math, random, sys
+import math, random, sys, json
 from pathlib import Path
 from mathutils import Vector, Matrix
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent)); import parts as P
@@ -18,9 +18,12 @@ SIZES = dict(stool_try=(0.45, 0.45, 0.44), stool_low=(0.36, 0.36, 0.46), plant_s
 GRAY, DARK, WARM, COOL, LOUD = ['#d9d7d2', '#a3a5a7', '#6c6f73'], ['#3a3c40', '#232427', '#17181b'], ['#c9b28c', '#9a6a3a', '#7a3f28'], ['#6f8fb3', '#3d5f8f', '#1f2a40'], ['#d0632a', '#e58fb0', '#b7cc3a', '#1f5a5c', '#a32a2c']
 
 
+def two(m): q = json.loads(m['room']); q['two'] = 1; m['room'] = json.dumps(q); return m      # (a curtain is seen from both sides)
+
+
 def build(K):
     w, d, h = K.w / 2, K.d, K.h; f = P.fixtures(K); P.ghosts(K, SIZES); T = At(K)
-    m = dict(K=K, T=T, f=f, w=w, d=d, h=h, r=K.rnd, conc=K.mat('concrete_wall', tint='#c9c6c0', slot='wall'), floor=K.mat('concrete_floor', tint='#b3b1ac', slot='floor', rough=0.9), dark=K.paint('#3a3d40', 0.62, slot='wall2'), ceil=K.paint('#54575a', 0.9, slot='ceiling'), ply=K.mat('wood_ply', tint='#d8b98e', slot='wood'), hue=K.paint('#d9622b', 0.5, slot='panel'), line=K.paint('#d9622b', 0.55, slot='tile'), steel=K.paint('#1d1e20', 0.42, 0.7, slot='metal'), zinc=K.paint('#a9adb0', 0.42, 1.0), white=K.paint('#eceae6', 0.7), light=K.glow('#f4f6ff', 9.0, slot='lamp'), soft=K.glow('#f4f6ff', 5.0, slot='lamp'), curtain=K.mat('canvas', tint='#5d6063', slot='cloth'), mirror=K.paint('#eef0f0', 0.02, 1.0), lens=K.glow('#ffffff', 9.0), black=K.paint('#17181a', 0.6))
+    m = dict(K=K, T=T, f=f, w=w, d=d, h=h, r=K.rnd, conc=K.mat('concrete_wall', tint='#c9c6c0', slot='wall'), floor=K.mat('concrete_floor', tint='#b3b1ac', slot='floor', rough=0.9), dark=K.paint('#3a3d40', 0.62, slot='wall2'), ceil=K.paint('#54575a', 0.9, slot='ceiling'), ply=K.mat('wood_ply', tint='#d8b98e', slot='wood'), hue=K.paint('#d9622b', 0.5, slot='panel'), line=K.paint('#d9622b', 0.55, slot='tile'), steel=K.paint('#1d1e20', 0.42, 0.7, slot='metal'), zinc=K.paint('#a9adb0', 0.42, 1.0), white=K.paint('#eceae6', 0.7), light=K.glow('#f4f6ff', 9.0, slot='lamp'), soft=K.glow('#f4f6ff', 5.0, slot='lamp'), curtain=two(K.mat('canvas', tint='#5d6063', slot='cloth')), mirror=K.paint('#eef0f0', 0.02, 1.0), lens=K.glow('#ffffff', 9.0), black=K.paint('#17181a', 0.6))
     for part in (shell, court, shoes, rails, steps, tables, back, window, overhead): part(**m)
     ways(K)
     K.cam('a', (1.95, 0.30, 1.62), (-1.1, 7.6, 1.15), 19); K.cam('b', (0.9, 9.6, 1.62), (-0.9, 0.8, 1.05), 19); K.cam('c', (0.3, 3.3, 1.6), (-4.3, 5.4, 1.25), 22); K.cam('d', (-1.9, 3.9, 1.6), (4.3, 5.0, 1.15), 22); K.cam('e', (-0.6, 8.3, 1.6), (1.4, 12.5, 1.2), 21); K.cam('t', (0.1, 1.35, 1.45), (-0.6, 3.2, 0.8), 30); K.cam('r', (2.35, 1.35, 1.55), (4.1, 3.3, 1.25), 28)
@@ -76,7 +79,7 @@ def steps(K, T, r, ply, soft, steel, white, **_):      # three steps of plywood;
     for x in (-0.35, 0.35, 1.05): K.mark('seat', x, y0 + 0.24, dz, 180, sort='bench', at=[x, y0 - 0.42])
     hold = []
     for k, (n, x, y, z, a, c) in enumerate((('runners', 1.12, y0 + 1.5 * dy, 2 * dz, 200, '#5d6672'), ('hightops', -0.40, y0 + 2.45 * dy, 3 * dz, 150, '#1f2a40'), ('backpack', 0.30, y0 + 2.5 * dy, 3 * dz, 172, '#5d6b4a'), ('platform', 0.95, y0 + 2.45 * dy, 3 * dz, 215, '#f4f2ec'))): K.put('ware_' + n, x, y, z, a, solid=False, tint=c, id=f'S_{k}_0'); hold.append([n, round(x, 3), round(y - 0.2, 3), round(z + 0.05, 3), c])
-    K.put('magazine', -0.45, y0 + 0.35, dz, h=20, solid=False); K.mark('rack', 0.35, y0 + 3 * dy + 0.02, 1.1, 180, id='S', sort='table', w=2.0, at=[0.35, y0 + 3 * dy], holds=hold)
+    K.put('magazine', -0.45, y0 + 0.35, dz, h=20, solid=False); K.mark('rack', 0.35, y0 + 3 * dy + 0.10, 1.1, 180, id='S', sort='table', w=2.0, mid=[0.35, y0 + 3 * dy], holds=hold)
 
 
 def tables(K, T, r, ply, steel, **_):      # a long table of folded jeans and T-shirts

@@ -78,7 +78,7 @@ def collider(o, thick=0.003, grip=30):
     o.modifiers.new('hard', 'COLLISION'); c = o.collision; c.thickness_outer = thick; c.thickness_inner = 0.02; c.cloth_friction = grip; c.damping = 0.4; return o
 
 
-KEEP = Path(os.environ.get('ROOMLIB', 'room_library/lib')) / 'cloth'      # how cloth has settled, so that it has to fall only once
+KEEP = Path(os.environ.get('ROOMLIB') or Path(__file__).resolve().parents[3] / 'lib') / 'cloth'      # how cloth has settled, so that it has to fall only once
 KINDS = {      # how a cloth behaves: weight (kg for each point), how hard it is to stretch, to shear and to bend
     'cotton': dict(mass=0.25, tension=20, shear=8, bend=0.10), 'silk': dict(mass=0.16, tension=15, shear=2, bend=0.01), 'wool': dict(mass=0.45, tension=26, shear=10, bend=0.9), 'knit': dict(mass=0.42, tension=11, shear=2.5, bend=0.06), 'denim': dict(mass=0.45, tension=34, shear=20, bend=1.4), 'jersey': dict(mass=0.28, tension=11, shear=3, bend=0.03), 'nylon': dict(mass=0.30, tension=20, shear=6, bend=0.16)}
 

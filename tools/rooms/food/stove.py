@@ -10,7 +10,7 @@ from pathlib import Path
 warnings.filterwarnings('ignore', category=DeprecationWarning)
 
 HERE = Path(__file__).resolve().parent
-LIB = Path(os.environ.get('ROOMLIB', 'room_library/lib'))
+LIB = Path(os.environ.get('ROOMLIB') or Path(__file__).resolve().parents[3] / 'lib')
 MM = 0.001; D2R = math.pi / 180; TAU = 2 * math.pi
 THREADS = int(os.environ.get('BL_THREADS', 2)); T0 = time.time()
 def say(*a): print('[%5.1f]' % (time.time() - T0), *a, flush=True)

@@ -1,7 +1,7 @@
 // Pictures of the rooms as they are seen from the street, for the flat fronts of the places nobody is near enough to for the room itself (FACADE, 42_facade.js; windows.py puts them on one sheet: src/data/shot_windows.webp).
 // It is run in a page of the game, or a piece of it (then there are guests in the rooms), or in the page of the room bench (bench.py). Each room is taken from several directions (TAU: how far sideways sight goes for each meter inward), from so far off that all lines
 // of sight run side by side, through the plane of its front, the front wall left out. What is kept is the root of the color, a quarter as bright.
-//   SNAP.game(['cafe', 'pub'], 'Feast')   behind the door of that place, one room after the other (best one whose front looks north: no sun falls into it)
+//   SNAP.game(['cafe', 'pub'], 'Feast', 0)   behind the door of that place, one room after the other (best one whose front looks north: no sun falls into it), in the look of that number. With 'cafe2' as a name: a second picture of the same room, best in another look and behind another door, with other guests
 //   SNAP.take(['cafe', 'pub'], 0)         the same in the bench   -> window.__snap: { cafe: { day, sunset, night }, ... }, pictures as data addresses, all directions side by side. window.__out says when it is done
 window.SNAP = (() => {
   const W = 512, H = 208, TAU = [-1.8, -1.0, -0.45, 0, 0.45, 1.0, 1.8], FAR = 60, cam = camera, rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, stencilBuffer: false }), out = new THREE.WebGLRenderTarget(W, H, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, depthBuffer: false });
@@ -20,12 +20,13 @@ window.SNAP = (() => {
     window.__out = ''; const S = window.__snap = window.__snap || {}; try { for (const n of list) { BENCH.go(n, look); BENCH.face(0); BENCH.eye(0); for (let i = 0; i < 400 && BENCH.stats().state === 'loading' || !BENCH.room; i++) await wait(250); const R = BENCH.room, P = R.pack, r = {};
       for (const t of ['day', 'sunset', 'night']) { setTOD(t); await wait(900); for (let i = 0; i < 400 && INTERIOR.jobs.length; i++) await wait(100); await wait(500); r[t] = views({ G: R.G, w: P.w, h: P.h, d: P.d }); } S[n] = r; } window.__out = 'done ' + Object.keys(S).join(' '); } catch (e) { window.__out = 'ERR ' + e.stack; }
   }
-  async function game(list, name) {
-    const me = window.__snapping = (window.__snapping || 0) + 1; window.__out = ''; const S = window.__snap = window.__snap || {}, b0 = INTERIOR.build, p = INSIDE.places.find(q => q.name.startsWith(name)), step = async n => { for (let i = 0; i < n; i++) { __st(1 / 30); INSIDE.frame(1 / 30); if (i % 8 === 0) await wait(10); } };
-    try { INTERIOR.build = (q, o) => b0(q, Object.assign({}, o, { look: 0, name: ' ' })); if (!AFOOT) { P.v = 0; FOOT.out(); } for (const n of list) {
-      if (me !== window.__snapping) return; TEST.room = n; const a = p.fromDoor(0, -3), far = p.fromDoor(0, -120); FOOT.put(far[0], far[1], 0); await step(40); FOOT.put(a[0], a[1], p.out); for (let i = 0; i < 900 && p.state !== 'open'; i++) { await step(4); if (Math.hypot(P.x - a[0], P.z - a[1]) > 1) FOOT.put(a[0], a[1], p.out); } if (p.state !== 'open') { window.__say = n + ' does not come'; continue; } await step(120); const R = p.room, r = {};
+  async function game(list, name, look = 0) {
+    const me = window.__snapping = (window.__snapping || 0) + 1; window.__out = ''; const S = window.__snap = window.__snap || {}, b0 = INTERIOR.build, p = INSIDE.places.find(q => q.name.startsWith(name)), who = [p.name, p.poi], step = async n => { for (let i = 0; i < n; i++) { __st(1 / 30); INSIDE.frame(1 / 30); if (i % 8 === 0) await wait(10); } };
+    try { p.name = ' '; p.poi = Object.assign({}, p.poi, { name: ' ' }); INTERIOR.build = (q, o) => b0(q, Object.assign({}, o, { look, name: ' ', poi: p.poi }));      // (no name is to be read in them: they hang in many windows)
+      if (!AFOOT) { P.v = 0; FOOT.out(); } for (const n of list) {
+      if (me !== window.__snapping) return; TEST.room = n.replace(/2$/, ''); const a = p.fromDoor(0, -3), far = p.fromDoor(0, -120); FOOT.put(far[0], far[1], 0); await step(40); FOOT.put(a[0], a[1], p.out); for (let i = 0; i < 900 && p.state !== 'open'; i++) { await step(4); if (Math.hypot(P.x - a[0], P.z - a[1]) > 1) FOOT.put(a[0], a[1], p.out); } if (p.state !== 'open') { window.__say = n + ' does not come'; continue; } await step(120); const R = p.room, r = {};
       for (const t of ['day', 'sunset', 'night']) { setTOD(t); await step(20); for (let i = 0; i < 400 && INTERIOR.jobs.length; i++) await step(2); await step(30); r[t] = views(R); } S[n] = r; window.__say = n;
-    } window.__out = 'done ' + Object.keys(S).join(' '); } catch (e) { window.__out = 'ERR ' + e.stack; } finally { INTERIOR.build = b0; delete TEST.room; }
+    } window.__out = 'done ' + Object.keys(S).join(' '); } catch (e) { window.__out = 'ERR ' + e.stack; } finally { INTERIOR.build = b0; delete TEST.room; [p.name, p.poi] = who; }
   }
   return { take, game, views, TAU };
 })(); 'snap';

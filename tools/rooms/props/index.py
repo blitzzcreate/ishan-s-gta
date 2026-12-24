@@ -1,7 +1,7 @@
 # index.py: writes lib/INDEX.md from names.txt and from what is in the library
 import json, os
 from pathlib import Path
-LIB = Path(os.environ.get('ROOMLIB', 'room_library/lib')); HERE = Path(__file__).resolve().parent
+LIB = Path(os.environ.get('ROOMLIB') or Path(__file__).resolve().parents[3] / 'lib'); HERE = Path(__file__).resolve().parent
 meta = lambda p: json.loads(p.read_text()) if p.exists() else None
 out, have, plan, sect, seen = ['# What is in the library', '', 'Names are settled: use them at once, what is missing yet shows as a gray box and turns up by itself. **[x]** is in, [ ] is planned. Sizes in meters (w x d x h). Pictures of all: `sheets/`, of each: `props/<name>/look.png`.', ''], 0, 0, '', set()
 for l in (HERE / 'names.txt').read_text().split('\n'):

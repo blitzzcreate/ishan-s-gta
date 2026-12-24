@@ -1,7 +1,7 @@
 # A clothes store of the finer kind. Warm plaster; on the left three arched alcoves of clothes, each lit from behind its edge; on the right a paneled wall with bags and knitwear on shelves, a tall mirror and a rail of coats;
 # a round stone table with folded sweaters in the middle, shoes on a low stone before two fitting rooms behind velvet, a deep chair for whoever waits, and the till beside them under the name of the place.
 # The light comes in layers: a glow over the edge of the lowered ceiling, lines of light one does not see, and small spots that pick out the clothes. The floor between them stays quiet.
-import math, random, sys
+import math, random, sys, json
 from pathlib import Path
 from mathutils import Vector, Matrix
 from mathutils.geometry import delaunay_2d_cdt
@@ -50,9 +50,12 @@ def slab(A, name, pts, z0, z1, mat, e=0.006, top=None):      # it lies flat; its
     A.mesh(name, V, [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(3) for i in range(n)] + [tuple(range(3 * n, 4 * n))], mat, smooth=True, sharp=30)
 
 
+def two(m): q = json.loads(m['room']); q['two'] = 1; m['room'] = json.dumps(q); return m      # (a curtain is seen from both sides)
+
+
 def build(K):
     w, d, h = K.w / 2, K.d, K.h; f = P.fixtures(K); P.ghosts(K, SIZES); T = At(K)
-    m = dict(K=K, T=T, f=f, w=w, d=d, h=h, r=K.rnd, lime=K.mat('plaster_lime', tint="#f4efe6", slot="wall", bump=0.6), niche=K.mat('plaster_lime', tint='#e6d9c6', slot='wall2'), white=K.paint('#f3efe7', 0.88), ceil=K.paint('#f3efe7', 0.88, slot='ceiling'), oak=K.mat('wood_herringbone', tint='#d6bf9f', slot='wood', rough=0.9), panel=K.mat('wood_oak', tint='#b89e80', slot='panel'), brass=K.paint('#b3925a', 0.24, 1.0, slot='metal'), stone=K.mat('terrazzo', tint='#ddd2c1', slot='tile', rough=0.85), velvet=K.mat('plush', tint='#8c4a32', slot='cloth'), black=K.paint('#1b1a19', 0.5), skirt=K.paint('#ece4d6', 0.55, slot='wall'), line=K.glow('#ffe2bd', 6.0, slot='lamp'), mirror=K.paint('#eef0f0', 0.02, 1.0), lens=K.glow('#fff0dc', 9.0), dark=K.paint('#2a2623', 0.7))
+    m = dict(K=K, T=T, f=f, w=w, d=d, h=h, r=K.rnd, lime=K.mat('plaster_lime', tint="#f4efe6", slot="wall", bump=0.6), niche=K.mat('plaster_lime', tint='#e6d9c6', slot='wall2'), white=K.paint('#f3efe7', 0.88), ceil=K.paint('#f3efe7', 0.88, slot='ceiling'), oak=K.mat('wood_herringbone', tint='#d6bf9f', slot='wood', rough=0.9), panel=K.mat('wood_oak', tint='#b89e80', slot='panel'), brass=K.paint('#b3925a', 0.24, 1.0, slot='metal'), stone=K.mat('terrazzo', tint='#ddd2c1', slot='tile', rough=0.85), velvet=two(K.mat('plush', tint='#8c4a32', slot='cloth')), black=K.paint('#1b1a19', 0.5), skirt=K.paint('#ece4d6', 0.55, slot='wall'), line=K.glow('#ffe2bd', 6.0, slot='lamp'), mirror=K.paint('#eef0f0', 0.02, 1.0), lens=K.glow('#fff0dc', 9.0), dark=K.paint('#2a2623', 0.7))
     for part in (shell, alcoves, shelves, coats, fitting, till, middle, window, overhead, waiting): part(**m)
     ways(K)
     K.cam('a', (1.95, 0.30, 1.62), (-1.15, 7.4, 1.18), 19); K.cam('b', (1.55, 9.5, 1.62), (-1.6, 1.0, 1.05), 19); K.cam('c', (0.1, 5.0, 1.6), (-4.2, 3.9, 1.2), 24); K.cam('d', (-1.5, 5.4, 1.6), (4.2, 3.9, 1.05), 22); K.cam('e', (0.2, 6.6, 1.6), (-0.4, 12.4, 1.2), 21); K.cam('t', (-0.75, 2.15, 1.40), (0.10, 3.50, 0.80), 34); K.cam('r', (-2.35, 1.55, 1.52), (-4.0, 3.1, 1.22), 30); K.cam('f', (-0.98, 10.75, 1.55), (-1.50, 12.4, 1.15), 20); K.cam('w', (0.3, -2.6, 1.6), (-0.9, 1.6, 1.15), 26)

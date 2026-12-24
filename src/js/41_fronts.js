@@ -26,10 +26,11 @@ const FRONTS = (() => {
     }
   }
   // Papers taped to the glass of the smaller places: a few together, near the door or at the far end, a little crooked. What they say goes with what is sold there
-  const TALK = { all: [4, 6, 7, 9, 11, 12, 14, 15, 17], bar: [1, 2, 5, 13, 1, 0], food: [3, 16, 0, 1, 17, 4], cafe: [8, 0, 5, 12, 4, 15], fast: [10, 0, 3, 17] };
+  const TALK = { all: [4, 6, 7, 9, 11, 12, 14, 15, 17], shop: [20, 22, 23, 0, 21, 4, 7], bar: [1, 2, 5, 13, 1, 0], food: [3, 16, 0, 1, 17, 4], cafe: [8, 0, 5, 12, 4, 15], fast: [10, 0, 3, 17] };
   function papers(o, at, n, paper) {
-    const q = o.look, K = FRONTKIT.PAPER, r = mulberry(Math.floor(hashStr(o.id + 'papers') * 1e9)), am = o.poi && o.poi.am || '', fine = q.make === 'glass' || !am && q.make !== 'paint' && q.make !== 'steel'; let dear = o.like && o.like.eat && o.like.eat.dear || 2, m = fine || dear > 2 ? (r() < 0.25 ? 1 : 0) : am ? [0, 1, 1, 2, 3, 4, 6][Math.floor(r() * (dear > 1 ? 5 : 7))] : r() < 0.6 ? 1 + Math.floor(r() * 3) : 0; if (!m || q.lace) return;
-    const own = TALK[/bar|pub/.test(am) ? 'bar' : /cafe|ice/.test(am) ? 'cafe' : am === 'fast_food' ? 'fast' : am ? 'food' : 'all'], used = new Set(), sides = q.side1.flatMap(g => g.panes), main = o.bars.panes.filter(v => v[2] < q.p0 - 0.02), L = (sides.length ? sides : main).filter(v => v[2] - v[0] > 0.34 && v[1] < 1.45 && v[3] > 1.45).sort((a, b) => Math.abs(a[0] - q.p0) - Math.abs(b[0] - q.p0)); if (!L.length) return;
+    const q = o.look, K = FRONTKIT.PAPER, r = mulberry(Math.floor(hashStr(o.id + 'papers') * 1e9)); if (!o.poi && q.door.panes[0]) { const D = o.bars.door, c = (D.x0 + D.x1) / 2, y = 1.42, w = 0.085, h = 0.128, z = FRONTKIT.ZC + 0.004; paper.quad(at(c - w, y - h, z), at(c + w, y - h, z), at(c + w, y + h, z), at(c - w, y + h, z), K.at(r() < 0.6 ? 18 : 19), n); }      // (a shop nobody can enter tells its hours on the door; the others have their own: 87_inside_front.js)
+    const am = o.poi && o.poi.am || '', fine = q.make === 'glass' || !am && q.make !== 'paint' && q.make !== 'steel'; let dear = o.like && o.like.eat && o.like.eat.dear || 2, m = fine || dear > 2 ? (r() < 0.25 ? 1 : 0) : am ? [0, 1, 1, 2, 3, 4, 6][Math.floor(r() * (dear > 1 ? 5 : 7))] : r() < 0.6 ? 1 + Math.floor(r() * 3) : 0; if (!m || q.lace) return;
+    const own = TALK[/bar|pub/.test(am) ? 'bar' : /cafe|ice/.test(am) ? 'cafe' : am === 'fast_food' ? 'fast' : am ? 'food' : 'shop'], used = new Set(), sides = q.side1.flatMap(g => g.panes), main = o.bars.panes.filter(v => v[2] < q.p0 - 0.02), L = (sides.length ? sides : main).filter(v => v[2] - v[0] > 0.34 && v[1] < 1.45 && v[3] > 1.45).sort((a, b) => Math.abs(a[0] - q.p0) - Math.abs(b[0] - q.p0)); if (!L.length) return;
     const v = r() < 0.6 ? L[0] : L[L.length - 1], left = r() < 0.5, w0 = 0.215, room = Math.max(1, Math.min(3, Math.floor((v[2] - v[0] - 0.08) / (w0 + 0.03)))), y1 = Math.min(v[3] - 0.05, 1.70 + 0.16 * r()); let x = 0, y = y1, col = 0, low = y1;
     while (m-- > 0) { let i, tries = 0; do i = r() < 0.6 ? own[Math.floor(r() * own.length)] : TALK.all[Math.floor(r() * TALK.all.length)]; while (used.has(i) && ++tries < 9); if (used.has(i)) break; used.add(i); const w = w0 * (r() < 0.25 && !col ? 1.22 : 1), h = w / K.w; if (col >= room || x + w > v[2] - v[0] - 0.08) { col = 0; x = 0; y = low - 0.03; } if (y - h < v[1] + 0.04) break; const c = (left ? v[0] + 0.05 + x + w / 2 : v[2] - 0.05 - x - w / 2), d = y - h / 2 - 0.02 * r(), a = (r() - 0.5) * 0.05, C2 = Math.cos(a), S2 = Math.sin(a), P = (e, f) => at(c + e * w / 2 * C2 - f * h / 2 * S2, d + e * w / 2 * S2 + f * h / 2 * C2, FRONTKIT.ZC + 0.004); paper.quad(P(-1, -1), P(1, -1), P(1, 1), P(-1, 1), K.at(i), n); x += w + 0.03; low = Math.min(low, y - h); col++; }
   }
@@ -38,9 +39,15 @@ const FRONTS = (() => {
   // While the town is being built: only which fronts stand in which square
   function place(list) {
     for (const o of list) {
-      if (!o.look) continue; const key = Math.floor(o.x / CELL) + ',' + Math.floor(o.z / CELL), c = cells.get(key) || cells.set(key, { list: [], doors: [], x0: 1e9, z0: 1e9, x1: -1e9, z1: -1e9, near: [], S: 0, F: 0 }).get(key), w = Math.max(-o.span[0], o.span[1]);
-      c.list.push(o); c.x0 = Math.min(c.x0, o.x - w); c.x1 = Math.max(c.x1, o.x + w); c.z0 = Math.min(c.z0, o.z - w); c.z1 = Math.max(c.z1, o.z + w); o.leaf = on => { o.ajar = !on; shut(c, o, on); };
+      if (!o.look) continue; const key = Math.floor(o.x / CELL) + ',' + Math.floor(o.z / CELL), c = cells.get(key) || cells.set(key, { list: [], doors: [], x0: 1e9, z0: 1e9, x1: -1e9, z1: -1e9, has: { S: [], F: [] }, S: 0, F: 0 }).get(key), w = Math.max(-o.span[0], o.span[1]);
+      c.list.push(o); c.x0 = Math.min(c.x0, o.x - w); c.x1 = Math.max(c.x1, o.x + w); c.z0 = Math.min(c.z0, o.z - w); c.z1 = Math.max(c.z1, o.z + w); o.leaf = on => { o.ajar = !on; shut(c, o, on); }; if (o.look.boxes || o.look.ivy) grow(o);
     }
+  }
+  // What grows on a front, for the gardener (50_props.js): boxes of flowers under its windows, ivy on its wall
+  const green = []; function grow(o) {
+    const q = o.look, B = typeof FLORA !== 'undefined' && FLORA.by || {}, r = mulberry(Math.floor(hashStr(o.id + 'grow') * 1e9)), at = placer(o), put = (k, x, y, z, s = 1, w = 1) => { const p = at(x, y, z), c = col(FLORA.GREEN[3][Math.floor(r() * FLORA.GREEN[3].length)]); green.push({ x: p[0], z: p[2], k: B[k], c: FLORA.tintOf ? FLORA.tintOf(B[k], c) : c, m: mtx(p[0], p[1], p[2], o.h * D2R, w * s, s, s) }); };
+    if (q.boxes && B.box !== undefined) for (const [a, b] of [[o.room.front.glass[0], q.p0 - 0.15], ...o.wings]) { const L = b - a - 0.24, n = Math.round(L); if (n > 0 && L > 0.8) for (let i = 0; i < n; i++) put('box', a + 0.12 + L * (i + 0.5) / n, q.sill - 0.24, FRONTKIT.WALL + 0.005, 1, L / n); }
+    if (q.ivy && B.ivy !== undefined) { const holes = [[o.room.front.glass[0], o.room.front.glass[1]], ...o.wings].map(v => [v[0] - 0.1, v[1] + 0.1]), top = q.gf + 1.2 * q.ivy; for (let x = o.span[0] - 0.4; x < o.span[1] + 0.4; x += 0.72) for (let y = -0.05; y < top; y += 0.74) { const X = x + 0.2 * r(), Y = y + 0.15 * r(), f = 1 - Math.max(0, y - top * 0.55) / top; if (r() > 0.55 * f + 0.35 * q.ivy || Y < o.cut[2] - o.up - 0.15 && holes.some(v => X > v[0] - 0.42 && X < v[1] + 0.42) || q.upper && Y < q.top + q.upper + 0.1 && X > o.span[0] + 0.3 && X < o.span[1] - 0.3) continue; put('ivy', X, Y, FRONTKIT.WALL + 0.02, 0.9 + 0.3 * r()); } }
   }
   // Panes of canopies, wires, what glows, and the light that lamps on a front throw on the wall beside them and on the ground after dark: from the plan of one front into the batches of its square
   function lights(o, G, X, { see, wire, glow, shine }) {
@@ -53,23 +60,23 @@ const FRONTS = (() => {
   }
   // The fronts of one square, as they are seen from afar
   function* solid(c) {
-    const { NONE } = FRONTKIT, P = new Part(), B = { see: new PB('glass'), wire: new PB('wire'), glow: new PB(), shine: new QB() }; for (const o of c.list) {
-      const S = new PB('paint'), D1 = new PB('paint'), X = { see: new PB('glass'), wire: [], glow: [] }, f = o.room.front, [p, e] = f.door; FRONTKIT.front(o, S, NONE, X); lights(o, X.see, X, B); if (o.look.two) o.bars.panes.push(...FRONTKIT.leaf(o, S, NONE, o.look.p0, true)); FRONTKIT.leaf(o, D1, NONE, f.hinge !== 'l' ? e : p); P.add(S, o); c.doors.push([o, 'S', P.t, D1.i.length]); P.add(D1, o); yield;
+    const { NONE } = FRONTKIT, P = new Part(), H = c.has.S; c.doors = c.doors.filter(q => q[1] === 'F'); const B = { see: new PB('glass'), wire: new PB('wire'), glow: new PB(), shine: new QB() }; for (const o of c.list) {
+      const S = new PB('paint'), D1 = new PB('paint'), X = { see: new PB('glass'), wire: [], glow: [] }, f = o.room.front, [p, e] = f.door; FRONTKIT.front(o, S, NONE, X); lights(o, X.see, X, B); if (o.look.two) { const L = FRONTKIT.leaf(o, S, NONE, o.look.p0, true); if (!o.look.fixed) { o.look.fixed = 1; o.bars.panes.push(...L); } } FRONTKIT.leaf(o, D1, NONE, f.hinge !== 'l' ? e : p); P.add(S, o); c.doors.push([o, 'S', P.t, D1.i.length]); P.add(D1, o); yield;
     }
-    const M = stuff(); c.MS = show(P.geom(), mat, { cast: 1, far: 330 }); tris += P.t / 3; if (B.see.p.length) show(B.see.geom(true), M.see, { far: 180 }); if (B.wire.p.length) show(B.wire.geom(true), M.wire, { far: 130, order: 1 }); if (B.glow.p.length) show(B.glow.geom(true), glowMat, { far: 330 }); if (B.shine.count) show(B.shine.geom(), M.shine, { far: 150, order: 2, dark: 1 }); for (const o of c.list) if (o.ajar) shut(c, o, false, 'S');
+    const M = stuff(); H.push(c.MS = show(P.geom(), mat, { cast: 1, far: 330 })); tris += P.t / 3; if (B.see.p.length) H.push(show(B.see.geom(true), M.see, { far: 180 })); if (B.wire.p.length) H.push(show(B.wire.geom(true), M.wire, { far: 130, order: 1 })); if (B.glow.p.length) H.push(show(B.glow.geom(true), glowMat, { far: 330 })); if (B.shine.count) H.push(show(B.shine.geom(), M.shine, { far: 150, order: 2, dark: 1 })); for (const o of c.list) { o._S = null; if (o.ajar) shut(c, o, false, 'S'); }
   }
   // The small things on them: beads of rubber, hinges, handles, seams, weeds, the papers on the glass, the dirt at the foot of the wall
   function* fine(c) {
-    const { NONE } = FRONTKIT, P = new Part(), paper = new QB(), dirt = new QB(); c.doors = c.doors.filter(q => q[1] === 'S'); for (const o of c.list) {
+    const { NONE } = FRONTKIT, P = new Part(), H = c.has.F, paper = new QB(), dirt = new QB(); c.doors = c.doors.filter(q => q[1] === 'S'); for (const o of c.list) {
       const F = new PB('paint'), D1 = new PB('paint'), f = o.room.front, [p, e] = f.door, at = placer(o); FRONTKIT.front(o, NONE, F, deaf()); if (o.look.two) FRONTKIT.leaf(o, NONE, F, o.look.p0, true); FRONTKIT.leaf(o, NONE, D1, f.hinge !== 'l' ? e : p); papers(o, at, facing_(o), paper);
       P.add(F, o); c.doors.push([o, 'F', P.t, D1.i.length]); P.add(D1, o); const g = (o.up > 0.1 ? CURB : 0) - o.up + 0.004, W = FRONTKIT.WALL, [x0, x1] = o.span, w = 0.62, u = hashStr(o.id + 'grime'); for (const [a, b, m] of [[x0 - 0.1, o.look.p0, 1], [o.look.p0, e, 0.4], [e, x1 + 0.1, 1]]) dirt.quadUp(at(a, g, W + w * m), at(b, g, W + w * m), at(b, g, W), at(a, g, W), [u + a / 4, 0, u + b / 4, 1]);
       yield;
     }
-    const M = stuff(); if (P.n) { c.MF = show(P.geom(), mat, { cast: 1 }); SMALL.push(c.MF); c.near.push(c.MF); } if (paper.count) c.near.push(show(paper.geom(), M.paper, {})); if (dirt.count) c.near.push(show(dirt.geom(), M.dirt, { order: 1 })); for (const o of c.list) { o._F = null; if (o.ajar) shut(c, o, false, 'F'); }
+    const M = stuff(); if (P.n) { c.MF = show(P.geom(), mat, { cast: 1 }); SMALL.push(c.MF); H.push(c.MF); } if (paper.count) H.push(show(paper.geom(), M.paper, {})); if (dirt.count) H.push(show(dirt.geom(), M.dirt, { order: 1 })); for (const o of c.list) { o._F = null; if (o.ajar) shut(c, o, false, 'F'); }
   }
   const deaf = () => { const n = { push() { } }; return { see: FRONTKIT.NONE, wire: n, glow: n }; };
   function show(g, m, o) { if (!g.boundingBox) { g.computeBoundingBox(); g.computeBoundingSphere(); } const q = new THREE.Mesh(g, m); q.receiveShadow = !o.dark; q.castShadow = !!o.cast; q.renderOrder = o.order || 0; world.add(q); SQ.part(q, o.far || 60); made.push(q); return q; }
-  function away(c) { for (const m of c.near) { world.remove(m); m.geometry.dispose(); for (const L of [made, SMALL]) { const i = L.indexOf(m); if (i >= 0) L.splice(i, 1); } const i = SQ.parts.findIndex(q => q.m === m); if (i >= 0) SQ.parts.splice(i, 1); } c.near = []; c.MF = null; c.F = 0; }
+  function away(c, k) { for (const m of c.has[k]) { world.remove(m); m.geometry.dispose(); for (const L of [made, SMALL]) { const i = L.indexOf(m); if (i >= 0) L.splice(i, 1); } const i = SQ.parts.findIndex(q => q.m === m); if (i >= 0) SQ.parts.splice(i, 1); } c.has[k] = []; c['M' + k] = null; c[k] = 0; }
   // what panes, wires, papers, dirt and the light of lamps are made of
   let stuff_ = null; function stuff() {
     if (stuff_) return stuff_; const paper = std({ map: FRONTKIT.PAPER.tex, emissiveMap: FRONTKIT.PAPER.tex, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), lit = t => { paper.emissiveIntensity = t.night >= 1 ? 0.16 : t.night > 0 ? 0.07 : 0; }; NIGHT.hooks.push(lit); lit(TOD);      // (after dark the light of the room comes through them a little)
@@ -80,7 +87,7 @@ const FRONTS = (() => {
   const eye = [NaN, NaN], off = c => Math.hypot(Math.max(c.x0 - eye[0], 0, eye[0] - c.x1), Math.max(c.z0 - eye[1], 0, eye[1] - c.z1)); let all = null, idle = 0; function step(cam, rush) {
     if (!all) return; const x = -cam.position.x, z = cam.position.z, put = !(Math.hypot(x - eye[0], z - eye[1]) < 60); if (!put && !rush && idle > 0) { idle--; return; } eye[0] = x; eye[1] = z;
     const K = [0.45, 0.6, 0.75, 0.9, 1][clamp(POST.Q.level, 0, 4)], t0 = performance.now(), most = window.TEST ? 150 : put ? 30 : 3; for (; ;) {
-      let c = null, k = '', best = 1e9; for (const q of all) { const d = off(q); if (!q.S && d < 330 * K + 60 && d < best) { best = d; c = q; k = 'S'; } if (!q.F && d < 60 * K + 36 && d + 25 < best) { best = d + 25; c = q; k = 'F'; } if (q.F === 2 && d > 220) away(q); }
+      let c = null, k = '', best = 1e9; for (const q of all) { const d = off(q); if (!q.S && d < 330 * K + 60 && d < best) { best = d; c = q; k = 'S'; } if (!q.F && d < 60 * K + 36 && d + 25 < best) { best = d + 25; c = q; k = 'F'; } if (q.F === 2 && d > 220) away(q, 'F'); if (q.S === 2 && d > 330 * K + 320) away(q, 'S'); }
       if (!c) { idle = 12; return; } if (!c['j' + k]) c['j' + k] = k === 'S' ? solid(c) : fine(c); try { while (!c['j' + k].next().done) if (!rush && performance.now() - t0 > most) return; } catch (e) { console.error('Fronts at ' + Math.round(c.x0) + ', ' + Math.round(c.z0), e); } c['j' + k] = null; c[k] = 2; if (!rush && performance.now() - t0 > most) return;
     }
   }
@@ -91,6 +98,6 @@ const FRONTS = (() => {
     all = [...cells.values()];
     const was = SQ.update; SQ.update = function (cam, ...a) { step(cam); return was.call(this, cam, ...a); }; SQ.rush = cam => step(cam, true);
   }
-  const mat = solidMat(); return { place, start, made, step, get tris() { return tris; } };
+  const mat = solidMat(); return { place, start, made, step, green, get tris() { return tris; } };
 })();
 FRONTS.place([...OPENINGS, ...NAMELESS]); FRONTS.start();
