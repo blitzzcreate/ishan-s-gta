@@ -470,6 +470,8 @@ void main() {
       part: name => R.parts.get(name) || null,
       prop(name) { let s = R.sets.get(name); if (!s) { s = new Many(R, name, [], 8); R.sets.set(name, s); } return s.T ? s.more() : null; },
       copy(id) { const q = R.ids.get(id), s = q && R.sets.get(q[0]); return s ? s.copy(q[1]) : null; },
+      // a place that is laid from the start (copies whose id begins with set_: x_wildginger.py, x_lamar.py) goes where somebody gets a plate of their own. x, y: the middle of that plate
+      unlay(x, y) { let b = null, d = 0.3; for (const c of pack.copies || []) if (c.id && c.id.startsWith('set_')) { const e = Math.hypot(c.at[0] - x, -c.at[2] - y); if (e < d) { d = e; b = c; } } const q = b && R.copy(b.id); if (q) q.show(false); },
       near(name, x, y) { const s = R.sets.get(name); let b = -1, d = 1e9; if (s) for (let i = 0; i < s.n; i++) { const e = Math.hypot(s.I.aA.array[i * 4 + 3] - x, -s.I.aC.array[i * 4 + 3] - y); if (e < d) { d = e; b = i; } } return b < 0 ? null : s.copy(b); },
       hold(c, to, off) { c.to = to || null; c.off = off || null; if (!to) c.place(c.was); },
       // the light switch: k 0 to 1, as often as one likes. What shines by itself (a screen, a candle) stays. The eye gets used to what light is left: view()

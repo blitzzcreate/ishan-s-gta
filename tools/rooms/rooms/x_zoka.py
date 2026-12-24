@@ -315,7 +315,7 @@ def on_bar(K, FA, FB, steel, chrome, black, dark, blue, white, pot_=None, oak=No
     for a in (0.12, 1.48, 2.84): FB.put(post, a, 0.07, z, 180, solid=False)
     for a in (0.12, 1.48): FB.face('guard', a + 0.022, z + 0.05, a + 1.336, z + 0.60, 0.07, glass)
     # a screen at the end where one comes in
-    T_ = FB.at(0.80, 0.24, 5, z); T_.box('back', -0.322, 0, 0.018, 0.322, 0.035, 0.386, black, 0.005); T_.quad('farm', [(-0.311, -0.0012, 0.029), (0.311, -0.0012, 0.029), (0.311, -0.0012, 0.378), (-0.311, -0.0012, 0.378)], S.picture(K, 'zoka_farm', None, 0.25, glow=1.6, fine=(448, 66)), uv=[(0, 0), (1, 0), (1, 1), (0, 1)]); [T_.pipe('leg', [(x, -0.09, 0.004), (x, 0.015, 0.05), (x, 0.11, 0.004)], 0.006, black, 6, 1) for x in (-0.22, 0.22)]
+    T_ = FB.at(0.80, 0.205, 185, z); T_.box('back', -0.322, 0, 0.018, 0.322, 0.035, 0.386, black, 0.005); T_.quad('farm', [(-0.311, -0.003, 0.029), (0.311, -0.003, 0.029), (0.311, -0.003, 0.378), (-0.311, -0.003, 0.378)], S.picture(K, 'zoka_farm', None, 0.25, glow=1.6, fine=(448, 66)), uv=[(0, 0), (1, 0), (1, 1), (0, 1)]); [T_.pipe('leg', [(x, -0.09, 0.004), (x, 0.015, 0.05), (x, 0.11, 0.004)], 0.006, black, 6, 1) for x in (-0.22, 0.22)]
     plate = own('board_oak', lambda A: A.box('board', -0.20, -0.13, 0, 0.20, 0.13, 0.016, oak2, 0.005, 0)); tag = own('tag', lambda A: A.prism('tag', 0, [(0, 0), (0.02, 0), (0.004, 0.075), (0.0, 0.075)], -0.04, 0.04, K.paint('#caa27a', 0.8, name='kraft'), 0.0006))
     for a, n, c in ((1.40, 'croissant', 7), (1.84, 'muffin', 8), (2.26, 'cookie', 9)):
         FB.put(plate, a, 0.32, z, 180, solid=False); FB.put(tag, a - 0.12, 0.165, z + 0.0, 180 + rnd.uniform(-8, 8), solid=False)

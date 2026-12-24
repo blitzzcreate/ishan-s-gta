@@ -72,7 +72,7 @@ def build(K):
     for s, a, b in ((1, -6.12, -DX - 0.86), (1, -DX + 0.86, 6.12)): IN.box('ledge', a, -0.10, 0.74, b, 0.12, 0.78, nut, 0.005, 0)
     # the ceiling: boards on edge, side by side, black over the bar, white over the booths; a skylight over each side
     J_ = H - 0.24; S1, S2 = (-4.9, 5.6, -2.9, 9.8), (4.4, 4.2, 5.7, 7.4)
-    for nm, x0, x1, (a0, b0, a1, b1), m in (('ceil_b', -W, SPLIT, S1, black), ('ceil_w', SPLIT, W, S2, white)): dn(nm, x0, 0, x1, b0, H, m); dn(nm, x0, b1, x1, D_, H, m); dn(nm, x0, b0, a0, b1, H, m); dn(nm, a1, b0, x1, b1, H, m)      # (what is left open there is open: one sees the sky, by day and by night)
+    for nm, x0, x1, (a0, b0, a1, b1), m in (('ceil_b', -W, SPLIT, S1, black), ('ceil_w', SPLIT, W, S2, white)): dn(nm, x0, 0, x1, b0, H, m); dn(nm, x0, b1, x1, D_, H, m); dn(nm, x0, b0, a0, b1, H, m); dn(nm, a1, b0, x1, b1, H, m)      # (what is left open are the skylights)
     J = H - 0.24
     def joists(x0, x1, m, hole, pitch, w):      # they run from the street to the back, and stop at the skylight
         x = x0 + 0.10
@@ -80,11 +80,12 @@ def build(K):
             for a, b in ([(0.0, D_)] if not (hole[0] - w - 0.02 < x < hole[2] + 0.02) else [(0.0, hole[1] - 0.025), (hole[3] + 0.025, D_)]): A0.box('joist', x, a, J, x + w, b, H, m, 0.004, 1, (1, 0))
             x += pitch
     joists(-W, SPLIT, K.mat('wood_black', tint='#8a7a70'), S1, 0.27, 0.075); joists(SPLIT, W, K.mat('planks_white', tint='#e4e0d8'), S2, 0.30, 0.06)
-    for (x0, y0, x1, y1), m in ((S1, K.paint('#d9d9d6', 0.8)), (S2, white)):
+    # Each shaft ends in a sheet that shines by itself, no brighter than its painted sides are: their light is that of a lamp in the shaft, which burns at every hour, so the sheet does too. (Left open, or with a pane in it, it is a black hole from in here, by day as well.)
+    # The one over the bar is bluer, because the chandelier throws its warm light up against it: together it is the same cool white as over the booths
+    for (x0, y0, x1, y1), m, day in ((S1, K.paint('#d9d9d6', 0.8), K.glow('#65bfff', 0.72)), (S2, white, K.glow('#e4efff', 0.97))):
         up_ = [((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))]
         for a, b in up_: K.add('shaft', [(a[0], a[1], J - 0.02), (b[0], b[1], J - 0.02), (b[0], b[1], H + 0.30), (a[0], a[1], H + 0.30)], [(3, 2, 1, 0)], m); K.add('shaft_o', [(p[0] + 0.02 * (b[1] - a[1] > 0) - 0.02 * (b[1] - a[1] < 0), p[1] - 0.02 * (b[0] - a[0] > 0) + 0.02 * (b[0] - a[0] < 0), z) for p, z in ((a, J - 0.02), (b, J - 0.02), (b, H), (a, H))], [(0, 1, 2, 3)], m); u_ = 0.02 * (b[1] - a[1]) / math.dist(a, b); v_ = -0.02 * (b[0] - a[0]) / math.dist(a, b); K.add('shaft_b', [(a[0], a[1], J - 0.02), (b[0], b[1], J - 0.02), (b[0] + u_, b[1] + v_, J - 0.02), (a[0] + u_, a[1] + v_, J - 0.02)], [(0, 1, 2, 3)], m)
-        n = 3      # (no glass in it: a pane in a room shows what the room mirrors in it, not what lies behind)
-        X.front(K, lambda: A0.mesh('day', [(x0 - 0.4, y0 - 0.4, H + 0.36), (x0 - 0.4, y1 + 0.4, H + 0.36), (x1 + 0.4, y1 + 0.4, H + 0.36), (x1 + 0.4, y0 - 0.4, H + 0.36)], [(0, 1, 2, 3)], K.paint('#f4f6f8', 0.95), nor=[(0.02, 0.0, 1.0)] * 4, uv=[(0, 0), (0, 1), (1, 1), (1, 0)]))      # the town's house goes on above this ceiling: so a white sheet hangs there which belongs to the street and is lit as if it looked up. It is bright by day and dark by night, like the sky
+        dn('day', x0, y0, x1, y1, H + 0.30, day); n = 3
         for i in range(1, n): A0.box('skybar', x0, y0 + (y1 - y0) * i / n - 0.02, H + 0.24, x1, y0 + (y1 - y0) * i / n + 0.02, H + 0.296, black, 0.002)
     P.beam(K, SPLIT - 0.12, 0, SPLIT + 0.12, D_, J - 0.22, H, nutd); [K.box('post', SPLIT - 0.07, y - 0.07, 0, SPLIT + 0.07, y + 0.07, J - 0.2, black, 0.006) for y in (4.35, 8.75)]; [K.block(SPLIT - 0.08, y - 0.08, SPLIT + 0.08, y + 0.08, 3.0) for y in (4.35, 8.75)]; P.beam(K, -W, 4.42, SPLIT - 0.12, 4.60, J - 0.16, J + 0.02, nutd); P.beam(K, -W, 11.0, SPLIT - 0.12, 11.18, J - 0.16, J + 0.02, nutd)
     for A, a0, a1 in ((L_, 0, D_), (F_, -W, SPLIT)): P.along(A, 'crown', a0, a1, J - 0.12, [[0, 0], [0, 0.03], [0.06, 0.05], [0.12, 0.05], [0.12, 0]], nutd); P.along(A, 'skirt', a0, a1, 0, [[0, 0.016], [0.13, 0.016], [0.14, 0.008], [0.14, 0]], nutd)

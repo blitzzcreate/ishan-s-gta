@@ -171,7 +171,8 @@ const DINE = (() => {
   function begin(m) {
     if (T || !poses() || !INSIDE.at) return false; const place = INSIDE.at, S = SEATED.mark(place, m), c = C, ours = c && (self(place) || c.place === place); T = fresh(place, S, { self: self(place), carried: ours ? c : null, guest: c && !ours ? c.L.map(q => q.d) : null });      // (guest: what they have brought along from somewhere else, to a table where somebody serves: it stands there while they order and eat)
     if (!SEATED.sit(S, { then: seated, before: c ? next => run(setDown(c, next)) : null, pose, shot, keys, move, down, gone, rise, mood: moods, low: () => T && T.plate && T.phase === 'eat' ? -0.30 : 0 })) { T = null; return false; }
-    T.at = SEATED.at; if (!T.self && !ours) setUp(true); document.body.classList.add('dining'); hit('chair', 0.7); return true;
+    T.at = SEATED.at; { const s = seat(), h = turn(), d = T.at.plate || [0, 0.45], R = place.room; if (R && R.unlay) R.unlay(s.x + Math.cos(h) * d[0] + Math.sin(h) * d[1], s.y - Math.sin(h) * d[0] + Math.cos(h) * d[1]); }      // (a table that is laid from the start: their own things come in its place)
+    if (!T.self && !ours) setUp(true); document.body.classList.add('dining'); hit('chair', 0.7); return true;
   }
   // the menu, and with it knife, fork and napkin, or chopsticks. All of it to the right of the plate, where the hand is
   function setUp(tools) { const t = T; PRINT.fonts(t.menu).then(() => { if (T !== t || t.card) return; t.card = new MENUCARD(t.poi); t.card.open(0); t.place.G.add(t.card.G); hold(0); if (tools) setting(); }); }

@@ -43,6 +43,9 @@ const { HDR_OK, SAMPLES } = (() => {
   } catch (e) { return { HDR_OK: false, SAMPLES: 0 }; }
 })();
 const renderer = new THREE.WebGLRenderer({ antialias: !HDR_OK || !!TEST.plain, powerPreference: 'high-performance' });
+// Three numbers of 16 bits in the room of four (the colors of the big batches: slim) are told to the graphics card as four; no shader sees the last one. For three of them many cards have no format, and their driver then makes a copy of the whole batch
+// for every mesh that is cut out of it: gigabytes in a town. (three.js itself has to take them for three, else it reads the fourth as how solid something is)
+{ const gl = renderer.getContext(), f = gl.vertexAttribPointer; gl.vertexAttribPointer = (i, n, type, norm, stride, at) => f.call(gl, i, n === 3 && type === gl.UNSIGNED_SHORT && stride === 8 ? 4 : n, type, norm, stride, at); }
 let pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
 renderer.setPixelRatio(pixelRatio); renderer.setSize(innerWidth, innerHeight);
 renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.6;
@@ -271,7 +274,7 @@ class PB {
     const m = new THREE.Mesh(g, mat); m.castShadow = o.cast !== false; m.receiveShadow = o.receive !== false; (o.parent || world).add(m); this.made = m; return m;
   }
 }
-// The same corners in two thirds of the room on the graphics card: which way they face in a byte for each axis, their colors in two bytes each. (For the big batches of a town, which come to hundreds of megabytes. A color stays one of three numbers, not four, else three.js takes the fourth for how solid it is)
+// The same corners in two thirds of the room on the graphics card: which way they face in a byte for each axis, their colors in two bytes each. (For the big batches of a town, which come to hundreds of megabytes. How the colors are read: at the renderer, above)
 function slim(g) {
   const N = g.attributes.normal, K = g.attributes.color; if (N && N.array instanceof Float32Array) { const n = N.count, a = N.array, b = new Int8Array(n * 4); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) b[i * 4 + k] = Math.round(a[i * 3 + k] * 127); g.setAttribute('normal', new THREE.BufferAttribute(b, 4, true)); }
   if (K && K.array instanceof Float32Array) { const n = K.count, a = K.array, b = new Uint16Array(n * 4); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const v = a[i * 3 + k]; b[i * 4 + k] = v <= 0 ? 0 : v >= 1 ? 65535 : v * 65535 + 0.5; } g.setAttribute('color', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(b, 4), 3, 0, true)); }

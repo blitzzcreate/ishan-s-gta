@@ -84,6 +84,7 @@ How it is drawn:
 - `53_interior` (`INTERIOR`): the light of a room was worked out beforehand in three parts, its lamps, the sky and the sun. They are mixed when the hour changes (`relight`), not in every picture. Direct sun through the panes is worked out for each dot. `HOURS` says how bright the lamps are at which hour.
 - People and anything else of a standard material take the room's light by themselves while they are in it. That is done in the shared shader chunks of `12_render`, so every such material has to call `withGU`.
 - All surfaces of all rooms share one shader (`FRAG`), and what differs is in uniforms. Don't add anything that makes a second version of it, because each version has to be made while somebody walks up to a door.
+- A pack outlives the rooms that are built from it: a table on the sidewalk or the front of a copied house can keep it. So never store a function or an object of a built room with a pack, or that room stays in memory for good, about 30 MB each time somebody goes in.
 - `53_interior_art`, `53_interior_prints`: the pictures on the walls, painted by code.
 - To see one room by itself, run `python3 tools/rooms/bench.py cafe out.html`, open the page, and try `BENCH.cam('a')`, `BENCH.look(1)` or `setTOD('night')` in the console.
 

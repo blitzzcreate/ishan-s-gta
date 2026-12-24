@@ -37,6 +37,7 @@ Some things to know:
 - What has `o['part'] = 'front'` or `'door'` stands in the street, in front of the room. It takes the light of the town and none of the room's, and is written into a pack of its own (`room_<name>_front`), so that it can be there long before the room is.
 - `K.mark` tells the game what is where: seats, tables, where staff stand, where people walk. `K.wall` and `K.block` say what is solid. `check.py <room>` finds seats nobody can get to.
 - Something a room needs many times and nobody else needs at all (a booth, a screen) is made once with `K.own` and then put down like any other prop.
+- A place that is laid from the start (plate, napkin, cutlery) gets an id that begins with `set_`. The game takes it away when somebody is served there.
 
 ## Working out the light
 

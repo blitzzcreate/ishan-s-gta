@@ -10,7 +10,7 @@
 // same axes are x, z and -y: the scene is a true right-handed world (its x is minus the x of the towns), so a room is only turned and moved into its place, never mirrored.
 // =====================================================================================
 const INSIDE = (() => {
-  const FETCH = 38, DROP = 62, MORE = 20, BEHIND = 25, PACE = 3.4, STILL = 1.6, most = () => !AFOOT ? 1 : POST.Q.level > 2 ? 3 : 2;      // m: from where on a room is fetched, from where on it is let go; how many are there at once
+  const FETCH = 38, DROP = 62, MORE = 20, BEHIND = 25, PACE = 3.4, STILL = 1.6, AHEAD = 1.5, most = () => !AFOOT ? 1 : POST.Q.level > 2 ? 3 : 2;      // m: from where on a room is fetched, from where on it is let go; how many are there at once
   // Rooms are for whoever walks. On foot there may be a second and a third one, but no farther off than MORE. For a car that stands, or all but stands (STILL, m/s), there is one, before its windows, and it stays while the car creeps (PACE: as fast
   // as one walks); for one that drives past there is none, not even begun: for that the panes have their pictures (42_facade.js). What is there when it drives off goes as soon as it lies BEHIND
   const EAR = { open: [], close: [], enter: [], leave: [] }, tell = (what, p) => { for (const f of EAR[what]) try { f(p); } catch (e) { console.error(e); } }, on = (what, f) => { EAR[what].push(f); return f; };
@@ -119,9 +119,13 @@ const INSIDE = (() => {
     const dir = Math.sign(P.v) || 1, hx = Math.sin(P.h) * dir, hz = Math.cos(P.h) * dir, behind = p => (p.x0 - P.x) * hx + (p.z0 - P.z) * hz < 0;
     for (const p of L) p.off = far(p); for (const p of L) if (p.state !== 'far' && p.state !== 'none' && (!seek || p.off > DROP || !slow && (p.state === 'coming' && v > PACE * 1.4 || p.off > BEHIND && behind(p)))) drop(p);
     const have = L.filter(p => p.state === 'open' || p.state === 'coming').sort((a, b) => a.off - b.off); if (seek && AFOOT) have.forEach((p, i) => { if (i && p !== at && p.off > MORE + 7) part(p); }); if (!seek || !slow) return;
-    const want = L.filter(p => p.off < FETCH && able(p) && (AFOOT || inPicture(p))).sort((a, b) => a.off - b.off).reduce((A, p) => { if (A.length < most() && (!A.length || p.off < MORE) && !A.some(q => flat(p, q))) A.push(p); return A; }, []);
+    // Rooms at the corner of a house may stand in one another: then only one of them can be there, and that is the one whose door is nearer to where the player will be in a moment (AHEAD, s; no
+    // farther off than one gets by walking: whoever goes up to the one may pass close by the other). The one that is there already keeps a little lead. Nor does a second or third room come that would stand in the way of one with a nearer door
+    const go = AFOOT ? Math.min(FOOT.ME.real * AHEAD, 3.2) : 0, gx = P.x + Math.sin(P.h) * go, gz = P.z + Math.cos(P.h) * go, door = p => { if (p === at) return -1; const w = p.way()[1]; return Math.hypot(w[0] - gx, w[1] - gz) - (p.state === 'far' ? 0 : 0.5); };
+    const near2 = L.filter(p => p.off < FETCH && able(p) && (AFOOT || inPicture(p))).map(p => [p, door(p)]), free = near2.filter(([p, d]) => !near2.some(([q, e]) => e < d && flat(p, q))).map(q => q[0]).sort((a, b) => a.off - b.off), want = free.filter((p, i) => i < most() && (!i || p.off < MORE));
     if (v > STILL || have.some(p => p.state === 'coming')) return; const next = want.find(p => p.state === 'far'); if (!next) return;
-    for (const p of have) if (flat(p, next) || (have.length >= most() && !want.includes(p) && (p.off > next.off + 4 || !AFOOT && !inPicture(p)))) { part(p); return; } if (have.length < most()) put(next);
+    const block = have.filter(p => flat(p, next)); if (block.length) { for (const p of block) part(p); return; }
+    for (const p of have) if (have.length >= most() && !want.includes(p) && (p.off > next.off + 4 || !AFOOT && !inPicture(p))) { part(p); return; } if (have.length < most()) put(next);
   }
   TOWN_HOOKS.push((t, was) => { for (const p of of(was.id)) if (p.state !== 'far') drop(p); for (const p of hosted.slice()) if (p.town === was.id) drop(p); });
 
