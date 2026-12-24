@@ -22,11 +22,11 @@ const ART = (() => {
   // a point of a work on the map: x to the right as one stands before it, z to the front; h: where its front looks to
   const onMap = ([X, Z, h], x, z) => { const s = Math.sin(h * D2R), c = Math.cos(h * D2R); return [X + z * s - x * c, Z + z * c + x * s]; };
   const stands = (w, at, soft) => {      // round things for a car to run into, in a row along a long one
-    if (w.car === 0) return []; const one = (x, z, r) => { const p = onMap(at, x, z), o = { x: p[0], z: p[1], r }; if (soft) o.soft = true; return o; }; if (w.car) return [one(0, 0, w.car)];
+    if (w.car === 0) return []; const one = (x, z, r) => { const p = onMap(at, x, z), o = { x: p[0], z: p[1], r }; if (soft) o.soft = true; return o; }; if (Array.isArray(w.car)) return w.car.map(q => one(...q)); if (w.car) return [one(0, 0, w.car)];
     return (w.round || []).filter(b => b[4] === undefined || b[4] > 0.25).flatMap(([x0, z0, x1, z1]) => { const a = (x1 - x0) / 2, b = (z1 - z0) / 2, r = Math.max(0.2, Math.min(a, b)), l = Math.max(a, b) - r, n = l < 0.2 ? 1 : Math.ceil(l / r / 0.75) + 1; return Array.from({ length: n }, (_, i) => { const t = n > 1 ? -l + 2 * l * i / (n - 1) : 0; return one((x0 + x1) / 2 + (a > b ? t : 0), (z0 + z1) / 2 + (a > b ? 0 : t), r); }); });
   };
   const WAS = {}; for (const t in BY) for (const w of BY[t]) for (const k of [].concat(w.was || [])) (WAS[t + ' ' + k] || (WAS[t + ' ' + k] = [])).push(w); for (const t in DATA.gone) for (const k of DATA.gone[t]) if (!WAS[t + ' ' + k]) WAS[t + ' ' + k] = [];
-  const first = (w, k) => [].concat(w.was)[0] === k, took = (town, k) => { const L = WAS[town + ' ' + k]; return L ? L.filter(w => first(w, k)).flatMap(w => w.at.flatMap(p => stands(w, p, false))) : null; }, gone = (town, k) => !!WAS[town + ' ' + k], more = town => of(town).filter(w => !w.was).flatMap(w => w.at.flatMap(p => stands(w, p, true)));
+  const first = (w, k) => [].concat(w.was)[0] === k, took = (town, k) => { const L = WAS[town + ' ' + k]; return L ? L.filter(w => first(w, k)).flatMap(w => w.at.flatMap(p => stands(w, p, false))) : null; }, gone = (town, k) => !!WAS[town + ' ' + k], more = town => of(town).filter(w => !w.was || /^bridge/.test(w.was)).flatMap(w => w.at.flatMap(p => stands(w, p, true)));
   const lamps = (town, f) => { for (const w of of(town)) for (const [x, , z, c = '#ffd9a0', k = 1, far = 6] of w.lamps || []) for (const p of w.at) { const q = onMap(p, x, z), e = C(c); f(q[0], q[1], far, [e.r, e.g, e.b], 0.5 * k); } };
 
   // the floors of the works (slabs, courts, beds) as outlines on the map: no grass grows there

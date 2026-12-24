@@ -38,6 +38,7 @@ The works listed here stand where they stand in life, in the size and the kind, 
 - Column at Porch + Park, Ellen Picken, 2021 or 2022, Redmond Way at 160th Avenue NE
 - Fountain, Red160, Redmond Way at 160th Avenue NE
 - Johnny Leggz, Ken Gonzales-Day, 2023, Downtown Redmond Station
+- Rail bridge with iron ribs, wheel and ivy, maker unknown, by 2017, Redmond Way at Bear Creek Parkway
 - Red Circuit Board; I'll Fly Away; Purple Circuit Board; Have You Seen Me?; Black Teen Wearing Hoodie: Under the Tree of Knowledge, Jasmine Iona Brown, 2024-2025, Downtown Redmond Station
 - Rhythms of Emotion, Abraham Awalom, 2023, Downtown Redmond Station
 - Rock/Paper/Scissors, Lauren Iida, 2024-2025, Downtown Redmond Station

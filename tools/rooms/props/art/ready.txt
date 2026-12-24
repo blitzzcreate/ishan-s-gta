@@ -9,6 +9,7 @@ ki_kids_tiles
 ki_park_lane_plinths
 ki_scramble
 ki_square_clock
+re_bridge_gate
 re_curved_benches
 re_porch_column
 re_red160_fountain

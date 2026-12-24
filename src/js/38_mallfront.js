@@ -260,7 +260,8 @@ const MALLKIT = (() => {
   }
   // nobody there yet: a painted wall of boards, with a door for the builders in it
   function boarded(o, q, S, F) {
-    const [x0, x1] = o.span, M = q.portal, n = Math.max(1, Math.round((x1 - x0) / 1.22)), w = (x1 - x0) / n, z = WALL; as(S, M.k); slab(S, x0, 0.07, 0.10, x1, q.top, z, M.c, 'f', 0); S.as('gloss', 0.4); slab(S, x0, 0, 0.10, x1, 0.10, z + 0.012, dim(M.c, 0.55), 'ft', 0.004); F.as('matte', 0.8); for (let i = 1; i < n; i++) slab(F, x0 + w * i - 0.002, 0.10, z - 0.004, x0 + w * i + 0.002, q.top, z + 0.0006, dim(M.c, 0.7), 'f', 0);
+    const [x0, x1] = o.span, M = q.portal, n = Math.max(1, Math.round((x1 - x0) / 1.22)), w = (x1 - x0) / n, z = WALL; S.as('matte', 0.85); slab(S, x0, 0.07, 0.10, x1, q.top, z, M.c, 'f', 0); S.as('gloss', 0.4); slab(S, x0, 0, 0.10, x1, 0.10, z + 0.012, dim(M.c, 0.55), 'ft', 0.004); F.as('matte', 0.8); for (let i = 1; i < n; i++) slab(F, x0 + w * i - 0.002, 0.10, z - 0.004, x0 + w * i + 0.002, q.top, z + 0.0006, dim(M.c, 0.7), 'f', 0);
+    if (o.head - q.top > 0.02) { S.as('matte', 0.9); slab(S, x0, q.top, 0.02, x1, o.head, WALL - 0.02, HALL, 'fu', 0); }      // (over it the hall's own wall comes down as over every front: there is nothing behind it but the night)
     const dx = x0 + (x1 - x0) * (hashStr(o.id + 'site') < 0.5 ? 0.14 : 0.86); if (x1 - x0 > 4) { for (const [a, b, c, d] of [[dx - 0.47, 0.02, dx - 0.464, 2.12], [dx + 0.464, 0.02, dx + 0.47, 2.12], [dx - 0.47, 2.114, dx + 0.47, 2.12]]) slab(F, a, b, z - 0.004, c, d, z + 0.013, dim(M.c, 0.5), 'f', 0); F.as('steel', 0.3); F.turn(dx + 0.38, 1.0, z + 0.03, [[0, 0], [0.026, 0.004], [0.026, 0.03], [0, 0.034]], C(0xa9adb0), 10); slab(F, dx + 0.35, 0.96, z, dx + 0.41, 1.10, z + 0.004, C(0xa9adb0), 'flrtu', 0.001); }
   }
   // round a front that is there already (own: from where to where, how high): what is left between it and the piers, in its stuff
