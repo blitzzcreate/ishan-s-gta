@@ -1,4 +1,5 @@
 # bake.py <room> [--px 18] [--spp 10] [--nolight] [--again] [-v]
+# bake.py <hall> [--arms N1,C.2] [--sets sky,sun] [--later]      a hall in arms: only these are lit (all, if none is named), the light of the others stays; and only these sets (lamps, sky, sun). --later: without packing it; that takes as long as an arm, and is done with --keep when all arms are through
 # Builds rooms/<room>.py, works out in Blender how every spot of it is lit, and writes src/data/rooms/room_<room>.bin, with the surfaces and props it needs (pack.py).
 # FULL=1: the bake that counts, finer and with less noise. --nolight: only the shapes, in seconds. --again: work the light out even if nothing has changed. -v: what all packs cost.
 #
@@ -8,7 +9,7 @@ import sys, os, argparse, math, time, json, warnings, hashlib, io, resource, cty
 from pathlib import Path
 warnings.filterwarnings('ignore'); HERE = Path(__file__).resolve().parent; sys.path.insert(0, str(HERE)); import bpy, bmesh, kit, make, pack
 import numpy as np
-from mathutils import Vector
+from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 from PIL import Image
 NEW = 4      # one more whenever the same room would now be lit otherwise
@@ -58,6 +59,8 @@ def surface(name, im):      # what everything is made of in the bake: at the dot
 # ------------------------------------------------------------------------- the points in the air, and round small things
 AXES = [(1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0, -1, 0), (0, 1, 0)]      # the six sides in the order of the pack (the page's +x, -x, up, down, street, in), in room coordinates
 def points(K):      # -> how the net of points lies (fine: every 0.6 m, 0.45 m upward; an odd number each way, so that every second one makes the coarse net), its points in room coordinates
+    if K.air:      # (a hall: one net for all of it, as wide as it says; the first a quarter of a meter over the lowest floor)
+        (s, u), (x0, y0, x1, y1) = K.air, K.area; n = int((x1 - x0) / s) + 1, max(2, int((K.h - 0.25) / u) + 1), int((y1 - y0) / s) + 1; at = (x0 + x1 - (n[0] - 1) * s) / 2, 0.25, -(y0 + y1 + (n[2] - 1) * s) / 2; say = dict(at=pack.R3(at), step=pack.R4((s, u, s)), n=list(n)); k, j, i = [q.ravel() for q in np.meshgrid(*[np.arange(v) for v in n[::-1]], indexing='ij')]; return say, say, np.stack([at[0] + i * s, -at[2] - k * s, at[1] + j * u], 1)
     n = lambda a, s: max(2, int(round(a / s / 2))) * 2 + 1; W, D, H = K.w - 0.5, K.d - 0.5, K.h - 0.5; n = n(W, 0.6), n(H, 0.45), n(D, 0.6); d = W / (n[0] - 1), H / (n[1] - 1), D / (n[2] - 1); at = -W / 2, 0.22, 0.25 - K.d
     say = lambda k: dict(at=pack.R3(at), step=pack.R4([v * k for v in d]), n=[(v - 1) // k + 1 for v in n]); return say(1), say(2), np.array([(at[0] + i * d[0], -at[2] - k * d[2], at[1] + j * d[1]) for k in range(n[2]) for j in range(n[1]) for i in range(n[0])])
 
@@ -71,47 +74,69 @@ def probes(places, wide, k, y0):      # places: [six points, one for each side] 
 
 # ------------------------------------------------------------------------- the room as one mesh, ready to be baked
 class Bake:
-    def __init__(B, K, plan, wide=2048):
-        B.K, B.plan = K, plan; S, C = plan['shell'], plan['copies']; g = GAP; T = [c for c in C if c['t']['W']]
+    def __init__(B, K, plan, wide=2048, cells=None, near=None):      # cells: only these arms of a hall are lit (the others stand round them); near: which panes are near enough to count
+        mine = lambda o: cells is None or o.get('cell') in cells; B.K, B.plan, B.near = K, plan, near; S, C = plan['shell'], plan['copies']; g = GAP; T = B.T = [c for c in C if c['t']['W'] and mine(c['o'])]; B.S = [s for s in S if mine(s['o'])]; B.C = [c for c in C if 'cube' in c['say'] and mine(c['o'])]; dark = lambda a: dict(a, lb=np.full((len(a['v']), 2), -1.0))
         for t in {id(c['t']): c['t'] for c in T}.values():      # tiles with room between their pieces, and where each dot of the narrow tile is found in them
             r = t['wh'] + 2 * g; t['bw'] = max(int(r[:, 0].max()), int(math.ceil(math.sqrt(r.prod(1).sum() * 1.08)))); t['ab'], t['bh'] = pack.lay(r, t['bw']); t['lb'] = pack.coords(t['P'], t['wh'], t['ab'] + g); t['go'] = B.way(t, t['ab'])
-        at, h = pack.lay(np.concatenate([s['wh'] + 2 * g for s in S] + [np.array([[c['t']['bw'], c['t']['bh']] for c in T], 'i8').reshape(-1, 2)]), wide); B.w, B.h = wide, int((h + 7) // 8 * 8); B.ids = np.full((B.h, B.w), -1, 'i4'); parts, B.thing = [], []; i = n = 0      # parts: (arrays, materials, color of its own, which prop)
+        at, h = pack.lay(np.concatenate([s['wh'] + 2 * g for s in B.S] + [np.array([[c['t']['bw'], c['t']['bh']] for c in T], 'i8').reshape(-1, 2)]), wide); B.w, B.h = wide, int((h + 7) // 8 * 8); B.ids = np.full((B.h, B.w), -1, 'i4'); parts, B.thing, dots = [], [], []; i = n = 0      # parts: (arrays, materials, color of its own, which prop)
         for s in S:
+            if not mine(s['o']): parts.append((dark(s['a']), list(s['o'].data.materials), None, None)); continue
             s['ab'] = at[i:i + len(s['wh'])]; i += len(s['wh']); parts.append((dict(s['a'], lb=pack.coords(s['P'], s['wh'], s['ab'] + g) / (B.w, B.h)), list(s['o'].data.materials), None, None))
             for (w, h), (x, y) in zip(s['wh'] + 2 * g, s['ab']): B.ids[y:y + h, x:x + w] = n; n += 1
-            B.thing += [len(parts)] * len(s['wh'])
+            B.thing += [len(parts)] * len(s['wh']); dots.append((s['P']['size'] / s['wh']).max(1))
         for c in C:
             t, o = c['t'], c['o']; a = dict(t['a'])
             if t['how'] == 'street': continue
-            if t['W']:
+            if t['W'] and mine(o):
                 c['ab'] = at[i]; i += 1; a['lb'] = (t['lb'] + c['ab']) / (B.w, B.h)
                 for (w, h), (x, y) in zip(t['wh'] + 2 * g, t['ab'] + c['ab']): B.ids[y:y + h, x:x + w] = n; n += 1
-                B.thing += [len(parts) + 1] * len(t['wh'])
+                B.thing += [len(parts) + 1] * len(t['wh']); dots.append((t['P']['size'] / t['wh']).max(1))
             else: a['lb'] = np.full((len(a['v']), 2), -1.0)
             a = kit.shift(a, np.array(o.matrix_world)); c['box'] = (a['co'].min(0), a['co'].max(0)); parts.append((a, list(o.data.materials), o.color[:3], o['prop']))
-        B.thing = np.array(B.thing); B.fine, B.grid, P = points(K); B.air_at = P; places = []; e = 0.012; B.ng = len(P)
-        for c in C:
-            if 'cube' in c['say']: (x0, y0, z0), (x1, y1, z1) = c['box']; x, y, z = (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2; places.append([(x1 + e, y, z), (x0 - e, y, z), (x, y, z1 + e), (x, y0 - e, z), (x, y0 - e, z), (x, y1 + e, z)])
+        for q in plan['shade']: o = q['o']; parts.append((dark(q['a']), list(o.data.materials), o.color[:3] if o.get('prop') else None, o.get('prop')))
+        B.thing, B.dot = np.array(B.thing), np.concatenate(dots); B.fine, B.grid, P = points(K); B.over = B.floor(parts, P) if K.air else None; B.over = B.over & np.isin(cell_of(K, plan, P), cells) if cells else B.over; P = P if B.over is None else P[B.over]; B.air_at = P; places = []; e = 0.012; B.ng = len(P)
+        for c in B.C: (x0, y0, z0), (x1, y1, z1) = c['box']; x, y, z = (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2; places.append([(x1 + e, y, z), (x0 - e, y, z), (x, y, z1 + e), (x, y0 - e, z), (x, y0 - e, z), (x, y1 + e, z)])
         B.nc = len(places); a, b, c, B.hg = probes([[p] * 6 for p in P], 768, 2, 0); d, e, f, h = probes(places, 768, 4, B.hg); B.im = bpy.data.images.new('light', B.w, B.h, float_buffer=True, alpha=True); B.pim = bpy.data.images.new('air', 768, max(4, B.hg + h), float_buffer=True, alpha=True); B.solid(parts, np.concatenate([a, d]), np.concatenate([b, e]), np.concatenate([c, f]) / (768, B.pim.size[1]))
         sc = K.sc; sc.render.engine = 'CYCLES'; cy = sc.cycles; cy.device = 'CPU'; cy.use_denoising = False; cy.caustics_reflective = cy.caustics_refractive = False; cy.sample_clamp_indirect = 12; cy.use_adaptive_sampling = False; sc.render.threads_mode = 'FIXED'; sc.render.threads = THREADS; B.windows(); B.thick = B.thick.tolist()
+
+    def floor(B, parts, P):      # which points in the air lie in the hall: straight below them is a floor (and not the back of a ceiling, or nothing)
+        V, T, k = [], [], 0
+        for a, ms, _, _ in parts: V.append(a['co']); s = np.array([solid(m) for m in ms or [None]])[np.minimum(a['mi'], len(ms or [None]) - 1)[a['trif']]] > 0; T.append(a['v'][a['tri']][s] + k); k += len(a['co'])
+        t = BVHTree.FromPolygons(np.concatenate(V).tolist(), np.concatenate(T).tolist(), all_triangles=True); r = [t.ray_cast(p, (0, 0, -1), 40.0) for p in P.tolist()]; return np.array([n is not None and n[2] > 0.3 for _, n, _, _ in r], bool)
+    def spread(B, a, none=0): n = B.fine['n']; o = np.full((n[0] * n[1] * n[2], *a.shape[1:]), none, a.dtype); o[slice(None) if B.over is None else B.over] = a; return o.reshape(*n[::-1], *a.shape[1:])      # what is known of the points of the net, as a block; what lies outside the hall is `none`
 
     # What the sky, the housefronts across the street and the ground send in comes out of the opening itself, as from a lamp as large as it that is brighter upward: so none of it can get in anywhere else, and the path tracer finds it at once. (a pane's a and b: its left and right end as seen from inside)
     def windows(B):
         K = B.K; f = K.front; sc = K.sc; w = bpy.data.worlds.new('dark'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[1].default_value = 0; B.win = []; h, g = SKY
-        for p in K.panes or [dict(a=[f['glass'][1], 0], b=[f['glass'][0], 0], z0=0, z1=f['head'])]:
+        for p in [dict(a=[f['glass'][1], 0], b=[f['glass'][0], 0], z0=0, z1=f['head'])] if K.panes is None else K.panes:
+            if B.near and not B.near(p['quad'] if 'quad' in p else [p['disc'][:3]] if 'disc' in p else [[*p['a'], p['z0']], [*p['b'], p['z1']]]): continue
+            if 'quad' in p or 'disc' in p: B.win.append(B.overhead(p)); continue
             a, b = Vector((*p['a'], 0)), Vector((*p['b'], 0)); u = (b - a).normalized(); n = Vector((u.y, -u.x, 0)); q = np.array([(a + b) / 2 + n * d for d in (0.3, -0.3)]); on = within(q, K.outline) if K.outline else (np.abs(q[:, 0]) < K.w / 2) & (q[:, 1] > 0) & (q[:, 1] < K.d)
             if on[1] and not on[0]: print('  (a pane is told the wrong way round, a and b are left and right as seen from inside: %s)' % p); a, b = b, a; u, n = -u, -n
             lt = bpy.data.lights.new('window', 'AREA'); lt.shape = 'RECTANGLE'; lt.size, lt.size_y = (b - a).length, p['z1'] - p['z0']; lt.energy = math.pi * lt.size * lt.size_y; o = bpy.data.objects.new('window', lt); sc.collection.objects.link(o); B.win.append(o)
             o.location = (a + b) / 2 + Vector((0, 0, (p['z0'] + p['z1']) / 2)) - n * 0.02; o.rotation_euler = n.to_track_quat('-Z', 'Y').to_euler(); lt.use_nodes = True; N, L = lt.node_tree.nodes, lt.node_tree.links; geo, sep, mr, ramp = [N.new('ShaderNode' + k) for k in ('NewGeometry', 'SeparateXYZ', 'MapRange', 'ValToRGB')]; mr.inputs[1].default_value, mr.inputs[2].default_value = 1, -1
             L.new(geo.outputs['Incoming'], sep.inputs[0]); L.new(sep.outputs[2], mr.inputs[0]); L.new(mr.outputs[0], ramp.inputs[0]); em = next(x for x in N if x.type == 'EMISSION'); L.new(ramp.outputs[0], em.inputs[0]); e = ramp.color_ramp.elements; e[0].position, e[0].color = 0.49, (g, g, g, 1); e[1].position, e[1].color = 0.5, (h, h, h, 1)
             for q, v in ((0.655, h), (0.69, 1.0)): e.new(q).color = (v, v, v, 1)
-        if K.panes: return
+        if K.panes is not None: return
         (x0, _, z0), (x1, y1, z1) = B.ends; x0, x1, y1, z0, z1 = x0 - 0.05, x1 + 0.05, y1 + 0.05, z0 - 0.05, z1 + 0.05; y0 = -0.012; a, b = f['glass']; e = f['head']; V, F = [], []
         for q in ([(x0, y0, z0), (x0, y1, z0), (x0, y1, z1), (x0, y0, z1)], [(x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1)], [(x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1)], [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0)], [(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)], *[[(s, y0, u), (t, y0, u), (t, y0, v), (s, y0, v)] for s, t, u, v in ((x0, a, z0, z1), (b, x1, z0, z1), (a, b, e, z1), (a, b, z0, 0))]): F.append(tuple(range(len(V), len(V) + 4))); V += q
         me = bpy.data.meshes.new('box'); me.from_pydata(V, [], F); m = bpy.data.materials.new('box'); m.use_nodes = True; m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0, 0, 0, 1); me.materials.append(m); sc.collection.objects.link(bpy.data.objects.new('box', me))
 
     def get(B, im): a = np.empty(im.size[0] * im.size[1] * 4, 'f4'); im.pixels.foreach_get(a); return a.reshape(im.size[1], im.size[0], 4)
     def air(B): a = B.get(B.pim)[..., :3]; f = lambda q, k, n: q.reshape(-1, k, 768 // k, k, 3).mean((1, 3)).reshape(-1, 3)[:n * 6]; return np.concatenate([f(a[:B.hg], 2, B.ng), f(a[B.hg:], 4, B.nc)]).reshape(-1, 6, 3)      # the net of points, then the small things
+
+    def overhead(B, p):      # a skylight of milky glass: as bright from wherever one looks at it. It lies just below its pane
+        lt = bpy.data.lights.new('skylight', 'AREA'); o = bpy.data.objects.new('skylight', lt); B.K.sc.collection.objects.link(o)
+        if 'disc' in p: x, y, z, r = p['disc']; lt.shape = 'DISK'; lt.size = 2 * r; at, n, area = Vector((x, y, z)), Vector((0, 0, -1)), math.pi * r * r; o.rotation_euler = n.to_track_quat('-Z', 'Y').to_euler()
+        else:
+            a, b, c, d = [Vector(q) for q in p['quad']]; u, v = (b - a + c - d) / 2, (d - a + c - b) / 2; n = u.cross(v).normalized(); at = (a + b + c + d) / 4
+            if n.z > 0: u, n = -u, -n
+            if abs(u.normalized().dot(v.normalized())) > 0.05 or ((b - a) - (c - d)).length > 0.05 * u.length: print('  (a pane overhead is no rectangle: its light comes from one as large: %s)' % p['quad'])
+            lt.shape = 'RECTANGLE'; lt.size, lt.size_y = u.length, v.length; area = u.length * v.length; x = u.normalized(); o.rotation_euler = Matrix((x, (-n).cross(x), -n)).transposed().to_euler()
+        lt.energy = math.pi * area * p.get('k', 1); o.location = at + n * 0.02
+        if B.K.air:      # (a hall has clear glass: one sees the sky itself through it, which is three times as bright straight up as at its edge. So most of it goes down to the floors, little into the roof across)
+            lt.use_nodes = True; N, L = lt.node_tree.nodes, lt.node_tree.links; geo, sep, mr = [N.new('ShaderNode' + k) for k in ('NewGeometry', 'SeparateXYZ', 'MapRange')]; [setattr(mr.inputs[i], 'default_value', v) for i, v in ((1, 0), (2, -1), (3, 3 / 7), (4, 9 / 7))]; L.new(geo.outputs['Incoming'], sep.inputs[0]); L.new(sep.outputs[2], mr.inputs[0]); L.new(mr.outputs[0], next(x for x in N if x.type == 'EMISSION').inputs[1])
+        return o
 
     # dots that nobody ever sees, because they lie inside something (the floor under the counter) or right under it (the wall behind a panel), would make dark rims along whatever covers them. Rays find them
     def solid(B, parts, pc, pn, plb):      # one mesh of all that is opaque, with its color on every side, and a tree to find with rays what lies where
@@ -153,9 +178,9 @@ class Bake:
             g = np.nonzero(flat & (way == w))[0]; g = g[np.argsort(d[g], kind='stable')]; u, v = [a for a in (0, 1, 2) if a != w // 2]
             for run in np.split(g, np.nonzero(np.diff(d[g]) > 0.0015)[0] + 1):
                 if len(run) < 2: continue
-                run = run[np.argsort(lo[run, u], kind='stable')]; a, b = lo[run], hi[run]
+                run = run[np.argsort(lo[run, u] - B.dot[run] / 2, kind='stable')]; e = B.dot[run, None] / 2; a, b = lo[run] - e, hi[run] + e      # (their edges: half a dot beyond the middle of the outermost dots)
                 for j in range(len(run)):      # (sorted from left to right: only those that begin before this one ends)
-                    e = np.searchsorted(a[:, u], b[j, u] + 0.045); m = np.arange(j + 1, e); m = m[(a[m, v] < b[j, v] + 0.045) & (b[m, v] > a[j, v] - 0.045)]
+                    e = np.searchsorted(a[:, u], b[j, u] + 0.012); m = np.arange(j + 1, e); m = m[(a[m, v] < b[j, v] + 0.012) & (b[m, v] > a[j, v] - 0.012)]
                     for x in B.thing[run[m]].tolist(): root[top(x)] = top(int(B.thing[run[j]]))
         B.thing = np.array([top(v) for v in B.thing.tolist()])
 
@@ -197,7 +222,7 @@ class Bake:
 
     def narrow(B, L, none=0.0):      # out of the wide layout of the bake into that of the game
         p = B.plan; out = np.full((p['h'], p['w'], 3), none, 'f4')
-        for go, (x, y), (u, v) in [(B.way(s, s['ab']), (0, 0), (0, 0)) for s in p['shell']] + [(c['t']['go'], c['at'], c['ab']) for c in p['copies'] if c['t']['W']]:
+        for go, (x, y), (u, v) in [(B.way(s, s['ab']), (0, 0), (0, 0)) for s in B.S] + [(c['t']['go'], c['at'], c['ab']) for c in B.T]:
             to, fr, start = go; q = L[fr[0] + v, fr[1] + u]; out[to[0] + y, to[1] + x] = np.add.reduceat(q, start, axis=0) / np.diff(np.append(start, len(q)))[:, None]
         return out
     def way(B, t, ab):      # for each dot of the game's layout the dots of the bake it comes from (several where crumbs share it): places there, places here, where each begins
@@ -210,11 +235,11 @@ class Bake:
         K, sc, p = B.K, B.K.sc, B.plan; [setattr(o, 'hide_render', True) for o in [*K.col['lamps'].objects, *B.win]]; r = sc.render; r.resolution_x, r.resolution_y = res; r.image_settings.file_format = 'JPEG'; r.image_settings.quality = 88; cy = sc.cycles; cy.samples = 5; cy.max_bounces = 0; vs = sc.view_settings; vs.view_transform = 'AgX'; vs.look = 'AgX - Medium High Contrast'; vs.exposure = 0.7
         m = bpy.data.materials.new('look'); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links; N.clear(); at, uv, tx, mu, em, o = [N.new('ShaderNode' + k) for k in ('Attribute', 'UVMap', 'TexImage', 'VectorMath', 'Emission', 'OutputMaterial')]; at.attribute_name, uv.uv_map, mu.operation, tx.image = 'alb', 'lb', 'MULTIPLY', B.im; B.im.colorspace_settings.name = 'Non-Color'
         L.new(uv.outputs[0], tx.inputs[0]); L.new(tx.outputs[0], mu.inputs[0]); L.new(at.outputs['Color'], mu.inputs[1]); L.new(mu.outputs[0], em.inputs[0]); L.new(em.outputs[0], o.inputs[0]); [B.o.data.materials.__setitem__(i, m) for i in (0, 2)]; g = 0.42 / max(1e-6, float(np.array(B.eye) @ LUM)) / 2 ** 0.7; g = min(1.7, max(0.85, g ** 0.6))
-        for tod, w in (('night', dict(lamps=g)), ('day', dict(lamps=g, sky=0.93, sun=4.5))):
+        for tod, w in [('night', dict(lamps=g))] + [('day', dict(lamps=g * 0.45, sky=2.0, sun=10) if K.air and K.panes else dict(lamps=g, sky=0.93, sun=4.5))] * ('sky' in got):      # (a hall lit from above: by day its lamps hardly count, and the eye opens until what is in the shade looks right)
             Q = sum(got[k] * v for k, v in w.items() if k in got); W, ok = np.zeros((B.h, B.w, 3), 'f4'), np.zeros((B.h, B.w), bool)
-            for go, (x, y), (u, v) in [(B.way(s, s['ab']), (0, 0), (0, 0)) for s in p['shell']] + [(c['t']['go'], c['at'], c['ab']) for c in p['copies'] if c['t']['W']]: to, fr, start = go; i = np.repeat(np.arange(len(start)), np.diff(np.append(start, fr.shape[1]))); W[fr[0] + v, fr[1] + u] = Q[(to[0] + y)[i], (to[1] + x)[i]]; ok[fr[0] + v, fr[1] + u] = True
+            for go, (x, y), (u, v) in [(B.way(s, s['ab']), (0, 0), (0, 0)) for s in B.S] + [(c['t']['go'], c['at'], c['ab']) for c in B.T]: to, fr, start = go; i = np.repeat(np.arange(len(start)), np.diff(np.append(start, fr.shape[1]))); W[fr[0] + v, fr[1] + u] = Q[(to[0] + y)[i], (to[1] + x)[i]]; ok[fr[0] + v, fr[1] + u] = True
             a = np.ones((B.h, B.w, 4), 'f4'); a[..., :3] = B.fill(W, ok); B.im.pixels.foreach_set(a.ravel()); B.im.update()
-            for n, c in list(K.cams.items())[:4 if tod == 'night' else 2]:
+            for n, c in list(K.cams.items())[:2 if tod == 'day' or K.panes == [] else 4]:
                 cd = bpy.data.cameras.new(n); co = bpy.data.objects.new(n, cd); sc.collection.objects.link(co); cd.lens = c['lens']; cd.clip_start = 0.02; co.location = c['at']; co.rotation_euler = (Vector(c['look']) - Vector(c['at'])).to_track_quat('-Z', 'Y').to_euler(); sc.camera = co; r.filepath = str(out / f'{K.name}_{n}_{tod}.jpg'); bpy.ops.render.render(write_still=True)
 
 
@@ -252,7 +277,7 @@ def even(L, rects):      # one dot that stands out from all its neighbors, where
     return L
 
 
-def points_of(L, rects, copies, color, known, low=0.0):      # -> how bright (in 64ths of a stop), of what color (red and blue against the whole, in 32nds), the picture, and the light as the page will put it together
+def points_of(L, rects, copies, color, known, low=0.0, rough=1):      # -> how bright (in 64ths of a stop), of what color (red and blue against the whole, in 32nds), the picture, and the light as the page will put it together. rough: in so much coarser steps (a hall has fifty thousand points; what the steps lose in brightness the picture makes good)
     h, w = L.shape[:2]; y = L @ LUM; mid = float(np.median(y[known])) if known.any() else 1.0; y = np.maximum(y, max(low, mid * 1e-4 + 1e-7)); L = np.maximum(L, 0); dim = max(low, mid * 0.01); L = np.where((y < 4 * dim)[..., None], (L * y[..., None] + L[known].mean(0) / max(1e-9, float(L[known].mean(0) @ LUM)) * dim * y[..., None]) / (y + dim)[..., None], L); ly, c = np.log2(y), np.log2(np.maximum(L[..., [0, 2]], 1e-9) / y[..., None]).clip(-3.9, 3.9);      # (what is nearly dark has the color of the room, not that of a few stray paths)
     Y, C = [], []; f = np.full((h, w, 3), 128, 'f4'); out = np.zeros((h, w, 3), 'f4')
     for i, (x0, y0, W, H) in enumerate(np.concatenate([rects, copies]).tolist()):
@@ -264,7 +289,7 @@ def points_of(L, rects, copies, color, known, low=0.0):      # -> how bright (in
             over = np.where(k, ly[s] - av @ Q @ au.T - 1.93, 0)
             if over.max() <= 0.001: break
             Q = Q + np.maximum(0, np.array([[over[np.ix_(av[:, a] > 0.02, au[:, b] > 0.02)].max(initial=0) for b in range(Q.shape[1])] for a in range(Q.shape[0])]))
-        Q = np.round(Q * 64); n = 1 if color else 2; K = np.round(K * 32 / n).clip(-126 // n, 126 // n) * n; Y.append(Q.ravel()); C.append(K.reshape(-1, 2)); b = 2 ** (av @ Q @ au.T / 64); g = 2 ** (np.stack([av @ K[..., j] @ au.T for j in (0, 1)], -1) / 32); g = np.stack([g[..., 0], np.maximum(0, 1 - 0.2126 * g[..., 0] - 0.0722 * g[..., 1]) / 0.7152, g[..., 1]], -1) * b[..., None]
+        Q = np.round(Q * 64 / rough ** 2) * rough ** 2; n = (1 if color else 2) * rough; K = np.round(K * 32 / n).clip(-126 // n, 126 // n) * n; Y.append(Q.ravel()); C.append(K.reshape(-1, 2)); b = 2 ** (av @ Q @ au.T / 64); g = 2 ** (np.stack([av @ K[..., j] @ au.T for j in (0, 1)], -1) / 32); g = np.stack([g[..., 0], np.maximum(0, 1 - 0.2126 * g[..., 0] - 0.0722 * g[..., 1]) / 0.7152, g[..., 1]], -1) * b[..., None]
         q = np.repeat((y[s] / b)[..., None], 3, -1); q = np.clip(L[s] / np.maximum(g, 1e-9), q * 0.7, q * 1.4) if color and i >= len(rects) else q; r = np.round(128 * np.sqrt(q)).clip(0, 255);      # (only copies have color in the picture: they have but one point)
         r = np.where(k[..., None], r, 128); f[s] = r; out[s] = g * (r / 128) ** 2
     return np.concatenate(Y).astype('i2'), np.concatenate(C).astype('i1'), f.astype('u1'), out
@@ -276,29 +301,41 @@ def wider(g, say):      # the lamps' net of points with half as many of them, ev
     return g, dict(say, step=pack.R4(say['step']))
 
 
-def pack_light(p, fine, grid, sets, known, F, got=None, home=False):      # home: a room that daylight alone may light
-    rects = np.concatenate(F.rects).astype('i8').reshape(-1, 4); copies = np.array([(*c['at'], c['t']['W'], c['t']['H']) for c in p['copies'] if c['t']['W']], 'i8').reshape(-1, 4); J = F.J['light'] = dict(w=p['w'], h=p['h'], grid=grid, sets={}); y = sets['lamps'][0] @ LUM if 'lamps' in sets else None; low = 0.01 * float(np.median(y[known])) if y is not None and known.any() else 0.0      # (what is less than a hundredth of what the lamps give in most places is not told apart: far from the windows that is nearly all of the daylight, and it would cost as much as the rest)
+def thrift(v, over, n):      # the light in the air of a hall: how bright on each of the six sides (a root, in 60 steps) and one color for all of them (red and blue against the whole, in 12ths of a stop), each as the difference from the mean of the points beside, below and behind it that were there before. wide() in 53_pack.js reads it
+    y = v @ LUM; top = float(min(v.max(), 12 * v.mean())) + 1e-6; m = v.sum(1); c = np.maximum(m[:, [0, 2]], 1e-9) / np.maximum(m @ LUM, 1e-9)[:, None]; q = np.concatenate([np.round(np.sqrt(np.clip(y / top, 0, 1)) * 60), np.round(np.clip(np.log2(c), -2, 2) * 12)], 1).astype('i4')
+    at = np.nonzero(over)[0]; who = np.full(len(over), -1); who[at] = np.arange(len(at)); s, k = np.zeros_like(q), np.zeros((len(q), 1), 'i4')
+    for d, ok in ((1, at % n[0] > 0), (n[0], at // n[0] % n[1] > 0), (n[0] * n[1], at >= n[0] * n[1])): i = np.where(ok, who[np.maximum(at - d, 0)], -1); h = i >= 0; s[h] += q[i[h]]; k[h] += 1
+    return top, q - np.floor(s / np.maximum(k, 1) + 0.5).astype('i4')
+def turns(on):      # how many points there are not, how many there are, how many not...: numbers of 16 bits
+    e = np.flatnonzero(np.diff(on.astype('i1'), prepend=0, append=1 - on[-1])); n, out = np.diff(e, prepend=0), []; [out.extend([65535, 0] * int((v - 1) // 65535) + [int(v - max(0, v - 1) // 65535 * 65535)]) for v in n.tolist()]; return out
+
+
+def pack_light(p, fine, grid, sets, known, F, got=None, home=False, over=None):      # home: a room that daylight alone may light; over: which points of the net lie in the hall (all, in a room)
+    rects = np.concatenate(F.rects).astype('i8').reshape(-1, 4); copies = np.array([(*c['at'], c['t']['W'], c['t']['H']) for c in p['copies'] if c['t']['W']], 'i8').reshape(-1, 4); J = F.J['light'] = dict(w=p['w'], h=p['h'], grid=grid if over is None else dict(grid, on=F.run('u16', turns(over))), sets={}); y = sets['lamps'][0] @ LUM if 'lamps' in sets else None; low = 0.01 * float(np.median(y[known])) if y is not None and known.any() else 0.0      # (what is less than a hundredth of what the lamps give in most places is not told apart: far from the windows that is nearly all of the daylight, and it would cost as much as the rest)
     for k, (L, g, cubes) in sets.items():
-        if k == 'lamps': g, fine = wider(g, fine)
-        gray = k != 'lamps'; a, c, f, out = points_of(even(L, rects), rects, copies, not gray, known, low * (0.3 if k == 'lamps' else (1 if k == 'sky' else 0.25) * (0.2 if home else 1))); v = np.concatenate([g.reshape(-1, 6, 3), cubes]); top = float(min(v.max(), 12 * v.mean())) + 1e-6; b = lambda x: (np.round(np.sqrt(np.clip(x / top, 0, 1)) * 85) * 3).clip(0, 255).reshape(-1, 18); g = g if k == 'lamps' else g[::2, ::2, ::2]; S = J['sets'][k] = dict(y=F.run('i16', a), k=F.run('i8', c, 2), f=F.pic(Image.fromarray(f[..., 0] if gray else f), dict(lamps=76, sky=72).get(k, 66), flip=False), top=round(top, 5), grid=F.run('u8', b(g), 18))
-        if k == 'lamps': S['net'] = fine      # (the lamps' own net of points: twice as fine as `grid`)
+        if k == 'lamps' and over is None: g, fine = wider(g, fine)
+        gray = k != 'lamps'; a, c, f, out = points_of(even(L, rects), rects, copies, not gray, known, low * (0.3 if k == 'lamps' else (1 if k == 'sky' else 0.25) * (0.2 if home else 1)), 1 if over is None else 2); g = g if over is None else g.reshape(-1, 6, 3)[over]; v = np.concatenate([g.reshape(-1, 6, 3), cubes]); top = float(min(v.max(), 12 * v.mean())) + 1e-6; b = lambda x: (np.round(np.sqrt(np.clip(x / top, 0, 1)) * 85) * 3).clip(0, 255).reshape(-1, 18); g = g if k == 'lamps' or over is not None else g[::2, ::2, ::2]; S = J['sets'][k] = dict(y=F.run('i16', a), k=F.run('i8', c, 2), f=F.pic(Image.fromarray(f[..., 0] if gray else f), dict(lamps=76, sky=72).get(k, 66), flip=False), top=round(top, 5), grid=F.run('u8', b(g), 18) if over is None else None)
+        if over is not None: S['top'], q = thrift(g, over, fine['n']); S['top'] = round(S['top'], 5); S['grid'] = F.diff('i8', q, 8)
+        if k == 'lamps' and over is None: S['net'] = fine      # (the lamps' own net of points: twice as fine as `grid`)
         if len(cubes): S['cubes'] = F.run('u8', b(cubes), 18)
         if got is not None: r = np.asarray(Image.open(io.BytesIO(F.pics[S['f']])).convert('RGB')).astype('f4'); got[k] = out * (r / np.maximum(f, 1)) ** 2
         on = known & (out.max(2) > 0); e = np.abs(out - L)[on].mean(1) / (L[on].mean(1) + L[on].mean() * 0.1); print('  %-6s brightest %.2f, middle %.3f, in the air %.2f; %d points, picture %.1f KB, off by %.1f%% (one dot in a hundred by %.0f%%) before the picture is packed' % (k, L[on].max(), np.median(L[on]), top, len(a), len(F.pics[S['f']]) / 1000, 100 * e.mean(), 100 * np.percentile(e, 99)))
 
 
 # ------------------------------------------------------------------------- all of it
-def light(K, plan, spp, px=22, sets=('lamps', 'sky', 'sun')):
-    t = time.time(); B = Bake(K, plan); print('one mesh: %d triangles, %d pieces, %d + %d points in the air; %.1f s' % (B.tris, B.ids.max() + 1, B.ng, B.nc, time.time() - t), flush=True); f, inside, hit = B.hidden(); ok = hit & (f < 0.6); free = np.maximum(1 - f, 0.3)[..., None]; t = time.time(); B.join(ok); nets = [B.net(ok, r) for r in (1.6 / px, 4 / px, 9 / px, 20 / px)]; give_back(); print('  %d dots to light, %d things; %.1f s' % (ok.sum(), len(set(B.thing.tolist())), time.time() - t), flush=True); res = {}
-    for s in plan['shell']:      # said to whoever builds the room: things whose sides look inward
+def light(K, plan, spp, px=22, sets=('lamps', 'sky', 'sun'), **part):
+    t = time.time(); B = Bake(K, plan, **part); print('one mesh: %d triangles, %d pieces, %d + %d points in the air; %.1f s' % (B.tris, B.ids.max() + 1, B.ng, B.nc, time.time() - t), flush=True); f, inside, hit = B.hidden(); ok = hit & (f < 0.6); free = np.maximum(1 - f, 0.3)[..., None]; t = time.time(); B.join(ok); nets = [B.net(ok, r) for r in (1.6 / px, 4 / px, 9 / px, 20 / px)]; give_back(); print('  %d dots to light, %d things; %.1f s' % (ok.sum(), len(set(B.thing.tolist())), time.time() - t), flush=True); res = {}
+    for s in B.S:      # said to whoever builds the room: things whose sides look inward
         n = sum((f[y:y + h, x:x + w] > 0.6).sum() for (w, h), (x, y) in zip(s['wh'], s['ab'] + GAP)); a = s['wh'].prod(1).sum(); a > 40 and n > 0.7 * a and print('  (inside something, or inside out: "%s")' % s['o'].name)
-    shape = (*B.fine['n'][::-1], 6); hole = inside[:B.ng].reshape(shape) | (~within(B.air_at, K.outline)).reshape(*shape[:3], 1)
-    for k in sets:
-        for i, sun in enumerate((K.suns or SUN) if k == 'sun' else [None]):
-            L, a = B.run(k, spp, sun=sun, part='INDIRECT'); L = denoise(B.fill(B.soft(B.sparks(L / free, ok), nets), ok)); g = steady(whole(a[:B.ng].reshape(*shape, 3), hole)); c = a[B.ng:]
-            if k != 'sun': D, a = B.run(k, spp * 2, part='DIRECT'); L += denoise(B.fill(B.soft(B.sparks(D / free, ok), nets[:3], True), ok)); g = g + whole(a[:B.ng].reshape(*shape, 3), hole); c = c + a[B.ng:]      # (where the sun itself falls the game works out)
+    hole = B.spread(inside[:B.ng] | (~within(B.air_at, K.outline))[:, None], True); up = hole.shape[1]
+    for k in sets if B.win else ('lamps',):      # (no daylight gets in where there is no pane)
+        for i, sun in enumerate((SUN if K.suns is None else K.suns) if k == 'sun' else [None]):
+            L, a = B.run(k, spp, sun=sun, part='INDIRECT'); L = denoise(B.fill(B.soft(B.sparks(L / free, ok), nets), ok)); g = steady(whole(B.spread(a[:B.ng]), hole)); c = a[B.ng:]
+            if k != 'sun' or part.get('cells'): D, a = B.run(k, spp * 2, sun=sun, part='DIRECT'); L += denoise(B.fill(B.soft(B.sparks(D / free, ok), nets[:3], True), ok)); g = g + whole(B.spread(a[:B.ng]), hole); c = c + a[B.ng:]      # (where the sun itself falls into a room the game works out: it moves with the hour. Into a hall it falls through a hundred panes, so there its patches are in the light)
             b = inside[B.ng:]; m = np.where(b[..., None], 0, c).sum(1) / np.maximum(1, (~b).sum(1))[:, None]; c[b] = np.repeat(m[:, None] * 0.4, 6, 1)[b]; res[k + (str(i + 1) if i else '')] = (B.narrow(L), g, c)
-            if k == 'lamps': j = int(np.clip(round((1.6 - 0.22) / B.fine['step'][1]), 0, shape[1] - 1)); B.eye = [float(v) for v in g[:, j][~hole[:, j]].mean(0)]      # how bright the lamps make it at the height of the eyes
+            if k == 'lamps': j = int(np.clip(round((1.6 - B.fine['at'][1]) / B.fine['step'][1]), 0, up - 1)); B.eye = [float(v) for v in g[:, j][~hole[:, j]].mean(0)]      # how bright the lamps make it at the height of the eyes
+    arms = {}; [arms.setdefault(s['a']['cell'], []).append(s) for s in B.S if 'cell' in s['a']]; mean = lambda L, A: (lambda q: sum(v.sum() for v in q) / max(1, sum(v.size for v in q)))([L[y:y + h, x:x + w] for s in A for (w, h), (x, y) in zip(s['sw'].tolist(), s['at'].tolist())]); T = {k: v[0] @ LUM for k, v in res.items()}
+    if arms: print('  light in each arm (%s): %s' % (', '.join(T), '; '.join('%s %s' % (n, ' '.join('%.2f' % mean(L, A) for L in T.values())) for n, A in sorted(arms.items()))))
     B.done = res; return B
 
 
@@ -323,13 +360,103 @@ def steady(g):      # and are averaged a little with their neighbors
     return g
 
 
+# A hall is lit arm by arm, because all of it at once takes too long and too much memory, and because most of it stays as it is when one arm changes. What was worked out is kept thing by thing (baked/<hall>/<arm>.npz), so that it holds wherever the thing comes to lie in the light map. What has changed since has the mean light of its arm until that arm is lit again
+def boxes(K, plan):      # how far each arm of a hall reaches
+    L = {}; [L.setdefault(s['a']['cell'], []).append(s['a']['co']) for s in plan['shell'] if 'cell' in s['a'] and len(s['a']['co'])]; B = {n: (np.concatenate(P).min(0), np.concatenate(P).max(0)) for n, P in L.items()}
+    for q in K.arms or []: B[q['id']] = (np.array(q['box'][:3], 'f8'), np.array(q['box'][3:], 'f8')) if q['id'] in B else B.pop(q['id'], None)
+    return {n: b for n, b in B.items() if b}
+def off(P, b): return np.linalg.norm(np.maximum(np.maximum(b[0] - P, P - b[1]), 0), axis=-1)      # how far points are from a box
+def cell_of(K, plan, P): B = boxes(K, plan); n = list(B); return np.array(n)[np.stack([off(P, B[k]) for k in n]).argmin(0)]      # the arm each point belongs to
+
+
+def again(c): return hashlib.sha1((c['o']['prop'] + (pack.fit(c['t']) if c['t']['W'] else '')).encode() + np.array(c['o'].matrix_world).round(3).tobytes()).hexdigest()[:16]      # by this a copy of a prop is known again
+def things(plan, cell):      # what of an arm has a place in the light map: a mark by which it is known again, its rectangles there. The mark says where its surfaces lie and how far they reach, not how they are cut up: a floor may get another pattern and keep its light
+    for s in plan['shell']:
+        if s['a'].get('cell') != cell: continue
+        c, q = s['P']['c'], s['a']['co'][s['a']['v']]; n = len(s['P']['way']); lo, hi = np.full((n, 3), 1e9), np.full((n, 3), -1e9); np.minimum.at(lo, c, q); np.maximum.at(hi, c, q); yield hashlib.sha1((np.concatenate([lo, hi], 1) * 50).round().astype('i4').tobytes() + s['slot'].astype('i4').tobytes() + s['sw'].tobytes()).hexdigest()[:16], [(*p, *w) for p, w in zip(s['at'].tolist(), s['sw'].tolist())]
+    for c in plan['copies']:
+        if c['o'].get('cell') == cell and c['t']['W']: yield again(c), [(*c['at'].tolist(), c['t']['W'], c['t']['H'])]
+
+
+def keep(K, plan, B, folder, spp):      # what has just been worked out, arm by arm
+    known = B.narrow(np.repeat(B.known[..., None], 3, -1).astype('f4'))[..., 0] > 0.5; P = np.nonzero(B.over)[0]; home = cell_of(K, plan, B.air_at); folder.mkdir(parents=True, exist_ok=True); cube = np.array([c['o'].get('cell') for c in B.C])
+    cut = lambda L, T: np.concatenate([L[y:y + h, x:x + w].reshape(w * h, -1) for _, R in T for x, y, w, h in R]) if T else np.zeros((0, 3), 'f4')
+    for n in sorted({s['a']['cell'] for s in B.S}):
+        T = list(things(plan, n)); on = home == n; out = dict(spp=spp, sets=list(B.done), marks=[m for m, _ in T], sizes=[sum(w * h for *_, w, h in R) for _, R in T], known=cut(known[..., None], T)[:, 0] if T else [], net=json.dumps(B.fine), at=P[on], cubes=np.array([again(c) for c, q in zip(B.C, cube) if q == n], 'U16'))
+        for k, (L, g, c) in B.done.items(): out.update({k: cut(L, T).astype('f2'), k + '_net': g.reshape(-1, 6, 3)[P[on]].astype('f2'), k + '_cubes': c[cube == n].astype('f2')})
+        f = folder / f'{n}.npz'; z = dict(np.load(f, allow_pickle=False)) if f.exists() else None      # (sets that were not worked out this time stay as they are)
+        for k in [str(k) for k in z['sets'] if str(k) not in B.done] if z else []:      # (thing by thing: what is new since then has the mean light of the arm)
+            m = np.median(z[k][z['known']], 0) if z['known'].any() else np.zeros(3); i = np.cumsum([0, *z['sizes']]); has = {q: j for j, q in enumerate(z['marks'].tolist())}; at, cu = {a: j for j, a in enumerate(z['at'].tolist())}, {q: j for j, q in enumerate(z['cubes'].tolist())}; g, c = z[k + '_net'], z[k + '_cubes']; mg = np.median(g, 0) if len(g) else np.zeros((6, 3))
+            out[k] = np.concatenate([z[k][i[has[q]]:i[has[q] + 1]] if q in has and i[has[q] + 1] - i[has[q]] == s else np.repeat(m[None], s, 0) for q, s in zip(out['marks'], out['sizes'])] or [np.zeros((0, 3))]).astype('f2'); out[k + '_net'] = np.array([g[at[a]] if a in at else mg for a in out['at'].tolist()], 'f2').reshape(-1, 6, 3); out[k + '_cubes'] = np.array([c[cu[q]] if q in cu else mg for q in out['cubes'].tolist()], 'f2').reshape(-1, 6, 3); out['sets'].append(k)
+        np.savez_compressed(f, **out)
+
+
+def plates(plan):      # the flat surfaces of a hall, as they lie in the light map: arm, way, how far out, from where to where (in the page's axes), and their rectangle there
+    R = []
+    for s in plan['shell']:
+        P, a = s['P'], s['a']; n = len(P['way'])
+        if 'cell' not in a or not n: continue
+        q = a['co'][a['v']].astype('f8') * [1, -1, 1]; c = P['c']; ax = (P['way'] // 2)[c]; k = np.arange(len(c)); uvd = np.stack([q[k, np.where(ax == 0, 1, 0)], q[k, np.where(ax == 2, 1, 2)], q[k, ax]], 1); lo, hi = np.full((n, 3), 1e9), np.full((n, 3), -1e9); np.minimum.at(lo, c, uvd); np.maximum.at(hi, c, uvd); r = np.concatenate([s['at'][s['slot']], s['sw'][s['slot']]], 1)
+        R += [(a['cell'], int(P['way'][i]), (lo[i, 2] + hi[i, 2]) / 2, lo[i, :2], hi[i, :2], r[i].tolist()) for i in np.nonzero((hi[:, 2] - lo[:, 2] < 0.004) & (r[:, 2:].min(1) > 3) & (r[:, 2:] == s['wh']).all(1))[0]]
+    return R
+def heal(L, known, R, reach=3.0):      # two arms are lit one after the other, each by itself: where a floor or a wall goes on from one into the next, both sides go half the way toward each other, less and less as far as `reach` meters
+    for i, (ci, wi, di, li, hi, ri) in enumerate(R):
+        for cj, wj, dj, lj, hj, rj in R[i + 1:]:
+            if ci == cj or wi != wj or abs(di - dj) > 0.003: continue
+            for u in (0, 1):      # side by side along u, touching along v
+                v = 1 - u; one, two = ((li, hi, ri), (lj, hj, rj)) if abs(hi[u] - lj[u]) < 0.02 else ((lj, hj, rj), (li, hi, ri)) if abs(hj[u] - li[u]) < 0.02 else (None, None); a, b = max(li[v], lj[v]), min(hi[v], hj[v])
+                if one is None or b - a < 0.3: continue
+                t = np.linspace(a, b, max(3, int((b - a) / 0.1))); E = []
+                for (l, h, (x, y, w, z)), end in ((one, -1), (two, 0)): S = np.s_[y:y + z, x:x + w]; M, k = (L[S], known[S]) if u == 0 else (L[S].transpose(1, 0, 2), known[S].T); at = (t - l[v]) / max(1e-9, h[v] - l[v]) * (len(M) - 1); E.append((np.stack([np.interp(at, np.arange(len(M)), M[:, end, c]) for c in range(3)], 1), np.interp(at, np.arange(len(M)), k[:, end] * 1.0) > 0.99, M, l, h))
+                ok = (E[0][1] & E[1][1] & (E[0][0].min(1) > 0) & (E[1][0].min(1) > 0)).astype('f8')
+                if ok.sum() < 3: continue
+                g = np.exp(-0.5 * (np.arange(-20, 21) / 7) ** 2); soft = lambda q: np.convolve(np.pad(q, 20), g, 'valid'); w = np.maximum(soft(ok), 1e-6); r = np.stack([soft(np.where(ok, np.log(np.maximum(E[1][0][:, c], 1e-9) / np.maximum(E[0][0][:, c], 1e-9)), 0)) / w for c in range(3)], 1).clip(-0.7, 0.7)
+                for (_, _, M, l, h), end in ((E[0], 1), (E[1], -1)):
+                    p = np.linspace(l[v], h[v], len(M)); q = np.linspace(l[u], h[u], M.shape[1]); d = np.abs(q - (h[u] if end > 0 else l[u])); f = np.clip(1 - d / reach, 0, 1) ** 2; o = np.maximum(np.maximum(a - p, p - b), 0); f = f[None] * (np.clip(1 - o / 1.5, 0, 1) ** 2)[:, None]; M *= np.exp(end * 0.5 * np.stack([np.interp(p, t, r[:, c]) for c in range(3)], 1)[:, None] * f[..., None])
+
+
+def together(K, plan, folder):      # -> the light of the whole hall as pack_light wants it: sets, which dots are known, which points of the net
+    fine = points(K)[0]; n = fine['n'][0] * fine['n'][1] * fine['n'][2]; W, H = plan['w'], plan['h']; Z = {}; new, none = [], []; known, over = np.zeros((H, W), bool), np.zeros(n, bool); cells = sorted({s['a']['cell'] for s in plan['shell'] if 'cell' in s['a']})
+    for c in cells: f = folder / f'{c}.npz'; Z[c] = dict(np.load(f, allow_pickle=False)) if f.exists() else none.append(c)
+    names = list(dict.fromkeys(str(k) for z in Z.values() if z for k in z['sets'])); out = {k: [np.zeros((H, W, 3), 'f4'), np.zeros((n, 6, 3), 'f4'), np.zeros((plan['cubes'], 6, 3), 'f4')] for k in names}; mid = {k: np.median(np.concatenate([z[k][z['known']] for z in Z.values() if z and k in z] or [np.full((1, 3), 0.1)]), 0) for k in names}
+    for c in cells:
+        z = Z[c]; own = {}; i = 0
+        if z:
+            for m, s in zip(z['marks'].tolist(), z['sizes'].tolist()): own[m] = i; i += s
+            same = json.loads(str(z['net'])) == json.loads(json.dumps(fine)); over[z['at']] |= same
+        mean = {k: np.median(z[k][z['known']], 0) if z and k in z and z['known'].any() else mid[k] * (z is None) for k in names}      # (an arm that has been lit, but without daylight, has none)
+        for m, R in things(plan, c):
+            i = own.get(m); i is None and z and new.append(c)
+            for x, y, w, h in R:
+                s = np.s_[y:y + h, x:x + w]; known[s] = True if i is None else z['known'][i:i + w * h].reshape(h, w)
+                for k in names: out[k][0][s] = mean[k] if i is None or k not in z else z[k][i:i + w * h].reshape(h, w, 3)
+                i = None if i is None else i + w * h
+        for k in names:
+            if not z or k not in z: continue
+            if same: out[k][1][z['at']] = z[k + '_net']
+            has = dict(zip(z['cubes'].tolist(), z[k + '_cubes'])); [out[k][2].__setitem__(q['say']['cube'], has[again(q)]) for q in plan['copies'] if 'cube' in q['say'] and q['o'].get('cell') == c and again(q) in has]
+    R = plates(plan); [heal(L, known, R) for L, _, _ in out.values()]
+    if none: print('  (no light yet in: %s)' % ' '.join(none))
+    if new: print('  (changed since they were lit, with the mean light of their arm for now: %s)' % ', '.join('%s %d' % (c, new.count(c)) for c in dict.fromkeys(new)))
+    return {k: (L, g, c) for k, (L, g, c) in out.items()}, known, over
+
+
+def from_hall(K, lm=70):      # a store in a hall gets light from there through its glass, about as much as falls on the fronts in the hall: without it whatever looks out (the back of a show box, a mannequin) is black from there. It stands a hand before the glass, counts as one of the lamps, and the page is told nothing of it. Where the store's script has set such a lamp itself, that one counts
+    f = K.front
+    if K.panes != [] or K.air or not f: return
+    for p in f.get('sides') or [dict(a=[f['glass'][1], 0], b=[f['glass'][0], 0], z0=f.get('sill') or 0, z1=f['head'])]:
+        a, b = Vector((*p['a'], 0)), Vector((*p['b'], 0)); w, h = (b - a).length, p['z1'] - p['z0']; u = (b - a).normalized(); n = Vector((u.y, -u.x, 0)); c = kit.kelvin(3800)
+        if any(o.data.type == 'AREA' and (o.location - a).dot(n) < 0.12 and -0.5 < (o.location - a).dot(u) < w + 0.5 and o.data.size * o.data.size_y > 0.2 * w for o in K.col['lamps'].objects): continue
+        lt = bpy.data.lights.new('hall', 'AREA'); lt.shape = 'RECTANGLE'; lt.size, lt.size_y = w, h; lt.color = c; lt.energy = lm * w * h / 683 / float(np.array(c) @ LUM) * 10; o = bpy.data.objects.new('lamp_hall', lt); K.col['lamps'].objects.link(o); o.location = (a + b) / 2 + Vector((0, 0, (p['z0'] + p['z1']) / 2)) - n * 0.25; o.rotation_euler = n.to_track_quat('-Z', 'Y').to_euler(); bpy.context.view_layer.update()
+
+
 def mark_of(K, plan, px):      # two rooms with the same mark are lit alike: what stands where, of what color, which lamps, which windows
-    h = hashlib.sha1(repr((NEW, px, plan['w'], plan['h'], K.w, K.d, K.h, K.front, K.panes, K.suns, [(o.data.type, *[round(v, 4) for v in (o.data.energy, *o.data.color, *sum(map(list, o.matrix_world), []))], *[round(getattr(o.data, k), 4) for k in ('shadow_soft_size', 'spot_size', 'spot_blend', 'size', 'size_y') if hasattr(o.data, k)]) for o in K.col['lamps'].objects])).encode()); seen = {}
+    h = hashlib.sha1(repr((NEW, px, plan['w'], plan['h'], K.w, K.d, K.h, K.front, K.panes, K.suns, *([K.area, K.air] if K.air else []), [(o.data.type, *[round(v, 4) for v in (o.data.energy, *o.data.color, *sum(map(list, o.matrix_world), []))], *[round(getattr(o.data, k), 4) for k in ('shadow_soft_size', 'spot_size', 'spot_blend', 'size', 'size_y') if hasattr(o.data, k)]) for o in K.col['lamps'].objects])).encode()); seen = {}
     def add(a, ms, name, *more):
         k = id(a)
         if k not in seen: seen[k] = hashlib.sha1(b''.join(np.ascontiguousarray(a[q]).tobytes() for q in ('co', 'nor', 'v', 'tri', 'mi', 'tone') if q in a) + np.concatenate([[*albedo(m, name), solid(m), thin(m)] for m in ms or [None]]).round(4).tobytes()).digest()
         h.update(seen[k] + repr(more).encode())
-    [add(s['a'], list(s['o'].data.materials), None, s['at'].tolist()) for s in plan['shell']]; [add(c['t']['a'], list(c['o'].data.materials), c['o']['prop'], np.array(c['o'].matrix_world).round(4).tolist(), [round(v, 3) for v in c['o'].color], c['say']) for c in plan['copies'] if c['t']['how'] != 'street']; return h.hexdigest()
+    [add(s['a'], list(s['o'].data.materials), None, s['at'].tolist()) for s in plan['shell']]; [add(c['t']['a'], list(c['o'].data.materials), c['o']['prop'], np.array(c['o'].matrix_world).round(4).tolist(), [round(v, 3) for v in c['o'].color], c['say']) for c in plan['copies'] if c['t']['how'] != 'street']; [add(q['a'], list(q['o'].data.materials), q['o'].get('prop'), 'shade', [round(v, 3) for v in q['o'].color]) for q in plan['shade']]; return h.hexdigest()
 
 
 def same_layout(K, plan):      # whether the room's pack as it stands is laid out like this plan, dot for dot: then nothing has changed its shape since
@@ -340,16 +467,28 @@ def same_layout(K, plan):      # whether the room's pack as it stands is laid ou
 
 
 if __name__ == '__main__':
-    full = bool(os.environ.get('FULL')); p = argparse.ArgumentParser(); p.add_argument('room'); p.add_argument('--px', type=float, default=28 if full else 18); p.add_argument('--spp', type=int, default=24 if full else 10); p.add_argument('--wide', type=int, default=1024); p.add_argument('--nolight', action='store_true'); p.add_argument('--again', action='store_true'); p.add_argument('--keep', action='store_true', help='only pack it again, with the light it has, as long as nothing has changed its shape'); p.add_argument('--look', action='store_true', help='pictures of the light, even if it has not changed'); p.add_argument('-v', action='store_true'); a = p.parse_args(); t = time.time()
-    K = make.build(a.room); plan = pack.layout(K, a.px, a.wide); print('%s: %d triangles, light map %d x %d (%.0f%% used), %.1f s' % (a.room, K.count(), plan['w'], plan['h'], plan['fill'] * 100, time.time() - t), flush=True); put = B = None; got = {}
-    if not a.nolight:      # what was worked out is kept: when only marks, looks, names have changed, or the way of packing, it holds
+    full = bool(os.environ.get('FULL')); p = argparse.ArgumentParser(); p.add_argument('room'); p.add_argument('--px', type=float, default=28 if full else 18); p.add_argument('--spp', type=int, default=24 if full else 10); p.add_argument('--wide', type=int, default=1024); p.add_argument('--nolight', action='store_true'); p.add_argument('--arms', default=''); p.add_argument('--sets', default='lamps,sky,sun'); p.add_argument('--again', action='store_true'); p.add_argument('--keep', action='store_true', help='only pack it again, with the light it has, as long as nothing has changed its shape'); p.add_argument('--later', action='store_true', help='a hall: only work out the light of these arms, pack it another time (--keep)'); p.add_argument('--blind', action='store_true', help='no pictures of the light'); p.add_argument('--look', action='store_true', help='pictures of the light, even if it has not changed'); p.add_argument('-v', action='store_true'); a = p.parse_args(); t = time.time()
+    K = make.build(a.room); from_hall(K); plan = pack.layout(K, a.px, a.wide); print('%s: %d triangles, light map %d x %d (%.0f%% used), %.1f s' % (a.room, K.count(), plan['w'], plan['h'], plan['fill'] * 100, time.time() - t), flush=True); put = B = None; got = {}
+    cells = sorted({s['a']['cell'] for s in plan['shell'] if 'cell' in s['a']}); todo = [c for c in cells if not a.arms or c in a.arms.split(',') or c.split('.')[0] in a.arms.split(',')]
+    if cells and not a.nolight:
+        kept = kit.LIB.parent / 'baked' / a.room
+        if not a.keep:
+            X = boxes(K, plan); near = lambda co: min(float(np.linalg.norm(np.maximum(np.maximum(X[c][0] - np.max(co, 0), np.min(co, 0) - X[c][1]), 0))) for c in todo) < 30; [bpy.data.objects.remove(o) for o in list(K.col['lamps'].objects) if not near([o.location])]      # (a lamp or a pane more than 30 m off gives an arm nothing that counts)
+            print('  %s: %d of %d lamps' % (' '.join(todo), len(K.col['lamps'].objects), len(K.lamps))); B = light(K, plan, a.spp, a.px, cells=todo, near=near, sets=tuple(a.sets.split(','))); keep(K, plan, B, kept, a.spp)
+            if a.later: print('%s: the light of %s is kept; %.1f s' % (a.room, ' '.join(todo), time.time() - t)); sys.exit()
+        kept.mkdir(parents=True, exist_ok=True); L = together(K, plan, kept); put = lambda F: pack_light(plan, *points(K)[:2], L[0], L[1], F, got if B else None, True, L[2]); kept = kept.parent
+        eye = kept / f'{a.room}.json'
+        if a.keep and a.look: B = Bake(K, plan)
+        if B and 'lamps' in getattr(B, 'done', ()): eye.write_text(json.dumps(dict(eye=B.eye)))
+        elif B: B.eye = json.loads(eye.read_text())['eye']
+    elif not a.nolight:      # what was worked out is kept: when only marks, looks, names have changed, or the way of packing, it holds
         kept = kit.LIB.parent / 'baked'; kept.mkdir(exist_ok=True); f = kept / f'{a.room}.npz'; mark = mark_of(K, plan, a.px); z = np.load(f, allow_pickle=False) if f.exists() and not a.again else None
         if z is not None and str(z['mark']) == mark and int(z['spp']) >= a.spp: print('  (nothing that light depends on has changed since it was last worked out)'); B = Bake(K, plan) if a.look else None; B and setattr(B, 'eye', json.loads((kept / f'{a.room}.json').read_text())['eye'])
         elif a.keep:
             if z is None or not same_layout(K, plan): sys.exit(f'{a.room}: its light is out of date (left as it is)')
         else:
-            B = light(K, plan, a.spp, a.px); np.savez(f, mark=mark, spp=a.spp, sets=list(B.done), known=B.narrow(np.repeat(B.known[..., None], 3, -1).astype('f4'))[..., 0] > 0.5, **{k + s: v.astype('f2') for k, q in B.done.items() for s, v in zip(('', '_net', '_cubes'), q)}); (kept / f'{a.room}.json').write_text(json.dumps(dict(eye=B.eye))); z = np.load(f, allow_pickle=False)      # (eye: for test pictures, kit.shot)
-        sets = {str(k): tuple(z[str(k) + s].astype('f4') for s in ('', '_net', '_cubes')) for k in z['sets']}; put = lambda F: pack_light(plan, *points(K)[:2], sets, z['known'], F, got if B else None, bool(K.panes))
-    f = pack.pack_room(K, getattr(K.mod, 'LOOKS', []), plan, put); g = (plan['outer'] or any(c['t']['how'] == 'street' for c in plan['copies'])) and pack.pack_room(K, getattr(K.mod, 'LOOKS', []), plan, front=True); new = pack.bring(pack.read(f)[0]['need'] + (pack.read(g)[0]['need'] if g else [])); a.v and pack.table()
-    if B: d = kept / 'look'; d.mkdir(exist_ok=True); B.look(got, d); print('  pictures of the light alone: %s/%s_*.jpg' % (d, a.room))
-    print('%s: %.1f KB%s; %.1f s' % (f, f.stat().st_size / 1000, ', packed as well: ' + ', '.join(new) if new else '', time.time() - t))
+            B = light(K, plan, a.spp, a.px); np.savez(f, mark=mark, spp=a.spp, sets=list(B.done), known=B.narrow(np.repeat(B.known[..., None], 3, -1).astype('f4'))[..., 0] > 0.5, **({} if B.over is None else dict(over=B.over)), **{k + s: v.astype('f2') for k, q in B.done.items() for s, v in zip(('', '_net', '_cubes'), q)}); (kept / f'{a.room}.json').write_text(json.dumps(dict(eye=B.eye))); z = np.load(f, allow_pickle=False)      # (eye: for test pictures, kit.shot)
+        sets = {str(k): tuple(z[str(k) + s].astype('f4') for s in ('', '_net', '_cubes')) for k in z['sets']}; put = lambda F: pack_light(plan, *points(K)[:2], sets, z['known'], F, got if B else None, bool(K.panes), z['over'] if 'over' in z.files else None)
+    t1 = time.time(); f = pack.pack_room(K, getattr(K.mod, 'LOOKS', []), plan, put); g = (plan['outer'] or any(c['t']['how'] == 'street' for c in plan['copies'])) and pack.pack_room(K, getattr(K.mod, 'LOOKS', []), plan, front=True); t2 = time.time(); new = pack.bring(pack.read(f)[0]['need'] + (pack.read(g)[0]['need'] if g else [])); a.v and pack.table(); t3 = time.time()
+    if B and not a.blind: d = kept / 'look'; d.mkdir(exist_ok=True); B.look(got, d); print('  pictures of the light alone: %s/%s_*.jpg' % (d, a.room))
+    print('%s: %.1f KB%s; %.1f s (packed in %.1f, what it needs in %.1f, pictures in %.1f)' % (f, f.stat().st_size / 1000, ', packed as well: ' + ', '.join(new) if new else '', time.time() - t, t2 - t1, t3 - t2, time.time() - t3))

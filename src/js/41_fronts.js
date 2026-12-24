@@ -9,29 +9,8 @@
 // =====================================================================================
 const FRONTS = (() => {
   const sets = { S: [200, new Map()], N: [100, new Map()], F: [64, new Map()] }, ball = new THREE.SphereGeometry(1, 7, 5), disc = new THREE.CircleGeometry(1, 12); let tris = 0; const made = [];
-  // what a batch is made of, the way the graphics card wants it: places in meters, the rest in small whole numbers
-  class Part {
-    constructor() { this.n = 0; this.t = 0; this.L = []; }
-    add(P, o, over) { if (P.p.length) { this.L.push([P, o, over, this.t]); this.n += P.p.length / 3; this.t += P.i.length; } }
-    // over: [from, to] in the list of triangles: what hangs out over the sidewalk. shade(): these alone, for the shadow maps, out of the same corners
-    shade(g) { const L = this.L.filter(q => q[2] && q[2][1] > q[2][0]), n = L.reduce((s, q) => s + q[2][1] - q[2][0], 0), I = g.index.array, ix = new I.constructor(n); if (!n) return null; let j = 0, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; const P = g.attributes.position.array; for (const q of L) { const s = I.subarray(q[3] + q[2][0], q[3] + q[2][1]); ix.set(s, j); j += s.length; for (const i of s) for (let k = 0; k < 3; k++) { const v = P[i * 3 + k]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; } }
-      const h = new THREE.BufferGeometry(); h.setAttribute('position', g.attributes.position); h.setIndex(new THREE.BufferAttribute(ix, 1)); h.boundingBox = new THREE.Box3(new THREE.Vector3(...lo), new THREE.Vector3(...hi)); h.boundingSphere = h.boundingBox.getBoundingSphere(new THREE.Sphere()); return h; }
-    // all of it as one shape, a front at a time (long rows of shops come to 50,000 corners)
-    *geom() {
-      const n = this.n, pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), col = new Uint16Array(n * 4), mt = new Uint8Array(n * 4), ix = n < 65536 ? new Uint16Array(this.t) : new Uint32Array(this.t); let v = 0, t = 0; const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
-      for (const [P, o] of this.L) {
-        const h = o.h * D2R, s = Math.sin(h), k = Math.cos(h), W = FRONTKIT.WALL, p = P.p.a, q = P.n.a, c = P.c.a, m = new Uint8Array(P.m.a.buffer), N = P.p.length / 3, turned = new Map(), way = h => Math.round(((h / 360 + 0.5) % 1 + 1) % 1 * 254 - 127) || 1, ahead = way(o.h), behind = way(o.h + 180);      // (which way the front and the back of it look, for the strips along its edges)
-        for (let i = 0; i < N; i++) {
-          const a = i * 3, x = p[a], y = p[a + 1], z = p[a + 2] - W, X = o.x - k * x + s * z, Y = o.up + y, Z = o.z + s * x + k * z, j = (v + i) * 3, e = (v + i) * 4; pos[j] = X; pos[j + 1] = Y; pos[j + 2] = Z; if (X < lo[0]) lo[0] = X; if (Y < lo[1]) lo[1] = Y; if (Z < lo[2]) lo[2] = Z; if (X > hi[0]) hi[0] = X; if (Y > hi[1]) hi[1] = Y; if (Z > hi[2]) hi[2] = Z;
-          const u = q[a], w = q[a + 1], d = q[a + 2], l2 = u * u + w * w + d * d, f = l2 < 0.5 ? 127 / Math.sqrt(l2) : 127; nor[e] = (-k * u + s * d) * f; nor[e + 1] = w * f; nor[e + 2] = (s * u + k * d) * f; nor[e + 3] = l2 > 0.5 ? 0 : l2 < 0.3 ? ahead : behind; col[e] = c[a] * 65535; col[e + 1] = c[a + 1] * 65535; col[e + 2] = c[a + 2] * 65535; mt[e] = m[i * 4]; mt[e + 1] = m[i * 4 + 1]; mt[e + 2] = m[i * 4 + 2];
-          const g = m[i * 4 + 3]; if (g && m[i * 4] > 31) mt[e + 3] = Math.min(255, g + Math.round(o.up / 0.02)); else if (g) { let w = turned.get(g); if (w === undefined) { const r = (g - 1) / 253 * Math.PI, u = Math.sin(r), d = Math.cos(r); w = 1 + Math.round((((Math.atan2(-k * u + s * d, s * u + k * d) / Math.PI) % 1 + 1) % 1) * 253); turned.set(g, w); } mt[e + 3] = w; }      // (which way the grain runs; on a wall's surface: how high the edge is that the rain comes off, in fiftieths of a meter)
-        }
-        const I = P.i.a, M = P.i.length; for (let i = 0; i < M; i += 3) { ix[t + i] = v + I[i]; ix[t + i + 1] = v + I[i + 2]; ix[t + i + 2] = v + I[i + 1]; } v += N; t += M; yield;      // (the town is told in mirrored coordinates: every triangle goes round the other way)
-      }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); g.setAttribute('rim', g.attributes.normal); g.setAttribute('color', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(col, 4), 3, 0, true)); g.setAttribute('mt', new THREE.BufferAttribute(mt, 4)); g.setIndex(new THREE.BufferAttribute(ix, 1));
-      g.boundingBox = new THREE.Box3(new THREE.Vector3(...lo), new THREE.Vector3(...hi)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere()); return g;
-    }
-  }
+  // where a front of this town stands: its middle on the face of the wall, which way is right along it, which way out of it. (The town is told in mirrored coordinates: every triangle goes round the other way)
+  const frame = o => { const h = o.h * D2R, s = Math.sin(h), k = Math.cos(h); return [o.x, o.up, o.z, -k, s, s, k, true]; }, { Part } = FRONTKIT;
   // Papers taped to the glass of the smaller places: a few together, near the door or at the far end, a little crooked. What they say goes with what is sold there
   const TALK = { all: [4, 6, 7, 9, 11, 12, 14, 15, 17], shop: [20, 22, 23, 0, 21, 4, 7], bar: [1, 2, 5, 13, 1, 0], food: [3, 16, 0, 1, 17, 4], cafe: [8, 0, 5, 12, 4, 15], fast: [10, 0, 3, 17] };
   function papers(o, at, n, paper) {
@@ -72,7 +51,7 @@ const FRONTS = (() => {
   // The three passes over the fronts of one square (step gives each its time). First: as they are seen from afar
   const PASS = {
     *S(c) {
-      const { NONE } = FRONTKIT, P = new Part(); for (const o of c.list) {
+      const { NONE } = FRONTKIT, P = new Part(frame); for (const o of c.list) {
         const S = new PB('paint'), D1 = new PB('paint'), X = { see: new PB('glass'), wire: [], glow: [], over: null }, f = o.room.front, [p, e] = f.door; FRONTKIT.front(o, S, NONE, X); glow(X, S); if (o.look.two) { const L = FRONTKIT.leaf(o, S, NONE, o.look.p0, true); if (!o.look.fixed) { o.look.fixed = 1; o.bars.panes.push(...L); } } FRONTKIT.leaf(o, D1, NONE, f.hinge !== 'l' ? e : p); P.add(S, o, X.over); c.doors.push([o, P.t, D1.i.length]); P.add(D1, o); yield;
       }
       const g = yield* P.geom(), h = P.shade(g); c.main = show(c, g, mat, { far: 330 }); if (h) { const m = show(c, h, SHADE_ONLY, { far: 330 }); m.castShadow = true; SQ.parts[SQ.parts.length - 1].cast = true; } tris += P.t / 3;
@@ -84,7 +63,7 @@ const FRONTS = (() => {
     },
     // And the small things on them: beads of rubber, hinges, handles, seams, weeds, the papers on the glass, the dirt at the foot of the wall
     *F(c) {
-      const { NONE } = FRONTKIT, P = new Part(), paper = new QB(), dirt = new QB(); for (const o of c.list) {
+      const { NONE } = FRONTKIT, P = new Part(frame), paper = new QB(), dirt = new QB(); for (const o of c.list) {
         const F = new PB('paint'), D1 = new PB('paint'), f = o.room.front, [p, e] = f.door, at = placer(o); FRONTKIT.front(o, NONE, F, deaf()); if (o.look.two) FRONTKIT.leaf(o, NONE, F, o.look.p0, true); FRONTKIT.leaf(o, NONE, D1, f.hinge !== 'l' ? e : p); papers(o, at, facing_(o), paper);
         P.add(F, o); c.doors.push([o, P.t, D1.i.length]); P.add(D1, o); const g = (o.low ? 0 : CURB) - o.up + 0.004, W = FRONTKIT.WALL, [x0, x1] = o.span, w = 0.62, u = hashStr(o.id + 'grime'); for (const [a, b, m] of [[x0 - 0.1, o.look.p0, 1], [o.look.p0, e, 0.4], [e, x1 + 0.1, 1]]) dirt.quadUp(at(a, g, W + w * m), at(b, g, W + w * m), at(b, g, W), at(a, g, W), [u + a / 4, 0, u + b / 4, 1]), dirt.quadUp(at(a, g, W), at(b, g, W), at(b, g, W - 0.11), at(a, g, W - 0.11), [u + a / 4, m > 0.5 ? 0.985 : 0.90, u + b / 4, m > 0.5 ? 0.995 : 0.94]);      // (the second: what lies in front of a window's foot, which stands back a little)
         yield;

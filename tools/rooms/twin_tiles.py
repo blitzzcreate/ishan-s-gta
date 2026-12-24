@@ -46,5 +46,13 @@ def stained(n=1024, size=3.0):      # a concrete floor stained with acid and sea
     c = np.clip(t, 0.2, 1)[..., None] * np.stack([1 + 0.012 * warm + 0.01 * dark, np.ones((n, n)) - 0.002 * warm - 0.015 * dark, 0.95 - 0.020 * warm - 0.05 * dark + 0.03 * light], -1); save('concrete_stained', size, np.clip(c, 0, 1), blur(-0.0004 * crack + 0.00006 * g, 0.7), np.clip(0.34 + 0.16 * light + 0.05 * g + 0.10 * crack - 0.05 * dark, 0.1, 1), 'an old concrete floor, stained in brown clouds and sealed')
 
 
-ALL = dict(tile_slate_rust=slate, wood_slab=slab, concrete_stained=stained)
+def travertine(n=1024, size=2.0, k=4, m=2):      # travertine cut along its layers and laid in long slabs: fine stripes of cream, sand and honey that run along v, here and there a row of small filled pores, hair joints
+    x, y = grid(n); r = np.random.default_rng(9); X, Y = np.meshgrid(np.arange(n), np.arange(n)); u = x * k; i = np.floor(u).astype(int) % k; v = y * m + (i % 2) * 0.5; j = np.floor(v).astype(int) % m; a, b = u - np.floor(u) - 0.5, v - np.floor(v) - 0.5; T = lambda lo, hi: r.uniform(lo, hi, (m, k))[j, i]
+    sx = r.integers(0, n, (m, k))[j, i]; sy = r.integers(0, n, (m, k))[j, i]; wave = noise(n, 90, 31) * 5 + noise(n, 34, 32) * 2; at_ = lambda f: nd.map_coordinates(f, [(Y + sy) % n, X + sx + wave], order=1, mode='grid-wrap')      # each slab its own piece of the same rock, its layers a little bent
+    broad, fine, hair = at_(streaks(n, 14, 420, 33)), at_(streaks(n, 4.5, 260, 34)), at_(streaks(n, 1.5, 120, 35)); t = 0.55 * broad + 0.50 * fine + 0.28 * hair; pores = step(at_(streaks(n, 1.3, 9, 36)) + 0.9 * at_(streaks(n, 5, 300, 37)), 2.5, 3.1); g = noise(n, 1.4, 38)
+    c = np.stack([np.interp(t, [-2.2, -0.9, 0.0, 0.9, 2.0], q) for q in ((0.760, 0.845, 0.892, 0.930, 0.958), (0.665, 0.770, 0.832, 0.888, 0.930), (0.525, 0.655, 0.742, 0.820, 0.880))], -1) * (1 + 0.012 * g)[..., None] * T(0.965, 1.03)[..., None]; c = c * (1 - 0.22 * pores)[..., None]
+    e = np.minimum((0.5 - np.abs(a)) / k, (0.5 - np.abs(b)) / m) * size; on = step(e, 0.0004, 0.0016); c = c * on[..., None] + np.array([0.66, 0.60, 0.50]) * (1 - on[..., None]); save('travertine', size, np.clip(c, 0, 1), blur((-0.00012 * pores + 0.00002 * fine) * on + 0.0002 * on, 0.8), np.clip(on * (0.26 + 0.05 * pores + 0.02 * g) + (1 - on) * 0.7, 0, 1), 'travertine cut along its layers, honed, long slabs 50 x 100 cm, stripes along v')
+
+
+ALL = dict(travertine=travertine, tile_slate_rust=slate, wood_slab=slab, concrete_stained=stained)
 if __name__ == '__main__': [ALL[q]() for q in (sys.argv[1:] or ALL)]

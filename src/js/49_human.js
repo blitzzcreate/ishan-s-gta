@@ -19,22 +19,8 @@
 //   HUMAN.skin(name)               a promise of the address of a picture, for an Image (null: there is none): yfl yml ofl oml yfd ymd ofd omd (young or old, female or male, light or dark), body_l, body_d
 // =====================================================================================
 const HUMAN = (() => {
-  // ---- unpacking: plain deflate (RFC 1951)
-  function inflate(src, at, size) {
-    const out = new Uint8Array(size); let p = at, bit = 0, buf = 0, o = 0; const need = n => { while (bit < n) { buf |= src[p++] << bit; bit += 8; } }, bits = n => { if (!n) return 0; need(n); const v = buf & (1 << n) - 1; buf >>>= n; bit -= n; return v; };
-    const tree = L => { const cnt = new Uint16Array(16), next = new Uint16Array(16), sym = new Uint16Array(L.length); for (const l of L) cnt[l]++; cnt[0] = 0; for (let i = 1; i < 16; i++) next[i] = next[i - 1] + cnt[i - 1]; for (let i = 0; i < L.length; i++) if (L[i]) sym[next[L[i]]++] = i; return { cnt, sym }; };
-    const read = T => { let code = 0, first = 0, index = 0; for (let l = 1; l < 16; l++) { code |= bits(1); const c = T.cnt[l]; if (code - c < first) return T.sym[index + code - first]; index += c; first = first + c << 1; code <<= 1; } throw new Error('human: broken data'); };
-    const LB = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258], LX = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0], DB = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577], DX = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13], ORD = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
-    let last = 0; while (!last) {
-      last = bits(1); const type = bits(2); if (type === 0) { bit = 0; buf = 0; const n = src[p] | src[p + 1] << 8; p += 4; out.set(src.subarray(p, p + n), o); p += n; o += n; continue; }
-      let T, D; if (type === 1) { T = tree(Array.from({ length: 288 }, (_, i) => i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8)); D = tree(new Array(30).fill(5)); }
-      else { const nl = bits(5) + 257, nd = bits(5) + 1, nc = bits(4) + 4, C = new Uint8Array(19); for (let i = 0; i < nc; i++) C[ORD[i]] = bits(3); const H = tree(C), L = new Uint8Array(nl + nd); let i = 0; while (i < nl + nd) { const s = read(H); if (s < 16) L[i++] = s; else { const v = s === 16 ? L[i - 1] : 0; let n = s === 16 ? 3 + bits(2) : s === 17 ? 3 + bits(3) : 11 + bits(7); while (n--) L[i++] = v; } } T = tree(L.subarray(0, nl)); D = tree(L.subarray(nl)); }
-      for (;;) { const s = read(T); if (s < 256) out[o++] = s; else if (s === 256) break; else { const n = LB[s - 257] + bits(LX[s - 257]), e = read(D), d = DB[e] + bits(DX[e]); for (let k = 0; k < n; k++, o++) out[o] = out[o - d]; } }
-    }
-    return out;
-  }
-  const s = atob(HUMAN_DATA), pack = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) pack[i] = s.charCodeAt(i);
-  const raw = inflate(pack, 4, new DataView(pack.buffer).getUint32(0, true)), n0 = new DataView(raw.buffer).getUint32(0, true), HEAD = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + n0))), base = 4 + n0 + (4 - (4 + n0) % 4) % 4, K = 1 / HEAD.scale;
+  const pack = UNPACK.bytes(HUMAN_DATA);
+  const raw = UNPACK.inflate(pack, 4, new DataView(pack.buffer).getUint32(0, true)), n0 = new DataView(raw.buffer).getUint32(0, true), HEAD = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + n0))), base = 4 + n0 + (4 - (4 + n0) % 4) % 4, K = 1 / HEAD.scale;
   function get(name) {             // one of the arrays: bytes, or two-byte numbers that lie as all their low bytes and then all their high ones; a 'd' at the end: each is told by how it differs from the one before
     const [kind, n, at] = HEAD.arrays[name], b = raw.subarray(base + at); let o; if (kind[0] === 'u' && kind[1] === '8') o = b.slice(0, n); else { const T = kind[0] === 'i' ? Int16Array : Uint16Array; o = new T(n); for (let i = 0; i < n; i++) o[i] = b[i] | b[n + i] << 8; } if (kind.endsWith('d')) for (let i = 1; i < n; i++) o[i] += o[i - 1]; return o;
   }
@@ -82,6 +68,6 @@ const HUMAN = (() => {
     return fines[id] = { n: N, points, limb: L, w: W, rv: Uint16Array.from(RV), uv: Float32Array.from(UV2), uv0: Float32Array.from(UV1), pic: Uint8Array.from(PI), quads: Uint16Array.from(Q2), part: Uint8Array.from(P2), PARTS: HEAD.parts, moves: mv, now: i => corner.get(i), rim };
   }
   const lashes = {}; for (const [m, e] of [[1, 'R'], [-1, 'L']]) lashes[m] = ['1', '2'].map(k => { const q = 'lash' + e + k, v = get(q + 'v'), t = get(q + 'uv'), u = new Float32Array(v.length * 2); for (let i = 0; i < v.length; i++) { u[i * 2] = t[i] / 65535; u[i * 2 + 1] = t[v.length + i] / 65535; } return { v, uv: u, q: get(q + 'q') }; });
-  const skin = k => typeof SKIN_DATA !== 'undefined' && SKIN_DATA[k] ? Promise.resolve(SKIN_DATA[k]) : Promise.resolve().then(() => typeof PACKS === 'undefined' ? null : PACKS.text('skin_' + k)).then(t => t && 'data:image/webp;base64,' + t);      // (they stand behind the script, so that the game can start before they are here)
+  const skin = k => typeof SKIN_DATA !== 'undefined' && SKIN_DATA[k] ? Promise.resolve(SKIN_DATA[k]) : Promise.resolve().then(() => typeof PACKS === 'undefined' ? null : PACKS.text('skin_' + k)).then(t => t && UNPACK.picture(t));      // (they stand behind the script, so that the game can start before they are here)
   return { n, rest, limb, w, rv, quads, part, PARTS: HEAD.parts, uv, pic, AXES, shape, fine, surface, RAYS, POINTS, at, eye, moves, ao: get('ao'), thin: get('thin'), nape: get('nape'), fing: get('fing'), fingW: planes(get('fingW'), 1 / 255), fist: HEAD.fist, reach, tights: get('tights'), skirt: get('skirt'), lashes, skin };
 })();

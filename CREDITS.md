@@ -6,7 +6,7 @@ Everybody in the game stands on the body and the skin of [MakeHuman](http://www.
 
 ## The places
 
-The streets and the names of the places are real, and so are many of the dishes and prices, as the places published them when they were looked up. They may have changed since. Walls, shop fronts and signs follow what can be seen from the street, and some rooms were modeled on photographs of the real ones. No photograph, logo or artwork of a place is in the game: what hangs on the walls was made for it, and signs are set in free fonts. The other rooms are made up, and so is whatever could not be found out. None of the places has anything to do with this game.
+The streets and the names of the places are real, and so are many of the dishes and prices, as the places published them when they were looked up. They may have changed since. Walls, shop fronts and signs follow what can be seen from the street, and some rooms were modeled on photographs of the real ones. The inside of Bellevue Square follows the mall's visitor map and photographs of it. What none of them shows, such as the back of many stores, is made up. No photograph, logo or artwork of a place is in the game: what hangs on the walls was made for it, and signs are set in free fonts. The other rooms are made up, and so is whatever could not be found out. None of the places has anything to do with this game.
 
 Many of the things behind the shop doors were made by others, who let anyone use them. They were made lighter for the game, and some were given other colors or parts.
 

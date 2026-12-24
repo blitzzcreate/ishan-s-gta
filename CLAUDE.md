@@ -8,7 +8,7 @@ A three.js driving game that ships as a single `index.html`. The source is in `s
 python3 tools/build.py
 ```
 
-This writes `index.html` in the project root (about 50 MB: the rooms one can walk into, map data and the game itself). Don't edit that file by hand, because the next build overwrites it. Pass a path to write somewhere else: `python3 tools/build.py /tmp/test.html`.
+This writes `index.html` in the project root (about 60 MB: the rooms one can walk into, map data and the game itself). Don't edit that file by hand, because the next build overwrites it. Pass a path to write somewhere else: `python3 tools/build.py /tmp/test.html`. The first build on a computer takes a minute or two. After that it keeps what it has packed in `~/.cache/town-page` and is through in seconds.
 
 ## Run
 
@@ -28,7 +28,7 @@ There is no watch mode and no test suite. After a change, build, reload, and che
 - `src/css/`: styles, joined in the order listed in `build.py`.
 - `src/js/`: the game, one file per part (`60_car`, `70_traffic`, `86_city` and so on). Each opens with a comment saying what it does.
 - `src/js/00_loaderror.js`: a script of its own that runs before three.js, so it can say when the game failed to start.
-- `src/data/`: map data, one JSON file per town. They are huge single lines, so don't print them or read them whole. The rest is for people: their body (`human.bin`), their skin (`skin_*.webp`), and photographs of them (`shot_*`).
+- `src/data/`: map data, one JSON file per town. They are huge single lines, so don't print them or read them whole. The build writes them a sixth as long (`tools/townpack.py`), and `11_unpack` reads each when it's first asked for. If you change one side, change the other. The rest is for people: their body (`human.bin`), their skin (`skin_*.webp`), and photographs of them (`shot_*`).
 - `src/data/rooms/`: rooms, what stands in them, and surfaces, packed. Don't edit these files, make them again.
 - `tools/people/`, `tools/rooms/`, `tools/walls/`: the scripts that made all of that. The first two have a README. The build doesn't need them.
 - `CREDITS.md`: who made what we didn't. Anything new from outside needs a line in `tools/rooms/sources.json`, and a license that allows it.
@@ -64,7 +64,7 @@ Keep to what anybody can see from the sidewalk or on a public menu: names, color
 
 ## Going inside
 
-On foot, nearly 300 restaurants, cafés, bars and clothes stores can be walked into, and so can the four homes of the story. Behind the glass is a real room, with the street outside its windows. Nothing of it is made while the game loads.
+On foot, some 250 restaurants, cafés, bars and clothes stores along the streets can be walked into, and so can the four homes of the story. The mall in Bellevue has a section of its own below. Behind the glass is a real room, with the street outside its windows. Nothing of it is made while the game loads.
 
 The rooms were built and lit in Blender by the scripts in `tools/rooms/` and packed into `src/data/rooms/`: `room_` is a room, `prop_` a thing, `mat_` a surface. The README there says how to change one, and the build puts the packs at the end of the page as text.
 
@@ -85,7 +85,7 @@ How it is drawn:
 - People and anything else of a standard material take the room's light by themselves while they are in it. That is done in the shared shader chunks of `12_render`, so every such material has to call `withGU`.
 - All surfaces of all rooms share one shader (`FRAG`), and what differs is in uniforms. Don't add anything that makes a second version of it, because each version has to be made while somebody walks up to a door.
 - A pack outlives the rooms that are built from it: a table on the sidewalk or the front of a copied house can keep it. So never store a function or an object of a built room with a pack, or that room stays in memory for good, about 30 MB each time somebody goes in.
-- `53_interior_art`, `53_interior_prints`: the pictures on the walls, painted by code.
+- `53_interior_art`, `53_interior_prints`: the pictures on the walls, painted by code. `53_interior_goods`: sheets of many small pictures (covers of books, boxes, screens, cartons, headings) for what stands on shelves. A sheet costs nothing in the pack; `tools/rooms/printed.py` has the same table of what is where on it, change both together.
 - To see one room by itself, run `python3 tools/rooms/bench.py cafe out.html`, open the page, and try `BENCH.cam('a')`, `BENCH.look(1)` or `setTOD('night')` in the console.
 
 What goes on in there:
@@ -97,6 +97,34 @@ What goes on in there:
 - `87_dwell` (`DWELL`): the four homes. `HOMES` says where they are, and the marks in a room's script say what can be done there.
 
 On a test page, `TEST.room = 'cafe'` puts that room behind every door, and `TEST.noinside` leaves the rooms out.
+
+## Bellevue Square
+
+The mall has an inside: three levels around a center court, with some 160 stores where they stand in life, most of them with a room of their own. All of that was read off the map every visitor gets and off photographs, which aren't part of the project. From a car nothing of the inside is there. It comes when somebody on foot is within 45 m of an entrance.
+
+What it's built from:
+
+- `src/data/mall.json` is the plan, in the hall's own meters: x to the right, y along the long walk toward Nordstrom, z up, all from the middle of the center court. The floors go up and down a little (`floors`, `steps`, `ramps`). `mall_stores.jsonl` says what each store's front looks like, one store a line, and `mall_things.json` what stands in the hall. The build takes as much of the three as the game needs. Without `room_mall.bin` it leaves the inside out, and the house is an ordinary one.
+- `37_mall` (`MALL`): everything that follows from the plan without drawing: how high the floor is, the entrances, the fronts, the stores and the way from anywhere to anywhere. `MALL.toTown` and `MALL.toHall` go from the hall's meters to the town's and back.
+- `87_mall` (`HALL`): what moves: doors that slide open, escalators that carry, elevators. The hall is a room like any other (`room_mall`), only larger, and the stores are places like those in the streets, so `INSIDE` treats both alike.
+- `36_square` (`BELSQ`), `40_square` (`SQUARE`): the mall from outside, with its garages and bridges. The first is a table, one line for each wall. The outline and what a car can hit are still the map's.
+
+What one sees in there:
+
+- `38_mallfront` (`MALLKIT`) builds the fronts from the parts of `38_frontkit`, `38_mallsigns` writes the names, `38_mallguide` draws the maps on the stands. To change how a store looks from outside, change its line in `mall_stores.jsonl`.
+- `54_mallthings` (`MALLTHINGS`): chairs, trees, planters, lamps, kiosks. To move something, change `tools/rooms/props/mall/spots.js` and run it. `87_mallfolk` (`MALLFOLK`): the people. There are only as many as can be seen from where the player is.
+- From the Friday after Thanksgiving to January 6 the mall is decorated, going by the date on the player's computer (`MALLTHINGS.fest`; `TEST.fest` on a test page).
+- The hall is cut into arms (`N1`, `C`, `W` and so on), and only what one can see from the arm one stands in is drawn. Whatever you add to the hall should say its arm, or ask `INTERIOR.sees(arm)`.
+
+The stores:
+
+- A store gets the room `room_m_<id>`, with the id from the plan. When such a pack is there it's found by itself, door and all. A store without one gets a shared room that suits it, or stays shut.
+- These rooms are made in `tools/rooms/rooms/m_<id>.py`. What they share is in `stores.py`, `beauty.py`, `salons.py`, `cases.py`, `larder.py`, `counters.py` and `garments/store.py`. They have no daylight, so they need one set of light instead of three.
+- Clothes, shoes, books and most small things aren't in the pack. The room only says where the shelves and rails are, and `87_stocked` fills them when the room opens. What a store sells is a few lines in `87_stocked_wear` or `87_stocked_home`.
+- Only one room is there in full at a time. One or two more stand as they look through the glass, and behind all other fronts hang pictures the game has taken itself (`INTERIOR.photograph`). Keep it that way: a full room costs as much to draw as the rest of the hall.
+- A room and the hall around it each have their own light. Anything of a standard material takes the light of the one it stands in (`INTERIOR.volume(room, hall)`).
+
+`TEST.nogate` and `TEST.noinside` leave the inside out.
 
 ## People
 

@@ -1,0 +1,6 @@
+// all.js: the shapes of the hall's things: the files in shapes/ as one piece. const { K, Shape } = require('./all.js'); const s = new Shape(0); K.mall_chair.make(s)
+const fs = require('fs'), path = require('path'), D = path.join(__dirname, 'shapes'), mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+module.exports = new Function('mulberry', fs.readdirSync(D).sort().map(f => fs.readFileSync(path.join(D, f), 'utf8')).join('\n') + '\nreturn { K, Shape, MATS, NAME, ART, V, RAD, PAINTED, stuff, arc, leafOf, twigOf, GOLD, firs, cone, ball, bow, spark, FEST };')(mulberry);
+if (require.main === module) {      // what each costs, and whether any triangle looks the wrong way
+  const M = module.exports, sum = [0, 0, 0]; for (const k in M.K) { const n = [0, 1, 2].map(l => { const s = new M.Shape(l, 7); M.K[k].make(s); sum[l] += s.I.length / 3; if (s.P.some(v => !isFinite(v)) || s.N.some(v => !isFinite(v)) || s.I.some(i => !(i < s.M.length))) console.log('BAD NUMBERS in', k, l); return s.I.length / 3; }); console.log(k.padEnd(20), n.map(v => String(v).padStart(6)).join('')); } console.log('all'.padEnd(20), sum.map(v => String(v).padStart(6)).join(''));
+}

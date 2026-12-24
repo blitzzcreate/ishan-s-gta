@@ -1,0 +1,66 @@
+// =====================================================================================
+// What people do in a store, by what it sells: what those who work there wear and do with their hands, and what a customer takes up, looks at and puts back before its shelves, tables and glass cases.
+// It adds to GUESTS (87_guests.js): WORK (work at a stand: [how long, (who, t) -> where the hands are, what is in them, what they look at]), TOUCH (the same for customers before a rack), WEAR (colors), and a few small things for the hands.
+// A store in the hall of the mall says what it sells (MALL.fronts: trade); any other by its kind of room.
+// =====================================================================================
+if (typeof GUESTS !== 'undefined' && GUESTS) (() => {
+  const { WORK, TOUCH, WEAR, AS, OURS } = GUESTS, stuff = c => new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.5 }, c)), SM = smooth01, D = Math.PI / 180;
+  const lathe = (P, n = 24) => new THREE.LatheGeometry(P.map(q => new THREE.Vector2(q[0], q[1])), n), slab = (w, h, d, x = 0, y = 0, z = 0) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return g; };
+
+  // ----------------------------------------------------------------------------- small things
+  Object.assign(OURS, {
+    flacon: () => [[lathe([[0, 0], [0.021, 0], [0.023, 0.004], [0.023, 0.058], [0.018, 0.068], [0.009, 0.072], [0, 0.072]]), stuff({ color: 0xd8b48a, roughness: 0.12, transparent: true, opacity: 0.72 })], [lathe([[0, 0.071], [0.011, 0.071], [0.011, 0.094], [0, 0.095]]), stuff({ color: 0xb9a36a, roughness: 0.28, metalness: 0.7 })]],
+    carton: () => [[slab(0.17, 0.095, 0.115, 0, 0.0475, 0), stuff({ color: 0xe9e2d4, roughness: 0.7 })], [slab(0.172, 0.012, 0.117, 0, 0.055, 0), stuff({ color: 0x8c3f35, roughness: 0.6 })]],
+    book: () => { const half = (m, w, h, d, y, tilt) => { const g = slab(w, h, d, m * w / 2, y, 0); g.rotateZ(m * tilt); return g; }, lay = L => { for (const g of L) { g.rotateX(0.62); } return L; }; return [...lay([half(1, 0.135, 0.004, 0.20, 0, 0.16), half(-1, 0.135, 0.004, 0.20, 0, 0.16)]).map(g => [g, stuff({ color: 0x2f4558, roughness: 0.7 })]), ...lay([half(1, 0.128, 0.013, 0.190, 0.009, 0.16), half(-1, 0.128, 0.013, 0.190, 0.009, 0.16)]).map(g => [g, stuff({ color: 0xf1ecdf, roughness: 0.9 })])]; },
+    slate: () => { const lay = g => { g.rotateX(0.95); return g; }; return [[lay(slab(0.18, 0.007, 0.25)), stuff({ color: 0x1d1e21, roughness: 0.35, metalness: 0.3 })], [lay(slab(0.166, 0.001, 0.236, 0, 0.0042, 0)), stuff({ color: 0x0a0c10, roughness: 0.1, emissive: 0xb8cde0, emissiveIntensity: 0.6 })]]; },
+    lenses: () => { const ring = m => { const g = new THREE.TorusGeometry(0.0225, 0.0021, 6, 20); g.translate(m * 0.032, 0, 0); return g; }, arm = m => slab(0.003, 0.004, 0.125, m * 0.064, 0.008, 0.062); return [ring(1), ring(-1), slab(0.018, 0.003, 0.003, 0, 0.006, 0), arm(1), arm(-1)].map(g => [g, stuff({ color: 0x2b2019, roughness: 0.3 })]); }
+  });
+
+  Object.assign(AS, { x_apple: 'tech', x_levis: 'boutique', x_freepeople: 'boutique', street: 'boutique' });
+
+  // ----------------------------------------------------------------------------- what is worn: top, trousers, and an apron where there is one; cut: which tops; crew: those dressed for it altogether (JOBS, 49_people_cast.js)
+  const TEE = /tee|polo/, FINE = /shirt|blouse|turtle|longtee/;
+  Object.assign(WEAR, { beauty: { top: 0x17181b, legs: 0x1b1c1f, cut: FINE }, salon: { top: 0x1a1b1e, legs: 0x1b1c1f, cut: FINE }, jewel: { top: 0x20242c, legs: 0x20242c, crew: 'suit' }, optic: { top: 0x39475a, legs: 0x23262c, cut: FINE }, tech: { top: 0x2f5d9b, legs: 0x22252b, cut: TEE }, toys: { top: 0xb8332c, legs: 0x2b3a55, cut: TEE }, books: { top: 0x4b5a4c, legs: 0x2a2c30, cut: FINE }, shoes: { top: 0x1d1e21, legs: 0x1d1e21, cut: TEE },
+    large: { top: 0x22252b, legs: 0x1d1e21, cut: FINE }, homeware: { top: 0xdfd9cc, legs: 0x2a2c30, apron: 0x3f4a43 }, sweets: { top: 0xe6e0d5, legs: 0x26282c, apron: 0x5a3527 }, showroom: { top: 0x24272d, legs: 0x24272d, cut: FINE } });
+  // and by the store, for those whose colors everybody knows
+  const of = (names, w) => { for (const n of names.split(' ')) WEAR[n] = Object.assign({ legs: 0x1d1e21 }, w); };
+  of('apple', { top: 0x2a5a94, legs: 0x2b3a55, cut: TEE }); of('t_mobile', { top: 0xb81664, cut: TEE }); of('att', { top: 0x2b6ea6, cut: TEE }); of('verizon', { top: 0x1b1b1d, cut: TEE }); of('lego', { top: 0x1d1e21, apron: 0xe8b81c }); of('pop_mart', { top: 0xbf2a2c, cut: TEE }); of('lush', { top: 0x1c1c1e, apron: 0x131315 }); of('bath_body_works', { top: 0xe9edf3, apron: 0x3d5f95 }); of('loccitane', { top: 0xefe9dc, apron: 0xb08a3a }); of('aesop', { top: 0xe8e2d4, apron: 0x4a4b40 });
+  of('kiehls', { top: 0xf1f0ec, crew: 'coat' }); of('suitsupply indochino boss', { top: 0x232b3d, legs: 0x232b3d, crew: 'suit' }); of('nordstrom', { top: 0x24262b, legs: 0x24262b, crew: 'suit' }); of('macys', { top: 0x18191b, cut: FINE }); of('h_m zara mango cos victorias_secret aerie nike champs_sports foot_locker vans zumiez', { top: 0x1a1a1c, cut: /./ }); of('seattle_team_shop pro_image_sports', { top: 0x15294d, cut: TEE });
+  of('williams_sonoma', { top: 0xf0eee8, apron: 0x2f4a38 }); of('pottery_barn', { top: 0xe8e4da, apron: 0x63686d }); of('casper sleep_number', { top: 0x2a4066, cut: TEE }); of('laderach', { top: 0xf2efe9, apron: 0x3a241a }); of('royce', { top: 0x1f2a44, cut: FINE }); of('lolli_and_pops', { top: 0xf3efe6, apron: 0xa83a46 }); of('sweet_factory', { top: 0xc8487a, cut: TEE }); of('lady_yum', { top: 0x1b1b1d, apron: 0xdba0b2 }); of('lady_m', { top: 0x1b1b1d, cut: FINE });
+  of('starbucks', { top: 0x1c1d1f, apron: 0x1f5c42 }); of('beechers nordstrom_ebar', { top: 0x23242a, apron: 0x1d1f25 }); of('cinnabon', { top: 0xefeee9, apron: 0x1f6d78 }); of('auntie_annes', { top: 0xe9edf3, apron: 0x24477f }); of('wetzels', { top: 0xe6b32c, apron: 0x24519a }); of('jamba', { top: 0x3f8042, apron: 0x26352a }); of('ben_jerrys', { top: 0x2f6aa8, apron: 0x22242a }); of('panda_express', { top: 0xa5231f, apron: 0x1b1b1d }); of('mochinut happy_lemon', { top: 0x1c1c1e, apron: 0xe3b62e });
+  of('yezi_coconut_dessert me_crepe chicha_san_chen', { top: 0xefece4, apron: 0x4d5f4a }); of('joe_the_juice moto_pizza', { top: 0x1b1b1d, apron: 0x26262a }); of('woods_coffee', { top: 0x5a4636, apron: 0x23262a }); of('taco_del_mar', { top: 0x1f6d78, apron: 0x23262a });
+
+  // ----------------------------------------------------------------------------- those who work there. c: how high the counter before them is
+  const c = o => o.stand && typeof o.stand.counter === 'number' ? clamp(o.stand.counter, 0.85, 1.12) : 0.95, room = [6, () => ({ see: 'room' })], door = [4, () => ({ see: 'door' })];
+  const stands = [7, (o, t) => { const h = c(o); return { left: ['flat', [-0.20, h + 0.015, 0.33]], right: ['flat', [0.20, h + 0.015, 0.33]], see: 'room', down: 0.06, only: 'counter' }; }];
+  Object.assign(WORK, {
+    // bottles set out in a row; a drop of something on the back of the hand
+    'clerk beauty': [[8, (o, t) => { const h = c(o), u = t * 0.42 % 1, k = SM(0, 0.45, u) - SM(0.62, 1, u), x = 0.22 - 0.24 * k, up = 0.05 * Math.sin(Math.PI * Math.min(1, u / 0.45)); return { right: ['edge', [x + 0.03, h + 0.055 + up, 0.40]], left: ['flat', [-0.19, h + 0.015, 0.33]], see: [x, h + 0.03, 0.42], down: 0.17, prop: u < 0.55 ? { name: 'flacon', at: [x, h + up, 0.42], h: 180 } : null }; }], [6, (o, t) => ({ left: ['edge', [-0.05, 1.13, 0.33]], right: ['finger', [-0.02 + 0.015 * Math.sin(t * 3), 1.17 + 0.012 * Math.cos(t * 3), 0.35]], see: [-0.03, 1.14, 0.35], down: 0.14 })], stands, room],
+    // a ring rubbed with a cloth; both hands on the case
+    'clerk jewel': [[8, (o, t) => { const h = c(o); return { left: ['edge', [-0.035, h + 0.13, 0.32]], right: ['cloth', [0.02 + 0.012 * Math.cos(t * 7), h + 0.15 + 0.010 * Math.sin(t * 7), 0.32], { up: [-1, 0, 0] }], see: t % 6 < 4.4 ? [0, h + 0.14, 0.33] : 'room', down: 0.16 }; }], stands, [6, (o, t) => { const h = c(o); return { right: ['finger', [0.10 + 0.10 * Math.sin(t * 0.8), h + 0.02, 0.40]], left: ['flat', [-0.20, h + 0.015, 0.33]], see: [0.10 * Math.sin(t * 0.8), h - 0.08, 0.44], down: 0.2 }; }], door],
+    // a tablet in the arm
+    'clerk tech': [[9, (o, t) => { const k = Math.floor(t * 1.8), a = Math.sin(k * 12.9) * 0.05, b = Math.sin(k * 7.7) * 0.05, u = t * 1.8 - k; return { left: ['edge', [-0.12, 1.08, 0.33]], right: ['finger', [0.02 + a, 1.13 + b * 0.8 + 0.018 * Math.sin(Math.PI * u), 0.37 + b * 0.5]], see: [0, 1.11, 0.37], down: 0.12, prop: { name: 'slate', at: [0, 1.10, 0.36], h: 180 } }; }], room, stands, door],
+    // a pair of glasses held up against the light, and bent into shape
+    'clerk optic': [[7, (o, t) => { const y = 1.30 + 0.02 * Math.sin(t * 0.9); return { right: ['edge', [0.068, y, 0.33]], left: ['edge', [-0.068, y, 0.33]], see: [0, y, 0.36], down: 0.05, prop: { name: 'lenses', at: [0, y, 0.36], h: 180 } }; }], stands, room, door],
+    'clerk books': [[9, (o, t) => ({ right: ['edge', [0.125, 1.10, 0.32]], left: ['edge', [-0.125, 1.10, 0.32]], see: [0.05 * Math.sin(t * 0.7), 1.11, 0.35], down: 0.10, prop: { name: 'book', at: [0, 1.09, 0.35], h: 180 } })], stands, room, door],
+    // a box closed, and pushed across
+    'clerk sweets': [[8, (o, t) => { const h = c(o), u = t * 0.3 % 1, a = 0.10 * SM(0.7, 0.9, u) - 0.10 * SM(0.94, 1, u), y = h + 0.115 + 0.05 * Math.abs(Math.sin(t * 1.6)) * (u < 0.6 ? 1 : 0); return { right: ['flat', [0.09, y, 0.37 + a]], left: ['flat', [-0.09, y, 0.37 + a]], see: [0, h + 0.1, 0.42], down: 0.16, prop: { name: 'carton', at: [0, h, 0.42 + a], h: 180 } }; }], stands, room, door]
+  });
+  WORK['clerk toys'] = WORK['clerk homeware'] = WORK['clerk sweets'];
+  // the hands in somebody's hair: where the client's head is comes from the chair
+  WORK['clerk salon'] = [[10, (o, t) => { const s = o.R.seats.find(q => q.id && o.stand && q.id === o.stand.at_seat); if (!s || !s.who) return { see: 'room' }; const h = o.from([s.x, s.y, s.z + 0.80 * s.who.tall]), a = Math.sin(t * 1.7), b = Math.cos(t * 2.3), z = Math.max(0.24, Math.min(0.5, h[2])); return { right: ['edge', [h[0] + 0.09 + 0.02 * a, h[1] + 0.02 + 0.05 * b, z - 0.06]], left: ['edge', [h[0] - 0.09, h[1] + 0.04 * a, z - 0.05]], see: [h[0], h[1], z], down: 0.10 }; }], [3, () => ({ see: 'room' })]];
+
+  // ----------------------------------------------------------------------------- customers before a shelf, a table, a case. z: how high the goods lie
+  const take = (name, two) => (z, r) => [[7, (o, t) => {      // taken off the shelf, turned about and looked at
+    const k = SM(0.3, 1.4, t), y = lerp(z + 0.02, 1.16, k), d = lerp(0.46, 0.33, k), x = two ? 0 : lerp(0.12, 0.05, k), w = two ? 0.095 : 0.03; return { right: ['edge', [x + w, y + 0.045, d - (two ? 0 : 0.01)]], left: two || k > 0.9 ? ['edge', [x - (two ? w : 0.07), y + (two ? 0.045 : -0.02), d]] : null, see: [x, y + 0.05, d + 0.02], down: 0.10, prop: { name, at: [x, y, d + 0.02], h: 180 + 25 * k * Math.sin(t * 0.9) } }; }], [5, (o, t) => ({ right: ['finger', [0.10 + 0.13 * Math.sin(t * 0.7), z + 0.05, 0.42]], see: [0.12 * Math.sin(t * 0.7), z + 0.03, 0.46], down: z < 1.1 ? 0.18 : 0.02 })], [4, (o, t) => ({ see: [0.3 * Math.sin(t * 0.8), z - 0.1, 0.5], down: 0.05 })]];
+  Object.assign(TOUCH, {
+    beauty: take('flacon'), sweets: take('carton', true), toys: take('carton', true), homeware: take('carton', true),
+    books: () => [[11, (o, t) => ({ right: ['edge', [0.125, 1.13, 0.31]], left: ['edge', [-0.125, 1.13, 0.31]], see: [0.05 * Math.sin(t * 0.6), 1.13, 0.34], down: 0.10, prop: { name: 'book', at: [0, 1.12, 0.34], h: 180 } })], [5, (o, t) => ({ see: [0.35 * Math.sin(t * 0.6), 1.25, 0.6] })]],
+    // a finger on what lies there, switched on, tied to its table
+    tech: z => [[9, (o, t) => { const h = clamp(z, 0.85, 1.05), k = Math.floor(t * 1.5), a = Math.sin(k * 12.9) * 0.05, b = Math.sin(k * 7.7) * 0.05, u = t * 1.5 - k; return { right: ['finger', [0.05 + a, h + 0.03 + 0.03 * Math.sin(Math.PI * u), 0.42 + b]], left: ['flat', [-0.19, h + 0.01, 0.34]], see: [0.05, h, 0.44], down: 0.22 }; }], [4, () => ({ see: 'room' })]],
+    // tried on, with both hands at the temples; then a look at them from outside
+    optic: z => [[5, (o, t) => { const k = SM(0.2, 1.2, t) - SM(3.8, 4.8, t), y = lerp(1.28, 1.575, k), d = lerp(0.33, 0.165, k), x = lerp(0.07, 0.085, k); return { right: ['edge', [x, y, d]], left: ['edge', [-x, y, d]], see: k > 0.6 ? 'room' : [0, y, d + 0.02], prop: k < 0.8 ? { name: 'lenses', at: [0, y, d + 0.03], h: 180 } : null }; }], [6, (o, t) => ({ right: ['finger', [0.12 + 0.12 * Math.sin(t * 0.7), clamp(z, 1.0, 1.5) + 0.02, 0.43]], see: [0.12 * Math.sin(t * 0.7), clamp(z, 1.0, 1.55), 0.47] })]],
+    // bent over the glass
+    jewel: z => [[9, (o, t) => { const h = clamp(z, 0.88, 1.08); return { right: ['edge', [0.20, h + 0.02, 0.30]], left: ['edge', [-0.20, h + 0.02, 0.30]], see: [0.16 * Math.sin(t * 0.5), h - 0.12, 0.50], down: 0.24 }; }], [4, (o, t) => { const h = clamp(z, 0.88, 1.08); return { right: ['finger', [0.08 + 0.05 * Math.sin(t * 1.4), h + 0.03, 0.42]], left: ['edge', [-0.20, h + 0.02, 0.30]], see: [0.08, h - 0.1, 0.48], down: 0.22 }; }]]
+  });
+})();

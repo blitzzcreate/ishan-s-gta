@@ -77,7 +77,8 @@ addFlat(D.road.asphalt, 0, MT.asphalt, 1 / 2.7); addFlat(D.road.lot, 0, MT.lot, 
 }
 yield;
 const UV = { curb: 1 / 3.2, island: 1 / 3.2, walk: 1 / 3.2, paverwalk: 1 / 1.7, brick: 1 / 1.7, pave: 1 / 4.8, gravel: 1 / 2, sand: 1 / 3, dirt: 1 / 3, lawn: 1 / 2.6, park: 1 / 2.6, grass: 1 / 2.6, median: 1 / 2.6, scrub: 1 / 3, far: 1 / 2.6 };
-for (const k in UV) addFlat(k !== 'far' ? D.surf[k] : FAR_LAKE.length ? D.far.map((p, i) => i ? p : p.concat(FAR_LAKE.map(q => q[0]))) : D.far, CURB, MT[k], UV[k]);
+// (behind the southwest doors of Bellevue Square steps go down, and one looks onto a floor that lies lower than the street: there is no pavement over that, 37_mall.js. Elsewhere under the house nobody sees it)
+const UNDER = typeof MALL !== 'undefined' && MALL.on && TOWN_ID === MALL.TOWN ? [[-37.9, -58.4], [14, -58.4], [14, -48.6], [-37.9, -48.6]].map(q => MALL.toTown(...q)) : null; for (const k in UV) addFlat(k === 'pave' && UNDER ? D.surf[k].map(p => UNDER.every(q => inPoly(q[0], q[1], pairs(p[0]))) ? p.concat([UNDER.flat()]) : p) : k !== 'far' ? D.surf[k] : FAR_LAKE.length ? D.far.map((p, i) => i ? p : p.concat(FAR_LAKE.map(q => q[0]))) : D.far, CURB, MT[k], UV[k]);
 // round: the upper edge turns over into the top (its normals do), so that a curb catches the light along its lip
 function wallLines(lines, y0, y1, mat, uvs, round) {
   const qb = new QB();
@@ -137,6 +138,7 @@ yield; MT.paintW = paintMat(0xf2f2ec); MT.paintY = paintMat(0xe0a512);
 {
   const W = new Ribbon(), Y = new Ribbon(), y = 0.012;
   for (const l of D.marks.yc) Y.line(pairs(l), 0.11, y);
+  if (TOWN_ID === 'bellevue') { const P = BELSQ.drive.mid.map(q => BELSQ.at(...q)); for (const o of [-0.15, 0.15]) Y.line(P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [p[0] + (b[1] - a[1]) / l * o, p[1] - (b[0] - a[0]) / l * o]; }), 0.1, y); }      // (the drive west of Bellevue Square, of which the map has no lines: 36_square.js)
   for (const l of D.marks.ye) Y.line(pairs(l), 0.12, y);
   for (const l of D.marks.yd || []) Y.line(pairs(l), 0.11, y, 3.05, 9.15);   // the broken yellow line inside a shared turning lane
   for (const l of D.marks.ws) W.line(pairs(l), 0.15, y);

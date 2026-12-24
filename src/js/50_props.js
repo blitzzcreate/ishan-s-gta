@@ -31,17 +31,17 @@ function nearestRoadDir(x, z, maxd = 40) { for (let d = 1.5; d <= maxd; d += 1.5
   const all = [];
   for (const t of D.trees) {
     if (long()) yield;
-    const [x, z, kind, sc] = t, rot = r() * 6.283, gc = col(FLORA.GREEN[kind][Math.floor(r() * FLORA.GREEN[kind].length)]), k = FLORA.pick(kind, x, z), gone = TAKEN(x, z), stand = (w, H) => { const it = { x, z, k, c: FLORA.tintOf(k, gc), m: mtx(x, CURB, z, rot, w, H, w) }; if (!gone) all.push(it); return it; }, shade = (r1, k1) => { if (!gone) LMAP.tree(x, z, r1, k1); };      // (gone: it would stand on a road out of town, or on its land. Its random numbers are drawn all the same, so that every other tree stays as it is)
+    const [x, z, kind, sc] = t, rot = r() * 6.283, gc = col(FLORA.GREEN[kind][Math.floor(r() * FLORA.GREEN[kind].length)]), k = SQUARE && kind === 2 && SQUARE.strings(x, z) ? FLORA.by[hashStr(x + 'w' + z) < 0.5 ? 'bare' : 'bare2'] : FLORA.pick(kind, x, z), gone = TAKEN(x, z), stand = (w, H) => { const it = { x, z, k, c: FLORA.tintOf(k, gc), m: mtx(x, CURB, z, rot, w, H, w) }; if (!gone) all.push(it); return it; }, shade = (r1, k1) => { if (!gone) LMAP.tree(x, z, r1, k1); };      // (gone: it would stand on a road out of town, or on its land. Its random numbers are drawn all the same, so that every other tree stays as it is)
     // every tree with a trunk is something to run into (a round obstacle where the trunk is), and something that a car going fast enough breaks off and brings down.
     // (soft: these trees were never something the cars of the traffic steered round, and they still are not, so that the police drive as they always have:
     // one off the lanes goes through a small street tree and brings it down, 70_traffic.js; a big fir it still passes through as it did)
-    const solid = (H, rr) => { const it = stand(H, H); if (gone || (kind !== 0 && (!near(x, z) || inRoad(x, z)))) return; const ob = { x, z, r: rr, soft: kind !== 0 }; OBST.push(ob); BRK.push(ob.brk = { ob, kind: 'tree' + kind, x, z, y: CURB, H, out: null, tree: it }); };
+    const solid = (H, rr) => { const it = stand(H, H), at = markAt(), lit = SQUARE && !gone && kind === 2 && SQUARE.lights(x, z, it); if (gone || (kind !== 0 && (!near(x, z) || inRoad(x, z)))) return; const ob = { x, z, r: rr, soft: kind !== 0 }; OBST.push(ob); BRK.push(ob.brk = { ob, kind: 'tree' + kind, x, z, y: CURB, H, out: null, tree: it }); if (lit) { ob.brk.parts = markOf(at); ob.brk.faces = []; } };
     if (kind === 0) { const H = (9 + r() * 4) * sc; solid(H, 0.4); shade(H * 0.65, 0.5); }
     else if (kind === 1) { const H = (19 + r() * 7) * sc; solid(H, 0.45); shade(H * 0.24, 0.55); }
     else if (kind === 2) { const H = (6.2 + r() * 2.2) * sc; solid(H, 0.22); shade(H * 0.54, 0.4); }
     else { const s = (0.9 + r() * 0.8) * sc; stand(s * 1.2, s); }
   }
-  all.push(...SIDEWALK.green, ...FRONTS.green); FLORA.plant(all, SQ, world);      // (and what grows in the pots and hedges before the shops: 49_sidewalk.js; and on their walls: 41_fronts.js)
+  all.push(...SIDEWALK.green, ...FRONTS.green, ...(SQUARE ? SQUARE.green : [])); FLORA.plant(all, SQ, world);      // (and what grows in the pots and hedges before the shops: 49_sidewalk.js; and on their walls: 41_fronts.js)
 }
 
 yield;
@@ -53,7 +53,7 @@ for (const l of D.lamps) {
   foot(l[0], l[1], 0.30);
   const [x, z, h, type] = l, f = fwd(h), ry = h * D2R, at = markAt(), cloth = CLOTH.qb.p.length, h0 = HALOS.length, hs = hashStr('lp' + x.toFixed(0) + z.toFixed(0)); let lm = 0, hang = null;   // (at, cloth, h0: where its parts begin in what they are drawn with)
   if (type === 0) {
-    FUR.tall(x, z, h); HALOS.push(x + f[0] * 2.6, 8.9, z + f[1] * 2.6); lm = LMAP.lamp(x + f[0] * 2.6, z + f[1] * 2.6, h, 0);
+    FUR.tall(x, z, h); if (SQUARE) SQUARE.flake(x, z, h); HALOS.push(x + f[0] * 2.6, 8.9, z + f[1] * 2.6); lm = LMAP.lamp(x + f[0] * 2.6, z + f[1] * 2.6, h, 0);
     if (hs < 0.4 && BLD.some(b => x > b.x0 - 16 && x < b.x1 + 16 && z > b.z0 - 16 && z < b.z1 + 16)) FUR.banner(x, z, h + 180, CURB + 3.3, 0.09);
   } else { FUR.short(x, z); HALOS.push(x, CURB + 3.8, z); lm = LMAP.lamp(x, z, h, 1); if (hs < 0.5) FUR.banner(x, z, nearestRoadDir(x, z, 12) + 180, CURB + 1.95, 0.06); else hang = FUR.baskets(x, z, nearestRoadDir(x, z, 12)); }
   const ob = { x, z, r: 0.25 }; OBST.push(ob);
@@ -230,6 +230,7 @@ yield;
       for (const o of [-1.25, 0, 1.25]) { const ob = { x: c[0] + f[0] * o, z: c[1] + f[1] * o, r: 1.0, pk }; pk.ob.push(ob); OBST.push(ob); }
     }
   });
+  if (SQUARE) for (const q of SQUARE.cars) FLEET.add({ type: CAR_TYPES[Math.floor(q.a * 4) % CAR_TYPES.length], color: CAR_COLORS[Math.floor(q.b * CAR_COLORS.length)], m: mtx(q.x, q.y, q.z, q.h * D2R), empty: true });      // (and those on the roofs of the garages of Bellevue Square: nobody gets up there)
 }
 
 yield;
@@ -237,6 +238,7 @@ yield;
 // All that houses, street and railway are made of besides walls and ground, in as few batches as there are ways to draw it: each square of each of them is one thing more to be drawn, in the street, in both of the sun's shadow maps and in the street that windows mirror.
 // This is done when the last of them is told: 51_roofs.js, RW.done. more: { solid, fine, see, wires, lamps: batches that go with these }. (far: from there on none of it can be made out any more; of lamps, by day, nothing is seen from far off)
 function* merged(more = {}) {
+  if (SQUARE) SQUARE.done();
   const put = (B, L) => { for (const b of L || []) B.take(b); return B; };
   put(TRIM, [PAINT, METAL, ...more.solid || []]).mesh(solidMat(), { sq: SQ, cell: 128, far: 560 }); yield; put(FINE, more.fine).mesh(solidMat(), { sq: SQ, far: 110, small: true, dull: true }); yield;
   put(SEE, more.see).mesh(solidMat({ see: true }), { sq: SQ, cell: 192, far: 340, cast: false, dull: true }); put(THREAD, more.wires).mesh(wireMat(), { sq: SQ, cell: 192, far: 170, cast: false, order: 1, dull: true });

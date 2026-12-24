@@ -5,7 +5,7 @@
 //   WALL.of: the number of each sort. WALL.GLSL: void skinAt( sort, m: meters along the wall and up from the ground, dx, dy: how m changes from dot to dot, w: half a dot in meters, tint, seed, out color, out normal (x along the wall, y up), out roughness, out metalness )
 // =====================================================================================
 const WALL = (() => {
-  const L = ['', 'brick', 'painted', 'long', 'block', 'stucco', 'float', 'ledge', 'lime', 'granite', 'tile', 'boards', 'battens', 'shingle', 'cedar', 'panel', 'metal', 'ribs', 'conc'], of = {}; L.forEach((n, i) => { of[n] = i; }); const at = n => SKINS.LIST.indexOf(n).toFixed(1);
+  const L = ['', 'brick', 'painted', 'long', 'block', 'stucco', 'float', 'ledge', 'lime', 'granite', 'tile', 'boards', 'battens', 'shingle', 'cedar', 'panel', 'metal', 'ribs', 'conc', 'bead', 'slat', 'uptile', 'stave'], of = {}; L.forEach((n, i) => { of[n] = i; }); const at = n => SKINS.LIST.indexOf(n).toFixed(1);
   Object.assign(of, { longbrick: of.long, shingles: of.shingle, concrete: of.conc, limestone: of.lime, stone: of.ledge });
   const GLSL = `
 #if __VERSION__ >= 300
@@ -67,6 +67,16 @@ void skinAt( float ty, vec2 m, vec2 dx, vec2 dy, float w, vec3 tint, float seed,
   c *= 1.0 - 0.80 * j; ro = mix( ro, 0.9, j ); me *= 1.0 - j; }
  else if ( ty < 17.5 ) {                    // corrugated sheet
   float p = fract( seed * 8.3 ) < 0.6 ? 0.0678 : 0.0339 * 5.0, x = m.x / p, k = clamp( p * 0.22 / w - 0.3, 0.0, 1.0 ), g = sin( x * 6.2831853 ), sq = p > 0.1 ? clamp( g * 3.0, - 1.0, 1.0 ) : g; n.x = cos( x * 6.2831853 ) * ( p > 0.1 ? 1.2 * smoothstep( 0.5, 0.0, abs( g ) ) : 0.75 ) * k; float sheet = floor( m.x / 0.914 ); c = tint * ( 1.0 + 0.16 * sq * k ) * ( 0.95 + 0.10 * wh( vec2( sheet, floor( m.y / 2.44 ) ) + seed ) ) * ( 1.0 - 0.45 * wline( m.y, 2.44, 0.002, w ) ); ro = 0.38 + 0.12 * texture2D( tNoise, m * 0.7 ).g; me = 0.55; }
+ else if ( ty > 18.5 ) {
+  if ( ty < 20.5 ) {                        // narrow upright boards, painted, with a groove between them (3 1/2 or 5 1/2 inches); or thin laths side by side with the dark behind them
+   bool lath = ty > 19.5; float e = lath ? 0.045 : fract( seed * 3.1 ) < 0.5 ? 0.089 : 0.14, r = floor( m.x / e ), g = m.x - r * e, h = wh( vec2( r, seed * 43.0 ) ), z = uSkinS[ int( ${at('grain')} ) ], k = clamp( 0.02 / w, 0.0, 1.0 ); u = vec2( m.y + h * 5.1, m.x + h * 2.3 ) / z; t = skC( ${at('grain')}, u, dx.yx / z, dy.yx / z ); n.xy = skN( ${at('grain')}, u, dx.yx / z, dy.yx / z ).yx * 0.5;
+   if ( lath ) { c = tint * t.rgb * ( 0.88 + 0.24 * h * k + 0.12 * ( 1.0 - k ) ) * mix( 0.22, 1.0, per( m.x, 0.0, 0.032, e, w ) ); n.x += ( wcov( g, 0.025, 0.032, w ) - wcov( g, 0.0, 0.007, w ) ) * 0.6 * k; }
+   else { c = tint * t.rgb * ( 0.975 + 0.05 * h ) * ( 1.0 - 0.6 * wline( m.x, e, 0.0022, w ) ); n.x += ( wcov( g, e - 0.006, e, w ) - wcov( g, 0.0, 0.006, w ) ) * 0.5 * k; }
+   ro = 0.5; }
+  else {                                    // glazed tiles set upright, one over the other: 4 by 12 inches; or 2 inches wide and rounded like flutes, their joints nearly of their own color
+   bool st = ty > 21.5; vec2 z = st ? vec2( 0.0508, 0.3048 ) : vec2( 0.1016, 0.3048 ); q = m / z; id = floor( q ); f = fract( q ); vec2 h = wh2( id + seed * 29.0 ); float k = clamp( 0.012 / w, 0.0, 1.0 ), j = 1.0 - ( 1.0 - wline( m.x, z.x, 0.0014, w ) ) * ( 1.0 - wline( m.y, z.y, 0.0014, w ) );
+   c = mix( tint * ( 1.0 + ( h.x - 0.5 ) * ( st ? 0.16 : 0.30 ) * k ), mix( vec3( 0.42, 0.40, 0.37 ), tint * 0.55, st ? 1.0 : 0.5 ), j ); n.xy = ( h - 0.5 ) * 0.03 * k; if ( st ) n.x += ( f.x * 2.0 - 1.0 ) * 0.55 * k; ro = mix( st ? 0.34 : 0.15, 0.9, j ); }
+ }
  else { float z = uSkinS[ int( ${at('concrete')} ) ]; u = m / z + vec2( seed * 3.0, 0.0 ); t = skC( ${at('concrete')}, u, dx / z, dy / z ); n.xy = skN( ${at('concrete')}, u, dx / z, dy / z ); c = tint * t.rgb; ro = 0.84; }      // concrete, cast in smooth forms
  n.z = sqrt( max( 1.0 - dot( n.xy, n.xy ), 0.04 ) );
 }
@@ -78,6 +88,6 @@ vec3 wearAt( vec3 c, vec2 m, vec2 dx, vec2 dy, float up, float under, float k ) 
 #endif
 `;
   // the same for solid things (PB.as('w_brick')): laid from where they stand in the town, so that the courses of a wall go on round a pier. The numbers after 32 in KIND
-  const RO = { painted: 0.62, stucco: 0.92, float: 0.92, granite: 0.25, tile: 0.14, boards: 0.58, battens: 0.6, cedar: 0.55, panel: 0.66, metal: 0.36, ribs: 0.42 }; L.forEach((n, i) => { if (n) KIND['w_' + n] = [32 + i, RO[n] || 0.85, 0]; });
+  const RO = { painted: 0.62, stucco: 0.92, float: 0.92, granite: 0.25, tile: 0.14, boards: 0.58, battens: 0.6, cedar: 0.55, panel: 0.66, metal: 0.36, ribs: 0.42, bead: 0.5, slat: 0.5, uptile: 0.15, stave: 0.34 }; L.forEach((n, i) => { if (n) KIND['w_' + n] = [32 + i, RO[n] || 0.85, 0]; });
   return { L, of, GLSL, U: SKINS.U, no: n => of[n] || 0 };
 })();

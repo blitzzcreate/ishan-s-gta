@@ -61,7 +61,8 @@ const WRECK = (() => {
     for (const a of [0, 0.6, -0.6, 1.2, -1.2, 1.75, -1.75]) { const c = Math.cos(a), sn = Math.sin(a), ex = dx * c - dz * sn, ez = dx * sn + dz * c; if (!buildingAt(b.x + ex * b.H * 0.45, b.z + ez * b.H * 0.45) && !buildingAt(b.x + ex * b.H * 0.9, b.z + ez * b.H * 0.9)) { dx = ex; dz = ez; break; } }
     if (b.tree) {                // a tree: one of the many the town draws at once; it gets a mesh of its own (drawn with the same material), and the town's is put out of sight
       const t = b.tree; _m.copy(t.m); _m.elements[12] -= b.x; _m.elements[13] -= b.y; _m.elements[14] -= b.z; g.add(FLORA.single(t, _m)); SQ.put(t, HIDE);
-    } else {                     // a lamp or a sign: its parts are lifted out of the merged meshes they were built into
+    }
+    if (b.parts) {               // a lamp or a sign (or the bulbs in a tree in December): its parts are lifted out of the merged meshes they were built into
       const metal = [], paint = [];
       for (const [pb, a, e, t0, t1] of b.parts) if (e > a && pb.made) (pb === METAL ? metal : paint).push(lift(pb, a, e, b, keep, false, pb === GLOW, t0, t1));
       for (const [mesh, list] of [[solidMesh(metal, METAL.made.material), metal], [solidMesh(paint, PAINT.made.material), paint]]) if (mesh) { g.add(mesh); made.push(mesh.geometry); }

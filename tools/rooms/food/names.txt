@@ -20,6 +20,16 @@ beer | a pint with its head of foam
 wine_red | red wine
 wine_white | white wine
 cocktail | old fashioned: one big block of ice, orange peel, a cherry
+coldcup | a cold drink to carry away: clear plastic cup, ice, flat lid, straw
+mochidonut | a ring of eight balls of rice dough under glaze, on white board (its glaze takes any color)
+corndog | a sausage in a crust of corn on a stick, a zigzag of ketchup
+jianbing | a crepe with egg, sesame and herbs folded round crisp dough and greens, in white paper
+squarepizza | two narrow pieces of thick pizza with a dark edge of cheese, two stripes of sauce
+mac | macaroni in cheese sauce in a cup of white board
+coconutjar | white coconut jelly in a glass jar with mango on it (the fruit takes any color)
+crepecake | a wedge of a cake of twenty crepes with cream between them, on a white plate
+bites | seven bites of pretzel dough in a cup of white board
+orangechicken | chicken in orange glaze with egg noodles on a plate of white board
 boba | milk tea with pearls, sealed cup, wide straw
 croissant | croissant on a side plate
 muffin | blueberry muffin on a plate
@@ -113,6 +123,18 @@ gelato_mint | the same, mint
 gelato_mango | the same, mango
 gelato_coffee | the same, coffee
 gelato_lemon | the same, lemon
+pan_noodles | a heap for a pan of a steam table (0.31 x 0.50), origin at the middle of its rim: egg noodles
+pan_rice | the same: fried rice
+pan_greens | the same: broccoli and cabbage
+pan_orange | the same: chicken in orange glaze
+pan_beef | the same: beef with broccoli
+pan_shrimp | the same: shrimp with green beans
+pan_meat | the same: minced beef
+pan_salsa | the same: salsa
+pastry_pretzel | for the glass cases of the mall: a soft pretzel
+pastry_mochi | the same: a ring of rice balls (tint: its glaze)
+pastry_dog | the same: a sausage baked in dough
+pastry_square | the same: a narrow piece of thick pizza
 topping_lettuce | a heap for a steel pan (0.22 x 0.31), origin at the middle of its rim: cut lettuce
 topping_tomato | the same: diced tomato
 topping_onion | the same: red onion in rings

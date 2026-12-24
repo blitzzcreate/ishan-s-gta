@@ -42,7 +42,7 @@ const PLACES = (() => {
   function find(D, BLD, paved, town) {
     const by = new Map(BLD.map(b => [b.id, b])), walls = new Map(), list = [], out = [];
     for (const p of D.pois) {
-      if (p.lv) continue; const b0 = by.get(p.b); if (!b0) continue; let best = null, bd = 2.5; for (const b of b0.shell ? BLD.filter(q => q.part === b0.id) : [b0]) if (!b.y0) b.P.forEach((a, i) => {      // (a building that is all parts: the wall is that of one of them)
+      if (p.lv || !MALL.keeps(p)) continue; const b0 = by.get(p.b); if (!b0) continue; let best = null, bd = 2.5; for (const b of b0.shell ? BLD.filter(q => q.part === b0.id) : [b0]) if (!b.y0) b.P.forEach((a, i) => {      // (a building that is all parts: the wall is that of one of them)
          const c = b.P[(i + 1) % b.P.length], dx = c[0] - a[0], dz = c[1] - a[1], L = Math.hypot(dx, dz); if (L < 0.35) return; const h = Math.atan2(dz, -dx) / D2R; if (angDiff(h, p.h) > 40) return; const s = ((p.x - a[0]) * dx + (p.z - a[1]) * dz) / L, d = Math.hypot(p.x - a[0] - dx / L * clamp(s, 0, L), p.z - a[1] - dz / L * clamp(s, 0, L)); if (d < bd) { bd = d; best = { b, i, s: clamp(s, 0, L), L, a, dx: dx / L, dz: dz / L, h: (h + 360) % 360 }; } });
       if (!best) continue; const key = best.b.id + ':' + best.i, w = walls.get(key) || walls.set(key, Object.assign({ on: [], cut: [] }, best)).get(key), q = { p, s: best.s, w }; w.on.push(q); const L = like(town, p), kind = !L || L.room === undefined || L.room && !ROOM[L.room] ? roomOf(p) : L.room; if (kind) { q.kind = q.wish = kind; q.like = L; list.push(q); }
     }

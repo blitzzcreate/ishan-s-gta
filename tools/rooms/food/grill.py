@@ -159,7 +159,7 @@ class Room:      # the light of a real restaurant (a panorama): what comes from 
     def even(r, N): return tap(r.diff, *r.uv(N))
 
 ROOM = {}
-def paint_it(d, st='', dist=0.45, down=40, side=0, lens=48, aim=(0, 0, 0.015), res=(640, 480), light='table', expo=0.0, over=1.3):      # -> a picture (rows from below up)
+def paint_it(d, st='', dist=0.45, down=40, side=0, lens=48, aim=(0, 0, 0.015), res=(640, 480), light='table', expo=0.0, over=1.3, ground=None, shine=None):      # -> a picture (rows from below up). ground: no table: that much light comes from everywhere behind the thing, and what comes back is the light itself, not a picture (boards.py). shine: only the surfaces with that slot are bright, all others black
     if 'r' not in ROOM: ROOM['r'] = Room()
     R = ROOM['r']; W, H = int(res[0] * over), int(res[1] * over); a = np.asarray(aim, float); s, c = math.sin(side * D2R), math.cos(side * D2R); e = a + dist * np.array([s * math.cos(down * D2R), -c * math.cos(down * D2R), math.sin(down * D2R)]); f = unit(a - e); rt = unit(np.cross(f, [0, 0, 1])); up = np.cross(rt, f); foc = lens / 36 * W; parts = []
     deep_ = -0.14 if st == '_bite' else -0.0002 - getattr(d, 'sunk', 0);      # (where the table is: what is in the hand floats, what stands in a tub reaches below its rim)
@@ -170,7 +170,7 @@ def paint_it(d, st='', dist=0.45, down=40, side=0, lens=48, aim=(0, 0, 0.015), r
     X, Z = proj(P); ok = (Z < 1 / 0.02).all(1); d2 = (X[:, 1, 0] - X[:, 0, 0]) * (X[:, 2, 1] - X[:, 0, 1]) - (X[:, 1, 1] - X[:, 0, 1]) * (X[:, 2, 0] - X[:, 0, 0]); two = np.array([bool(m.get('two')) for m in mats])[M] & (d2 < 0); o3 = np.where(two[:, None], np.array([[0, 2, 1]]), np.array([[0, 1, 2]])); take = lambda A: np.take_along_axis(A, o3.reshape(o3.shape + (1,) * (A.ndim - 2)), 1); P, N, U, TN, X, Z = take(P), take(N) * np.where(two, -1, 1)[:, None, None], take(U), take(TN), take(X), take(Z)      # what is seen from both sides is turned to the eye
     def view(sel): i = np.where(sel & ok)[0]; zb, at, w = raster(X[i][:, [0, 2, 1]], W, H, Z[i][:, [0, 2, 1]], 0.02); return zb, np.where(at >= 0, i[at], -1), w[..., [0, 2, 1]]
     V = P[~clear & (M != k)].reshape(-1, 3); T = BVHTree.FromPolygons(V.tolist(), [(3 * i, 3 * i + 1, 3 * i + 2) for i in range(len(V) // 3)]) if len(V) else None; ph = LIB / 'src' / 'ph' / 'walnut_veneer'; wood = [pic(ph / 'color.jpg'), pic(ph / 'rough.jpg', True)]; food = [pic(d.dir_ / f'food_{z}.png', z != 'color') for z in ('color', 'normal', 'rough')] if lo else None      # (things of plain paint have none)
-    lamps = [((-1.7, 0.5, 0.95), 0.45, np.array([0.80, 0.90, 1.0]) * 5.2), ((0.12, 0.22, 0.85), 0.09, np.array([1.0, 0.74, 0.48]) * 0.85)]; r = rng(3); out = np.zeros((H, W, 3), np.float32)
+    lamps = [((-1.7, 0.5, 0.95), 0.45, np.array([0.80, 0.90, 1.0]) * 5.2), ((0.12, 0.22, 0.85), 0.09, np.array([1.0, 0.74, 0.48]) * 0.85)]; r = rng(3); out = np.full((H, W, 3), ground or 0.0, np.float32); bare = np.array(['table' in m for m in mats]); lit_ = np.array([shine is not None and m.get('slot') == shine for m in mats])
     def shade(sel, base):
         zb, at, w = view(sel); y, x = np.nonzero(at >= 0); t = at[y, x]; w = w[y, x] * Z[t] / np.maximum(zb[y, x], 1e-9)[:, None]; p = np.einsum('ij,ijk->ik', w, P[t]); n = unit(np.einsum('ij,ijk->ik', w, N[t])).astype(np.float32); u = np.einsum('ij,ijk->ik', w, U[t]); tn = (w * TN[t]).sum(1); m = M[t]; al = np.zeros_like(p, np.float32); ro = np.full(len(y), 0.5, np.float32); met = np.zeros(len(y), np.float32); base_n = n.copy()
         for j in np.unique(m):
@@ -192,6 +192,8 @@ def paint_it(d, st='', dist=0.45, down=40, side=0, lens=48, aim=(0, 0, 0.015), r
                 for z in range(2): j = np.asarray(at_) + r.normal(size=p.shape) * size * 0.55 - p; b_ = np.zeros(len(p), bool); nr = np.hypot(p[:, 0], p[:, 1]) < 0.42; b_[nr] = blocked(T, (p + base_n * 0.0008)[nr], unit(j).astype(np.float32)[nr], 1.0); vis += 0.5 * ~b_
             else: vis += 1
             o2[:] = 0; o2[y, x] = vis; vis = blur(o2, 3)[y, x]; nl = np.clip((n * l).sum(1), 0, 1) * np.clip((base_n * l).sum(1) * 6 + 0.4, 0, 1); h = unit(l + v); nh = np.clip((n * h).sum(1), 0, 1); a2 = np.clip(ro ** 2 + size / dd[:, 0] * 0.35, 0.02, 1) ** 2; dg = a2 / (math.pi * (nh * nh * (a2 - 1) + 1) ** 2) * np.clip(ro ** 4 / a2, 0, 1) ** 0.5; vh = np.clip((v * h).sum(1), 0, 1); fl = f0 + (1 - f0) * ((1 - vh) ** 5)[:, None]; g1 = 0.25 / np.maximum(0.1, nl * nv) * np.minimum(1, nl * nv * 4 / np.maximum(nl + nv, 0.1)); c = c + (al * (1 - met)[:, None] + fl * np.minimum(dg * g1 * math.pi, 60)[:, None]) * I * (nl * vis / dd[:, 0] ** 2)[:, None]
+        if shine is not None: c = np.where(lit_[m][:, None], 1.0, 0.0).astype(np.float32) * np.ones(3, np.float32)
+        if ground is not None: c = np.where(bare[m][:, None], ground, c)
         base[y, x] = c
     shade(~clear, out)
     if clear.any():      # glass: what is behind it goes through, the room shows in it
@@ -199,5 +201,6 @@ def paint_it(d, st='', dist=0.45, down=40, side=0, lens=48, aim=(0, 0, 0.015), r
         for back, sel in ((True, wet), (False, wet), (True, clear & ~wet), (False, clear & ~wet)):      # (a clear drink first, then its glass)
             i = np.where(sel & ok)[0]
             if not len(i): continue
-            j = i[(d2[i] < 0) == back]; o_ = [0, 1, 2] if back else [0, 2, 1]; zb, at, w = raster(X[j][:, o_], W, H, Z[j][:, o_], 0.02); w = w[..., o_]; y, x = np.nonzero((at >= 0) & (zb > solid * 0.9998)); t = j[at[y, x]]; w = w[y, x] * Z[t] / np.maximum(zb[y, x], 1e-9)[:, None]; p = np.einsum('ij,ijk->ik', w, P[t]); n = unit(np.einsum('ij,ijk->ik', w, N[t])) * (-1 if back else 1); v = unit(e - p); nv = np.clip((n * v).sum(1), 0.02, 1); fr = (0.04 + 0.96 * (1 - nv) ** 5)[:, None]; out[y, x] = out[y, x] * (1 - fr) * 0.97 * dye[M[t]] + R.gloss(unit(2 * (n * v).sum(1, keepdims=True) * n - v), np.full(len(y), 0.04)) * fr * 0.62
+            j = i[(d2[i] < 0) == back]; o_ = [0, 1, 2] if back else [0, 2, 1]; zb, at, w = raster(X[j][:, o_], W, H, Z[j][:, o_], 0.02); w = w[..., o_]; y, x = np.nonzero((at >= 0) & (zb > solid * 0.9998)); t = j[at[y, x]]; w = w[y, x] * Z[t] / np.maximum(zb[y, x], 1e-9)[:, None]; p = np.einsum('ij,ijk->ik', w, P[t]); n = unit(np.einsum('ij,ijk->ik', w, N[t])) * (-1 if back else 1); v = unit(e - p); nv = np.clip((n * v).sum(1), 0.02, 1); fr = (0.04 + 0.96 * (1 - nv) ** 5)[:, None]; out[y, x] = out[y, x] * (1 - fr) * 0.97 * dye[M[t]] + R.gloss(unit(2 * (n * v).sum(1, keepdims=True) * n - v), np.full(len(y), 0.04)) * fr * (0.62 if shine is None else 0)
+    if ground is not None: return out
     c = film(out * 0.85 * 2 ** expo); a = srgb8(c); from PIL import Image; return np.asarray(Image.fromarray(a).resize(res, Image.LANCZOS)) if over != 1 else a

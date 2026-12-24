@@ -171,6 +171,28 @@ def flags(n=768):      # six flags on one picture, two by three (for coordinates
     im = np.asarray(Image.fromarray((im * 255).astype(np.uint8)).resize((n, n), Image.LANCZOS)) / 255.0; save('flags', 1.0, im * (1 + noise(n, 2.5, 91) * 0.02)[..., None], noise(n, 2.5, 92) * 0.0002, 0.82 + noise(n, 30, 93) * 0.02, 'six flags on one picture, two by three (for coordinates 0..1)')
 
 
-ALL = dict(wood_barn=wood_barn, mosaic_brick=mosaic_brick, mosaic_pebble=mosaic_pebble, relief_bark=relief_bark, bronze_hammered=bronze_hammered, wood_weave=wood_weave, relief_hills=relief_hills, paper_clouds=paper_clouds, tile_stars=tile_stars, wall_pressed=wall_pressed, wood_lanterns=wood_lanterns, leather_buttoned=leather_buttoned, metal_pierced=metal_pierced, tile_black=tile_black, shingles=shingles, carpet_feathers=carpet_feathers, flags=flags)
+# ----------------------------------------------------------------------------- Bellevue Square: the floor of the hall, its roof seen from below
+def tile_jura(n=1024, size=3.04, rows=8):      # honed limestone in stones 38 cm wide and 40 to 75 long, laid like a wall: every stone a shade of its own, some with clouds, all with crumbs of shell in it. Near white, tint me: cream for the floor, golden and tan for the lines in it, that begin and end at a joint
+    x, y = grid(n); r = np.random.default_rng(41); v = y * rows; j = np.floor(v).astype(int); i, a = np.zeros((n, n), int), np.zeros((n, n))
+    for k in range(rows):      # five stones in every row, each of its own length, the row pushed on by some of it
+        w = r.uniform(0.42, 0.76, 5); w *= size / w.sum(); e = np.concatenate([[0], np.cumsum(w)]); m = j == k; q = (x[m] * size + (k % 2) * 0.31 + r.uniform(0, 0.12)) % size; c = np.searchsorted(e, q, 'right') - 1; i[m], a[m] = c, np.minimum(q - e[c], e[c + 1] - q)
+    T = lambda lo, hi, s=r: s.uniform(lo, hi, (rows, 5))[j % rows, i % 5]; b = (0.5 - np.abs(v - j - 0.5)) * size / rows; on = step(np.minimum(a, b), 0.0008, 0.0032); own = T(-1, 1); dull = step(T(0, 1), 0.80, 0.88); shift = (r.integers(0, n, (rows, 5, 2))[j % rows, i % 5]); at = lambda f: f[(np.arange(n)[:, None] + shift[..., 0]) % n, (np.arange(n)[None, :] + shift[..., 1]) % n]
+    cloud, fine, crumb = at(noise(n, 60, 42)), at(noise(n, 9, 43)), at(noise(n, 2.2, 44)); tone = 0.90 + own * 0.016 - dull * 0.055 + cloud * 0.013 + fine * 0.008 - step(crumb, 1.6, 2.7) * 0.07 * (0.5 + dull) + step(-crumb, 1.8, 2.8) * 0.02; warm = T(-1, 1) * 0.007 + dull * 0.012
+    c = np.stack([tone + 0.010 + warm, tone, tone - 0.022 - warm * 1.6], -1) * on[..., None] + (np.array([0.70, 0.665, 0.61]) * (1 + noise(n, 12, 45) * 0.04)[..., None]) * (1 - on[..., None])
+    tiles.save('tile_jura', size, c, blur(on * 0.0005 + noise(n, 60, 46) * 0.00003, 0.9), on * (0.22 + dull * 0.05 + fine * 0.012) + (1 - on) * 0.75, 'honed limestone floor, stones 38 cm wide in bond, long side along u; near white, tint me')      # (kept in all its dots: it is the largest surface of the largest room)
+
+
+def deck_ribs(n=512, size=0.608, k=4):      # steel sheet pressed in ribs, painted white, as it carries a roof: seen from below. The ribs run up, along v; near white, tint me
+    x, _ = grid(n); t = (x * k) % 1; h = step(t, 0.10, 0.20) * (1 - step(t, 0.52, 0.62)); shade = 0.93 - 0.13 * (1 - h) - 0.16 * np.exp(-((t - 0.15) / 0.045) ** 2) - 0.05 * np.exp(-((t - 0.57) / 0.05) ** 2) + noise(n, 40, 47) * 0.008
+    save('deck_ribs', size, np.stack([shade, shade * 0.995, shade * 0.98], -1), h * 0.038, 0.62 + noise(n, 30, 48) * 0.02, 'steel roof deck with ribs every 15 cm, painted; ribs along v; near white, tint me')
+
+
+def ceiling_wood(n=1024, size=2.4, cols=2, rows=4):      # panels of wood under a ceiling, 1.2 by 0.6 m, laid like a wall, the grain along them, thin dark joints; near white, tint me
+    x, y = grid(n); r = np.random.default_rng(51); v = y * rows; j = np.floor(v).astype(int); u = x * cols + 0.5 * (j % 2); i = np.floor(u).astype(int); T = lambda lo, hi: r.uniform(lo, hi, (rows, cols))[j % rows, i % cols]; a, b = (0.5 - np.abs(u - i - 0.5)) * size / cols, (0.5 - np.abs(v - j - 0.5)) * size / rows; on = step(np.minimum(a, b), 0.0015, 0.0045)
+    q = np.random.default_rng(52).standard_normal((n, n)); f = np.meshgrid(np.fft.fftfreq(n), np.fft.fftfreq(n)); grain = np.fft.ifft2(np.fft.fft2(q) * np.exp(-((f[0] * 90) ** 2 + (f[1] * 2.6) ** 2) * 6)).real; grain /= grain.std(); shift = r.integers(0, n, (rows, cols, 2))[j % rows, i % cols]; grain = grain[(np.arange(n)[:, None] + shift[..., 0]) % n, (np.arange(n)[None, :] + shift[..., 1]) % n]
+    tone = (0.86 + T(-0.045, 0.045) + grain * 0.030 + noise(n, 70, 53) * 0.012) * (0.30 + 0.70 * on); save('ceiling_wood', size, np.stack([tone * 1.01, tone, tone * 0.985], -1), blur(on * 0.002, 0.8), 0.42 + grain * 0.02, 'wooden ceiling panels 1.2 x 0.6 m in bond, grain along u; near white, tint me')
+
+
+ALL = dict(ceiling_wood=ceiling_wood, tile_jura=tile_jura, deck_ribs=deck_ribs, wood_barn=wood_barn, mosaic_brick=mosaic_brick, mosaic_pebble=mosaic_pebble, relief_bark=relief_bark, bronze_hammered=bronze_hammered, wood_weave=wood_weave, relief_hills=relief_hills, paper_clouds=paper_clouds, tile_stars=tile_stars, wall_pressed=wall_pressed, wood_lanterns=wood_lanterns, leather_buttoned=leather_buttoned, metal_pierced=metal_pierced, tile_black=tile_black, shingles=shingles, carpet_feathers=carpet_feathers, flags=flags)
 if __name__ == '__main__':
     for q in sys.argv[1:] or ALL: ALL[q]()

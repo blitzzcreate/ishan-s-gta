@@ -6,8 +6,8 @@
 //                       how high: from the ground (99: up to the roof)
 //   TWINS.lit(o)     -> [[a, b], ...]: the sides of the copy in the opening o (37_places.js) that have windows, each from its left end to its right as seen from outside, in the town: there light falls out on the sidewalk
 // =====================================================================================
-// The shops of the mall all have their names at its corners on the map, so two copies are told here where they stand (front.at and front.cuts, as the packs of the others have them): on stretches of its wall where nobody else's name hangs
-{ const SPOT = { x_levis: { b: '29234887', wall: 46, s: 11.3, x0: -4.56, x1: 4.56, top: 3.56 }, x_freepeople: { b: '29234887', wall: 27, s: 6.25, x0: -6.14, x1: 6.14, top: 4.4 } }; for (const k in SPOT) { const f = ROOM_OWN[k] && ROOM_OWN[k].front, q = SPOT[k]; if (f && !f.at) { f.at = { b: q.b, wall: q.wall, s: q.s }; f.cuts = [[q.wall, q.s + q.x0, q.s + q.x1, q.top]]; } } }
+// The shops of the mall all have their names at its corners on the map, so as long as nobody can go into it (37_mall.js) two copies are told here where they stand (front.at and front.cuts, as the packs of the others have them): on stretches of its wall where nobody else's name hangs
+if (typeof MALL_DATA === 'undefined' || !MALL_DATA || TEST.noinside) { const SPOT = { x_levis: { b: '29234887', wall: 46, s: 11.3, x0: -4.56, x1: 4.56, top: 3.56 }, x_freepeople: { b: '29234887', wall: 27, s: 6.25, x0: -6.14, x1: 6.14, top: 4.4 } }; for (const k in SPOT) { const f = ROOM_OWN[k] && ROOM_OWN[k].front, q = SPOT[k]; if (f && !f.at) { f.at = { b: q.b, wall: q.wall, s: q.s }; f.cuts = [[q.wall, q.s + q.x0, q.s + q.x1, q.top]]; } } }
 const TWINS = (() => {
   const known = {}, on = !TEST.nogate && !TEST.noinside && !!renderer.capabilities.isWebGL2;      // (where no rooms can be drawn, the town keeps its own walls)
   function of(town) {

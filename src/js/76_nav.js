@@ -4,7 +4,8 @@
 // turn restrictions. Places, their types and cuisines come from the map export.
 //   NAV.go({ name, x, z, h, ... })   arrows to a place. town: the town it is in, when that is not the one being played (the way there goes over the roads between the towns,
 //                    and carries on when the town changes on the way); with no x and z it is that town itself, and ends where its streets begin. rail: the way goes by
-//                    the 2 Line, so the arrows lead to the station here, and on from the other one after the ride. quiet: nothing is said on arriving. bare: no pin, no ring
+//                    the 2 Line, so the arrows lead to the station here, and on from the other one after the ride. quiet: nothing is said on arriving. bare: no pin, no ring.
+//                    inside: a store of the mall (37_mall.js: MALL.stores): by car the way goes to the entrance that is best for it, on foot in through the door, along the walks and up the escalators. square: the mall itself (NAV.square), whichever entrance is nearest
 // =====================================================================================
 const NAV = (() => {
   let lanes = TRAF.lanes, conn = TRAF.connector;   // the streets are those of the town in play (retown)
@@ -15,16 +16,24 @@ const NAV = (() => {
   // The clothes stores one can walk into are in the list as well (37_places.js), told by what they sell (37_likeness.js)
   const SELLS = { women: 'Women’s clothes', men: 'Men’s clothes', suits: 'Suits', denim: 'Denim', sport: 'Sportswear', outdoor: 'Outdoor clothes', sneakers: 'Sneakers', shoes: 'Shoes', bridal: 'Bridal wear', kids: 'Kids’ clothes', bags: 'Bags' };
   const storesOf = () => new Map((OPENINGS || []).map(o => [o.poi, PLACES.roomOf(o.poi)]).filter(q => q[1] === 'boutique' || q[1] === 'street'));
-  const placesOf = (D, town, stores = storesOf()) => D.pois.filter(p => p.k === 'food' || p.k === 'cafe' || p.k === 'bar' || stores.has(p)).map(p => {
+  // the stores inside the mall, each once, though a department store has a door on every level; two shops that are one store in there under both names
+  const FEST = 'santa santas workshop christmas holiday lights reindeer snowflake', mallOf = (D, town) => { const had = new Set(), L = []; for (const o of MALL.shops(town, D)) { if (had.has(o.front.store)) continue; had.add(o.front.store); const p = o.poi, l = o.like, up = o.front.level > 1 ? ', level ' + o.front.level : ''; for (const name of [p.name, ...o.also]) {
+    const cu = (p.cu || '').split(';').filter(Boolean), sub = p.am ? cu.length ? nice(cu[0]) : TYPE[p.am] || 'Food and drink' : o.front.store === 'snowflake_lane_factory' ? 'Santa’s workshop' : o.sells || SELLS[l && l.stock] || 'Clothes', key = norm([name, o.front.name, sub, 'bellevue square mall inside level ' + o.front.level, cu.join(' ').replace(/_/g, ' '), cu.map(c => ALSO[c] || '').join(' '), p.am ? p.k === 'food' ? 'restaurant' : 'coffee' : 'store shop', o.sells ? '' : 'clothes clothing fashion', o.front.store === 'snowflake_lane_factory' ? FEST : ''].join(' ')).replace(/[^a-z0-9 ]+/g, ' ');
+    L.push({ name, id: town + '/' + name + '@mall', town, k: p.am ? p.k : 'shop', sub: sub + ' · Bellevue Square' + up, key, words: key.split(/\s+/).filter(Boolean), x: p.x, z: p.z, h: p.h, poi: p, inside: o, tgt: null, far: null, air: 0 }); } } return L; };
+  // The mall itself, as one place: it is in the list of every town, under its own name
+  let sq = null; const square = () => { if (sq || !MALL.on || !TOWN_DATA[MALL.TOWN]) return sq; const n = new Set(MALL.shops(MALL.TOWN, TOWN_DATA[MALL.TOWN]).map(o => o.front.store)).size, key = norm('bellevue square mall shopping center centre stores shops shop ' + (MALL.fest ? FEST : ''));
+    return sq = { name: 'Bellevue Square', id: MALL.TOWN + '/Bellevue Square', town: MALL.TOWN, k: 'mall', sub: 'Shopping mall · ' + n + ' stores', key, words: key.split(/\s+/).filter(Boolean), x: MALL.x, z: MALL.z, h: 270, square: true, tgt: null, far: null, air: 0 }; };
+  const placesOf = (D, town, stores = storesOf()) => D.pois.filter(p => (p.k === 'food' || p.k === 'cafe' || p.k === 'bar' || stores.has(p)) && MALL.keeps(p)).map(p => {
     if (stores.has(p)) { const l = PLACES.like(town, p), sub = SELLS[l && l.stock] || 'Clothes', key = norm(p.name + ' ' + sub + ' clothes clothing store shop fashion ' + (stores.get(p) === 'street' ? 'shoes sneakers sportswear' : 'boutique')).replace(/[^a-z0-9 ]+/g, ' '); return { name: p.name, id: town === 'kirkland' ? p.name : town + '/' + p.name, town, k: 'shop', sub, key, words: key.split(/\s+/).filter(Boolean), x: p.x, z: p.z, h: p.h, poi: p, tgt: null, far: null, air: 0 }; }
     const cu = (p.cu || '').split(';').filter(Boolean), sub = cu.length ? nice(cu[0]) : (TYPE[p.am] || 'Food and drink');
     const key = norm([p.name, sub, cu.join(' ').replace(/_/g, ' '), cu.map(c => ALSO[c] || '').join(' '), (p.am || '').replace(/_/g, ' '), p.am === 'cafe' && !cu.length ? 'coffee' : '', p.am === 'ice_cream' ? 'dessert' : '', p.k === 'bar' ? 'bar pub drinks' : p.k === 'food' ? 'restaurant' : ''].join(' ')).replace(/[^a-z0-9 ]+/g, ' ');
     return { name: p.name, id: town === 'kirkland' ? p.name : town + '/' + p.name, town, k: p.k, sub, key, words: key.split(/\s+/).filter(Boolean), x: p.x, z: p.z, h: p.h, poi: p, tgt: null, far: null, air: 0 };
-  });
+  }).concat(mallOf(D, town), town === MALL.TOWN && square() ? [square()] : []);
   // the door of a place that can be entered (37_places.js) -> where it is and which way it looks, or null
-  const doorOf = pl => { if (pl && pl.door) return pl.door; const L = pl && pl.poi && TOWNS[pl.town || TOWN.id] && TOWNS[pl.town || TOWN.id].x.OPENINGS, o = L && L.find(q => q.poi === pl.poi); if (!o) return null; const f = o.room.front, g = f.gate || { a: [f.door[0], 0], b: [f.door[1], 0] }, x = (g.a[0] + g.b[0]) / 2, y = (g.a[1] + g.b[1]) / 2; return { x: o.x + o.dx * x - o.dz * y, z: o.z + o.dz * x + o.dx * y, h: o.h - Math.atan2(g.b[1] - g.a[1], g.b[0] - g.a[0]) / D2R }; };      // (a door on a slant: 87_inside.js, gate)
+  const doorOf = pl => { if (pl && pl.door) return pl.door; if (pl && pl.inside) { const o = pl.inside, { f, u0, u1 } = MALL.entry(o.front), a = MALL.from(f, (u0 + u1) / 2, 0), [x, z] = MALL.toTown(...a); return { x, z, h: o.h + f.h - o.front.h, y: o.up }; } const L = pl && pl.poi && TOWNS[pl.town || TOWN.id] && TOWNS[pl.town || TOWN.id].x.OPENINGS, o = L && L.find(q => q.poi === pl.poi); if (!o) return null; const f = o.room.front, g = f.gate || { a: [f.door[0], 0], b: [f.door[1], 0] }, x = (g.a[0] + g.b[0]) / 2, y = (g.a[1] + g.b[1]) / 2; return { x: o.x + o.dx * x - o.dz * y, z: o.z + o.dz * x + o.dx * y, h: o.h - Math.atan2(g.b[1] - g.a[1], g.b[0] - g.a[0]) / D2R }; };      // (a door on a slant: 87_inside.js, gate)
+  TOWN_MADE.push(t => { if (t.id === MALL.TOWN) MALL.stores(t.id, t.D); }); TOWN_MADE.push(t => { if (t.id === MALL.TOWN) MALL.net(); });      // (behind the loading screen, a piece at a time)
   let places = TOWN.places = placesOf(D, TOWN.id);
-  const GROUPS = [['food', 'Restaurants'], ['cafe', 'Coffee, tea and dessert'], ['bar', 'Bars and pubs'], ['shop', 'Clothes stores'], ['home', 'Homes'], ['away', 'Other towns']];
+  const GROUPS = [['mall', 'Shopping mall'], ['food', 'Restaurants'], ['cafe', 'Coffee, tea and dessert'], ['bar', 'Bars and pubs'], ['shop', MALL.on ? 'Stores' : 'Clothes stores'], ['home', 'Homes'], ['away', 'Other towns']];
   const fmt = m => { const ft = m * 3.281; return ft < 500 ? Math.max(10, Math.round(ft / 10) * 10) + ' ft' : Math.max(0.1, m / 1609.34).toFixed(1) + ' mi'; };
   const feet = m => { const ft = Math.max(10, Math.round(m * 3.281 / 10) * 10); return ft < 2640 ? ft.toLocaleString('en-US') + ' ft' : (m / 1609.34).toFixed(1) + ' mi'; };   // finer steps for the list
   const el = { nav: $('nav'), i: $('navI'), a: $('navA'), b: $('navB'), pick: $('pick'), list: $('pickL'), x: $('pickX'), q: $('pickQ'), c: $('pickC'), n: $('pickN') };
@@ -44,8 +53,29 @@ const NAV = (() => {
     for (let i = 0; i + 1 < Q.length; i++) { const a = Q[i], b = Q[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1, t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / L2, 0, 1), d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); if (d < bd) { bd = d; bs = L.cum[i] + Math.sqrt(L2) * t; bh = hdgOf(a, b); } }
     return { d: bd, s: bs, hd: bh };
   }
+  // An entrance of the mall lies on a drive that no traffic uses (lots, below): from the spot on it that is nearest to the entrance back along the drive to the streets, by up to three ways -> as targets, but with a tail: what is still to be driven after the street
+  function ends(g, town) {
+    if (g.tgt) return g.tgt; const N = lots(town), back = town.back || (town.back = (() => { const m = new Map(); for (const n of N) for (const o of n.to) (m.get(o) || m.set(o, []).get(o)).push(n); return m; })()), far = new Map(), next = new Map(), done = new Set(), out = []; let u = null, bd = 30, m = 0;
+    for (const n of N) { const d = Math.hypot(n.x - g.x, n.z - g.z); if (d < bd) { bd = d; u = n; } } if (!u) return g.tgt = null; const last = u; far.set(u, 0);
+    for (let left = 3; u && left && m < 700;) {
+      done.add(u); const A = lanes.filter(L => u.x > L.bb[0] - 22 && u.x < L.bb[2] + 22 && u.z > L.bb[1] - 22 && u.z < L.bb[3] + 22).map(L => [L, onLane(L, u.x, u.z)]), E = new Set(A.filter(q => q[1].d < 7).map(q => q[0].e)), L = A.filter(q => q[1].d < 22 && E.has(q[0].e));
+      if (L.length) { const tail = []; for (let n = u; n; n = next.get(n)) tail.push([n.x, n.z]); for (const [l, q] of L) { const p = pointAt(l.pts, l.cum, q.s); out.push({ L: l, s: clamp(q.s, l.s0, l.s1), x: p[0], z: p[1], hd: p[2], d: 0, right: true, pen: m + q.d, tail, off: m }); } left--; }
+      else for (const n of back.get(u) || []) { const d = m + Math.hypot(u.x - n.x, u.z - n.z); if (!(far.get(n) <= d)) { far.set(n, d); next.set(n, u); } }
+      u = null; m = 1e9; for (const [n, d] of far) if (d < m && !done.has(n)) { m = d; u = n; }
+    }
+    g.spot = last; return g.tgt = out.length ? out : null;
+  }
+  // the entrance for a store: the one from which one has the least to walk, all things considered (by car: a hundred meters more to drive are nothing against as many to walk)
+  const walksOf = o => { if (!o.walks) { const L = MALL.shops(MALL.TOWN, TOWN_DATA[MALL.TOWN]), W = MALL.gates.map(g => { const [a, b] = MALL.toHall(g.x - Math.sin(g.h * D2R), g.z - Math.cos(g.h * D2R)); return MALL.far([a, b, 0], L); }); L.forEach((q, i) => { q.walks = W.map(w => w[i]); }); } return o.walks; };
+  // (a department store may have more than one way in on a level: whichever is nearest then)
+  const same = o => o.same || (o.same = MALL.shops().filter(q => q.front.store === o.front.store && q.front.level === o.front.level)), swap = (pl, q) => { if (q && pl.inside !== q) Object.assign(pl, { inside: q, x: q.poi.x, z: q.poi.z, h: q.poi.h }); }, gateOf = pl => MALL.gates.map((g, i) => Math.min(...same(pl.inside).map(q => walksOf(q)[i])));
+  function byCar(pl) {         // -> the same place, but where one stops for it
+    const T = TOWNS[pl.town]; if (!T) return pl;
+    if (pl.square) { const L = MALL.gates.filter(g => pl.town === TOWN.id ? ends(g, T) : inTown(pl.town, () => ends(g, T))), m = L[0]; return m ? Object.assign({}, pl, { x: m.x, z: m.z, h: m.h, gates: L, store: pl, tgt: L.flatMap(g => g.tgt.map(t => Object.assign({}, t, { g, pen: t.pen + (g === m ? 0 : 60) }))) }) : pl; }      // (whichever entrance is nearest by road, but rather the main one, which is the first)
+    const W = gateOf(pl), L = MALL.gates.map((g, i) => [g, W[i]]).filter(([g]) => pl.town === TOWN.id ? ends(g, T) : inTown(pl.town, () => ends(g, T))).sort((a, b) => a[1] - b[1]); if (!L.length) return pl; const g = L[0][0]; return Object.assign({}, pl, { x: g.x, z: g.z, h: g.h, y: undefined, gate: g, tgt: g.tgt, inside: null, store: pl });
+  }
   function targets(pl) {       // places on nearby streets where you could pull up, with a cost for the far kerb
-    if (pl.tgt) return pl.tgt; const all = [];
+    if ((pl.inside || pl.square) && !pl.tgt) pl.tgt = byCar(pl).tgt; if (pl.tgt) return pl.tgt; const all = [];
     for (const L of lanes) {
       if (L.len < 12) continue; const q = onLane(L, pl.x, pl.z), s = clamp(q.s, Math.min(L.s0 + 1.5, L.len / 2), Math.max(L.s1 - 1.5, L.len / 2)), pt = pointAt(L.pts, L.cum, s);
       const f = fwd(pt[2]); all.push({ L, s, x: pt[0], z: pt[1], hd: pt[2], d: Math.hypot(pt[0] - pl.x, pt[1] - pl.z), right: f[0] * (pl.z - pt[1]) - f[1] * (pl.x - pt[0]) <= 0 });
@@ -91,7 +121,15 @@ const NAV = (() => {
   }
   function best(S, sp, pl) { let b = null; for (const tg of targets(pl)) { const rc = reach(S, sp, tg); if (rc.cost > 1e8) continue; const tot = rc.cost + tg.pen; if (!b || tot < b.tot) b = { tg, rc, tot }; } return b; }
   function slice(L, a, b) { const out = [pointAt(L.pts, L.cum, a)]; for (let i = 0; i < L.pts.length; i++) if (L.cum[i] > a + 0.05 && L.cum[i] < b - 0.05) out.push(L.pts[i]); out.push(pointAt(L.pts, L.cum, b)); return out; }
+  // from the car straight to an entrance, if it stands on that drive already, or on a parking lot that hangs together with it
+  function drive(g) {
+    if (!g.spot || lanes.some(L => onLane(L, P.x, P.z).d < 8)) return null; let u = null, bd = 12; for (const n of lots(TOWN)) { const d = Math.hypot(n.x - P.x, n.z - P.z); if (d < bd) { bd = d; u = n; } } if (!u) return null; const far = new Map([[u, 0]]), from = new Map(), done = new Set(); let m = 0;
+    while (u && u !== g.spot && m < 450) { done.add(u); for (const n of u.to) { const d = m + Math.hypot(n.x - u.x, n.z - u.z); if (!(far.get(n) <= d)) { far.set(n, d); from.set(n, u); } } u = null; m = 1e9; for (const [n, d] of far) if (d < m && !done.has(n)) { m = d; u = n; } } if (u !== g.spot) return null;
+    const pts = [[P.x, P.z]]; for (let n = u, i = pts.length; n; n = from.get(n)) pts.splice(i, 0, [n.x, n.z]); if (pts.length < 3) return null; const cum = cumLen(pts), len = cum[cum.length - 1], n = pts.length, turns = []; for (let i = 1; i + 1 < n; i++) { const a = ((hdgOf(pts[i], pts[i + 1]) - hdgOf(pts[i - 1], pts[i]) + 540) % 360) - 180; if (Math.abs(a) > 35) turns.push({ s: cum[i], ang: a, name: '', from: '' }); }
+    return { pts, cum, len, turns, end: { x: pts[n - 1][0], z: pts[n - 1][1], hd: hdgOf(pts[n - 2], pts[n - 1]), right: true }, opp: angDiff(P.h / D2R, hdgOf(pts[0], pts[2])) > 100, marks: [] };
+  }
   function planIn(pl, S = starts()) {      // in the streets of one town
+    if (pl.gate) { const R = drive(pl.gate); if (R) return R; } if (pl.gates) { let b = null; for (const g of pl.gates) { const R = drive(g); if (R && (!b || R.len < b.len)) { b = R; b.gate = g; } } if (b) return b; }
     if (!S.length) return null;
     const sp = spread(S), bt = best(S, sp, pl); if (!bt) return null;
     const tg = bt.tg, rc = bt.rc; let seq, st;
@@ -105,13 +143,14 @@ const NAV = (() => {
       if (b > a + 0.05) add(slice(L, a, b));
       if (!last) { const M = seq[k + 1], c = conn(L, M), hA = pointAt(L.pts, L.cum, L.s1)[2], hB = pointAt(M.pts, M.cum, M.s0)[2]; turns.push({ s: len, ang: ((hB - hA + 540) % 360) - 180, name: M.e.name || '', from: L.e.name || '' }); add(c.pts); }
     });
+    if (tg.tail) { const p = pts[pts.length - 1] || [tg.x, tg.z], q = tg.tail[0], r = tg.tail[1] || q; turns.push({ s: len, ang: ((hdgOf(q, r) - tg.hd + 540) % 360) - 180, name: 'the drive along the mall', from: '' }); add([q]); add(tg.tail); const e = pts[pts.length - 1], b = pts[pts.length - 2] || p; tg.end = { x: e[0], z: e[1], hd: hdgOf(b, e), right: true }; }      // (down the drive to an entrance)
     if (pts.length < 2) pts.push([tg.x, tg.z], [tg.x + 0.1, tg.z]);
     if (pl.train) {      // to a station: off the lane at the end, right up to the sign at the curb, on whichever side of the street that is
       for (let cut = 9; pts.length > 1 && cut > 0;) { const a = pts[pts.length - 1], b = pts[pts.length - 2], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (d > cut) { pts[pts.length - 1] = [lerp(a[0], b[0], cut / d), lerp(a[1], b[1], cut / d)]; break; } if (pts.length === 2) break; pts.pop(); cut -= d; }
       pts.push([pl.x, pl.z]);
     }
     const cum = cumLen(pts);
-    return { pts, cum, len: cum[cum.length - 1], turns, end: pl.train ? Object.assign({}, tg, { x: pl.x, z: pl.z }) : tg, opp: st.opp, marks: [] };
+    return { pts, cum, len: cum[cum.length - 1], turns, end: pl.train ? Object.assign({}, tg, { x: pl.x, z: pl.z }) : tg.tail ? Object.assign({}, tg, tg.end) : tg, opp: st.opp, marks: [], gate: tg.g };
   }
   // ---- and from one town to another
   const inTown = (id, f) => { const a = lanes, b = conn, T = TOWNS[id].x.TRAF; lanes = T.lanes; conn = T.connector; try { return f(); } finally { lanes = a; conn = b; } };
@@ -136,7 +175,7 @@ const NAV = (() => {
     if (id) { const R = inTown(id, () => planIn(pl.x === undefined ? { tgt: [tip(S[0])] } : pl, S)); if (!R) return null; legs.push({ R, dx, dz, id, s0: len }); }
     const pts = [], turns = [], last = legs[legs.length - 1];
     legs.forEach((l, k) => { for (const t of l.R.turns) turns.push(Object.assign({}, t, { s: t.s + l.s0 })); l.R.pts.forEach((p, i) => { if (!k || i) pts.push([p[0] - l.dx, p[1] - l.dz]); }); });
-    const e = last.R.end, cum = cumLen(pts); return { pts, cum, len: cum[cum.length - 1], turns, end: Object.assign({}, e, { x: e.x - last.dx, z: e.z - last.dz }), opp: legs[0].R.opp, marks: [], at, legs };
+    const e = last.R.end, cum = cumLen(pts); return { pts, cum, len: cum[cum.length - 1], turns, end: Object.assign({}, e, { x: e.x - last.dx, z: e.z - last.dz }), opp: legs[0].R.opp, marks: [], at, legs, gate: last.R.gate };
   }
 
   // ----------------------------------------------------------------------------- on foot
@@ -176,11 +215,11 @@ const NAV = (() => {
     }
     upto(len + 1); return out;
   }
-  function planWalk(pl) {
-    if ((pl.town || TOWN.id) !== TOWN.id || pl.x === undefined) return null; pl = Object.assign({}, pl, doorOf(pl)); const inn = INSIDE.at && !INSIDE.at.bare ? INSIDE.at.way() : null, [px, pz] = inn ? inn[1] : [P.x, P.z], N = net(TOWN), f = fwd(pl.h || 0); let gx = pl.x, gz = pl.z; for (const d of pl.train || pl.tgt === null && pl.quiet ? [0, 1, 2] : [1.6, 2.4, 3.4, 0]) if (FOOT.free(pl.x + f[0] * d, pl.z + f[1] * d, FOOT.street(pl.x + f[0] * d, pl.z + f[1] * d))) { gx = pl.x + f[0] * d; gz = pl.z + f[1] * d; break; }
+  function planStreet(pl, from) {      // along the streets, from where the player stands or from a door (from: [x, z])
+    if ((pl.town || TOWN.id) !== TOWN.id || pl.x === undefined) return null; pl = Object.assign({}, pl, doorOf(pl)); const inn = from ? null : INSIDE.at && !INSIDE.at.bare ? INSIDE.at.way() : null, [px, pz] = from || (inn ? inn[1] : [P.x, P.z]), N = net(TOWN), f = fwd(pl.h || 0); let gx = pl.x, gz = pl.z; for (const d of pl.train || pl.tgt === null && pl.quiet ? [0, 1, 2] : [1.6, 2.4, 3.4, 0]) if (FOOT.free(pl.x + f[0] * d, pl.z + f[1] * d, FOOT.street(pl.x + f[0] * d, pl.z + f[1] * d))) { gx = pl.x + f[0] * d; gz = pl.z + f[1] * d; break; }
     const a = joinAt(N, px, pz), b = joinAt(N, gx, gz), pts = [], turns = []; if (!a || !b) return null; if (!open1(b.x, b.z, gx, gz)) { gx = b.x; gz = b.z; } const add = q => { const l = pts[pts.length - 1]; if (!l || Math.hypot(q[0] - l[0], q[1] - l[1]) > 0.05) pts.push([q[0], q[1]]); }, over = [];
     const part = (e, s0, s1) => { if (e.k) over.push(pts.length ? pts[pts.length - 1] : null); const L = [pointAt(e.pts, e.cum, Math.min(s0, s1))]; for (let i = 0; i < e.pts.length; i++) if (e.cum[i] > Math.min(s0, s1) + 0.05 && e.cum[i] < Math.max(s0, s1) - 0.05) L.push(e.pts[i]); L.push(pointAt(e.pts, e.cum, Math.max(s0, s1))); if (s1 < s0) L.reverse(); L.forEach(add); };
-    if (!inn) add([P.x, P.z]); const near = Math.hypot(gx - px, gz - pz); if (inn) add([px, pz]); if (near < 14 && open1(px, pz, gx, gz)) { }      // (straight to it)
+    if (!inn) add([px, pz]); const near = Math.hypot(gx - px, gz - pz); if (inn) add([px, pz]); if (near < 14 && open1(px, pz, gx, gz)) { }      // (straight to it)
     else if (a.e === b.e) part(a.e, a.s, b.s);
     else {                       // the shortest way from the one to the other (a crossing counts for a little more than it is long)
       const D0 = {}, from = {}, done = {}, H = heapOf(), put = (k, d, e, was) => { if (D0[k] <= d) return; D0[k] = d; from[k] = [e, was]; H.put(d, k); };
@@ -193,12 +232,39 @@ const NAV = (() => {
     for (const o of over) if (o) { let i = -1, bd = 4; pts.forEach((p, k) => { const d = Math.hypot(p[0] - o[0], p[1] - o[1]); if (d < bd) { bd = d; i = k; } }); if (i >= 0) turns.push({ s: cum[i], ang: 0, cross: true, name: '', from: '' }); } turns.sort((m, n) => m.s - n.s);
     return { pts, cum, len: cum[cum.length - 1], turns, end: { x: gx, z: gz, hd: pl.h || 0, right: true }, opp: false, marks: [], walk: true };
   }
+  // In the mall, into it and out of it. What is inside has a height at each of its points as well ([x, z, y]), and in place of a bend there may be something to do (say): a door, a stair, an escalator
+  // (how one gets through an entrance: MALL.through, the last of its points inside, the first in the street)
+  const within = T => { const p = T[T.length - 1], [a, b] = MALL.toHall(p[0], p[1]); return [a, b, 0]; }, longOf = R => R.reduce((s, p, i) => i ? s + Math.hypot(p[0] - R[i - 1][0], p[1] - R[i - 1][1]) : 0, 0), told = R => R.map(p => [...MALL.toTown(p[0], p[1]), MALL.UP + p[2]]);
+  function planWalk(pl) {
+    let o = pl.inside; const inn = HALL.inIt, S = pl.square; if (!o && !inn && !S || (pl.town || TOWN.id) !== TOWN.id || pl.x === undefined) return planStreet(pl);
+    if (S && inn) return joined([{ pts: [[P.x, P.z, FOOT.feet], [P.x + 0.1, P.z, FOOT.feet]] }], pl);      // (they are there)
+    if (S) { for (const g of MALL.gates.slice().sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z)).slice(0, 3)) { const T = MALL.through(g, false, 4), e = T[0], A = planStreet({ x: e[0], z: e[1], h: g.h, tgt: null, quiet: true }), z = A && A.pts[A.pts.length - 1]; if (!A || Math.hypot(z[0] - e[0], z[1] - e[1]) > 12) continue; pl.door = { x: g.x, z: g.z, h: g.h }; return joined([A, { pts: T, into: T.length - 2 }], pl); } return null; }      // (through the nearest entrance and a few steps in)
+    let here = null, lead = []; if (inn) { const at = INSIDE.at && INSIDE.at.mall ? INSIDE.at : null, w = at ? at.way() : [[P.x, P.z]], q = w[w.length - 1], [a, b] = MALL.toHall(q[0], q[1]); here = [a, b, at ? at.o.front.z : FOOT.feet - MALL.UP]; if (at) lead = [[P.x, P.z, at.up], [...w[0], at.up]]; }
+    if (o && inn) { const [q, R] = same(o).map(q => [q, MALL.way(here, MALL.doorstep(q.front))]).filter(q => q[1]).sort((a, b) => longOf(a[1]) - longOf(b[1]))[0] || []; swap(pl, q); const door = doorOf(pl); return R && joined([{ pts: lead.concat(told(R)) }], pl, door); }
+    if (o) {      // the entrance that makes the way shortest
+      const W = gateOf(pl), G = MALL.gates.map((g, i) => [g, W[i] + 1.25 * Math.hypot(g.x - P.x, g.z - P.z)]).sort((a, b) => a[1] - b[1]); for (const [g] of G.slice(0, 3)) { const T = MALL.through(g), e = T[0], i = MALL.gates.indexOf(g), q = same(o).slice().sort((a, b) => walksOf(a)[i] - walksOf(b)[i])[0], A = planStreet({ x: e[0], z: e[1], h: g.h, tgt: null, quiet: true }), B = A && MALL.way(within(T), MALL.doorstep(q.front)); if (!B) continue; swap(pl, q); const z = A.pts[A.pts.length - 1]; if (Math.hypot(z[0] - e[0], z[1] - e[1]) < 12) return joined([A, { pts: [...T.slice(0, -1), ...told(B)], into: T.length - 2 }], pl, doorOf(pl)); } return null; }
+    const G = MALL.gates.map(g => { const T = MALL.through(g, true), R = MALL.way(here, within([T[0]])); return R && [T, R, longOf(R) + 1.25 * Math.hypot(g.x - pl.x, g.z - pl.z)]; }).filter(Boolean).sort((a, b) => a[2] - b[2]); for (const [T, R] of G.slice(0, 3)) { const B = planStreet(pl, T[T.length - 1]); if (B) return joined([{ pts: lead.concat(told(R), T.slice(1)), out: T.length - 1 }, B], pl, null, B.end); } return null;
+  }
+  function joined(legs, pl, door, end) {
+    const pts = [], turns = []; let len = 0; for (const l of legs) {
+      const s0 = len, i0 = pts.length; for (const p of l.pts) { const q = pts[pts.length - 1]; if (q) { const d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < 0.05 && !(p.length > 2 && q.length > 2 && Math.abs(p[2] - q[2]) > 0.05)) continue; len += d; } pts.push(p); } if (l.turns) { for (const t of l.turns) turns.push(Object.assign({}, t, { s: t.s + s0 })); continue; }
+      const Q = pts.slice(i0), C = cumLen(Q), at = s => pointAt(Q, C, clamp(s, 0, C[C.length - 1])), gate = l.into ? l.into : l.out ? Q.length - l.out : -1; if (gate >= 0) turns.push({ s: s0 + Math.max(0, C[gate] - 1), ang: 0, say: l.into ? 'go in through the glass doors' : 'go out through the glass doors' });      // (into, out: which of the points, from the beginning or from the end, is the line of the doors)
+      for (let i = l.into ? l.into + 1 : 1; i + 1 < (l.out ? gate : Q.length); i++) {
+        const s = C[i], c = climbAt(Q[i], Q[i + 1]); if (c) { let j = i; for (let k = i; k + 1 < Q.length && k < j + 5; k++) { const d = climbAt(Q[k], Q[k + 1]); if (d && (d.of || d) === (c.of || c)) j = k + 1; } const up = Q[j][2] > Q[i][2]; turns.push({ s: s0 + s, ang: 0, say: 'take the ' + (c.goes ? 'escalator' : 'stairs') + (up ? ' up' : ' down') + ' to level ' + MALL.levelAt(Q[j][2] - MALL.UP).n }); i = j; continue; }      // (all flights of a stair, and the landings between them)
+        const p = at(s - 3), q = at(s + 3), ang = ((hdgOf(Q[i], q) - hdgOf(p, Q[i]) + 540) % 360) - 180; if (Math.abs(ang) > 40 && !(turns.length && s0 + s - turns[turns.length - 1].s < 6)) turns.push({ s: s0 + s, ang, name: '', from: '' }); }
+    }
+    turns.sort((a, b) => a.s - b.s); const cum = cumLen(pts), e = pts[pts.length - 1]; return { pts, cum, len: cum[cum.length - 1], turns, end: end || { x: e[0], z: e[1], y: e[2], hd: pl.h || 0, right: true }, opp: false, marks: [], walk: true };
+  }
+  // whether a piece of such a way is on a stair or an escalator: which one
+  const climbAt = (a, b) => { if (!(a.length > 2 && b.length > 2)) return null; const m = MALL.toHall((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), z = (a[2] + b[2]) / 2 - MALL.UP; return MALL.CLIMBS.find(c => { if (c.shut || z < c.z0 - 0.3 || z > c.z1 + 0.3) return false; const [r, f] = c.at(...m); return Math.abs(r) < c.w / 2 && f > 0 && f < c.len; }) || null; };
+  // how high a point of such a way lies, s along it, or null: on the street; and which stair it is on
+  function high(R, s) { let i = 1; while (i < R.pts.length - 1 && R.cum[i] < s) i++; const a = R.pts[i - 1], b = R.pts[i]; return a.length > 2 && b.length > 2 ? { y: lerp(a[2], b[2], clamp((s - R.cum[i - 1]) / Math.max(R.cum[i] - R.cum[i - 1], 1e-6), 0, 1)), on: climbAt(a, b) } : null; }
   function alongside(q) {      // the street a piece of sidewalk runs along
     let b = '', bd = 15; for (const L of lanes) { if (!L.e.name || q[0] < L.bb[0] - 16 || q[0] > L.bb[2] + 16 || q[1] < L.bb[1] - 16 || q[1] > L.bb[3] + 16) continue; const o = onLane(L, q[0], q[1]); if (o.d < bd && Math.min(angDiff(o.hd, q[2]), 180 - angDiff(o.hd, q[2])) < 28) { bd = o.d; b = L.e.name; } } return b;
   }
   function tellWalk(R, line) { // what comes next, for somebody on foot
     let nt = null; for (const t of R.turns) if (t.s > prog - 1) { nt = t; break; } const rem = R.len - prog; if (!nt || nt.s - prog > 400) { banner('up', rem > 25 ? 'Keep going for ' + fmt(rem) : 'Just ahead', line); return; }
-    const say = nt.cross ? 'cross the street' : turnText(nt).replace(' onto ', ' along '), d = nt.s - prog; banner(nt.cross ? 'up' : nt.ang > 0 ? 'right' : 'left', d > 7 ? 'In ' + fmt(d) + ', ' + say : cap(say), line);
+    const say = nt.say || (nt.cross ? 'cross the street' : turnText(nt).replace(' onto ', ' along ')), d = nt.s - prog; banner(nt.cross || nt.say ? 'up' : nt.ang > 0 ? 'right' : 'left', d > 7 ? 'In ' + fmt(d) + ', ' + say : cap(say), line);
   }
 
   // ----------------------------------------------------------------------------- things drawn in the world
@@ -206,7 +272,7 @@ const NAV = (() => {
   const flat = { transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 };
   const arrowMat = new THREE.MeshBasicMaterial(Object.assign({ map: MARKS.arrow, color: BLUE, vertexColors: true }, flat));
   const ring = MARKS.ring(1.95, 0xff3d95); ring.material.opacity = 0.9; ring.visible = false; world.add(ring);
-  const pin = MARKS.pin(0xff3d95), beam = pin.beam; pin.visible = false; world.add(pin);
+  const pin = MARKS.pin(0xff3d95), beam = pin.beam; pin.visible = false; world.add(pin); pin.userData.inner = ring.userData.inner = true;      // (inner: seen inside the mall as well, 87_inside.js)
   let label = null, mesh = null;
   function setLabel(text) {
     if (label) { scene.remove(label); label.material.map.dispose(); label.material.dispose(); }
@@ -223,14 +289,14 @@ const NAV = (() => {
   const upto = R => { const e = R.at && R.at.length ? R.at[0].s : 1e9; let n = R.marks.length; while (n && R.marks[n - 1] > e) n--; return R.n = n; };      // how many of the arrows there are to be seen: none in a town that is not there yet
   const up3 = new THREE.Vector3(0, 1, 0), tilt = new THREE.Vector3();
   function paint(R) {
-    const qb = new QB(); if (R.walk) for (let s = 2.2; s < R.len - 1; s += 2.6) { const p = pointAt(R.pts, R.cum, s); qb.decal(p[0], p[1], p[2], 1.15, 1.6, [0, 0, 1, 1], 0.05 + FOOT.street(p[0], p[1])); R.marks.push(s); }
+    const qb = new QB(); if (R.walk) for (let s = 2.2; s < R.len - 1; s += 2.6) { const p = pointAt(R.pts, R.cum, s), q = high(R, s); if (q && q.on) continue; qb.decal(p[0], p[1], p[2], 1.15, 1.6, [0, 0, 1, 1], 0.05 + (q ? q.y : FOOT.street(p[0], p[1]))); R.marks.push(s); }      // (none on stairs and escalators)
     else for (let s = 5; s < R.len - 2.5; s += 5.2) { const p = pointAt(R.pts, R.cum, s); qb.decal(p[0], p[1], p[2], 2.5, 3.5, [0, 0, 1, 1], 0.05); R.marks.push(s); }
-    if (R.marks.length) { const g = qb.geom(), v = g.attributes.position; if (LINKS.here.length && !R.walk) for (let i = 0; i < v.count; i++) v.setY(i, v.getY(i) + rise(R, v.getX(i), v.getZ(i), R.marks[Math.floor(i / 6)])); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(R.marks.length * 18).fill(1), 3)); mesh = new THREE.Mesh(g, arrowMat); mesh.renderOrder = 3; mesh.frustumCulled = false; world.add(mesh); }
+    if (R.marks.length) { const g = qb.geom(), v = g.attributes.position; if (LINKS.here.length && !R.walk) for (let i = 0; i < v.count; i++) v.setY(i, v.getY(i) + rise(R, v.getX(i), v.getZ(i), R.marks[Math.floor(i / 6)])); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(R.marks.length * 18).fill(1), 3)); mesh = new THREE.Mesh(g, arrowMat); mesh.renderOrder = 3; mesh.frustumCulled = false; mesh.userData.inner = R.walk; world.add(mesh); }
     upto(R);
   }
 
   // ----------------------------------------------------------------------------- guidance
-  let foot = false, floor = 0, dest = null, stop = null, route = null, state = 'idle', prog = 0, top = 0, seg = 0, offT = 0, planT = 0, tick = 0, isOpen = false, shown = {}, tag = '';      // foot: the way there is one for somebody on foot; dest: where the player is going; stop: where the arrows lead just now, which is the same place, or the station on the way to it
+  let foot = false, floor = 0, tall = 5.6, dest = null, stop = null, route = null, state = 'idle', prog = 0, top = 0, seg = 0, offT = 0, planT = 0, tick = 0, isOpen = false, shown = {}, tag = '';      // foot: the way there is one for somebody on foot; dest: where the player is going; stop: where the arrows lead just now, which is the same place, or the station on the way to it
   const turnText = t => { const a = Math.abs(t.ang), w = t.ang > 0 ? 'right' : 'left'; return (a > 135 ? 'make a U-turn' : a > 55 ? 'turn ' + w : 'bear ' + w) + (t.name && t.name !== t.from ? ' onto ' + t.name : ''); };
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
   function banner(icon, a, b, done) {
@@ -239,33 +305,35 @@ const NAV = (() => {
   }
   // by train: the sign at the curb of the station on this side of it (88_ride.js), wherever the way there begins
   function stopOn(pl) {
-    if (!pl.rail || pl.town === TOWN.id) return pl; const Q = roads(pl.town) || [], i = Q.findIndex(q => q.by); if (i < 0) return pl; const id = i ? Q[i - 1].to : TOWN.id, s = LRT.stops(id)[0], door = s && s.door && walking(); return s ? { name: s.name, town: id, x: door ? s.door[0] : s.x, z: door ? s.door[1] : s.z, h: s.h, tgt: null, train: Q[i].to } : pl;      // (on foot: to its door)
+    if ((pl.inside || pl.square) && !walking()) return byCar(pl); if (!(pl.rail || pl.square) || pl.town === TOWN.id) return pl; const Q = roads(pl.town) || [], i = Q.findIndex(q => q.by); if (i < 0) return pl; const id = i ? Q[i - 1].to : TOWN.id, s = LRT.stops(id)[0], door = s && s.door && walking(); return s ? { name: s.name, town: id, x: door ? s.door[0] : s.x, z: door ? s.door[1] : s.z, h: s.h, tgt: null, train: Q[i].to } : pl;      // (on foot: to its door)
   }
   const here = () => !!dest && stop.town === TOWN.id && stop.x !== undefined && !stop.bare;
   const full = pl => pl.name + (pl.town !== TOWN.id && pl.x !== undefined && !pl.bare ? ', ' + TOWN_INFO[pl.town].name : '');
   function place() {            // the pin, its name and the ring, where the arrows lead: once that is in the town being played (but for a station, which has a sign of its own in the street: 88_ride.js)
     const on = here(), pl = stop && Object.assign({}, stop, foot ? doorOf(stop) : null); if (on) {
-      const f = fwd(pl.h); floor = LINKS.y(pl.x, pl.z); pin.position.set(pl.x + f[0] * 1.3, floor + 5.6, pl.z + f[1] * 1.3); if (tag !== pl.name) setLabel(tag = pl.name); label.position.set(-pin.position.x, floor + 9.2, pin.position.z);
-      if (route) { const e = route.end, y = LINKS.y(e.x, e.z); ring.position.set(e.x, y + 0.05, e.z); tilt.set(LINKS.y(e.x - 1, e.z) - LINKS.y(e.x + 1, e.z), 2, LINKS.y(e.x, e.z - 1) - LINKS.y(e.x, e.z + 1)).normalize(); ring.quaternion.setFromUnitVectors(up3, tilt); }
+      const f = fwd(pl.h); tall = pl.y === undefined ? 5.6 : 2.9; floor = pl.y === undefined ? LINKS.y(pl.x, pl.z) : pl.y; pin.position.set(pl.x + f[0] * 1.3, floor + tall, pl.z + f[1] * 1.3); if (tag !== pl.name) setLabel(tag = pl.name); label.position.set(-pin.position.x, floor + tall + (tall < 4 ? 0.8 : 3.6), pin.position.z); { const k = tall < 4 ? 0.36 : 1.2; label.scale.set(label.scale.x / label.scale.y * k, k, 1); }
+      if (route) { const e = route.end, y = e.y === undefined ? LINKS.y(e.x, e.z) : e.y; ring.position.set(e.x, y + 0.05, e.z); tilt.set(LINKS.y(e.x - 1, e.z) - LINKS.y(e.x + 1, e.z), 2, LINKS.y(e.x, e.z - 1) - LINKS.y(e.x, e.z + 1)).normalize(); ring.quaternion.setFromUnitVectors(up3, tilt); }
     }
     ring.scale.setScalar(1); pin.visible = on && !hushed && !stop.train; if (label) label.visible = pin.visible; ring.visible = pin.visible && !!route; if (mesh) mesh.visible = !hushed;
   }
   function go(pl, again) {
-    if (!pl.town) pl.town = TOWN.id; dest = pl; stop = stopOn(pl); clearRoute(); const R = (foot = walking()) ? planWalk(stop) : plan(stop); planT = 1.5; prog = top = seg = 0; offT = 0; state = R ? 'go' : 'free';
+    if (!pl.town) pl.town = TOWN.id; dest = pl; stop = stopOn(pl); clearRoute(); const R = (foot = walking()) ? planWalk(stop) : plan(stop); if (R && R.gate) Object.assign(stop, { x: R.gate.x, z: R.gate.z, h: R.gate.h }); planT = 1.5; prog = top = seg = 0; offT = 0; state = R ? 'go' : 'free';
     if (R) { route = R; paint(R); } if (!again) { tag = ''; chime([660, 880]); } place(); tick = 0;
   }
   function arrive() {
     if (stop.x === undefined) { clear(); return; }      // (it was only the town: here it is)
+    if (dest.square && (stop === dest || stop.store)) { state = 'arrived'; clearRoute(); banner('pin', 'You’ve arrived at Bellevue Square', foot ? 'Three levels of stores. Press E to find one.' : 'F gets you out. The glass doors are right there.', true); toast('You’ve arrived at Bellevue Square', '#1f8a4c', 3.2); chime([784, 988, 1175]); return; }
+    if (stop.store) { const o = dest.inside; state = 'arrived'; clearRoute(); banner('pin', 'You’ve arrived at Bellevue Square', dest.name + ' is inside' + (o.front.level > 1 ? ', on level ' + o.front.level : '') + '. F gets you out, then follow the arrows.', true); toast('You’ve arrived at Bellevue Square', '#1f8a4c', 3.2); chime([784, 988, 1175]); return; }
     if (stop !== dest) { state = 'station'; planT = 1; clearRoute(); place(); banner('train', 'Take the 2 Line to ' + TOWN_INFO[stop.train].name, foot ? 'In here, and up to the platform' : 'Stop at the blue sign and press E'); return; }
     const f = [Math.sin(P.h), Math.cos(P.h)], dx = dest.x - P.x, dz = dest.z - P.z, walk = Math.hypot(dx, dz), side = f[0] * dz - f[1] * dx > 0 ? 'left' : 'right';
     state = 'arrived'; clearRoute(); if (dest.quiet) { el.nav.classList.remove('on', 'done'); shown = {}; return; }   // (a stop on a mission: the mission says what comes next)
-    const open = dest.door ? INSIDE.can : INSIDE.opens(dest.poi); if (open && foot) banner('pin', dest.name, dest.say || 'The door is open. Walk right in.', true);
+    const open = dest.door ? INSIDE.can : INSIDE.opens(dest.poi); if (open && foot) banner('pin', dest.name, dest.say || (dest.inside ? dest.inside.room && dest.inside.room.front.counter ? 'Order at the counter.' : 'It’s open. Walk right in.' : 'The door is open. Walk right in.'), true);
     else banner('pin', 'You’ve arrived at ' + dest.name, (walk > 24 ? 'It’s about ' + fmt(walk) + ' away on foot. ' : 'It’s on your ' + side + '. ') + (open ? 'F gets you out, the door is open.' : walk > 24 ? 'Look for the pink pin.' : 'Press E to pick another place.'), true);
     toast('You’ve arrived at ' + dest.name, '#1f8a4c', 3.2); chime([784, 988, 1175]);
   }
   function project() {         // closest point of the route near where the car last was
     const R = route, n = R.pts.length; let bd = 1e9, bs = prog, bi = seg, i1 = seg; while (i1 < n - 1 && R.cum[i1] < R.cum[seg] + 70) i1++;
-    for (let i = Math.max(0, seg - 4); i < Math.min(n - 1, i1 + 1); i++) { const a = R.pts[i], b = R.pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1, t = clamp(((P.x - a[0]) * dx + (P.z - a[1]) * dz) / L2, 0, 1), d = Math.hypot(P.x - a[0] - dx * t, P.z - a[1] - dz * t); if (d < bd) { bd = d; bs = R.cum[i] + Math.sqrt(L2) * t; bi = i; } }
+    for (let i = Math.max(0, seg - 4); i < Math.min(n - 1, i1 + 1); i++) { const a = R.pts[i], b = R.pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1, t = clamp(((P.x - a[0]) * dx + (P.z - a[1]) * dz) / L2, 0, 1), d = Math.hypot(P.x - a[0] - dx * t, P.z - a[1] - dz * t) + (a.length > 2 && b.length > 2 && Math.abs(lerp(a[2], b[2], t) - FOOT.feet) > 1.2 ? 20 : 0); if (d < bd) { bd = d; bs = R.cum[i] + Math.sqrt(L2) * t; bi = i; } }      // (on another level of the mall one is not on it)
     return { d: bd, s: bs, i: bi };
   }
   // Another town: its streets and its places. Somebody on the way to a place here, or beyond, is still on the way: with the car on the road between the two (over) the arrows, the line on
@@ -283,7 +351,7 @@ const NAV = (() => {
   function hush(on) { hushed = !!on; place(); el.nav.style.display = hushed ? 'none' : ''; }      // put the guidance out of sight and out of mind while another game has the street, and bring it back afterwards
   function update(dt, t) {
     if (!dest || hushed) return;
-    const by = 5.6 + Math.sin(t * 2.2) * 0.35; pin.position.y = by + floor; pin.rotation.y = t * 1.3; beam.scale.y = by; beam.position.y = -by / 2; if (label) label.position.y = by + floor + 3.7;
+    const by = tall + Math.sin(t * 2.2) * (tall < 4 ? 0.1 : 0.35); pin.position.y = by + floor; pin.rotation.y = t * 1.3; beam.scale.y = by; beam.position.y = -by / 2; if (label) label.position.y = by + floor + (tall < 4 ? 0.85 : 3.7);
     if (state === 'arrived') { if (walking() && !foot && !dest.quiet && Math.hypot(dest.x - P.x, dest.z - P.z) > 9) go(dest, true); return; }      // (parked, and out of the car: the rest of the way on foot)
     planT -= dt; tick -= dt; if (walking() !== foot) { go(dest, true); return; }      // (out of the car, or in it again: another way there)
     if (state === 'station') { if (planT <= 0) { planT = 1; if (Math.hypot(stop.x - P.x, stop.z - P.z) > 70) go(dest, true); } return; }      // (driven off again: back to it)
@@ -297,7 +365,7 @@ const NAV = (() => {
     const R = route, q = project(); prog = q.s; seg = q.i; top = Math.max(top, prog);
     offT = q.d > (R.walk ? 8 : 14) && (top > 3 || q.d > (R.walk ? 20 : 50)) ? offT + dt : 0;   // not counted while still driving up to the first arrow
     if ((offT > 1.2 || top - prog > 25) && planT <= 0) { go(dest, true); return; }
-    if (R.walk ? Math.hypot(P.x - R.end.x, P.z - R.end.z) < 2.8 : R.len - prog < 7 || Math.hypot(P.x - R.end.x, P.z - R.end.z) < 8) { arrive(); return; }
+    if (R.walk ? Math.hypot(P.x - R.end.x, P.z - R.end.z) < 2.8 && !(R.end.y !== undefined && Math.abs(R.end.y - FOOT.feet) > 1.2) : R.len - prog < 7 || Math.hypot(P.x - R.end.x, P.z - R.end.z) < 8) { arrive(); return; }
     // arrows: hide the ones already passed, and run a pulse along the rest toward the destination
     if (mesh) {
       let first = 0; while (first < R.n && R.marks[first] < prog + (R.walk ? 1.4 : 3.5)) first++;
@@ -352,6 +420,7 @@ const NAV = (() => {
     }
     for (const p of out) { p.words = p.key.split(/\s+/); const s = stopOn(p), R = walking() ? planWalk(s) : plan(s); p.far = R ? R.len : null; } return out;
   }
+  const beyond = () => { const p = TOWN.id === MALL.TOWN ? null : square(); if (!p || !roads(p.town)) return []; const s = stopOn(p), R = walking() ? planWalk(s) : plan(s); p.far = R ? R.len : null; p.air = 0; return walking() && !R ? [] : [p]; };      // the mall, from another town
   function measure() {          // driving distance from the car, as it stands now, to every place
     if (walking()) { for (const pl of places) { pl.far = null; pl.air = 1.25 * Math.hypot(pl.x - P.x, pl.z - P.z); } return; }      // (on foot: about how far, as the crow flies and a bit)
     const S = starts(), sp = S.length ? spread(S) : null;
@@ -359,7 +428,7 @@ const NAV = (() => {
   }
   function open() {             // distances are measured afresh from wherever the car is right now
     if (isOpen) return; isOpen = true; for (const k in keys) keys[k] = false; keys.hand = true;
-    measure(); AWAY = away(); el.q.value = ''; { const w = walking(); $('pickS').textContent = 'Pick one and follow the blue arrows on the ' + (w ? 'sidewalk.' : 'road.'); $('pickH').textContent = w ? 'On foot from here' : 'Drive from your car'; el.x.textContent = w ? 'Just walk around' : 'Just drive around'; } render(); el.pick.classList.remove('hide');
+    measure(); AWAY = beyond().concat(away()); el.q.value = ''; { const w = walking(); $('pickS').textContent = 'Pick one and follow the blue arrows on the ' + (w ? 'sidewalk.' : 'road.'); $('pickH').textContent = w ? 'On foot from here' : 'Drive from your car'; el.x.textContent = w ? 'Just walk around' : 'Just drive around'; } render(); el.pick.classList.remove('hide');
     el.q.focus({ preventScroll: true });
   }
   function close() { if (!isOpen) return; isOpen = false; keys.hand = MODE !== 'drive'; el.pick.classList.add('hide'); const a = document.activeElement; if (a && a.blur) a.blur(); }
@@ -393,5 +462,5 @@ const NAV = (() => {
     let x = W / 2 + dx * c + dy * s, y = cy - dx * s + dy * c; const ox = x - W / 2, oy = y - W / 2, r = Math.hypot(ox, oy), lim = W / 2 - 22; if (r > lim) { x = W / 2 + ox / r * lim; y = W / 2 + oy / r * lim; }
     g.fillStyle = '#ff3d95'; g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.arc(x, y, r > lim ? 9 : 12, 0, 6.283); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 3.5, 0, 6.283); g.fill();
   }
-  return { get places() { return places; }, lots, clear, spot, stop: () => stop, away, curb: pl => targets(pl)[0] || null, open, close, move, key, update, mini, miniPin, go, measure, trace, feet, fmt, hush, dest: () => dest, left: () => route ? route.len - prog : null, endSide: right => { if (route) route.end = Object.assign({}, route.end, { right: !!right }); }, arrived: () => state === 'arrived', find: t => { el.q.value = t; render(); return rows.map(b => b.textContent); }, at: s => route ? pointAt(route.pts, route.cum, s < 0 ? route.len + s : s) : null, isOpen: () => isOpen, walk: planWalk, goName: n => { const p = places.find(q => q.name === n); if (p) go(p); return !!p; }, state: () => ({ state, len: route ? route.len : 0, prog, turns: route ? route.turns.length : 0, marks: route ? route.marks.length : 0 }), plan, reachAll: () => { const S = starts(), sp = S.length ? spread(S) : null; return places.map(pl => { const bt = sp ? best(S, sp, pl) : null; return [pl.name, bt ? Math.round(bt.rc.m) : -1, Math.round(targets(pl)[0].d)]; }); } };
+  return { get places() { return places; }, lots, clear, spot, stop: () => stop, away, curb: pl => targets(pl)[0] || null, open, close, move, key, update, mini, miniPin, go, measure, trace, feet, fmt, hush, dest: () => dest, left: () => route ? route.len - prog : null, endSide: right => { if (route) route.end = Object.assign({}, route.end, { right: !!right }); }, arrived: () => state === 'arrived', find: t => { el.q.value = t; render(); return rows.map(b => b.textContent); }, at: s => route ? pointAt(route.pts, route.cum, s < 0 ? route.len + s : s) : null, isOpen: () => isOpen, walk: planWalk, get square() { return square(); }, goName: n => { const p = places.find(q => q.name === n) || (square() && n === square().name ? square() : null); if (p) go(p); return !!p; }, state: () => ({ state, len: route ? route.len : 0, prog, turns: route ? route.turns.length : 0, marks: route ? route.marks.length : 0 }), plan, reachAll: () => { const S = starts(), sp = S.length ? spread(S) : null; return places.map(pl => { const bt = sp ? best(S, sp, pl) : null; return [pl.name, bt ? Math.round(bt.rc.m) : -1, Math.round(targets(pl)[0].d)]; }); } };
 })();

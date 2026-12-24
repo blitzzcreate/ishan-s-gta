@@ -4,7 +4,7 @@
 // their way. Taking them apart happens next door, in a worker (or here, where there is none to be had).
 //   PACKS.on             whether this browser can do it at all. If not, there are no rooms, and nobody misses them
 //   PACKS.come(name)     a promise: this one has arrived (or the page has ended without it). What is needed first stands first behind the script (tools/build.py): on a slow line the rest takes much longer
-//   PACKS.text(name)     a promise of what stands there, or null: letterings and pictures lie there as they are
+//   PACKS.text(name)     a promise of what stands there, or null (UNPACK.bytes makes bytes of it): letterings and pictures lie there as they are
 //   PACKS.there          a promise: the end of the page has arrived
 //   PACKS.has(name)      'room_cafe', 'prop_chair_wood', 'mat_oak'
 //   PACKS.get(name)      -> promise of what is in it, with all it needs beside it (.with: name -> pack). Whoever asks for the same one shares it
@@ -80,6 +80,21 @@ const PACKS = (() => {
       if (m.by & 2) for (let i = 0; i < n * 2; i++) N[i] = N[i] > 62 ? 127 : N[i] < -62 ? -127 : N[i] * 2;      // (what is dull has its directions half as fine)
       const p = new Uint16Array(n * 3); for (let i = 0; i < n; i++) for (let c = 0, w = W[i] * 3; c < 3; c++) p[i * 3 + c] = P[w + c]; return { p, N, Q, pc, mi, tone, I };
     }
+    // the light in the air of a hall: only the points that lie in it are written (on: how many are missing, how many there, by turns), each as how bright its six sides are and one color for all of them, by how much they differ from the mean of its neighbors that were there before (thrift() in tools/rooms/bake.py). Out comes
+    // what a room has: three colors to a side. The points beside them take the mean of their neighbors, two rows deep, so that no wall stands between light and nothing
+    function wide(g, on, [nx, ny, nz], per) {
+      const n = nx * ny * nz, o = new Uint8Array(n * 18), is = new Uint8Array(n), D = [1, -1, nx, -nx, nx * ny, -nx * ny], Q = new Int16Array(n * 8); let i = 0, j = 0;
+      on.forEach((c, t) => {
+        if (t & 1) for (let p = i; p < i + c; p++) {
+          const a = p % nx && is[p - 1], u = (p / nx | 0) % ny && is[p - nx], z = p >= nx * ny && is[p - nx * ny], m = (a ? 1 : 0) + (u ? 1 : 0) + (z ? 1 : 0); is[p] = 1;
+          if (per > 8) { for (let s = 0; s < 18; s++) o[p * 18 + s] = g[j++]; continue; }      // (as a room has them)
+          for (let s = 0; s < 8; s++, j++) Q[p * 8 + s] = g[j] + (m ? Math.floor(((a ? Q[(p - 1) * 8 + s] : 0) + (u ? Q[(p - nx) * 8 + s] : 0) + (z ? Q[(p - nx * ny) * 8 + s] : 0)) / m + 0.5) : 0);
+          const r = 2 ** (Q[p * 8 + 6] / 12), b = 2 ** (Q[p * 8 + 7] / 12), C = [r, Math.max(0, 1 - 0.2126 * r - 0.0722 * b) / 0.7152, b].map(v => Math.sqrt(v) * 4.25); for (let s = 0; s < 6; s++) for (let k = 0; k < 3; k++) o[p * 18 + s * 3 + k] = Math.min(255, Q[p * 8 + s] * C[k] + 0.5);
+        } i += c;
+      });
+      for (let row = 2; row < 4; row++) for (let p = 0; p < n; p++) if (!is[p]) { const x = p % nx, y = (p / nx | 0) % ny, L = D.filter((d, k) => p + d >= 0 && p + d < n && is[p + d] && is[p + d] < row && (k > 1 || x + d >= 0 && x + d < nx) && (k < 2 || k > 3 || y + Math.sign(d) >= 0 && y + Math.sign(d) < ny)); if (!L.length) continue; is[p] = row; for (let s = 0; s < 18; s++) { let v = 0; for (const d of L) v += o[(p + d) * 18 + s]; o[p * 18 + s] = v / L.length + 0.5; } }
+      return o;
+    }
     // a mesh the way the graphics card wants it: P four numbers to a corner (the fourth: which of its materials, and its tone), N two, U and L two
     function mesh(b, m) {
       const w = m.side && unknit(b, m), n = w ? m.n : m.p[2], p = w ? w.p : run(b, m.p), P = new Uint16Array(n * 4), mi = w ? w.mi : m.mi && run(b, m.mi), tone = w ? w.tone : m.tone && run(b, m.tone), k = [65535, 65535, 65535, 0, 0, 0];
@@ -87,18 +102,46 @@ const PACKS = (() => {
       const q = w ? w.N : run(b, m.n), N = q instanceof Int16Array ? q : Int16Array.from(q, v => Math.round(v / 127 * 32767)); m.P = P; m.N = N; m.U = w ? w.Q : m.uv ? run(b, m.uv) : new Uint16Array(n * 2); m.L = w ? w.pc ? lay(b, m, p, w.pc) : null : m.pc ? lay(b, m, p) : m.lm ? run(b, m.lm) : null; m.I = w ? w.I : run(b, m.tri); m.n = n; m.t = m.I.length / 3;
       m.box = k.map((v, i) => m.at[i % 3] + m.step * v); for (const w of ['p', 'mi', 'tone', 'uv', 'lm', 'pc', 'pt', 'tri', 'side', 'third', 'free', 'again', 'dp', 'dn', 'dq', 'dt', 'dl', 'dm', 'by']) delete m[w]; return m;
     }
-    // a pack is text in the page: its length, a colon, and 13 bits to every two of 91 letters (text91 in tools/build.py); the bench writes base64
-    const D = new Uint8Array(128); for (let c = 33, i = 0; c < 127; c++) if (c !== 34 && c !== 60 && c !== 92) D[c] = i++;
+    // a pack is text in the page: its length, a semicolon, and 55 bits to every eight of 118 letters (text118 in tools/build.py); the bench writes base64
+    const D = new Uint8Array(128); for (let c = 1, i = 0; c < 128; c++) if (![10, 11, 12, 13, 26, 28, 29, 30, 60].includes(c)) D[c] = i++;
     function bytes(s) {
-      const c = s.slice(0, 12).indexOf(':'); if (c < 0) { const b = atob(s), o = new Uint8Array(b.length); for (let i = 0; i < o.length; i++) o[i] = b.charCodeAt(i); return o; }
-      const n = +s.slice(0, c), o = new Uint8Array(n); for (let i = c + 1, j = 0, v = 0, k = 0; j < n; i += 2) { v = v << 13 | D[s.charCodeAt(i)] * 91 + D[s.charCodeAt(i + 1)]; k += 13; while (k >= 8 && j < n) { k -= 8; o[j++] = v >> k & 255; } v &= (1 << k) - 1; } return o;
+      const c = s.slice(0, 12).indexOf(';'); if (c < 0) { const b = atob(s), o = new Uint8Array(b.length); for (let i = 0; i < o.length; i++) o[i] = b.charCodeAt(i); return o; }
+      const n = +s.slice(0, c), o = new Uint8Array(n + 7), at = i => D[s.charCodeAt(i)]; for (let i = c + 1, j = 0, v = 0, k = 0; j < n; i += 8) {
+        const h = ((at(i) * 118 + at(i + 1)) * 118 + at(i + 2)) * 118 + at(i + 3), l = ((at(i + 4) * 118 + at(i + 5)) * 118 + at(i + 6)) * 118 + at(i + 7), low = Math.imul(h, 193877776) + l | 0, high = Math.round((h * 193877776 + l - (low >>> 0)) / 4294967296);      // (the product is too long for a number: its low half comes out exactly, and with that the rest)
+        v = v << 23 | high; for (k += 23; k > 7;) { k -= 8; o[j++] = v >> k; } v &= (1 << k) - 1; v = v << 16 | low >>> 16; for (k += 16; k > 7;) { k -= 8; o[j++] = v >> k; } v &= (1 << k) - 1; v = v << 16 | low & 65535; for (k += 16; k > 7;) { k -= 8; o[j++] = v >> k; } v &= (1 << k) - 1;
+      }
+      return o.subarray(0, n);
+    }
+    // numbers packed the way LZMA does it, with its three settings at nought and no header (tight in tools/build.py): what is in b from `at` on; size: how many bytes come out
+    function unlzma(b, at, size) {
+      const out = new Uint8Array(size), P = new Uint16Array(3142).fill(1024), M = -2147483648; let range = -1, code = 0, pos = 0, state = 0, r0 = 0, r1 = 0, r2 = 0, r3 = 0; at++; for (let i = 0; i < 4; i++) code = code << 8 | b[at++];
+      const bit = i => { const p = P[i], m = Math.imul(range >>> 11, p); let v = 0; if ((code ^ M) < (m ^ M)) { range = m; P[i] = p + (2048 - p >> 5); } else { range = range - m | 0; code = code - m | 0; P[i] = p - (p >> 5); v = 1; } if (!(range & 0xff000000)) { code = code << 8 | b[at++]; range <<= 8; } return v; };
+      const tree = (i, n) => { let m = 1; for (let k = 0; k < n; k++) m = m << 1 | bit(i + m); return m - (1 << n); }, back = (i, n) => { let m = 1, v = 0; for (let k = 0; k < n; k++) { const q = bit(i + m); m = m << 1 | q; v |= q << k; } return v; };
+      const many = i => !bit(i) ? tree(i + 2, 3) : !bit(i + 1) ? 8 + tree(i + 130, 3) : 16 + tree(i + 258, 8);
+      while (pos < size) {
+        if (!bit(state << 4)) {      // one byte as it is; after a repeat it is told apart from the byte that would have come next
+          let c = 1; if (state > 6) { let q = out[pos - r0 - 1]; do { const h = q >> 7 & 1; q <<= 1; const v = bit(2374 + (1 + h << 8) + c); c = c << 1 | v; if (h !== v) break; } while (c < 256); }
+          while (c < 256) c = c << 1 | bit(2374 + c); out[pos++] = c; state = state < 4 ? 0 : state < 10 ? state - 3 : state - 6; continue;
+        }
+        let n; if (bit(192 + state)) {      // as far back as one of the last four times
+          if (!bit(204 + state)) { if (!bit(240 + (state << 4))) { state = state < 7 ? 9 : 11; out[pos] = out[pos - r0 - 1]; pos++; continue; } }
+          else { let d; if (!bit(216 + state)) d = r1; else { if (!bit(228 + state)) d = r2; else { d = r3; r3 = r2; } r2 = r1; } r1 = r0; r0 = d; }
+          n = many(1860); state = state < 7 ? 8 : 11;
+        } else {
+          r3 = r2; r2 = r1; r1 = r0; n = many(1346); state = state < 7 ? 7 : 10; const t = tree(432 + (Math.min(n, 3) << 6), 6), k = (t >> 1) - 1; r0 = t < 4 ? t : (2 | t & 1) << k;
+          if (t > 13) { let v = 0; for (let j = k - 4; j > 0; j--) { range >>>= 1; if ((code ^ M) >= (range ^ M)) { code = code - range | 0; v = v << 1 | 1; } else v <<= 1; if (!(range & 0xff000000)) { code = code << 8 | b[at++]; range <<= 8; } } r0 += (v << 4) + back(816, 4); } else if (t > 3) r0 += back(688 + r0 - t, k);
+        }
+        for (n += 2; n > 0 && pos < size; n--, pos++) out[pos] = out[pos - r0 - 1];
+      }
+      return out;
     }
     async function take(text) {
-      const f = bytes(text), v = new DataView(f.buffer); if (v.getUint32(0, true) !== 0x31305052) throw new Error('not a pack');
-      const z = v.getUint32(4, true), raw = new Uint8Array(await new Response(new Blob([f.subarray(8, 8 + z)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), j = new DataView(raw.buffer).getUint32(0, true), o = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + j))), b = raw.subarray(4 + j), move = [];
+      const f = bytes(text), v = new DataView(f.buffer), is = v.getUint32(0, true); if (is !== 0x31305052 && is !== 0x32305052) throw new Error('not a pack');      // (RP01: deflated, as the files are; RP02: as the page has them)
+      const at0 = is === 0x32305052 ? 12 : 8, z = v.getUint32(4, true), raw = at0 > 8 ? unlzma(f, 12, v.getUint32(8, true)) : new Uint8Array(await new Response(new Blob([f.subarray(8, 8 + z)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), j = new DataView(raw.buffer).getUint32(0, true), o = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + j))), b = raw.subarray(4 + j), move = [];
       const keep = a => { move.push(a.buffer); return a; }, all = L => { for (const m of L || []) { mesh(b, m); keep(m.P); keep(m.N); keep(m.U); if (m.L) keep(m.L); keep(m.I); } }; all(o.meshes); for (const k in o.made || {}) all(o.made[k].meshes);
-      if (o.light) for (const k in o.light.sets) { const s = o.light.sets[k]; for (const w of ['c', 'grid', 'cubes']) if (s[w]) s[w] = keep(run(b, s[w])); }
-      o.pics = await Promise.all((o.pics || []).map(([codec, at, size]) => createImageBitmap(new Blob([f.subarray(8 + z + at, 8 + z + at + size)], { type: 'image/' + codec }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })));
+      if (o.light) { const g = o.light.grid, on = g && g.on && run(b, g.on); if (on) delete g.on; for (const k in o.light.sets) { const s = o.light.sets[k]; for (const w of ['c', 'grid', 'cubes']) if (s[w]) { const a = run(b, s[w]); s[w] = keep(on && w === 'grid' ? wide(a, on, g.n, s[w][3]) : a); } } }
+      for (const k in o.nums || {}) o.nums[k] = keep(run(b, o.nums[k]));      // (plain rows of numbers, by name: pic_mall)
+      o.pics = await Promise.all((o.pics || []).map(([codec, at, size]) => createImageBitmap(new Blob([f.subarray(at0 + z + at, at0 + z + at + size)], { type: 'image/' + codec }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })));
       const l = o.light; if (l && l.sets && l.sets.lamps.y) {      // (the pictures of the light are not needed any more after that: a dot of nothing takes their place, so that the numbers of the others hold)
         const rects = [].concat(...o.meshes.map(m => m.rects ? Array.from(m.rects) : [])), copies = [].concat(...o.copies.filter(c => c.lm).map(c => [c.lm[0] * l.w, c.lm[1] * l.h, c.lm[2] * l.w, c.lm[3] * l.h].map(Math.round)));
         for (const k in l.sets) { const s = l.sets[k]; s.map = keep(blend(l.w, l.h, run(b, s.y), run(b, s.k), dots(o.pics[s.f], l.w, l.h), rects, copies)); o.pics[s.f].close(); o.pics[s.f] = await createImageBitmap(new ImageData(1, 1)); for (const w of ['y', 'k', 'f']) delete s[w]; }

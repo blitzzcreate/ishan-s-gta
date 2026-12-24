@@ -9,7 +9,7 @@
 // ----------------------------------------------------------------------------- what every material can read (one set of values for all of them)
 const GU = {
   uExpo: { value: 1 }, uGlow: { value: 1.5 },                            // the exposure in use; how bright a self-lit thing (toneMapped: false) is
-  uSkyLo: { value: null }, uHaze: { value: new THREE.Vector4(0, 60, 1, 0) },   // the sky near the horizon, which is what haze looks like; x: how thick, y: how fast it thins with height (m), z: the most it covers
+  uSkyLo: { value: null }, uHaze: { value: new THREE.Vector4(0, 60, 1, 0) },   // the sky near the horizon, which is what haze looks like; x: how thick, y: how fast it thins with height (m), z: the most it covers, w: 1 where there is none of it (in the hall of a mall: 53_interior.js)
   uTownMap: { value: null }, uTownBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uLampK: { value: new THREE.Vector4(0, 0, 0, 0) },   // the town from above: street light (rgb) and how much sky is open (a); x: lamps, y: how strongly closed-in ground is shaded, z: on the circuit (86_circuit.js) the map tells how high its road is instead of how open the sky is, this times its alpha
   uHeadP: { value: new THREE.Vector4(0, 0, 0, 0) }, uHeadD: { value: new THREE.Vector4(0, 0, 1, 0) },   // the player's headlamps: where (w: how bright) and which way
   uSpotP: { value: new THREE.Vector4(0, 0, 0, 0) }, uSpotD: { value: new THREE.Vector4(0, -1, 0, 0.2) },   // the police helicopter's searchlight (86_heli.js): where (w: how bright), which way (w: how wide, for each meter along it)
@@ -19,11 +19,13 @@ const GU = {
   uLitG: LIT, uTime: { value: 0 }, uWet: { value: 0.4 }, uSunV: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color(1, 1, 1) }
 };
 // The room the player is in or near (INTERIOR.volume, 53_interior.js), for everything in it that is not a part of it: people, food, whatever is carried. Its light on a grid of points in the air, its picture all round,
-// where it stands, the panes the sun comes through. uRoomE: from where the picture was taken; w: 0 while there is no room, which is nearly always, and then all of this costs next to nothing
+// where it stands, the panes the sun comes through. uRoomE: from where the picture was taken; w: 0 while there is no room, which is nearly always, and then all of this costs next to nothing.
+// uHall: the outer room, if rooms open on one (the hall of a mall): the same for everything that is in it and in none of its rooms. The light of both lies in one volume, one above the other: uRoomQ, uHallQ say where (scale x, scale y, first layer, how many)
+// uEye: the one of the two that the eye is in: its box, where its picture all round was taken from (uEye0.w: 1 the hall). A spot in the other one mirrors what its own light in the air says
 const ROOMY = renderer.capabilities.isWebGL2 && HDR_OK, NPANE = 14;
 if (ROOMY) {
   const t = new THREE.DataTexture3D(new Uint8Array(4), 1, 1, 1); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.unpackAlignment = 1; t.needsUpdate = true; const v = () => ({ value: new THREE.Vector4() });
-  Object.assign(GU, { uRoomG: { value: t }, uRoomC: { value: null }, uRoomI: { value: new THREE.Matrix4() }, uRoomM: { value: new THREE.Matrix4() }, uRoomA: v(), uRoomB: v(), uRoomN: v(), uRoom0: v(), uRoom1: v(), uRoomE: v(), uRoomL: v(), uRoomT: { value: null }, uRoomS: { value: new THREE.Vector3(0, 1, 0) }, uRoomK: { value: new Float32Array(9) }, uPane: { value: new Float32Array(NPANE * 8) }, uPanes: { value: 0 } });
+  Object.assign(GU, { uRoomG: { value: t }, uRoomC: { value: null }, uRoomI: { value: new THREE.Matrix4() }, uRoomM: { value: new THREE.Matrix4() }, uRoomA: v(), uRoomB: v(), uRoomN: v(), uRoom0: v(), uRoom1: v(), uRoomE: v(), uRoomL: v(), uRoomT: { value: null }, uRoomS: { value: new THREE.Vector3(0, 1, 0) }, uRoomK: { value: new Float32Array(9) }, uRoomQ: { value: new THREE.Vector4(1, 1, 0, 1) }, uHallI: { value: new THREE.Matrix4() }, uHallM: { value: new THREE.Matrix4() }, uHallA: v(), uHallB: v(), uHallN: v(), uHallQ: v(), uEyeI: { value: new THREE.Matrix4() }, uEye0: v(), uEye1: v(), uEyeE: v(), uPane: { value: new Float32Array(NPANE * 8) }, uPanes: { value: 0 } });
 }
 // The street about the player as shiny things in it mirror it (AROUND, 21_around.js). uStO: from where each side of the picture was taken; uStK: how strongly it shows, how far from there it still holds (m), -, 1 while it is being drawn
 const STREETY = renderer.capabilities.isWebGL2 && HDR_OK; if (STREETY) Object.assign(GU, { uStC: { value: null }, uStO: { value: new Float32Array(18) }, uStK: { value: new THREE.Vector4(0, 60, 0, 0) } });
@@ -61,7 +63,7 @@ uniform float uGlow;
   float d = length( vFogV ); vec3 w = vFogV * mat3( viewMatrix ) / max( d, 1e-3 );
   float h0 = max( cameraPosition.y, 0.0 ), dy = w.y * d, k = dy / uHaze.y;                       // the haze met on the way: it thins with height
   float t = uHaze.x * d * exp( - h0 / uHaze.y ) * ( abs( k ) > 1e-3 ? ( 1.0 - exp( - k ) ) / k : 1.0 );
-  float f = min( 1.0 - exp( - t ), uHaze.z );
+  float f = min( 1.0 - exp( - t ), uHaze.z ) * ( 1.0 - uHaze.w );
   vec3 s = texture2D( uSkyLo, vec2( atan( w.x, w.z ) * 0.15915494 + 0.5, max( w.y, 0.0 ) * 0.5 + 0.06 ) ).rgb;
   #ifndef TONE_MAPPING
    s *= uExpo;
@@ -113,18 +115,28 @@ uniform float uGlow;
 #ifndef OUTDOORS
 #define ROOMY
 #define ROOM_KEY 0.8
-uniform highp sampler3D uRoomG; uniform samplerCube uRoomC; uniform mat4 uRoomI, uRoomM; uniform vec4 uRoomA, uRoomB, uRoomN, uRoom0, uRoom1, uRoomE, uPane[ ${NPANE * 2} ]; uniform vec3 uRoomS, uRoomK[ 3 ]; uniform int uPanes;      // uRoomK: upright planes that cut a corner off the room: inside where x * its x + z * its y < its z
-float gRoom = 0.0; vec3 gRP = vec3( 0.0 );          // how much this spot belongs to the room (it changes over within the doorway), and where in the room it is
+uniform highp sampler3D uRoomG; uniform samplerCube uRoomC; uniform mat4 uRoomI, uRoomM, uHallI, uHallM; uniform vec4 uRoomA, uRoomB, uRoomN, uRoom0, uRoom1, uRoomE, uRoomQ, uHallA, uHallB, uHallN, uHallQ, uEye0, uEye1, uEyeE, uPane[ ${NPANE * 2} ]; uniform vec3 uRoomS, uRoomK[ 3 ]; uniform int uPanes;      // uRoomK: upright planes that cut a corner off the room: inside where x * its x + z * its y < its z
+float gRoom = 0.0; vec3 gRP = vec3( 0.0 );          // how much this spot belongs to a room at all (it changes over within the doorway), and where in the room it is
+float gHall = 0.0; vec3 gHP = vec3( 0.0 );          // how much of that is the hall's, and where in the hall it is
 ${PANES_GLSL}
 // what arrives on each of the six sides of a small cube there (+x -x +y -y +z -z: six blocks of the grid, one behind the other)
-vec3 roomSix( vec3 g, float f ) { return textureLod( uRoomG, vec3( g.xy, ( f + g.z ) / 6.0 ), 0.0 ).rgb; }
-vec3 roomGrid( vec3 p ) { return ( clamp( ( p - uRoomA.xyz ) * uRoomB.xyz, vec3( 0.0 ), uRoomN.xyz - 1.0 ) + 0.5 ) / uRoomN.xyz; }
+vec3 roomSix( vec3 g, float f, vec4 q ) { return textureLod( uRoomG, vec3( g.xy * q.xy, q.z + ( f + g.z ) / 6.0 * q.w ), 0.0 ).rgb; }
+vec3 roomGrid( vec3 p, vec4 a, vec4 b, vec4 n ) { return ( clamp( ( p - a.xyz ) * b.xyz, vec3( 0.0 ), n.xyz - 1.0 ) + 0.5 ) / n.xyz; }
+// how much of a hall there is at a spot: 1 where one can stand in it and in the rooms along it, 0 outside of the house (the fourth number of its light)
+float hallAt( vec3 p ) { vec3 o = ( p - uHallA.xyz ) * uHallB.xyz; if ( any( lessThan( o, vec3( -0.5 ) ) ) || any( greaterThan( o, uHallN.xyz - 0.5 ) ) ) return 0.0; vec3 g = roomGrid( p, uHallA, uHallB, uHallN ); return smoothstep( 0.35, 0.65, textureLod( uRoomG, vec3( g.xy * uHallQ.xy, uHallQ.z + g.z / 6.0 * uHallQ.w ), 0.0 ).a ); }
 // the lamps of the room, and which of them count in each square of its floor (53_interior.js: lampsOf). In rows: where each is, which way it looks and how wide, its light and how soft its edge is; then the squares
 uniform highp sampler2D uRoomT; uniform vec4 uRoomL;      // uRoomL: the corner of the squares, one over their width; w: how many fours of lamps are looked at in each square (0: there are none)
 ivec4 roomNear( vec3 p, int j ) { ivec2 s = textureSize( uRoomT, 0 ); int n = ( s.y - 3 ) / 2; ivec2 c = clamp( ivec2( floor( ( p.xz - uRoomL.xy ) * uRoomL.z ) ), ivec2( 0 ), ivec2( s.x, n ) - 1 ); return ivec4( texelFetch( uRoomT, ivec2( c.x, 3 + j * n + c.y ), 0 ) + 0.5 ); }
 vec3 roomLamp( int q, vec3 p, out vec3 l, out float wide ) { vec4 P = texelFetch( uRoomT, ivec2( q, 0 ), 0 ), D = texelFetch( uRoomT, ivec2( q, 1 ), 0 ), C = texelFetch( uRoomT, ivec2( q, 2 ), 0 ); l = P.xyz - p; float d = max( length( l ), 0.05 ); l /= d; wide = min( P.w / d * 0.5, 0.5 ); return C.rgb * ( D.w < -1.0 ? 1.0 : smoothstep( D.w, D.w + C.w, - dot( l, D.xyz ) ) ) / max( d * d, 0.06 ); }      // (wide: how large the lamp looks from there)
 // what is mirrored: the picture of the room all round, looked up where the ray meets the walls
-vec3 roomMirror( vec3 p, vec3 r, float rough ) { vec3 t = max( ( uRoom1.xyz - p ) / r, ( uRoom0.xyz - p ) / r ); return textureLod( uRoomC, p + r * max( min( min( t.x, t.y ), t.z ), 0.0 ) - uRoomE.xyz, 5.5 * sqrt( clamp( rough, 0.0, 1.0 ) ) ).rgb; }
+vec3 roomMirror( vec3 p, vec3 r, float rough ) { vec3 t = max( ( uEye1.xyz - p ) / r, ( uEye0.xyz - p ) / r ); return textureLod( uRoomC, p + r * max( min( min( t.x, t.y ), t.z ), 0.0 ) - uEyeE.xyz, 5.5 * sqrt( clamp( rough, 0.0, 1.0 ) ) ).rgb; }
+// what comes from the side d (in the axes of that net)
+vec3 roomFrom( vec3 g, vec3 d, vec4 q ) { vec3 k = d * d; return k.x * roomSix( g, d.x > 0.0 ? 0.0 : 1.0, q ) + k.y * roomSix( g, d.y > 0.0 ? 2.0 : 3.0, q ) + k.z * roomSix( g, d.z > 0.0 ? 4.0 : 5.0, q ); }
+// r: in the scene. In the room that the eye is not in there is no such picture: what comes from that side is what its light in the air says
+vec3 roomShine( vec3 r, float rough ) {
+ bool h = uEye0.w > 0.5; float w = h ? gHall : gRoom - gHall, o = gRoom - w; vec3 s = vec3( 0.0 ); if ( w > 0.0 ) s = roomMirror( h ? gHP : gRP, r * mat3( h ? uHallM : uRoomM ), rough ) * w;
+ if ( o > 0.0 ) s += o * roomFrom( h ? roomGrid( gRP, uRoomA, uRoomB, uRoomN ) : roomGrid( gHP, uHallA, uHallB, uHallN ), r * mat3( h ? uRoomM : uHallM ), h ? uRoomQ : uHallQ ); return s;
+}
 #endif
 `;
   // What of the street a ray from p toward r meets. a: how much of that is covered; the rest is sky. A first guess at how far the ray goes, then twice as far as the picture says that something stands there
@@ -154,13 +166,14 @@ float townL( vec2 p ) { return dot( texture2D( uTownMap, ( p - uTownBox.xy ) * u
     .replace('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )', `
 #if defined( STANDARD ) && defined( ROOMY )
 	if ( uRoomE.w > 0.0 ) { gRP = ( uRoomI * vec4( cameraPosition - vViewPosition * mat3( viewMatrix ), 1.0 ) ).xyz; vec3 rb = min( gRP - uRoom0.xyz, uRoom1.xyz - gRP ); gRoom = step( 0.0, min( rb.x, rb.y ) ) * step( 0.0, gRP.z - uRoom0.z ) * smoothstep( - 0.35, 0.15, uRoom1.z - gRP.z ); for ( int i = 0; i < 3; i ++ ) gRoom *= smoothstep( - 0.35, 0.15, uRoomK[ i ].z - dot( gRP.xz, uRoomK[ i ].xy ) ); }
+	if ( uHallA.w > 0.0 && gRoom < 1.0 ) { gHP = ( uHallI * vec4( cameraPosition - vViewPosition * mat3( viewMatrix ), 1.0 ) ).xyz; gHall = ( 1.0 - gRoom ) * hallAt( gHP ); gRoom += gHall; }
 #endif
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 2 && defined( RE_Direct )
 	getDirectionalDirectLightIrradiance( directionalLights[ 0 ], geometry, directLight );
 	float sunIn = 1.0;
 	#if defined( STANDARD ) && defined( ROOMY )
 	if ( gRoom < 1.0 && receiveShadow ) sunIn = sunShadow();
-	if ( gRoom > 0.0 ) sunIn = mix( sunIn, roomSun( gRP ), gRoom );
+	if ( gRoom > 0.0 ) sunIn = mix( sunIn, gRoom > gHall ? roomSun( gRP ) * ( gRoom - gHall ) / gRoom : 0.0, gRoom );
 	#else
 	if ( receiveShadow ) sunIn = sunShadow();
 	#endif
@@ -238,18 +251,20 @@ float townL( vec2 p ) { return dot( texture2D( uTownMap, ( p - uTownBox.xy ) * u
   if (ROOMY) K.lights_fragment_maps = '#ifdef ROOMY\n' + K.lights_fragment_maps
     .replace('iblIrradiance += getLightProbeIndirectIrradiance( geometry, maxMipLevel );', `
 		if ( gRoom < 1.0 ) iblIrradiance += getLightProbeIndirectIrradiance( geometry, maxMipLevel ) * ( 1.0 - gRoom );
-		if ( gRoom > 0.0 ) {
-			vec3 rg = roomGrid( gRP ), ra = roomSix( rg, 0.0 ), rb = roomSix( rg, 1.0 ), rc = roomSix( rg, 2.0 ), rd = roomSix( rg, 3.0 ), re = roomSix( rg, 4.0 ), rf = roomSix( rg, 5.0 ), rw = vec3( 0.3, 0.6, 0.1 ), rn = inverseTransformDirection( geometry.normal, viewMatrix ) * mat3( uRoomM );      // (times its own turn back: from the scene into the room)
+		if ( gRoom > 0.0 ) {      // (in the room, or in the hall alone; in the doorway what the hall gives is mixed into the light of the room, side by side)
+			bool rh = gRoom - gHall <= 0.0; mat3 rM = mat3( rh ? uHallM : uRoomM ); vec4 rQ = rh ? uHallQ : uRoomQ; vec3 rP = rh ? gHP : gRP;
+			vec3 rg = rh ? roomGrid( rP, uHallA, uHallB, uHallN ) : roomGrid( rP, uRoomA, uRoomB, uRoomN ), ra = roomSix( rg, 0.0, rQ ), rb = roomSix( rg, 1.0, rQ ), rc = roomSix( rg, 2.0, rQ ), rd = roomSix( rg, 3.0, rQ ), re = roomSix( rg, 4.0, rQ ), rf = roomSix( rg, 5.0, rQ ), rw = vec3( 0.3, 0.6, 0.1 ), rn = inverseTransformDirection( geometry.normal, viewMatrix ) * rM;
+			if ( ! rh && gHall > 0.0 ) { mat3 rt = transpose( mat3( uHallM ) ) * rM; vec3 hg = roomGrid( gHP, uHallA, uHallB, uHallN ); float hk = gHall / gRoom; ra = mix( ra, roomFrom( hg, rt[ 0 ], uHallQ ), hk ); rb = mix( rb, roomFrom( hg, - rt[ 0 ], uHallQ ), hk ); rc = mix( rc, roomFrom( hg, rt[ 1 ], uHallQ ), hk ); rd = mix( rd, roomFrom( hg, - rt[ 1 ], uHallQ ), hk ); re = mix( re, roomFrom( hg, rt[ 2 ], uHallQ ), hk ); rf = mix( rf, roomFrom( hg, - rt[ 2 ], uHallQ ), hk ); }      // (times its own turn back: from the scene into the room)
 			vec3 rq = rn * rn, rs = step( 0.0, rn );
 			#if defined( RE_Direct )
 			// the lamps close by, one by one: only a lamp that stands somewhere gives skin its shine and its pores. None gives more than what the net says arrives there from its side at all (something may stand between)
-			if ( uRoomL.w > 0.5 ) {
+			if ( uRoomL.w > 0.5 && rh == ( uEye0.w > 0.5 ) ) {
 				vec3 r1a = ra, r1b = rb, r1c = rc, r1d = rd, r1e = re, r1f = rf; float rsum = dot( ra + rb + rc + rd + re + rf, rw ), ro = material.specularRoughness;
-				for ( int j = 0; j < int( uRoomL.w ); j ++ ) { ivec4 ril = roomNear( gRP, j ); for ( int i = 0; i < 4; i ++ ) {
-					if ( ril[ i ] > 200 ) break; vec3 ll; float lw; vec3 lc = roomLamp( ril[ i ], gRP, ll, lw ); float ly = dot( lc, rw ); if ( ly <= 1e-4 ) continue;
+				for ( int j = 0; j < int( uRoomL.w ); j ++ ) { ivec4 ril = roomNear( rP, j ); for ( int i = 0; i < 4; i ++ ) {
+					if ( ril[ i ] > 200 ) break; vec3 ll; float lw; vec3 lc = roomLamp( ril[ i ], rP, ll, lw ); float ly = dot( lc, rw ); if ( ly <= 1e-4 ) continue;
 					vec3 lq = ll * ll, lh = step( 0.0, ll ); float all = min( dot( lq.x * mix( r1b, r1a, lh.x ) + lq.y * mix( r1d, r1c, lh.y ) + lq.z * mix( r1f, r1e, lh.z ), rw ) / dot( lq, abs( ll ) ), ly ), part = smoothstep( 0.05, 0.15, all / rsum ); if ( part <= 0.0 ) continue; lc *= all / ly * part;      // (what gives little stays in the rest: so none of them is seen to come and go)
 					ra = max( ra - lc * max( ll.x, 0.0 ), r1a * 0.2 ); rb = max( rb - lc * max( - ll.x, 0.0 ), r1b * 0.2 ); rc = max( rc - lc * max( ll.y, 0.0 ), r1c * 0.2 ); rd = max( rd - lc * max( - ll.y, 0.0 ), r1d * 0.2 ); re = max( re - lc * max( ll.z, 0.0 ), r1e * 0.2 ); rf = max( rf - lc * max( - ll.z, 0.0 ), r1f * 0.2 );
-					directLight.direction = normalize( ( viewMatrix * vec4( mat3( uRoomM ) * ll, 0.0 ) ).xyz ); directLight.visible = true; directLight.color = lc * gRoom; material.specularRoughness = sqrt( min( ro * ro + lw, 1.0 ) ); RE_Direct( directLight, geometry, material, reflectedLight );
+					directLight.direction = normalize( ( viewMatrix * vec4( rM * ll, 0.0 ) ).xyz ); directLight.visible = true; directLight.color = lc * gRoom; material.specularRoughness = sqrt( min( ro * ro + lw, 1.0 ) ); RE_Direct( directLight, geometry, material, reflectedLight );
 				} }
 				material.specularRoughness = ro;
 			}
@@ -261,17 +276,17 @@ float townL( vec2 p ) { return dot( texture2D( uTownMap, ( p - uTownBox.xy ) * u
 			if ( rk > 1e-4 ) {
 				vec3 ld = rl / rk, lh = step( 0.0, ld ), lq = abs( ld ), lc = ( lq.x * mix( rb, ra, lh.x ) + lq.y * mix( rd, rc, lh.y ) + lq.z * mix( rf, re, lh.z ) ) / ( lq.x + lq.y + lq.z ); lc *= rk * ROOM_KEY / max( dot( lc, rw ), 1e-4 );
 				vec3 lo = lc * ( rq.x * max( rn.x * ld.x, 0.0 ) / max( abs( rn.x ), 1e-3 ) + rq.y * max( rn.y * ld.y, 0.0 ) / max( abs( rn.y ), 1e-3 ) + rq.z * max( rn.z * ld.z, 0.0 ) / max( abs( rn.z ), 1e-3 ) ); ri = max( ri - lo, ri * 0.12 );      // (what that light gives is not to be counted twice)
-				directLight.direction = normalize( ( viewMatrix * vec4( mat3( uRoomM ) * ld, 0.0 ) ).xyz ); directLight.visible = true; directLight.color = lc * gRoom; RE_Direct( directLight, geometry, material, reflectedLight );
+				directLight.direction = normalize( ( viewMatrix * vec4( rM * ld, 0.0 ) ).xyz ); directLight.visible = true; directLight.color = lc * gRoom; RE_Direct( directLight, geometry, material, reflectedLight );
 			}
 			#endif
 			iblIrradiance += ri * PI * gRoom;
 		}`)
     .replace('radiance += getLightProbeIndirectRadiance( geometry.viewDir, geometry.normal, material.specularRoughness, maxMipLevel );', `
 	if ( gRoom < 1.0 ) radiance += getLightProbeIndirectRadiance( geometry.viewDir, geometry.normal, material.specularRoughness, maxMipLevel ) * ( 1.0 - gRoom );
-	if ( gRoom > 0.0 ) { vec3 rr = reflect( - geometry.viewDir, geometry.normal ); rr = inverseTransformDirection( normalize( mix( rr, geometry.normal, material.specularRoughness * material.specularRoughness ) ), viewMatrix ) * mat3( uRoomM ); radiance += roomMirror( gRP, rr, material.specularRoughness ) * gRoom; }`)
+	if ( gRoom > 0.0 ) { vec3 rr = reflect( - geometry.viewDir, geometry.normal ); rr = inverseTransformDirection( normalize( mix( rr, geometry.normal, material.specularRoughness * material.specularRoughness ) ), viewMatrix ); radiance += roomShine( rr, material.specularRoughness ); }`)
     .replace('clearcoatRadiance += getLightProbeIndirectRadiance( geometry.viewDir, geometry.clearcoatNormal, material.clearcoatRoughness, maxMipLevel );', `
 		if ( gRoom < 1.0 ) clearcoatRadiance += getLightProbeIndirectRadiance( geometry.viewDir, geometry.clearcoatNormal, material.clearcoatRoughness, maxMipLevel ) * ( 1.0 - gRoom );
-		if ( gRoom > 0.0 ) clearcoatRadiance += roomMirror( gRP, inverseTransformDirection( reflect( - geometry.viewDir, geometry.clearcoatNormal ), viewMatrix ) * mat3( uRoomM ), material.clearcoatRoughness ) * gRoom;`) + '\n#else\n' + K.lights_fragment_maps + '\n#endif\n';
+		if ( gRoom > 0.0 ) clearcoatRadiance += roomShine( inverseTransformDirection( reflect( - geometry.viewDir, geometry.clearcoatNormal ), viewMatrix ), material.clearcoatRoughness );`) + '\n#else\n' + K.lights_fragment_maps + '\n#endif\n';
   if (STREETY) {
     K.lights_fragment_maps += `
 #if defined( AROUND ) && defined( STANDARD ) && defined( USE_ENVMAP ) && defined( RE_IndirectSpecular ) && ! defined( LEAF_LIGHT )
@@ -498,7 +513,7 @@ vec3 film( vec3 c ) {                    // AgX (Troy Sobotka's film curve, the 
 }
 vec3 screen( vec3 c ) { c = film( c ); return mix( 12.92 * c, 1.055 * pow( c, vec3( 1.0 / 2.4 ) ) - 0.055, step( 0.0031308, c ) ); }
 `;
-  const mFinal = FSQ.mat(DEPTH + FILM + (ROOMY ? '#define ROOMY\nuniform mat4 uRoomI; uniform vec4 uRoomE, uRoom0, uRoom1; uniform samplerCube uRoomC; uniform float uExpo;' : '') + `
+  const mFinal = FSQ.mat(DEPTH + FILM + (ROOMY ? '#define ROOMY\nuniform mat4 uEyeI; uniform vec4 uEyeE, uEye0, uEye1; uniform samplerCube uRoomC; uniform float uExpo;' : '') + `
 uniform sampler2D tC, tAO, tS, tB, tH; uniform vec2 uE; uniform mat4 uVI; uniform vec3 uCam, uTint, uLift, uShC, uCool, uWarm; uniform float uBloom, uVig, uAO, uUseAO, uUseS, uUseH, uT, uA, uBN, uDark;
 void main() {
  vec4 c0 = texture2D( tC, vU ); { float l = c0.r + c0.g + c0.b + c0.a; if ( isnan( l ) || isinf( l ) ) c0 = vec4( texture2D( tB, vU ).rgb * uBN, 1.0 ); } vec3 c = c0.rgb; float z = textureLod( tD, vU, 0.0 ).r;
@@ -514,9 +529,9 @@ void main() {
   if ( uUseS > 0.5 && m > 0.01 ) {
    vec4 s = texture2D( tS, vU ); vec4 vp = uPI * vec4( vU * 2.0 - 1.0, z * 2.0 - 1.0, 1.0 ); vec3 w = ( uVI * vec4( vp.xyz / vp.w, 1.0 ) ).xyz, V = normalize( uCam - w ); float nv = clamp( V.y, 0.0, 1.0 );
    #ifdef ROOMY
-   vec3 rp = ( uRoomI * vec4( w, 1.0 ) ).xyz; if ( uRoomE.w > 0.0 && all( greaterThan( rp, uRoom0.xyz - 0.02 ) ) && all( lessThan( rp, uRoom1.xyz + 0.02 ) ) ) {      // in a room: where the ray did not meet anything in the picture, the picture of the room all round is what it mirrors. How rough the surface is is told by how much of a mirror it says it is
+   vec3 rp = ( uEyeI * vec4( w, 1.0 ) ).xyz; if ( uEyeE.w > 0.0 && all( greaterThan( rp, uEye0.xyz - 0.02 ) ) && all( lessThan( rp, uEye1.xyz + 0.02 ) ) ) {      // in a room: where the ray did not meet anything in the picture, the picture of the room all round is what it mirrors. How rough the surface is is told by how much of a mirror it says it is
     { float ro = 0.75 - 0.65 * ( 0.5 - sin( asin( 1.0 - 2.0 * m ) / 3.0 ) ); vec4 r = ro * vec4( -1.0, -0.0275, -0.572, 0.022 ) + vec4( 1.0, 0.0425, 1.04, -0.04 ); float a = min( r.x * r.x, exp2( -9.28 * max( nv, 0.04 ) ) ) * r.x + r.y, f = 0.04 * ( -1.04 * a + r.z ) + 1.04 * a + r.w;
-     vec3 R = reflect( ( uRoomI * vec4( - V, 0.0 ) ).xyz, vec3( 0.0, 1.0, 0.0 ) ), t = max( ( uRoom1.xyz - rp ) / R, ( uRoom0.xyz - rp ) / R ), was = textureLod( uRoomC, rp + R * max( min( min( t.x, t.y ), t.z ), 0.0 ) - uRoomE.xyz, 5.5 * sqrt( ro ) ).rgb * uExpo; float k = clamp( s.a, 0.0, 1.0 ); c += mix( was * open, s.rgb / max( s.a, 1e-3 ), k ) * f * m; }
+     vec3 R = reflect( ( uEyeI * vec4( - V, 0.0 ) ).xyz, vec3( 0.0, 1.0, 0.0 ) ), t = max( ( uEye1.xyz - rp ) / R, ( uEye0.xyz - rp ) / R ), was = textureLod( uRoomC, rp + R * max( min( min( t.x, t.y ), t.z ), 0.0 ) - uEyeE.xyz, 5.5 * sqrt( ro ) ).rgb * uExpo; float k = clamp( s.a, 0.0, 1.0 ); c += mix( was * open, s.rgb / max( s.a, 1e-3 ), k ) * f * m; }
    } else
    #endif
    { float F = 0.035 + 0.965 * pow( 1.0 - nv, 5.0 ); F = clamp( F * 1.25, 0.0, 0.92 ) * m; if ( s.a > 0.003 ) c = mix( c, s.rgb / s.a, F * clamp( s.a, 0.0, 1.0 ) ); }
@@ -529,7 +544,7 @@ void main() {
  c = screen( c ); c = min( c * mix( uCool, uWarm, smoothstep( 0.08, 0.62, dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ) ) ), 1.0 );      // (what is dark a little cooler, what is bright a little warmer)
  c += ( ign( gl_FragCoord.xy + fract( uT ) * 61.0 ) - 0.5 ) / 255.0;
  gl_FragColor = vec4( c, dot( c, vec3( 0.299, 0.587, 0.114 ) ) );
-}`, Object.assign(dU(), { tC: { value: null }, tAO: { value: null }, tS: { value: null }, tB: { value: null }, tH: { value: null }, uE: { value: new THREE.Vector2() }, uVI: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Vector3() }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uLift: { value: grade.lift }, uShC: { value: new THREE.Vector3() }, uCool: { value: new THREE.Vector3(1, 1, 1) }, uWarm: { value: new THREE.Vector3(1, 1, 1) }, uBloom: { value: 0.07 }, uCon: { value: 1 }, uSat: { value: 1 }, uStops: { value: 1 }, uVig: { value: 0.2 }, uAO: { value: 1 }, uUseAO: { value: 0 }, uUseS: { value: 0 }, uUseH: { value: 0 }, uT: { value: 0 }, uA: { value: 1.7 }, uBN: { value: 1 }, uDark: { value: 0 } }, ROOMY ? { uRoomI: GU.uRoomI, uRoomE: GU.uRoomE, uRoom0: GU.uRoom0, uRoom1: GU.uRoom1, uRoomC: GU.uRoomC, uExpo: GU.uExpo } : {}));
+}`, Object.assign(dU(), { tC: { value: null }, tAO: { value: null }, tS: { value: null }, tB: { value: null }, tH: { value: null }, uE: { value: new THREE.Vector2() }, uVI: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Vector3() }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uLift: { value: grade.lift }, uShC: { value: new THREE.Vector3() }, uCool: { value: new THREE.Vector3(1, 1, 1) }, uWarm: { value: new THREE.Vector3(1, 1, 1) }, uBloom: { value: 0.07 }, uCon: { value: 1 }, uSat: { value: 1 }, uStops: { value: 1 }, uVig: { value: 0.2 }, uAO: { value: 1 }, uUseAO: { value: 0 }, uUseS: { value: 0 }, uUseH: { value: 0 }, uT: { value: 0 }, uA: { value: 1.7 }, uBN: { value: 1 }, uDark: { value: 0 } }, ROOMY ? { uEyeI: GU.uEyeI, uEyeE: GU.uEyeE, uEye0: GU.uEye0, uEye1: GU.uEye1, uRoomC: GU.uRoomC, uExpo: GU.uExpo } : {}));
   // ---- a lens that is wide open, for a portrait: what lies behind the one it is sharp on goes soft, and its lights spread out into discs. It is done with the finished picture: what is far enough behind is gathered at half size (with nothing of whoever stands in front in it), spread out, and put back
   const LENS = DEPTH + `
 uniform sampler2D tA; uniform vec2 uF;                       // uF: from how far away on it is not sharp any more (m), how wide the lens is open (m, for a picture that shows one meter at one meter)

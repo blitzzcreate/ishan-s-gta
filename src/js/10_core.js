@@ -67,7 +67,7 @@ function texFrom(c, o = {}) {
 }
 // Photographs that come with the page (src/data/shot_*.webp, put in by tools/build.py, behind the script), because they are the same for everybody. SHOTS.get(name, f): f(image) as soon as it can be drawn, which is at once if it
 // can be by now; never, if it cannot be shown
-const SHOTS = (() => { const P = {}; return { get(k, f) { let q = P[k]; if (!q) { q = P[k] = { im: new Image(), on: false, L: [] }; q.im.onload = () => { q.on = true; for (const g of q.L.splice(0)) g(q.im); }; if (SHOT_DATA[k]) q.im.src = SHOT_DATA[k]; else Promise.resolve().then(() => PACKS.text('shot_' + k)).then(t => { if (t) q.im.src = 'data:image/webp;base64,' + t; }, () => { }); } if (q.on) f(q.im); else q.L.push(f); } }; })();
+const SHOTS = (() => { const P = {}; return { get(k, f) { let q = P[k]; if (!q) { q = P[k] = { im: new Image(), on: false, L: [] }; q.im.onload = () => { q.on = true; for (const g of q.L.splice(0)) g(q.im); }; if (SHOT_DATA[k]) q.im.src = SHOT_DATA[k]; else Promise.resolve().then(() => PACKS.text('shot_' + k)).then(t => { if (t) q.im.src = UNPACK.picture(t); }, () => { }); } if (q.on) f(q.im); else q.L.push(f); } }; })();
 // What is drawn or made the same for every town is made once: once(name, f) -> what f gave the first time
 const ONCE = new Map(), once = (k, f) => { if (!ONCE.has(k)) ONCE.set(k, f()); return ONCE.get(k); };
 // A large picture that is not ready yet (its photographs or its letters come a moment later) does not go to the graphics card twice: hold(texture) keeps it back until somebody sets needsUpdate; let go in any case after a while, whatever is on it by then (a test page takes its pictures at once and has it both times)
@@ -146,7 +146,7 @@ const KIND = {
   paint: [0, 0.5, 0], gloss: [0, 0.22, 0], matte: [0, 0.88, 0], pmetal: [0, 0.38, 0.35], steel: [1, 0.42, 0.85], chrome: [0, 0.12, 1], wood: [2, 0.7, 0], conc: [3, 0.88, 0], stone: [4, 0.6, 0], cloth: [5, 0.92, 0], rubber: [6, 0.9, 0],
   bars: [7, 0.4, 0.6], glass: [8, 0.05, 0], seam: [9, 0.6, 0.15], brick: [10, 0.88, 0], mesh: [11, 0.45, 0.7], ribs: [12, 0.5, 0.3],
   body: [13, 0.34, 0.45], pane: [14, 0.05, 0], head: [15, 0, 0], tail: [16, 0, 0], grille: [17, 0, 0], plate: [18, 0.5, 0], tread: [19, 0.92, 0], human: [20, 0.8, 0],      // (cars only: 45_carparts.js)
-  spray: [21, 0.25, 0], wire: [22, 0, 0], lamp: [23, 0.35, 0]      // (wire: a batch of its own, laid with PB.wire; lamp: its own light after dark, in its own color)
+  spray: [21, 0.25, 0], wire: [22, 0, 0], lamp: [23, 0.35, 0], marble: [24, 0.14, 0], terrazzo: [25, 0.22, 0], light: [26, 0.5, 0], leaves: [27, 0.8, 0], screen: [28, 0.3, 0]      // (wire: a batch of its own, laid with PB.wire; lamp: its own light after dark, in its own color; light: the same all day; screen: a wall of light that moves slowly)
 };
 // The same triangles with a corner that comes up more than once kept only once, and a list (index) of which corners each triangle has: less to keep, and far less for the graphics card to work out.
 // names: the attributes that count (all of them, if left out)

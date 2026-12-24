@@ -5,7 +5,7 @@
 // They come with the page like the rooms do (53_pack.js: mat_out_*) and are fetched when the game has begun. Until then walls are drawn without them.
 // =====================================================================================
 const PRESS = (() => {
-  const gl = renderer.getContext(), s3 = gl.getExtension('WEBGL_compressed_texture_s3tc_srgb'), rg = gl.getExtension('EXT_texture_compression_rgtc'); if (!renderer.capabilities.isWebGL2 || !s3 || !rg || TEST.nopress) return null; let buf = null, RT = null; const s0 = gl.getExtension('WEBGL_compressed_texture_s3tc'), form = what => what > 2 ? rg.COMPRESSED_RED_RGTC1_EXT : what === 2 ? s0.COMPRESSED_RGBA_S3TC_DXT5_EXT : what ? rg.COMPRESSED_RED_GREEN_RGTC2_EXT : s3.COMPRESSED_SRGB_ALPHA_S3TC_DXT5_EXT;
+  const gl = renderer.getContext(), s3 = gl.getExtension('WEBGL_compressed_texture_s3tc_srgb'), rg = gl.getExtension('EXT_texture_compression_rgtc'); if (!renderer.capabilities.isWebGL2 || !s3 || !rg || TEST.nopress) return null; let buf = null, RT = null; const s0 = gl.getExtension('WEBGL_compressed_texture_s3tc'), form = what => what > 6 ? s0.COMPRESSED_RGB_S3TC_DXT1_EXT : what > 2 ? rg.COMPRESSED_RED_RGTC1_EXT : what === 2 ? s0.COMPRESSED_RGBA_S3TC_DXT5_EXT : what ? rg.COMPRESSED_RED_GREEN_RGTC2_EXT : s3.COMPRESSED_SRGB_ALPHA_S3TC_DXT5_EXT;
   const m = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms: { tA: { value: null }, tB: { value: null }, uL: { value: 0 }, uWhat: { value: 0 }, uO: { value: new THREE.Vector2() } }, vertexShader: 'in vec3 position; void main() { gl_Position = vec4( position.xy, 0.0, 1.0 ); }', fragmentShader: `precision highp float; precision highp int; uniform highp sampler2D tA, tB; uniform int uL, uWhat; uniform vec2 uO; layout( location = 0 ) out highp uvec4 o;
 uvec2 one( float v[ 16 ] ) {               // one number for each dot: its two ends, and for each dot which of eight steps between them
  float hi = 0.0, lo = 1.0; for ( int i = 0; i < 16; i ++ ) { hi = max( hi, v[ i ] ); lo = min( lo, v[ i ] ); } uint a = uint( hi * 255.0 + 0.5 ), b = uint( lo * 255.0 + 0.5 ); if ( a == b ) { if ( a == 0u ) a = 1u; else b = a - 1u; } float x = float( a ) / 255.0, d = 7.0 / ( x - float( b ) / 255.0 );
@@ -20,18 +20,20 @@ uvec2 three( vec3 v[ 16 ] ) {              // a color: the line through the sixt
  vec3 x = back( a ), y = back( b ) - x; float d = 3.0 / max( dot( y, y ), 1e-6 ); uint r = 0u; for ( int i = 0; i < 16; i ++ ) { uint k = uint( clamp( dot( v[ i ] - x, y ) * d + 0.5, 0.0, 3.0 ) ); k = k == 0u ? 0u : k == 3u ? 1u : k + 1u; r |= k << uint( i * 2 ); } return uvec2( a | b << 16, r );
 }
 void main() {
+ if ( uWhat > 6 ) {      // a color alone: two blocks side by side
+  ivec2 p = ( ivec2( gl_FragCoord.xy ) + ivec2( uO ) ) * ivec2( 8, 4 ); vec3 a[ 16 ], b[ 16 ]; for ( int i = 0; i < 16; i ++ ) { ivec2 q = p + ivec2( i & 3, i >> 2 ); a[ i ] = texelFetch( tA, q, uL ).rgb; b[ i ] = texelFetch( tA, q + ivec2( 4, 0 ), uL ).rgb; } o = uvec4( three( a ), three( b ) ); return; }
  float u[ 16 ], w[ 16 ]; if ( uWhat > 2 ) {      // one number alone: two blocks side by side
   ivec2 p = ( ivec2( gl_FragCoord.xy ) + ivec2( uO ) ) * ivec2( 8, 4 ); for ( int i = 0; i < 16; i ++ ) { ivec2 q = p + ivec2( i & 3, i >> 2 ); u[ i ] = texelFetch( tA, q, uL )[ uWhat - 3 ]; w[ i ] = texelFetch( tA, q + ivec2( 4, 0 ), uL )[ uWhat - 3 ]; } o = uvec4( one( u ), one( w ) ); return; }
  ivec2 p = ( ivec2( gl_FragCoord.xy ) + ivec2( uO ) ) * 4; vec3 c[ 16 ]; for ( int i = 0; i < 16; i ++ ) { ivec2 q = p + ivec2( i & 3, i >> 2 ); if ( uWhat == 2 ) { vec4 s = texelFetch( tA, min( q, textureSize( tA, uL ) - 1 ), uL ); c[ i ] = s.rgb; u[ i ] = s.a; continue; } vec4 n = texelFetch( tB, q % textureSize( tB, uL ), uL ); if ( uWhat == 0 ) { vec3 s = texelFetch( tA, q % textureSize( tA, uL ), uL ).rgb; c[ i ] = mix( 12.92 * s, 1.055 * pow( max( s, 1e-6 ), vec3( 1.0 / 2.4 ) ) - 0.055, step( 0.0031308, s ) ); u[ i ] = n.z; } else { u[ i ] = n.x; w[ i ] = n.y; } }
  o = uvec4( one( u ), uWhat != 1 ? three( c ) : one( w ) );
 }` });
   // begin(what, a, b, W, H) -> { o: a texture of three.js that will hold the pressed picture, step(l): presses its size l (0: the full one, 1: half ...), n: how many sizes, done() }. One size at a time, so that no frame is held up.
-  // what: 0 the color of a with the roughness (blue) of b, 1 the relief (red, green) of b. Pictures smaller than W x H are repeated. in3: { t, layer }: into this layer of an array (stack) instead of a texture of its own
+  // what: 0 the color of a with the roughness (blue) of b, 1 the relief (red, green) of b, 7 the color of a and nothing else (half the room; its width has to divide by eight in every size: n sizes). Pictures smaller than W x H are repeated. in3: { t, layer }: into this layer of an array (stack) instead of a texture of its own
   function begin(what, a, b, W, H, in3) {
-    const f = form(what), t = in3 ? in3.t : gl.createTexture(), o = new THREE.Texture(), S = renderer.state, one = a.image && a.image.width === 1; let n = 0; while (Math.min(W, H) >> n >= 4) n++; if (!buf) buf = gl.createBuffer();
+    const f = form(what), t = in3 ? in3.t : gl.createTexture(), o = new THREE.Texture(), S = renderer.state, one = a.image && a.image.width === 1; let n = in3 && in3.n || 0; if (!n) while (Math.min(W, H) >> n >= 4) n++; if (!buf) buf = gl.createBuffer();
     if (!RT) RT = blocks();
     return { o, n, step(l) {
-      const rt0 = renderer.getRenderTarget(), ac = renderer.autoClear, two = in3 ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D, w = W >> l, h = H >> l, x = w >> 2, y = h >> 2, size = x * y * 16; renderer.autoClear = false; m.uniforms.tA.value = a; m.uniforms.tB.value = b; m.uniforms.uWhat.value = what; m.uniforms.uL.value = one ? 0 : l; RT.viewport.set(0, 0, x, y); FSQ.draw(m, RT); renderer.setRenderTarget(RT);
+      const rt0 = renderer.getRenderTarget(), ac = renderer.autoClear, two = in3 ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D, w = W >> l, h = H >> l, x = w >> (what > 6 ? 3 : 2), y = h >> 2, size = x * y * 16; renderer.autoClear = false; m.uniforms.tA.value = a; m.uniforms.tB.value = b; m.uniforms.uWhat.value = what; m.uniforms.uL.value = one ? 0 : l; RT.viewport.set(0, 0, x, y); FSQ.draw(m, RT); renderer.setRenderTarget(RT);
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.bufferData(gl.PIXEL_PACK_BUFFER, size, gl.STREAM_COPY); gl.readPixels(0, 0, x, y, gl.RGBA_INTEGER, gl.UNSIGNED_INT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); S.activeTexture(gl.TEXTURE0); S.bindTexture(two, t); gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, buf); if (in3) gl.compressedTexSubImage3D(two, l, 0, 0, in3.layer, w, h, 1, f, size, 0); else gl.compressedTexImage2D(two, l, f, w, h, 0, size, 0); gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null); S.unbindTexture(); renderer.setRenderTarget(rt0); renderer.autoClear = ac;
     }, done() { if (!in3) fit(gl.TEXTURE_2D, t, n); return in3 ? null : keep(o, t); } };
   }
@@ -68,9 +70,9 @@ void main() {
   }
   const blocks = () => { const r = new THREE.WebGLRenderTarget(256, 256, { type: THREE.UnsignedIntType, format: THREE.RGBAIntegerFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, depthBuffer: false }); r.texture.internalFormat = 'RGBA32UI'; return r; };
   const keep = (o, t) => { renderer.properties.get(o).__webglTexture = t; o.addEventListener('dispose', () => gl.deleteTexture(t)); return o; };      // (three.js finds it already there and leaves it alone)
-  // room for so many pictures of W x W one above the other -> { o: the texture, t, n, done() }
-  function stack(what, W, layers) {
-    const t = gl.createTexture(), S = renderer.state, o = new THREE.DataTexture2DArray(null, W, W, layers); o.version = 0; let n = 0; while (W >> n >= 4) n++; S.activeTexture(gl.TEXTURE0); S.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, n, form(what), W, W, layers); S.unbindTexture(); return { o, t, n, done() { fit(gl.TEXTURE_2D_ARRAY, t, n); return keep(o, t); } };
+  // room for so many pictures of W x H one above the other, in n sizes -> { o: the texture, t, n, done(as) }
+  function stack(what, W, layers, H = W, n = 0) {
+    const t = gl.createTexture(), S = renderer.state, o = new THREE.DataTexture2DArray(null, W, H, layers); o.version = 0; if (!n) while (Math.min(W, H) >> n >= 4) n++; S.activeTexture(gl.TEXTURE0); S.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, n, form(what), W, H, layers); S.unbindTexture(); return { o, t, n, done(as) { fit(gl.TEXTURE_2D_ARRAY, t, n, as); return keep(o, t); } };
   }
   return { begin, stack, sheet, inks, LIST: [], m };      // (LIST: such pictures, or what presses them, as they are made: 90_main.js has them pressed when the game has begun)
 })();

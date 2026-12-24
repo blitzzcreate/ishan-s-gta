@@ -3,4 +3,7 @@ prop_fork prop_knife prop_spoon prop_teaspoon prop_chopstick prop_napkin prop_ch
 prop_food_* prop_used_*      # dishes and drinks, whole, half eaten and finished
 mat_out_*      # walls outdoors (13_skins.js)
 prop_hung_* prop_ware_*      # what one takes off a rail or a shelf to look at it, whatever hangs in the store (87_wares.js)
+prop_fold_* prop_doll_* prop_candle_jar_light prop_tw_mug_light prop_candlestick_wood_light prop_vase_c_light      # and what the page lays on shelves and puts on stages by itself (87_stocked.js)
+@src/js/87_stocked_wear.js      # what else the stores for clothes have
+@src/js/87_stocked_home.js      # and those for the home and for sweets
 @src/js/37_likeness.js      # the looks of real places

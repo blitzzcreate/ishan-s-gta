@@ -11,8 +11,8 @@
 // =====================================================================================
 const PDRAW = (() => {
   const gl = renderer.getContext(), OK = renderer.capabilities.isWebGL2 && renderer.capabilities.maxVertexTextures > 3 && !TEST.plainfolk, WIDE = 24;
-  const LINE = { place: 0, pose: 3, eye: 15, col: 16, face: 20 };      // a person's row, four numbers to a dot: where they stand (3: the rows of a matrix), the 48 numbers of the pose (12), the middle of an eye, 16 colors (4), what their face is like (3)
-  const COLOR = { none: 0, skin: 1, top: 2, legs: 3, hair: 4, shoes: 5, trim: 6, tips: 7, eyes: 8, beard: 9, brows: 10, lips: 11, bag: 12, coat: 13, sock: 14 };      // whose color a corner has (aT.x), and where it is in the row
+  const LINE = { place: 0, pose: 3, eye: 15, col: 16, face: 20, far: 23 };      // a person's row, four numbers to a dot: where they stand (3: the rows of a matrix), the 48 numbers of the pose (12), the middle of an eye, 16 colors (4), what their face is like (3), four colors more for the plain figure they are from far off (1)
+  const COLOR = { none: 0, skin: 1, top: 2, legs: 3, hair: 4, shoes: 5, trim: 6, tips: 7, eyes: 8, beard: 9, brows: 10, lips: 11, bag: 12, coat: 13, sock: 14, outer: 28, arms: 29, shins: 30, crown: 31, inner: 15 };      // whose color a corner has (aT.x), and where it is in the row
 
   // ----------------------------------------------------------------------------- fewer triangles
   // One edge after another is shortened to nothing, the one first that changes the shape least (how far a corner gets from the planes it lay in). No corner is moved or made: what is left is a choice of the
@@ -166,7 +166,7 @@ vec3 manDye( float i ) { if ( ! gGot ) { gGot = true; manFetch(); } int k = int(
     row(e, v, who, hip) {
       if (this.n >= this.max) this.grow(); const i = this.n++, A = this.man.data, q = i * WIDE * 4; if (hip) e = _hip.fromArray(e).multiply(hip).elements; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) A[q + r * 4 + c] = e[c * 4 + r];
       const p = q + LINE.pose * 4, L = Math.min(48, v.length); for (let k = 0; k < 48; k++) A[p + k] = k < 16 || L > 24 && k < L ? v[k] : 0; A[p + 16] = who.joint || 0.17; A[p + 22] = Math.min(1, A[p + 22] + 0.06);      // (lids that lie over the top of the iris, as they do)
-      if (L <= 24) { A[p + 18] = A[p + 19] = 0.24; A[p + 23] = who.smile === undefined ? 0.25 : who.smile; } A.set(who.eye, q + LINE.eye * 4); A.set(who.col, q + LINE.col * 4); A.set(who.face, q + LINE.face * 4); return i;
+      if (L <= 24) { A[p + 18] = A[p + 19] = 0.24; A[p + 23] = who.smile === undefined ? 0.25 : who.smile; } A.set(who.eye, q + LINE.eye * 4); A.set(who.col, q + LINE.col * 4); A.set(who.face, q + LINE.face * 4); if (who.afar) A.set(who.afar.col, q + LINE.far * 4); return i;
     }
     grow() { const was = this.man; this.max *= 2; this.man = table(WIDE, this.max); this.man.data.set(was.data); drop(was); }
     put(R, level, i, fade = 0) { const r = R[Math.min(level, R.length - 1)]; if (!r.count) return; if (!r.rows.length) this.used.push(r); r.rows.push(i, fade); }

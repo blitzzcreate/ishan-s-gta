@@ -307,9 +307,9 @@ def meshes(F, parts, step, extra=(), folder=None, table=None, tight=False):     
             d, key = info(ms[i], F, extra, folder)
             if d not in T: T.append(d)
             F.sizes[T.index(d)] = d.get('size', 1)
-            k, j = key + (a.get('part'),), T.index(d); s = seen.setdefault(k, {}); G.setdefault((k, s.setdefault(j, len(s)) // 24), []).append((a, mi == i, j, math.radians(says(ms[i]).get('turn', 0))))      # (the page's shader takes 24 materials to a mesh)
+            k, j = key + (a.get('part'),) + ((a['cell'],) if 'cell' in a else ()), T.index(d); s = seen.setdefault(k, {}); G.setdefault((k, s.setdefault(j, len(s)) // 24), []).append((a, mi == i, j, math.radians(says(ms[i]).get('turn', 0))))      # (the page's shader takes 24 materials to a mesh)
     out = []; still = [a['co'][a['v'][a['tri'].ravel()]] @ AX.T for a, _ in parts if not a.get('part') and len(a['tri'])]; net = None
-    if still: P = np.concatenate(still); st = wide(step, P); at = np.floor(P.min(0) / st) * st; net = at, st, along(np.round((P - at) / st).astype('i8')) if tight else None      # (all meshes of a thing on the same net of places: where two meet no gap opens between them)
+    if still: P = np.concatenate(still); cells = {}; [cells.setdefault(a.get('cell'), []).append(p) for a, p in zip([a for a, _ in parts if not a.get('part') and len(a['tri'])], still)]; st = max(wide(step, np.concatenate(p)) for p in cells.values()) if len(cells) > 1 else wide(step, P); at = np.floor(P.min(0) / st) * st; net = at, st, along(np.round((P - at) / st).astype('i8')) if tight else None      # (all meshes of a thing on the same net of places: where two meet no gap opens between them)
     for (key, _), L in G.items():
         if max(len(L), 1): c = [a['tri'][on].ravel() for a, on, _, _ in L]
         cat = lambda f: np.concatenate([f(a, k, on, i, w) for (a, on, i, w), k in zip(L, c)]); turned = lambda uv, w: uv if not w else np.stack([uv[:, 0] * math.cos(w) - uv[:, 1] * math.sin(w), uv[:, 0] * math.sin(w) + uv[:, 1] * math.cos(w)], 1)
@@ -330,6 +330,7 @@ def mesh(F, co, nor, uv, lm, tone, mi, used, step, key, piece, a0, net=None):
     n = octa(N); dull = not F.shiny(used); n = np.floor(n / 2 + 0.5).astype('i8').clip(-63, 63) if dull else n      # (on what is dull nobody sees a direction that is one degree off: half as fine)
     row = np.concatenate([p, n, q, l[:, None], mi[:, None], np.round(tone * 255).astype('i8')[:, None]], 1)
     if seams and key[0] not in ('glass', 'contact'): row, piece = sew(row, piece, seams); p = row[:, :3]; l = row[:, 7]
+    if a0.get('cell'): o = row[:, :3].min(0); row = row - np.concatenate([o, np.zeros(row.shape[1] - 3, 'i8')]); p = row[:, :3]; at = at + o * st      # (an arm of a hall begins where it begins, so that its numbers are small enough; the net it lies on is that of the whole)
     _, first, ix = np.unique(row, axis=0, return_index=True, return_inverse=True); ix = ix.reshape(-1, 3); w = np.unique(p, axis=0, return_inverse=True)[1].reshape(-1, 3); ok = (w[:, 0] != w[:, 1]) & (w[:, 1] != w[:, 2]) & (w[:, 0] != w[:, 2])      # (triangles that have no area any more are left out)
     ix, piece = ix[ok], piece[ok]; out = []; todo = [np.arange(len(ix))]
     while todo:      # no more than 65,535 points in one mesh, and every piece of the light map in one of them
@@ -340,6 +341,7 @@ def mesh(F, co, nor, uv, lm, tone, mi, used, step, key, piece, a0, net=None):
         if not bare: M.update(uvat=R4(u0), uvstep=round(ust, 7))
         if lit: pt = lm[1][seen]; F.rects.append(pt[:, 1:]); M.update(pt=F.run('u16', pt, 5), dots=lm[2])
         if F.check is not None: F.check.append((M, r, G, lm if lit else None))      # (for tests: what must come out again)
+        if a0.get('cell'): M['arm'] = a0['cell']
         if a0.get('part'): M.update(part=a0['part'], pivot=R4(AX @ np.array(a0['pivot'])))
         if piece.any(): e = piece[k]; M['pieces'] = [[int((e < j).sum()) * 3, int((e == j).sum()) * 3] for j in range(int(piece.max()) + 1)]
         out.append(M)
@@ -349,13 +351,13 @@ def mesh(F, co, nor, uv, lm, tone, mi, used, step, key, piece, a0, net=None):
 # ------------------------------------------------------------------------- a prop
 PX = 22      # dots of light per meter on props
 KEPT = {}
-def tile(me, meta=None):      # how the light on a prop is laid out: a: its arrays, P: its pieces, wh: their size in dots; slot: the place each gets (crumbs share one), sw, at: size and place of these in a tile of W x H dots. how: 'tile'; what is small has light from six sides instead ('cube'), what is mostly leaves that of the air around it ('grid')
+def tile(me, meta=None, px=PX):      # how the light on a prop is laid out: a: its arrays, P: its pieces, wh: their size in dots; slot: the place each gets (crumbs share one), sw, at: size and place of these in a tile of W x H dots. how: 'tile'; what is small has light from six sides instead ('cube'), what is mostly leaves that of the air around it ('grid')
     k = me.name_full
     if k in KEPT: return KEPT[k]
     a = whole(me); size = a['co'].max(0) - a['co'].min(0); two = np.array([bool(says(m).get('alpha') or (says(m).get('sort') or lib_meta(says(m).get('lib')).get('sort')) == 'leaf') for m in me.materials] or [False]); lm = (meta or {}).get('lm')
     if lm == 0 or lm is None and size.max() <= SMALL: r = dict(a=a, how='cube', W=0, H=0)
     elif lm is None and two[np.minimum(a['mi'], len(two) - 1)].mean() > 0.5: r = dict(a=a, how='grid', W=0, H=0)
-    else: P = pieces(a); wh = rects(P, PX * (lm or 1)); slot, sw = share(P, wh); W = max(int(sw[:, 0].max()), int(math.ceil(math.sqrt(sw.prod(1).sum() * 1.08)))); at, H = lay(sw, W); lit(a, P, slot, sw, at, W, H); r = dict(a=a, how='tile', W=W, H=H, P=P, wh=wh, slot=slot, sw=sw, at=at)
+    else: P = pieces(a); wh = rects(P, px * (lm or 1)); slot, sw = share(P, wh); W = max(int(sw[:, 0].max()), int(math.ceil(math.sqrt(sw.prod(1).sum() * 1.08)))); at, H = lay(sw, W); lit(a, P, slot, sw, at, W, H); r = dict(a=a, how='tile', W=W, H=H, P=P, wh=wh, slot=slot, sw=sw, at=at)
     KEPT[k] = r; return r
 
 
@@ -393,25 +395,30 @@ def stamp(d, s='', more=''): h = hashlib.sha1((str(SAME) + str(more) + (json.dum
 def static(K): bpy.context.view_layer.update(); return [o for o in K.col['shell'].objects if o.type == 'MESH' and len(o.data.polygons)], [o for o in K.col['props'].objects if o.type == 'MESH']      # the shell's things, the copies of props
 
 
+def together(ms):      # which materials of a thing are drawn in one mesh (info gives them the same key): only these may share a piece of the light map, because the page finds a piece's edges in the mesh it belongs to
+    kind = lambda q: ('pic', str(q.get('lib') or [q.get('from'), q.get('own')]), *[q.get(k) for k in ('plain', 'alpha', 'two', 'glow', 'sort', 'slot')]) if 'lib' in q or 'own' in q else ('other', json.dumps({k: v for k, v in q.items() if k not in ('color', 'rough', 'metal', 'coat')}, sort_keys=True)); L = [kind(says(m)) for m in ms] or [0]; return np.array([L.index(k) for k in L])
+
+
 OUTER = ('front', 'door', 'door_l', 'door_r')      # parts that stand in the street: the light of the town falls on them, they have none of the room's
-def layout(K, px=22, wide=1024):      # where everything lies in the room's light map: shell: [things with their pieces], copies: [props with their tiles]; outer: what stands in the street
-    shell, props = static(K); S, X = [], []
+def layout(K, px=22, wide=1024):      # where everything lies in the room's light map: shell: [things with their pieces], copies: [props with their tiles]; outer: what stands in the street; shade: what only the light meets. o['one']: what lies in one plane is lit in one piece, whatever it is made of (a floor of two colors of stone)
+    shell, props = static(K); shade = [dict(o=o, a=kit.shift(whole(o.data), np.array(o.matrix_world))) for o in shell + props if o.get('shade')]; shell, props = [[o for o in L if not o.get('shade')] for L in (shell, props)]; S, X = [], []      # (shade: what is there for the light only)
     for o in shell:
         if o.get('part') in OUTER: M = np.array(o.matrix_world); X.append(dict(o=o, a=dict(kit.shift(whole(o.data), M), part=o['part'], pivot=M[:3, 3].copy()))); continue
-        
-        M = np.array(o.matrix_world); a = kit.shift(whole(o.data), M); P = pieces(a); w = rects(P, px); slot, sw = share(P, w); S.append(dict(o=o, a=a, P=P, wh=w, slot=slot, sw=sw))
+        M = np.array(o.matrix_world); a = kit.shift(whole(o.data), M); P = pieces(dict(a, mi=together(o.data.materials)[a['mi']]) if o.get('one') else a); P['z'] = P['z'] - o.get('z0', 0); w = rects(P, px * o.get('px', 1)); slot, sw = share(P, w); S.append(dict(o=o, a=a, P=P, wh=w, slot=slot, sw=sw))
+        if o.get('cell'): a['cell'] = o['cell']
         if o.get('part'): a['part'], a['pivot'] = o['part'], M[:3, 3].copy()
-    C = [dict(o=o, t=dict(a=whole(o.data), W=0, H=0, how='street') if o.get('part') in OUTER else tile(*K.kept['prop:' + o['prop']])) for o in props]; a, b = np.concatenate([np.zeros((0, 2), 'i8')] + [s['sw'] for s in S]), np.array([[c['t']['W'], c['t']['H']] for c in C if c['t']['W']], 'i8').reshape(-1, 2); (p, H), (q, G) = lay(a, wide), lay(b, wide); H = (H + 15) // 16 * 16; at = np.concatenate([p, q + [0, H]]); H += (G + 15) // 16 * 16; wh = np.concatenate([a, b]); i = k = 0      # (the room above, the copies below, so that in the packed picture no color of theirs gets into its walls)
+    dots = lambda o: min(PX, px * 1.25) if K.panes == [] and K.kept['prop:' + o['prop']][1].get('own') else PX      # (what a store in a hall makes itself comes with its own pack, so it may be lit as finely as the rest of the store)
+    C = [dict(o=o, t=dict(a=whole(o.data), W=0, H=0, how='street') if o.get('part') in OUTER else tile(*K.kept['prop:' + o['prop']], dots(o))) for o in props]; a, b = np.concatenate([np.zeros((0, 2), 'i8')] + [s['sw'] for s in S]), np.array([[c['t']['W'], c['t']['H']] for c in C if c['t']['W']], 'i8').reshape(-1, 2); (p, H), (q, G) = lay(a, wide), lay(b, wide); H = (H + 15) // 16 * 16; at = np.concatenate([p, q + [0, H]]); H += (G + 15) // 16 * 16; wh = np.concatenate([a, b]); i = k = 0      # (the room above, the copies below, so that in the packed picture no color of theirs gets into its walls)
     for s in S: s['at'] = at[i:i + len(s['sw'])]; i += len(s['sw']); lit(s['a'], s['P'], s['slot'], s['sw'], s['at'], wide, H)
     for c in C:
         t = c['t']; c['say'] = {}
         if t['W']: c['at'] = at[i]; i += 1; c['say'] = dict(lm=[round(float(v), 6) for v in (c['at'][0] / wide, c['at'][1] / H, t['W'] / wide, t['H'] / H)])
         elif t['how'] == 'cube': c['say'] = dict(cube=k); k += 1
-    return dict(shell=S, outer=X, copies=C, cubes=k, w=wide, h=int(H), fill=float(wh.prod(1).sum() / wide / H))
+    return dict(shell=S, outer=X, copies=C, shade=shade, cubes=k, w=wide, h=int(H), fill=float(wh.prod(1).sum() / wide / H))
 
 
 def pack_room(K, LOOKS=(), plan=None, light=None, out=OUT, front=False):      # light: a function that puts the light into the file (bake.py), or None. front: only what stands in the street, as a pack of its own (room_<name>_front), so that it can be there long before the room (and stays when the room comes: a front that is said to be `own` is not in the room's pack as well)
-    F = File('room', K.name + '_front' * front); J = F.J; J.update(w=K.w, d=K.d, h=K.h, front=K.front, mats=[]); extra = {s for L in LOOKS for s, v in L.items() if isinstance(v, dict) and 'lib' in v}; plan = plan or layout(K); names, made = [], {}; own = not front and bool((K.front or {}).get('own')); copies = [c for c in plan['copies'] if (c['t']['how'] == 'street' if front else not own or c['t']['how'] != 'street')]; props = [c['o'] for c in copies]; K.outline and J.update(outline=[R3(q) for q in K.outline])
+    F = File('room', K.name + '_front' * front); J = F.J; J.update(w=K.w, d=K.d, h=K.h, front=K.front, mats=[]); K.area != [-K.w / 2, 0, K.w / 2, K.d] and J.update(box=R3(K.area)); K.arms and J.update(arms=K.arms); extra = {s for L in LOOKS for s, v in L.items() if isinstance(v, dict) and 'lib' in v}; plan = plan or layout(K); names, made = [], {}; own = not front and bool((K.front or {}).get('own')); copies = [c for c in plan['copies'] if (c['t']['how'] == 'street' if front else not own or c['t']['how'] != 'street')]; props = [c['o'] for c in copies]; K.outline and J.update(outline=[R3(q) for q in K.outline])
     back = [dict(o=o, a=dict(kit.shift(whole(o.data), np.array(o.matrix_world)), part='back', pivot=np.zeros(3))) for o in __import__('fronts').understudy(K)] if front and (K.front or {}).get('own') else []      # (what stands for the room as long as it is not there itself)
     J['meshes'] = meshes(F, [(dict(a, co=a['co'] - a['pivot']) if a.get('part') else a, s['o'].data.materials) for s in ([] if front else plan['shell']) + ([] if own else plan['outer']) + back for a in [s['a']]], 0.0005, extra, tight=True)
     [bpy.data.objects.remove(s['o']) for s in back]
@@ -425,10 +432,10 @@ def pack_room(K, LOOKS=(), plan=None, light=None, out=OUT, front=False):      # 
         M = np.array(o.matrix_world); q = M[:3, :3]; s = np.linalg.norm(q, axis=0); rot = q / s; c = dict(p=names.index(o['prop']))
         if abs(rot[2, 2] - 1) < 1e-5 and np.ptp(s) < 1e-4 and np.linalg.det(q) > 0: c.update(at=R3(AX @ M[:3, 3]), h=round((180 - math.degrees(math.atan2(rot[1, 0], rot[0, 0]))) % 360, 2) + 0.0); abs(s[0] - 1) > 1e-4 and c.update(s=round(float(s[0]), 4))
         else: c['m'] = R4(np.hstack([AX @ q @ AX.T, (AX @ M[:3, 3])[:, None]]).ravel())
-        c.update(w['say']); c.update({k: plain(v) for k, v in o.items() if k != 'prop' and k[0] != '_'}); J['copies'].append(c)
-    if front: K.panes and J.update(panes=K.panes); J['need'] = [q for q in J['need']]; return F.write(out)
+        c.update(w['say']); c.update({'arm' if k == 'cell' else k: plain(v) for k, v in o.items() if k not in ('prop', 'z0', 'px') and k[0] != '_'}); J['copies'].append(c)
+    if front: K.panes is not None and J.update(panes=K.panes); J['need'] = [q for q in J['need']]; return F.write(out)
     if light: light(F)
-    J['lamps'] = [{k: v for k, v in dict(l, at=R3(AX @ np.array(l['at'])), aim=R3(AX @ np.array(l['aim'])) if l.get('aim') else None, color=R3(kit.kelvin(l['k']))).items() if v is not None} for l in K.lamps]; J.update(marks=K.marks, solid=K.solid, cams=K.cams, looks=list(LOOKS)); K.panes and J.update(panes=K.panes); K.suns and J.update(suns=K.suns)
+    J['lamps'] = [{k: v for k, v in dict(l, at=R3(AX @ np.array(l['at'])), aim=R3(AX @ np.array(l['aim'])) if l.get('aim') else None, color=R3(kit.kelvin(l['k']))).items() if v is not None} for l in K.lamps]; J.update(marks=K.marks, solid=K.solid, cams=K.cams, looks=list(LOOKS)); K.panes is not None and J.update(panes=K.panes); K.suns and J.update(suns=K.suns)
     for L in LOOKS: J['need'] += ['mat_' + v['lib'] for v in L.values() if isinstance(v, dict) and 'lib' in v and home(v['lib'])[0]] + ['prop_' + n for n in L.get('swap', {}).values() if (kit.LIB / 'props' / n / 'prop.blend').exists()]
     return F.write(out)
 

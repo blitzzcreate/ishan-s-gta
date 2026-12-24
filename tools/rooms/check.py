@@ -35,10 +35,20 @@ def flood(free, at):
     return seen
 
 
+def within(O, X, Y):      # which points lie in an outline (a store at a corner may reach in front of the line its door stands in)
+    c = np.zeros(X.shape, bool)
+    for (ax, ay), (bx, by) in zip(O, [*O[1:], O[0]]):
+        if ay != by: c ^= ((ay > Y) != (by > Y)) & (X < (bx - ax) * (Y - ay) / (by - ay) + ax)
+    return c
+
+
+def gate_in(a, b): l = math.dist(a, b); return ((a[0] + b[0]) / 2 - (b[1] - a[1]) / l * 0.45, (a[1] + b[1]) / 2 + (b[0] - a[0]) / l * 0.45)      # just inside the middle of a way in that goes from a to b
+
+
 def look(K, out):
-    f = K.front; xs, ys = np.arange(-K.w / 2 - 0.3, K.w / 2 + 0.3, CELL), np.arange(-0.6, K.d + 0.3, CELL); X, Y = np.meshgrid(xs, ys); D = away(K, X, Y)
-    cell = lambda x, y: (min(len(ys) - 1, max(0, round((y - ys[0]) / CELL))), min(len(xs) - 1, max(0, round((x - xs[0]) / CELL)))); out_ = next((m['at'] for m in K.marks if m['kind'] == 'exit' and 'at' in m), None); door = tuple(out_) if out_ else ((f['door'][0] + f['door'][1]) / 2, 0.45)      # (a home upstairs has its door elsewhere: where one goes out again)
-    inside = (Y > 0.02) & (Y < K.d) & (np.abs(X) < K.w / 2); can = flood((D > WIDE) & inside, cell(*door)); two = flood((D > 0.44) & inside, cell(*door)); bad = []
+    f = K.front; xs, ys = np.arange(-K.w / 2 - 0.3, K.w / 2 + 0.3, CELL), np.arange(min(0, *(p[1] for p in K.outline or [[0, 0]])) - 0.6, K.d + 0.3, CELL); X, Y = np.meshgrid(xs, ys); D = away(K, X, Y)
+    cell = lambda x, y: (min(len(ys) - 1, max(0, round((y - ys[0]) / CELL))), min(len(xs) - 1, max(0, round((x - xs[0]) / CELL)))); out_ = next((m['at'] for m in K.marks if m['kind'] == 'exit' and 'at' in m), None); g = f.get('gate'); door = tuple(out_) if out_ else gate_in(g['a'], g['b']) if g else ((f['door'][0] + f['door'][1]) / 2, 0.45)      # (a home upstairs has its door elsewhere: where one goes out again; a store at a corner may have it in the cut of the corner)
+    inside = within(K.outline, X, Y) if K.outline else (Y > 0.02) & (Y < K.d) & (np.abs(X) < K.w / 2); can = flood((D > WIDE) & inside, cell(*door)); two = flood((D > 0.44) & inside, cell(*door)); bad = []
     near = lambda x, y, m, r: bool((m & (np.hypot(X - x, Y - y) < r)).any()); say = bad.append
     M = {}
     for m in K.marks: M.setdefault(m['kind'], []).append(m)
@@ -118,7 +128,7 @@ def sums(K, n=16):      # where the triangles go: every prop with all its copies
     T = {}
     for c in ('shell', 'props'):
         for o in K.col[c].objects:
-            if o.type != 'MESH': continue
+            if o.type != 'MESH' or o.get('shade'): continue
             me = o.data; k = o.get('prop') or '(room) ' + o.name.split('.')[0]; q = T.setdefault(k, [0, 0])
             if not len(me.loop_triangles): me.calc_loop_triangles()
             q[0] += 1; q[1] += len(me.loop_triangles)
@@ -131,7 +141,7 @@ def behind(K, rays=2600):      # the page draws one side of every surface only, 
     from mathutils import Vector; from mathutils.bvhtree import BVHTree; V, F, who = [], [], []
     for c in ('shell', 'props'):
         for o in K.col[c].objects:
-            if o.type != 'MESH' or not len(o.data.polygons): continue
+            if o.type != 'MESH' or not len(o.data.polygons) or o.get('shade'): continue
             me = o.data; M = o.matrix_basis; k = len(V); V += [M @ v.co for v in me.vertices]; says = [__import__('json').loads(m['room']) if m and 'room' in m else {} for m in me.materials]; clear = [bool(q.get('glass') is not None or q.get('two') or q.get('alpha')) for q in says]; n = o.get('prop') or o.name.split('.')[0]
             for p in me.polygons:
                 if clear and clear[min(p.material_index, len(clear) - 1)]: continue

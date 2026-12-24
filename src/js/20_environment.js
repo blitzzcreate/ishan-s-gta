@@ -111,7 +111,7 @@ void main() {
 
 // ----------------------------------------------------------------------------- the dome
 const DOME_GLSL = SKYUV_GLSL + NOISE_GLSL + `
-uniform sampler2D tSky, tCloud; uniform vec3 uSunD, uSunCol, uMoonD, uGround; uniform float uAmt, uNight, uCity, uTurn, uEnv, uStars;
+uniform sampler2D tSky, tCloud; uniform vec3 uSunD, uSunCol, uMoonD, uGround; uniform float uAmt, uNight, uCity, uTurn, uEnv, uStars, uIn;
 vec3 dome( vec3 d ) {
  vec3 e = vec3( d.x, max( d.y, 0.0 ), d.z ); vec3 c = texture2D( tSky, skyUV( e ) ).rgb * uAmt; float h = max( d.y, 0.0 );
  c += uNight * ( vec3( 0.0030, 0.0048, 0.0115 ) + vec3( 0.0045, 0.0050, 0.0090 ) * exp( - h * 3.0 ) ) + uCity * vec3( 0.060, 0.038, 0.022 ) * ( exp( - h * 9.0 ) * 0.55 + 0.45 * exp( - h * 2.6 ) * 0.25 );
@@ -130,9 +130,10 @@ vec3 dome( vec3 d ) {
  if ( uEnv < 0.5 && uNight < 1.0 ) { float a = acos( min( s, 1.0 ) ), o = 1.0 - k.a; c += uSunCol * ( smoothstep( 0.0125, 0.0105, a ) * 26.0 * o * o * o + 0.55 * exp( - a * 34.0 ) + 0.11 * exp( - a * 9.0 ) ); }
  c = c * ( 1.0 - k.a ) + k.rgb;
  if ( uEnv < 0.5 ) c = mix( c, uGround * texture2D( tSky, vec2( 0.5, 0.8 ) ).rgb * uAmt * 0.35, smoothstep( -0.012, -0.06, d.y ) );      // below the horizon it is dark: a hair's breadth between two pieces of ground must not shine
+ if ( uIn > 0.0 ) c += uIn * vec3( 0.019, 0.058, 0.168 ) * ( 1.0 - 0.4 * h );      // (uIn: from a warmly lit hall, up through its glass, the night is deep blue to the eye)
  return c;
 }`;
-const domeU = () => ({ tSky: { value: null }, tCloud: { value: null }, uSunD: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Color() }, uMoonD: { value: new THREE.Vector3(0, 1, 0) }, uGround: { value: new THREE.Color() }, uAmt: { value: 1 }, uNight: { value: 0 }, uCity: { value: 0 }, uTurn: { value: 0 }, uEnv: { value: 0 }, uStars: { value: 0 } });
+const domeU = () => ({ tSky: { value: null }, tCloud: { value: null }, uSunD: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Color() }, uMoonD: { value: new THREE.Vector3(0, 1, 0) }, uGround: { value: new THREE.Color() }, uAmt: { value: 1 }, uNight: { value: 0 }, uCity: { value: 0 }, uTurn: { value: 0 }, uEnv: { value: 0 }, uStars: { value: 0 }, uIn: { value: 0 } });
 const domeV = 'varying vec3 vD;\nvoid main() { vD = ( modelMatrix * vec4( position, 0.0 ) ).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }';
 const sky = new THREE.Mesh(new THREE.SphereGeometry(6000, 48, 24), new THREE.ShaderMaterial({ uniforms: domeU(), vertexShader: domeV, fragmentShader: 'varying vec3 vD;\n' + DOME_GLSL + '\nvoid main() { gl_FragColor = vec4( dome( normalize( vD ) ), 1.0 );\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}', side: THREE.BackSide, depthWrite: false, fog: false }));
 sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);

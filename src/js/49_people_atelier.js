@@ -39,8 +39,8 @@ const TEST = {}, MAXANISO = 1, HDR_OK = false, D2R = Math.PI / 180, SKIN_DATA = 
 const mkCanvas = ( w, h ) => { const c = new OffscreenCanvas( w, h ); c.getContext( '2d', { willReadFrequently: true } ); return c; };
 ${Object.entries(tools).map(([k, f]) => `const ${k} = ${say(f)};`).join('\n')}
 const V3 = { ${Object.entries(V3).map(([k, f]) => `${k}: ${say(f)}`).join(',\n')} };
-const HUMAN_DATA = '`;
-      const text = t.slice(a, b); heard = Date.now(); for (let i = 0; i < N; i++) { const url = URL.createObjectURL(new Blob([`const PART = ${i};\n`, head, HUMAN_DATA, "';\n", text, `\n( ${work} )();`], { type: 'text/javascript' })), shop = new Worker(url); shops.push(shop); URL.revokeObjectURL(url);
+const HUMAN_DATA = "`;
+      const u = t.indexOf('const UNPACK = ' + '(() =>'), text = t.slice(u, t.indexOf('\n})();', u) + 6) + '\n' + t.slice(a, b); heard = Date.now(); for (let i = 0; i < N; i++) { const url = URL.createObjectURL(new Blob([`const PART = ${i};\n`, head, HUMAN_DATA, '";\n', text, `\n( ${work} )();`], { type: 'text/javascript' })), shop = new Worker(url); shops.push(shop); URL.revokeObjectURL(url);
       shop.onmessage = e => { heard = Date.now(); const o = e.data; free[i] = o.free; if (!o.lots.length) { T.failed.add(o.name); return; } got.set(o.name, o); T.made++; T.last = performance.now(); if (!T.first) T.first = T.last; }; shop.onerror = e => { if (window.TEST) console.error('tailor: ' + e.message + ' ' + e.lineno); close(); }; }
     } catch (e) { if (window.TEST) console.error(e); close(); }
   }

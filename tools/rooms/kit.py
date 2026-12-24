@@ -61,11 +61,15 @@ def named(names): return ([n for n in names if n == 'prop'] or [n for n in names
 
 
 class Kit:
-    def __init__(K, name, w, d, h, front=None, seed=1, panes=None, suns=None, outline=None):
-        # front: the opening in the front wall. glass: [x0, x1] from the first pane to the last, with the door in it; sill, head: from what height to what height the panes go (a door goes to the floor); door: [x0, x1]; hinge: 'l' or 'r'
-        # panes: all glazed openings, if there are others than the front: [dict(a=[x, y], b=[x, y], z0=, z1=), ...], a and b its left and right end as seen from inside. suns: [[heading, height], ...] in degrees: where the sun stands for this room by day and at sunset (180: it shines straight in through the front), if that is known. outline: [[x, y], ...] of the floor, if the room is no plain box
-        bpy.ops.wm.read_factory_settings(use_empty=True); K.name, K.w, K.d, K.h = name, w, d, h; K.rnd = random.Random(seed); K.panes, K.suns, K.outline = panes, suns, outline
-        K.front = dict(glass=[-2.9, 2.9], sill=0.45, head=2.85, door=[1.45, 2.45], hinge='r', wall=0.24); K.front.update(front or {})
+    def __init__(K, name, w, d, h, front=None, seed=1, panes=None, suns=None, outline=None, box=None, air=None):
+        # front: the opening in the front wall (False: it has none, one comes in elsewhere). glass: [x0, x1] from the first pane to the last, with the door in it; sill, head: from what height to what height the panes go (a door goes to the floor); door: [x0, x1]; hinge: 'l' or 'r'
+        # panes: all glazed openings, if there are others than the front: [dict(a=[x, y], b=[x, y], z0=, z1=), ...], a and b its left and right end as seen from inside. suns: [[heading, height], ...] in degrees: where the sun stands for this room by day and at sunset (180: it shines straight in through the front), if that is known ([]: it never gets in). outline: [[x, y], ...] of the floor, if the room is no plain box
+        # A hall with skylights and several floors: box: [x0, y0, x1, y1], where it lies, if its origin is not the middle of a front. air: [along, up], meters from one point in the air to the next (0.6 and 0.45 in a room). A pane may lie overhead: dict(quad=[four corners [x, y, z] in turn]) or dict(disc=[x, y, z, radius]), milky glass that shines evenly down; k: how bright against the open sky (1)
+        # What stands in a hall says to which arm of it it belongs: o['cell'] = 'N1.2' (each is drawn by itself, so that the page can leave out what nobody sees; none longer than 65 m), o['z0'] = 5.4: how high its floor lies, o['px'] = 1.6: how much finer its light is than that of the rest. K.arms: what the page has to know of the arms, handed on as it is
+        # panes=[]: no daylight at all (a store in a hall): then its points in the air are a meter apart if it says nothing else, and what it makes itself with K.own is lit no finer than the rest of it. o['shade'] = 1 on a thing, or K.put(..., shade=1): it is there for the light only, it throws its shadow and its color, but the page never sees it: a stand-in for what the page puts there itself
+        bpy.ops.wm.read_factory_settings(use_empty=True); K.name, K.w, K.d, K.h = name, w, d, h; K.area = [float(v) for v in box or (-w / 2, 0, w / 2, d)]; K.rnd = random.Random(seed); K.panes, K.suns, K.outline, K.air, K.arms = panes, suns, outline, air or ((1.0, 0.8) if panes == [] else None), None
+        if box: K.w, K.d = K.area[2] - K.area[0], K.area[3] - K.area[1]
+        K.front = None if front is False else dict(dict(glass=[-2.9, 2.9], sill=0.45, head=2.85, door=[1.45, 2.45], hinge='r', wall=0.24), **(front or {}))
         K.sc = bpy.context.scene; K.marks, K.solid, K.cams, K.lamps, K.slots = [], [], {}, [], {}; K.mats = {}; K.lost = set(); K.kept = {}
         K.col = {};
         for n in ('shell', 'props', 'lamps', 'out'): c = bpy.data.collections.new(n); K.sc.collection.children.link(c); K.col[n] = c
@@ -315,8 +319,8 @@ class Kit:
         v, u = (np.arange(h) + 0.5) / h * math.pi - math.pi / 2, (np.arange(w) + 0.5) / w * 2 * math.pi - math.pi; v, u = np.meshgrid(v, u, indexing='ij'); x, y = -np.cos(u) * np.cos(v), np.sin(u) * np.cos(v); t = -turn * D2R; y1 = math.sin(t) * x + math.cos(t) * y; q = np.maximum(0, -y1) * np.cos(v) * (math.pi / h) * (2 * math.pi / w) / math.pi; return top, [float(z) for z in (a * q[..., None]).sum((0, 1))]
 
     def front_of_test(K):      # a plain front for test pictures, where the game puts its own: the wall's thickness round the opening, frames, a door
-        if K.panes or K.kept.get('front'): return
+        if not K.front or K.panes or K.kept.get('front'): return
         K.kept['front'] = 1; f = K.front; (a, b), s, e, (p, q) = f['glass'], f['sill'], f['head'], f['door']; t = f['wall']; W, D = K.paint('#b8a794', 0.8), K.paint('#1d1f21', 0.4); B = lambda *v, m=D: K.box('test_front', *v, m, col='out'); y0, y1 = -t / 2 - 0.03, -t / 2 + 0.03; w = max(K.w / 2, abs(a), abs(b)) + 0.3
         B(-w, -t, 0, a, -0.003, K.h, m=W); B(b, -t, 0, w, -0.003, K.h, m=W); B(a, -t, e, b, -0.003, K.h, m=W); B(a, -t, 0, p, -0.003, s, m=W); q < b and B(q, -t, 0, b, -0.003, s, m=W); B(a, y0, e - 0.05, b, y1, e); B(a, y0, s, p, y1, s + 0.05); q < b and B(q, y0, s, b, y1, s + 0.05); [B(x, y0, 0, x + 0.05, y1, e) for x in (a, p - 0.05, q, b - 0.05)]; n = max(1, round((p - a) / 1.6)); [B(a + (p - a) * i / n - 0.02, y0, s, a + (p - a) * i / n + 0.02, y1, e) for i in range(1, n)]; B(-w - 3, -8, -0.03, w + 3, -t, -0.012, m=K.paint('#8f8b84', 0.9))
 
-    def count(K): return sum(len(o.data.loop_triangles) or (o.data.calc_loop_triangles() or len(o.data.loop_triangles)) for c in ('shell', 'props') for o in K.col[c].objects if o.type == 'MESH')
+    def count(K): return sum(len(o.data.loop_triangles) or (o.data.calc_loop_triangles() or len(o.data.loop_triangles)) for c in ('shell', 'props') for o in K.col[c].objects if o.type == 'MESH' and not o.get('shade'))

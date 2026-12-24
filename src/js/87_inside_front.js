@@ -37,23 +37,27 @@ const SHOPFRONT = (() => {
   // ----------------------------------------------------------------------------- the glass
   // It mirrors by its angle, and lets through what it does not mirror. What it mirrors: the street itself, where a picture of that has been taken for it (mirror), else the sky and, low down, the houses across the street, as the panes in the walls do
   const MIR = { tMir: { value: null }, uMirM: { value: new THREE.Matrix4() } }, live = new Set();      // live: the fronts that are there
-  function glassMat() {            // (one for each front, all of one program: .k says how much of the picture of the street is seen in this one)
+  function glassMat(mall) {        // (one for each front, all of one program: .k says how much of the picture of the street is seen in this one. mall: it hangs in the hall of a mall, or in one of its stores: it mirrors whichever of the two the eye is in, never the street, and a single sheet of it mirrors less)
     const m = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.035, metalness: 1, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, side: THREE.DoubleSide });
     m.k = { value: 0 }; m.onBeforeCompile = sh => {
-      withGU(sh); Object.assign(sh.uniforms, MIR, { uMirK: m.k }); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPW;').replace('#include <project_vertex>', '#include <project_vertex>\n vPW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPW; uniform sampler2D tMir; uniform mat4 uMirM; uniform float uMirK;\nfloat hq( float a, float b ) { return fract( sin( dot( vec2( a, b ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }')
+      withGU(sh); Object.assign(sh.uniforms, MIR, { uMirK: m.k, uMall: { value: mall ? 1 : 0 } }); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPW;').replace('#include <project_vertex>', '#include <project_vertex>\n vPW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPW; uniform sampler2D tMir; uniform mat4 uMirM; uniform float uMirK, uMall;\nfloat hq( float a, float b ) { return fract( sin( dot( vec2( a, b ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }')
         .replace('#include <lights_fragment_maps>', `
  #ifdef ROOMY
- gRoom = gl_FrontFacing ? 0.0 : step( 0.5, uRoomE.w );      // (from outside it mirrors the street, from inside the room)
+ if ( uMall > 0.5 ) { gHP = ( uHallI * vec4( vPW, 1.0 ) ).xyz; gRP = ( uRoomI * vec4( vPW, 1.0 ) ).xyz; }
+ gHall = uMall > 0.5 ? step( 0.5, uEye0.w ) : gl_FrontFacing ? step( 1e-3, gHall ) : 0.0; gRoom = uMall > 0.5 ? 1.0 : gl_FrontFacing ? gHall : step( 0.5, uRoomE.w );      // (from outside it mirrors the street, from inside the room)
  #endif
  #include <lights_fragment_maps>
  if ( gl_FrontFacing ) { vec3 R = inverseTransformDirection( reflect( - geometry.viewDir, geometry.normal ), viewMatrix ); float az = atan( R.x, R.z ) * 6.0, top = sqrt( max( 1.0 - gOpen, 0.0 ) ) * 1.25 + 0.10 * ( hq( floor( az * 1.7 ), 4.0 ) - 0.35 ), k = smoothstep( top + 0.02, top - 0.02, R.y ) * step( 0.0, R.y );
   #ifdef AROUND
   k *= 1.0 - gAr;      // (the real houses, where they are in the picture of the street: 21_around.js)
   #endif
+  #ifdef ROOMY
+  k *= 1.0 - max( gHall, uMall );      // (in a mall there are none)
+  #endif
   radiance = mix( radiance, irradiance * RECIPROCAL_PI * 0.16 + iblIrradiance * 0.05, k * 0.85 ); }`)
         .replace('#include <premultiplied_alpha_fragment>', `
- { float fz = 0.14 + 0.86 * pow( 1.0 - clamp( abs( dot( normalize( vViewPosition ), normal ) ), 0.0, 1.0 ), 5.0 ); fz = min( fz, 0.94 );
+ { float fz = 0.14 + 0.86 * pow( 1.0 - clamp( abs( dot( normalize( vViewPosition ), normal ) ), 0.0, 1.0 ), 5.0 ); fz = min( fz, 0.94 ); if ( uMall > 0.5 ) { float f1 = min( ( fz - 0.10 ) * 1.1, 0.28 ); gl_FragColor.rgb *= f1 / fz; fz = f1; }
   if ( uMirK > 0.0 && gl_FrontFacing ) { vec4 q = uMirM * vec4( vPW, 1.0 ); vec2 u = q.xy / q.w * 0.5 + 0.5; vec3 fl = normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) ); u += ( normal.xy - fl.xy * sign( dot( fl, normal ) ) ) * 0.35; gl_FragColor.rgb = mix( gl_FragColor.rgb, texture2D( tMir, clamp( u, 0.002, 0.998 ) ).rgb * fz, uMirK ); }
   #ifdef ROOMY
   if ( ! gl_FrontFacing && uRoomN.w > 0.5 ) gl_FragColor.rgb = vec3( 0.0 );      // (by night the room hangs a true mirror of its own there: windows, 53_interior.js)
@@ -199,5 +203,5 @@ const SHOPFRONT = (() => {
   const queue = []; const later = f => { queue.push(f); }, step = () => { const f = queue.shift(); if (f) try { f(); } catch (e) { console.error(e); } };
   // the shaders of all this are asked for with those of the streets, behind the loading screen (POST.ahead looks through all there is in the scene, seen or not)
   if (POST.on && !TEST.nogate) { const g = new THREE.Group(), t = texFrom(mkCanvas(4, 4)), q = new THREE.PlaneGeometry(0.1, 0.1); g.visible = false; for (const m of [glassMat(), foilMat(t), std({ map: t, roughness: 0.8 }), neon('#ffffff')]) { const o = new THREE.Mesh(q, m); o.receiveShadow = true; g.add(o); } scene.add(g); }
-  return { build, boxes, mirror, step, mats, solid };
+  return { build, boxes, mirror, step, mats, solid, glass: glassMat };
 })();
