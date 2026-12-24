@@ -530,11 +530,11 @@ if (HILL) ROADSIDE.part('hill', k => {
 if (HILL) ROADSIDE.part('hill', k => {
   const { near, far, low } = HILL.plants, K = HILL.kit, { DS } = HILL, o = { sq: k.sq, parent: k.G }, over = n => ({ polygonOffset: true, polygonOffsetFactor: -n, polygonOffsetUnits: -n * 2 }); 
   // The plants have squares of their own, small ones: so only the few close by are drawn leaf for leaf, and none that is out of view, but for the shadows of the trees by the road
-  const see = new Squares(24, k.G), shade = new Squares(24, k.G), both = { add(meshes, inst, tinted, to, from) { if (tinted) see.add(meshes, inst, tinted, to, from); else if (inst[0].k.name === 'fern' || inst[0].k.name === 'tuft') for (const m of meshes) m.parent.remove(m); else shade.add(meshes, inst, tinted, to, from); } };
-  FLORA.plant(near, both, k.G); FLORA.plant(far, both, k.G, true); FLORA.plant(low, both, k.G); 
+  const see = new Squares(24, k.G), shade = new Squares(24, k.G), both = { add(meshes, ...o) { (meshes[0].castShadow ? shade : see).add(meshes, ...o); } };
+  FLORA.plant(near, both, k.G); FLORA.plant(far, both, k.G, true); FLORA.plant(low, both, k.G); both.due();
   // (Seen from high above no tree is close by, and the flat pictures that stand for the far ones are made to be looked at from the side: then all of them are the simpler model)
   for (const S of see.sets) { if (S.far === 70) S.far = 105; if (S.near === 70) S.near = 105; }      // (the woods are looked at from closer by than what FLORA calls away)
-  let above = false; const was = see.sets.map(S => [S.near, S.far]), high = { 34: -1e9, 105: 190, 120: 190 };      // (the distances where one gives way to the next: 43_flora.js)
+  let above = false; const was = see.sets.map(S => [S.near, S.far]), high = { [FLORA.FULL]: -1e9, [FLORA.LOW]: -1e9, 105: 190, [FLORA.LITE]: 190 };      // (the distances where one gives way to the next: 43_flora.js)
   k.view(cam => {
     if (above !== cam.position.y > 80) { above = !above; see.sets.forEach((S, i) => { const [a, b] = was[i]; S.near = above && high[a] || a; S.far = above && high[b] || b; S.was.fill(2); }); }
     see.update(cam, 0, 20); shade.update(cam);

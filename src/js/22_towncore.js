@@ -42,6 +42,10 @@ function groundS(x, z) {       // -> 0 (none of it ground) to 255
 const onGroundS = (x, z) => groundS(x, z) > 127.5;
 const BLD = D.buildings.map(b => { const pts = pairs(b.pts); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); } return Object.assign({}, b, { P: pts, x0, x1, z0, z1 }); });
 function buildingAt(x, z) { for (const b of BLD) if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && inPoly(x, z, b.P)) return b; return null; }
+// Meydenbauer Bay and the big lake behind it begin past the southwest corner of Bellevue's map. Nobody gets there, but whoever looks out of a tower sees them (87_dwell.js): a hole in the plain out there (30_ground.js), with water in it;
+// hills, woods and houses keep off it (34_outskirts.js)
+const FAR_LAKE = TOWN_ID === 'bellevue' ? [[[-2598, 2560, -1880, 2560, -1790, 2140, -1620, 1760, -1505, 1430, -1555, 1120, -1420, 860, -1330, 560, -1385, 290, -1300, 40, -1345, -190, -1420, -345, -1385, -470, -1240, -530, -1120, -486, -1010, -462, -930, -470, -884, -520, -905, -590, -966, -668, -1050, -760, -1165, -905, -1240, -1060, -1330, -1210, -1405, -1430, -1378, -1690, -1452, -2110, -1408, -2560, -2598, -2560]]] : [];
+if (FAR_LAKE.length) addFlat(FAR_LAKE, WATER_Y, waterMat, 1 / 26);
 if (D.lake && D.lake.length) addFlat(D.lake, WATER_Y, waterMat, 1 / 26);   // open water: a polygon mesh (no water under the land), with moving ripples and sky reflection
 // Where the town puts nothing of its own: on the land of the roads that lead out of it, or of the freeway (15_links.js: kept), and, given t, beside its railway, whose trains run on past the
 // map. r: nor within r meters of such land; t: nor within t meters (24 at most) of the middle of a track

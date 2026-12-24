@@ -407,7 +407,7 @@ void main() {
   }
   function everybody(t, a, l) {
     const S = troupe.see, R = troupe.mirror; if (!sets.near && !S) return; const lo = POST.Q.level < 2, hi = POST.Q.level > 2; for (const k in sets) sets[k].n = 0; if (S) { S.begin(); R.begin(); }
-    for (const p of FOLK) { hold(p, t, a, l); const e = p.m.elements, d = Math.hypot(e[12] - eye.x, e[14] - eye.z); if (p.me) { const yes = U.uCabK.value.y > 6 || U.uCabK.value.x < 0.4, f = myself(); f.show(yes); if (yes) { const o = { look: clamp(gaze.x, -1.25, 1.25) * 0.85, sway: clamp(-l * 0.03, -0.1, 0.1) }; if (f.sit) f.sit('train', t, o); else AVATAR.MOVE.sit(f, 'train', t, o); f.v[15] += clamp(-gaze.y, -0.5, 0.5) * 0.7; f.at(p.x, eye.y - 0.825 * (f.tall || 1), p.z - 0.06, 0); if (!f.sit && f.hip) f.root.matrix.multiply(f.hip); } continue; }
+    for (const p of FOLK) { hold(p, t, a, l); const e = p.m.elements, d = Math.hypot(e[12] - eye.x, e[14] - eye.z); if (p.me) { const yes = U.uCabK.value.y > 6 || U.uCabK.value.x < 0.4, f = myself(); f.show(yes && !!f.made); if (yes && f.made) { const o = { look: clamp(gaze.x, -1.25, 1.25) * 0.85, sway: clamp(-l * 0.03, -0.1, 0.1) }; if (f.sit) f.sit('train', t, o); else AVATAR.MOVE.sit(f, 'train', t, o); f.v[15] += clamp(-gaze.y, -0.5, 0.5) * 0.7; f.at(p.x, eye.y - 0.825 * (f.tall || 1), p.z - 0.06, 0); if (!f.sit && f.hip) f.root.matrix.multiply(f.hip); } continue; }
       if (S) { const w = p.v.who; if (!w || !w.lots && !G.parent || !PEOPLE.ready(w)) continue; live(p, t, a, l); PEOPLE.close(w, d); const q = (d < 3.6 ? 0 : d < 8 ? 1 : 2) + (lo ? 1 : 0), i = S.row(p.m.elements, p.fig.v, w, p.fig.hip), j = R.row(p.m.elements, p.fig.v, w, p.fig.hip); for (const L of w.lots) { S.put(L, q, i); S.cast(L, 2, i); R.put(L, q + 1, j); } continue; }      // (the pieces they are made of are made with everybody else's behind the loading screen, not here)
       if (d < 3.4 && hi && sets.near.n < sets.near.cap) { put(sets.near, e, p.v); put(sets.mirror, e, p.v); } else put(d < (lo ? 3 : 7) ? sets.mid : sets.far, e, p.v); put(sets.shade, e, p.v); }
     for (const k in sets) { const s = sets[k]; s.m.count = s.n; s.m.visible = s.n > 0; s.m.instanceMatrix.updateRange.count = s.n * 16; s.m.instanceMatrix.needsUpdate = true; s.V.updateRange.count = s.n * 24; s.V.needsUpdate = true; } if (S) { S.end(); R.end(); }
@@ -445,7 +445,7 @@ void main() {
     if (PEOPLE.on) company(); else {
     const M = MAN.mat.clone(); M.defines = Object.assign({}, MAN.mat.defines); delete M.defines.LAMP_DIR; M.onBeforeCompile = MAN.mat.onBeforeCompile; M.customProgramCacheKey = MAN.mat.customProgramCacheKey; inside(M, HV[0], false, '', 'both');
     sets.near = crowd(MAN.geo(2), M, 8, [0]); sets.mid = crowd(MAN.geo(1), M, 24, [0, SIT]); sets.far = crowd(MAN.geo(0), M, 32, [0, SIT]); sets.mirror = crowd(MAN.geo(1), M, 9, [SIT]); sets.shade = crowd(MAN.geo(0), SHADE_ONLY, 48, [0], true); }
-    bendTo(0); for (const s of [10, 17, 3]) dress({ to: 'Bellevue Downtown', seed: s }); return made;      // (three companies take turns, trip by trip: 88_ride.js. All of them are known from now on, so that their clothes are made behind the loading screen)
+    bendTo(0); for (const s of [10, 17, 3]) dress({ to: 'Bellevue Downtown', seed: s, plain: true }); return made;      // (three companies take turns, trip by trip: 88_ride.js. All of them are known from now on, so that their clothes are made behind the loading screen. plain: the player's own are not needed for that)
   }
   function see(cam, yaw = eye.yaw, pitch = eye.pitch) {
     G.updateWorldMatrix(true, false); const M = G.matrixWorld, p = new THREE.Vector3(eye.x, eye.y, eye.z).applyMatrix4(M), d = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).transformDirection(M), u = new THREE.Vector3(0, 1, 0).transformDirection(M); cam.position.copy(p); cam.quaternion.setFromRotationMatrix(_a.lookAt(p, d.add(p), u));
@@ -459,7 +459,7 @@ void main() {
     }
     person(seed + 'a', { how: 'phone', also: 0, near: true, x: 0.92, z: 2.98, y: 0, h: -1.2 }); person(seed + 'b', { how: 'pole', near: true, x: -0.36, z: 3.06, y: 0, h: 0.62 }); person(seed + 'c', { how: 'strap', near: true, x: -0.14, z: 1.42, y: 0, h: -1.45 }); if (r() < 0.6) person(seed + 'd', { how: 'pole', x: 0.36, z: -2.02, y: 0, h: -1.8 });
     bagAt(0.99, 0.672, 1.11 + 0.20, Math.PI * 0.94, 2 + Math.floor(r() * 3));      // (somebody's things are on the seat ahead)
-    person('me', { me: true, sit: true, how: 'still', x: eye.x, z: eye.z + 0.07, y: eye.y - 1.235, h: 0, look: SAGA.CAST.You.look, fit: { up: 2, low: 0, car: 0, hand: 0 } }); myself().dress(AVATAR.me); everybody(0, 0, 0);
+    person('me', { me: true, sit: true, how: 'still', x: eye.x, z: eye.z + 0.07, y: eye.y - 1.235, h: 0, look: SAGA.CAST.You.look, fit: { up: 2, low: 0, car: 0, hand: 0 } }); const f = myself(); if (!o.plain) f.dress(AVATAR.me); everybody(0, 0, 0);
   }
   function doors(k, side) { const a = HV[0].uCabH.value, b = HV[1].uCabH.value; if (side !== -1) a.x = b.y = k; if (side !== 1) a.y = b.x = k; }
   const sw = { z: 0, vz: 0, x: 0, vx: 0, a: 0, l: 0, b: 0, t: 0, lamp: 0 };

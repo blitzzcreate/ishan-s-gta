@@ -1,2 +1,7 @@
 __pycache__/
 .DS_Store
+
+# the library for tools/rooms (too big for the repository), and what the tools try out
+/lib
+/work
+src/data/rooms/room_demo.bin

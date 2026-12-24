@@ -197,7 +197,7 @@ const backdrop = new THREE.Mesh(new THREE.CylinderGeometry(5200, 5200, 640, 96, 
 // ----------------------------------------------------------------------------- the lake: waves of two sizes drifting across each other, dark where you look down into it, sky where you look along it
 const waterMat = new THREE.MeshStandardMaterial({ color: C(0x0d2a30), roughness: 0.075, metalness: 0, envMapIntensity: 1.0, side: THREE.DoubleSide });
 waterMat.onBeforeCompile = sh => {
-  withGU(sh); sh.uniforms.tWave = { value: TX.waterN }; sh.uniforms.tNoise = { value: TX.noise };
+  withGU(sh, true); sh.uniforms.tWave = { value: TX.waterN }; sh.uniforms.tNoise = { value: TX.noise };
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vWP = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; uniform sampler2D tWave, tNoise; uniform float uTime;')
     .replace('#include <normal_fragment_maps>', `

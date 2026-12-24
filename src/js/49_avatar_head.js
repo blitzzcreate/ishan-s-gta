@@ -34,6 +34,7 @@
   const seam = (K, P, t, color, r = 0.0009, v0 = 0.02, v1 = 0.97) => K.tube(Array.from({ length: 13 }, (_, i) => P(t, lerp(v0, v1, i / 12), 0.0003)), r, { ...K.on('head'), kind: 'cloth', color, shade: () => 0.70 }, 5);
   const strip = (K, P, v0, v1, off, o, n = 56) => K.skin((a, v) => P(Math.PI / 2 - a, lerp(v0, v1, v), off * Math.sin(Math.min(1, Math.max(0, v * 0.94 + 0.03)) * Math.PI) + 0.0006), n, 4, { ...K.on('head'), out: [0, HY + 0.05, 0.03], ...o });      // (a band round a crown)
   // a hat: rim(t): where its edge is, which is what the hair is told (flat above it: 49_avatar_hair.js); room: how much space it leaves for hair
+  const mixDark = v => (v >> 16 & 255) * 0.42 << 16 | (v >> 8 & 255) * 0.42 << 8 | (v & 255) * 0.42;
   const hat = (id, name, o) => AVATAR.item('hat', id, Object.assign({ name, odds: 0.3, cover: () => ({ hair: 0.05 }) }, o));
   const slope = (front, side, back) => { const f = pchip([[0, front], [Math.PI / 2, side], [Math.PI, back]]); return t => { t = Math.abs(t) % TAU; return f(t > Math.PI ? TAU - t : t); }; };
 
@@ -58,6 +59,11 @@
   hat('wide', 'Wide brim', { rim: slope(0.076, 0.056, 0.036), room: 0.004, odds: 0.25, make(K, c) {
     const P = crown(fit(K), { rim: slope(0.072, 0.056, 0.036), y1: 0.176, off: 0.0078, top: 3.2, more: (t, v, q) => -0.020 * Math.exp(-Math.pow(q[0] / 0.020, 2)) * SM(0.55, 0.95, v) * SM(-0.05, 0.02, q[2]) - 0.010 * SM(0.45, 0.8, v) * Math.pow(Math.max(0, Math.cos(Math.abs(t) - 0.75)), 8) }), o = { color: c.hatC, kind: 'cloth' }; K.skin(round(P), 64, 18, { ...K.on('head'), ...o, out: [0, HY, 0.03] }); strip(K, P, 0.0, 0.17, 0.0012, { kind: 'shiny', color: c.hat2 });
     brim(K, P, { half: Math.PI, far: t => [0.078, 0.004 - 0.012 * Math.pow(Math.sin(t), 2) + 0.006 * Math.cos(t)], thick: 0.0032, bow: 1.8, n: 64, under: c.hatC }, o);
+  } });
+  hat('fedora', 'Felt fedora', { rim: slope(0.076, 0.056, 0.036), room: 0.004, odds: 0, shop: true, make(K, c) {      // (only in the stores: 87_wares.js)
+    const P = crown(fit(K), { rim: slope(0.072, 0.056, 0.036), y1: 0.184, off: 0.0078, top: 3.5, lean: t => -0.05, more: (t, v, q) => -0.021 * Math.exp(-Math.pow(q[0] / 0.017, 2)) * SM(0.62, 0.96, v) * SM(-0.09, 0.03, q[2]) - 0.0145 * SM(0.42, 0.80, v) * Math.pow(Math.max(0, Math.cos(Math.abs(t) - 0.62)), 9) }), o = { color: c.hatC, kind: 'wool' }, band = mixDark(c.hatC); K.skin(round(P), 64, 20, { ...K.on('head'), ...o, out: [0, HY, 0.03] }); strip(K, P, 0.0, 0.165, 0.0011, { kind: 'cloth', color: band });
+    K.box(P(Math.PI / 2, 0.085, 0.0042), [0.0024, 0.0110, 0.0085], { ...K.on('head'), kind: 'cloth', color: band }); for (const s of [1, -1]) K.box(P(Math.PI / 2 + s * 0.17, 0.085, 0.0032), [0.0018, 0.0125, 0.0100], { ...K.on('head'), kind: 'cloth', color: band });      // the bow at the side
+    brim(K, P, { half: Math.PI, far: t => [0.058 + 0.004 * Math.cos(t), -0.004 + 0.018 * Math.pow(Math.max(0, Math.cos(t)), 1.5) - 0.013 * Math.pow(Math.max(0, -Math.cos(t)), 1.2) - 0.007 * Math.pow(Math.sin(t), 2)], thick: 0.0030, bow: 1.7, n: 64, under: c.hatC }, o);
   } });
   hat('cowboy', 'Cowboy hat', { rim: slope(0.076, 0.056, 0.036), room: 0.004, odds: 0.08, make(K, c) {
     const P = crown(fit(K), { rim: slope(0.072, 0.056, 0.036), y1: 0.196, off: 0.0078, top: 3.6, more: (t, v, q) => -0.026 * Math.exp(-Math.pow(q[0] / 0.016, 2)) * SM(0.6, 0.95, v) - 0.014 * SM(0.40, 0.8, v) * Math.pow(Math.max(0, Math.cos(Math.abs(t) - 0.85)), 10) }), o = { color: c.hatC, kind: 'cloth' }; K.skin(round(P), 64, 20, { ...K.on('head'), ...o, out: [0, HY, 0.03] }); strip(K, P, 0.0, 0.10, 0.0014, { kind: 'leather', color: c.hat2 });

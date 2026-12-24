@@ -6,7 +6,7 @@
 //   CLOSET.enter(), exit(), layout(), update(dt, t), clear()       called by the garage (86_garage.js). clear: nobody stands where the car wants to go
 //   CLOSET.key(e)               a key was pressed while it is open -> whether it was one of its own
 // What this screen makes of the lists beyond what 49_avatar.js says: a field's `see` can also be 'eyes', 'mouth' or 'side' (the face from the side); a field or an item with hide: true is not offered; an item's
-// `odds` (0 to 1) says how likely chance is to pick it; a ready-made look with kind: 'face' is a face to start from and not an outfit.
+// `odds` (0 to 1) says how likely chance is to pick it, one with shop: true has to be bought in a store first (WARES, 87_wares.js); a ready-made look with kind: 'face' is a face to start from and not an outfit.
 // =====================================================================================
 const CLOSET = (() => {
   const { FIELDS, BY, ITEMS, LOOKS } = AVATAR, gs = GARAGE.scene, cam = GARAGE.camera, ROOM = GARAGE.room, box = $('garage'), root = $('gCloset'), cv = renderer.domElement;
@@ -247,8 +247,8 @@ const CLOSET = (() => {
   function fieldOf(f) {            // one field: what is on the panel for it, and how that is brought up to date
     const el = mk('div', 'fld ' + f.kind), name = f.name, id = 'clF_' + f.key; let up = () => { };
     if (f.kind === 'pick') {
-      const S = see(f), g = tilesBox(S, name, 'radiogroup'), L = offered(f.key).map(it => { const t = tile(g, it.name, it.id === 'none' ? 'none' : f.tab, SHOT[it.see] ? it.see : S); t.f = f; t.id = it.id; t.el.setAttribute('role', 'radio'); if (it.id === 'none') t.pic = null; t.el.addEventListener('click', () => put({ [f.key]: it.id }, f, name + ', ' + low(it.name))); tiles.push(t); return t; });
-      el.appendChild(g); up = c => { for (const t of L) t.el.setAttribute('aria-checked', String(c[f.key] === t.id)); rove(g); };
+      const S = see(f), g = tilesBox(S, name, 'radiogroup'), note = mk('p', 'note'), closed = t => t.shop && !WARES.has(f.key, t.id) && AVATAR.me[f.key] !== t.id, L = offered(f.key).map(it => { const t = tile(g, it.name, it.id === 'none' ? 'none' : f.tab, SHOT[it.see] ? it.see : S); t.f = f; t.id = it.id; t.el.setAttribute('role', 'radio'); if (it.id === 'none') t.pic = null; if (it.shop) t.shop = t.el.appendChild(mk('i', 'in', 'In stores')); t.el.addEventListener('click', () => { if (closed(t)) { note.textContent = it.name + '. ' + WARES.where(f.key, it.id) + ': walk in, try it on, and it is yours'; note.hidden = false; say(note.textContent); return; } note.hidden = true; put({ [f.key]: it.id }, f, name + ', ' + low(it.name)); }); tiles.push(t); return t; });
+      note.hidden = true; el.appendChild(g); el.appendChild(note); up = c => { for (const t of L) { t.el.setAttribute('aria-checked', String(c[f.key] === t.id)); if (t.shop) t.el.classList.toggle('shut', closed(t)); } rove(g); };      // (what only the stores have is shown, and can be worn once it has been bought there: 87_wares.js)
     } else if (f.kind === 'color') {
       const lab = mk('p', 'lab'), val = mk('span'), g = set(mk('div', 'sw'), { role: 'radiogroup', 'aria-label': name }), L = f.swatches || [], add = (v, l, b = mk('button')) => { b.setAttribute('role', 'radio'); b.dataset.c = v; if (l) { b.title = l; b.setAttribute('aria-label', l); } b.addEventListener('click', () => put({ [f.key]: v }, f, name)); g.appendChild(b); return b; };
       lab.appendChild(mk('b', '', name)); lab.appendChild(val); if (f.none) { const b = add(-1, '', mk('button', 'as')); b.innerHTML = icon('link'); b.appendChild(mk('span', '', f.none)); } for (const [n, v] of L) add(v, n).style.background = hex(v);
@@ -333,7 +333,7 @@ const CLOSET = (() => {
       if (f.kind === 'slide') c[K] = K === 'frame' ? clamp((curvy ? 0.85 : 0.10) + mid() * 0.25, f.lo, f.hi) : clamp((f.def === f.lo ? f.lo : (f.lo + f.hi) / 2) + (f.def === f.lo ? Math.max(0, mid()) : mid()) * (f.hi - f.lo) / 2 * (f.tab === 'body' ? 0.75 : 0.60), f.lo, f.hi);
       else if (f.kind === 'flag') c[K] = odds(0.22) ? !f.def : f.def;
       else if (f.kind === 'pick') {
-        const some = offered(K).filter(it => it.id !== 'none' && it.id !== 'bald'), w = it => (it.odds !== undefined ? it.odds : rare.test(it.name + ' ' + it.id) ? 0.08 : 1), none = !!ITEMS[K].none; let p = NONE[K] !== undefined ? NONE[K] : 0.6; if (K === 'beard' && curvy) p = 0.97; if (none && odds(p) || !some.length) { c[K] = none ? 'none' : f.def; continue; }
+        const some = offered(K).filter(it => it.id !== 'none' && it.id !== 'bald' && !it.shop), w = it => (it.odds !== undefined ? it.odds : rare.test(it.name + ' ' + it.id) ? 0.08 : 1), none = !!ITEMS[K].none; let p = NONE[K] !== undefined ? NONE[K] : 0.6; if (K === 'beard' && curvy) p = 0.97; if (none && odds(p) || !some.length) { c[K] = none ? 'none' : f.def; continue; }
         let r = R() * some.reduce((s, it) => s + w(it), 0); c[K] = some[some.length - 1].id; for (const it of some) if ((r -= w(it)) <= 0) { c[K] = it.id; break; }
       } else if (f.kind === 'color') {
         const L = (f.swatches || []).map(q => q[1]); if (!L.length) continue; if (f.none && odds(0.8)) { c[K] = -1; continue; }

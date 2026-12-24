@@ -35,5 +35,15 @@
   #home .chips button{background:rgba(18,22,29,.72);border:1px solid var(--line);border-radius:999px;padding:7px 11px;color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
   #home .chips button:hover,#home .chips button:focus-visible{border-color:var(--pink);outline:none}
   #home .chips kbd{font:inherit;font-size:11px;color:var(--mute);margin-left:7px}
+  #credits{width:min(640px,86vw);max-height:78vh;overflow:auto;background:rgba(18,22,29,.97);border:1px solid var(--line);border-radius:14px;color:var(--ink);padding:22px 26px;font-size:14px;line-height:1.55}
+  #credits::backdrop{background:rgba(8,10,14,.6)}
+  #credits h2{font-family:var(--display);font-size:24px;margin:0 0 10px}
+  #credits h3{font-size:15px;margin:18px 0 6px}
+  #credits p{margin:0 0 10px;color:rgba(255,255,255,.8)}
+  #credits ul{margin:0 0 10px;padding-left:18px;color:rgba(255,255,255,.8)}
+  #credits li{margin:0 0 6px}
+  #credits a{color:#ffc2dc}
+  #credits form{text-align:right;margin:14px 0 0}
+  #credits button{background:var(--pink-deep);border:0;border-radius:999px;color:#fff;font:inherit;font-weight:650;padding:7px 16px;cursor:pointer}
   #home .keys{margin:2px 0 0;font-size:12px;line-height:1.5;color:rgba(255,255,255,.52);max-width:44ch}
   #garage .back{align-self:flex-start;display:inline-flex;align-items:center;gap:7px;background:none;border:1px solid var(--line);border-radius:999px;color:var(--ink);font:inherit;font-size:13px;padding:6px 13px 6px 9px;cursor:pointer}

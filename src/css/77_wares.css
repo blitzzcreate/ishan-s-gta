@@ -1,0 +1,35 @@
+  /* clothes stores and changing clothes (87_wares.js): what the piece at hand is called and costs, at the foot of the picture; and the list of what there is to put on, at the right */
+  #wares{position:fixed;left:50%;bottom:26px;transform:translate(-50%,10px);display:flex;flex-direction:column;align-items:center;gap:11px;z-index:6;opacity:0;visibility:hidden;transition:opacity .25s,transform .25s,visibility .25s}
+  #wares.on{opacity:1;visibility:visible;transform:translate(-50%,0)}
+  #wares .tag{text-align:center;text-shadow:0 1px 10px rgba(0,0,0,.65),0 0 2px rgba(0,0,0,.5)}
+  #wares h2{margin:0;font-family:var(--display);font-weight:800;font-size:clamp(28px,2.6vw,40px);line-height:1.05}
+  #wares p{margin:3px 0 9px;font-size:17px;color:rgba(255,255,255,.92)}
+  #wares .cols,#dress .cols{display:flex;flex-wrap:wrap;gap:9px}#wares .cols{justify-content:center}
+  #wares .cols button,#dress .cols button,#dress li i{--d:var(--c);width:26px;height:26px;padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:linear-gradient(135deg,var(--c) 0 50%,var(--d) 50% 100%);cursor:pointer;box-shadow:0 1px 6px rgba(0,0,0,.4)}
+  #wares .cols button.on,#dress .cols button.on{border-color:#fff;box-shadow:0 0 0 3px var(--pink)}
+  #wares .cols button:focus-visible,#dress .cols button:focus-visible{outline:2px solid #fff;outline-offset:4px}
+  #wares .keys{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+  #wares .keys button,#dress footer button,#dress .flag{font:inherit;font-size:14px;color:#fff;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 12px;cursor:pointer;backdrop-filter:blur(6px);white-space:nowrap}
+  #wares .keys button:hover,#wares .keys button:focus-visible,#dress footer button:hover,#dress footer button:focus-visible,#dress .flag:hover{border-color:rgba(255,255,255,.75);outline:none}
+  #wares kbd,#dress kbd{font:inherit;font-weight:700;border:1px solid rgba(255,255,255,.55);border-radius:6px;padding:0 6px;margin-right:8px}
+  #dress{position:fixed;right:18px;top:50%;transform:translateY(-50%);width:clamp(290px,24vw,380px);max-height:calc(100vh - 60px);box-sizing:border-box;display:flex;flex-direction:column;gap:10px;padding:16px;z-index:6;background:var(--panel);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(10px);animation:dressIn .3s ease-out both}
+  @keyframes dressIn{from{opacity:0;transform:translate(24px,-50%)}}
+  #dress h2{margin:0;font-family:var(--display);font-weight:800;font-size:25px;line-height:1.1}
+  #dress nav{display:flex;flex-wrap:wrap;gap:5px}#dress nav[hidden]{display:none}
+  #dress nav button{font:inherit;font-size:12.5px;line-height:1;color:var(--mute);background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:999px;padding:7px 11px;cursor:pointer}
+  #dress nav button:hover,#dress nav button:focus-visible{color:#fff;border-color:rgba(255,255,255,.6);outline:none}
+  #dress nav button[aria-selected="true"]{color:#fff;border-color:var(--pink);background:rgba(255,61,149,.2)}
+  #dress ul{list-style:none;margin:0;padding:0;overflow-y:auto;min-height:0;display:flex;flex-direction:column;gap:3px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.28) transparent}
+  #dress li button{width:100%;display:grid;grid-template-columns:26px 1fr;align-items:center;column-gap:12px;text-align:left;font:inherit;font-size:15px;color:#fff;background:none;border:1px solid transparent;border-radius:10px;padding:7px 10px;cursor:pointer}
+  #dress li i{grid-row:1/3;width:22px;height:22px;border-width:1.5px}
+  #dress li b{font-weight:600;line-height:1.2}
+  #dress li span{grid-column:2;font-size:13px;line-height:1.25;color:var(--mute)}#dress li span:empty{display:none}#dress li b:has(+span:empty){grid-row:1/3}
+  #dress li button:hover,#dress li button:focus-visible{background:rgba(255,255,255,.07);outline:none}
+  #dress li.sel button{border-color:rgba(255,255,255,.35);background:rgba(255,255,255,.08)}#dress li.worn button{border-color:var(--pink)}
+  #dress .more{display:flex;flex-wrap:wrap;align-items:center;gap:10px}#dress .more:empty{display:none}
+  #dress .flag[aria-pressed="true"]{border-color:var(--pink);background:rgba(255,61,149,.2)}
+  #dress footer{display:flex;flex-wrap:wrap;gap:7px;padding-top:4px}
+  #dress footer .go{background:var(--pink-deep);border-color:transparent}#dress footer .go kbd{border-color:rgba(255,255,255,.8)}
+  body.browsing #foot,body.dressing #foot,body.browsing #half,body.dressing #half,body.browsing #mini,body.dressing #mini{display:none}
+  body.browsing #cyLine,body.dressing #cyLine{visibility:hidden}
+  @media (prefers-reduced-motion:reduce){#wares,#dress{transition:none;animation:none}}

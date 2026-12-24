@@ -48,11 +48,15 @@ const FAR_GLSL = `
 }`;
 const sideU = { value: new THREE.Vector4(0, 0, 0, 0) }, homes2U = { value: new THREE.Vector4(0, 0, 1, 1) };      // while two towns are in the picture (88_skyline.js): beyond the line between them this town's ground has the pattern of the other one. xy: from this town's place to the other's, z: the line, w: on which side of it (0: only this town)
 const homesU = { value: new THREE.Vector4(0, 0, 1, 1) };      // where the houses are real (34_outskirts.js: middle, half size), so that none are drawn on the ground
+// Slabs of cast concrete, two feet by one, laid like bricks with a joint as wide as a finger is thick, no two of quite the same gray
+const SLABS = `{ vec2 z = vec2( 0.61, 0.305 ), sq = vGP.xz / z; sq.x += mod( floor( sq.y ), 2.0 ) * 0.5; vec2 si = floor( sq ), sf = ( 0.5 - abs( fract( sq ) - 0.5 ) ) * z; float sw = max( fwidth( vGP.x ), fwidth( vGP.z ) ) * 0.5 + 1e-4; vec3 h = fract( vec3( si.xyx ) * vec3( 0.1031, 0.1030, 0.0973 ) ); h += dot( h, h.yzx + 33.33 ); h = fract( ( h.xxy + h.yzz ) * h.zyx );
+  vec2 sj = clamp( ( min( sf + sw, 0.0045 ) - max( sf - sw, - 0.0045 ) ) / ( 2.0 * sw ), 0.0, 1.0 ); diffuseColor.rgb *= mix( vec3( 1.0 ), ( 0.86 + 0.24 * h.x ) * mix( vec3( 1.035, 1.0, 0.95 ), vec3( 0.97, 1.0, 1.03 ), h.y ), clamp( 0.25 / sw - 0.2, 0.0, 1.0 ) ) * ( 1.0 - 0.62 * ( 1.0 - ( 1.0 - sj.x ) * ( 1.0 - sj.y ) ) ); }`;
 const MT = {
-  asphalt: surfMat('asphalt', { color: 0xdcdce0, far: 0.55, wet: 1, side: DS }), lot: surfMat('asphalt', { color: 0xfffbf4, far: 0.7, wet: 0.9, side: DS }),
-  gutter: surfMat('concrete', { color: 0xaeaca4, far: 0.6, wet: 1.15, side: DS }), paverRoad: surfMat('paver', { color: 0xcf9d86, turn: false, far: 0.4, wet: 0.9, side: DS }),
+  asphalt: surfMat('asphalt', { color: 0xe9e8e6, far: 0.55, wet: 1, side: DS }), lot: surfMat('asphalt', { color: 0xfffbf4, far: 0.7, wet: 0.9, side: DS }),
+  gutter: surfMat('concrete', { color: 0xaeaca4, far: 0.6, wet: 1.15, side: DS }), paverRoad: surfMat('paver', { color: 0xc4a08e, turn: false, far: 0.4, wet: 0.9, side: DS }),
   curb: surfMat('concrete', { color: 0xe4e2da, far: 0.5, wet: 0.45, side: DS }), walk: surfMat('concrete', { color: 0xd9d5cb, far: 0.6, wet: 0.55, side: DS }),
-  paverwalk: surfMat('paver', { color: 0xd9b7a2, turn: false, far: 0.45, wet: 0.55, side: DS }), pave: surfMat('paver', { color: 0xc9c5ba, turn: false, far: 0.5, wet: 0.55, side: DS }),
+  brick: surfMat('paver', { color: 0xbe8a76, turn: false, far: 0.5, wet: 0.7, side: DS }),      // (the red sidewalks of Main Street in Old Bellevue)
+  paverwalk: surfMat('paver', { color: 0xd9b7a2, turn: false, far: 0.45, wet: 0.55, side: DS }), pave: surfMat('concrete', { color: 0xd3cec3, far: 0.6, wet: 0.55, side: DS, extra: SLABS }),
   gravel: surfMat('gravel', { far: 0.4, side: DS }), sand: surfMat('sand', { far: 0.35, side: DS }), dirt: surfMat('dirt', { far: 0.7, wet: 0.95, side: DS }),
   lawn: surfMat('grass', { color: 0xf2fae0, far: 0.5, tint2: 0xf2e6b0, side: DS }), park: surfMat('grass', { color: 0xe2efd0, far: 0.6, tint2: 0xeadfa8, side: DS }),
   grass: surfMat('grass', { color: 0xd8e2c0, far: 0.7, tint2: 0xe6d69c, side: DS }), median: surfMat('grass', { color: 0xcfdcb8, far: 0.7, tint2: 0xdccf96, side: DS }),
@@ -62,10 +66,18 @@ const MT = {
   rock: surfMat('rock', { up: false, turn: false, far: 0.4, side: DS }), curbFace: surfMat('concrete', { color: 0xc9c6bd, up: false, turn: false, far: 0.6, side: DS })
 };
 for (const m of [MT.far, MT.hill]) Object.assign(m.userData.surf, { uHomes: homesU, uHomes2: homes2U, uSide: sideU });
-addFlat(D.road.asphalt, 0, MT.asphalt, 1 / 2.7); addFlat(D.road.lot, 0, MT.lot, 1 / 2.7); addFlat(D.road.gutter, 0, MT.gutter, 1 / 3.2); addFlat(D.road.paver, 0, MT.paverRoad, 1 / 1.7);
+addFlat(D.road.asphalt, 0, MT.asphalt, 1 / 2.7); addFlat(D.road.lot, 0, MT.lot, 1 / 2.7); addFlat(D.road.paver, 0, MT.paverRoad, 1 / 1.7);
+{      // The gutters. A curb that is rounded may cut the corner of the gutter it stands in: under all that bend lies a strip of the same concrete, a finger's breadth lower, so that nobody looks into nothing there
+  const g = flatGeom(D.road.gutter || [], 0, 1 / 3.2), at = g.attributes, p = [], I = [], n0 = at.position.count;
+  for (const fl of D.curbLines) { const P = pairs(fl), way = i => Math.atan2(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]), bends = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) > 0.05; for (let i = 0; i + 1 < P.length; i++) {
+    const [ax, az] = P[i], [bx, bz] = P[i + 1], L = Math.hypot(bx - ax, bz - az); if (L < 0.02 || !(i && bends(way(i), way(i - 1)) || i + 2 < P.length && bends(way(i), way(i + 1)))) continue;
+    const dx = (bx - ax) / L, dz = (bz - az) / L, e = 0.3, w = 0.42, k = n0 + p.length / 3; for (const [x, z, s, o] of [[ax, az, -e, -w], [ax, az, -e, w], [bx, bz, e, w], [bx, bz, e, -w]]) p.push(x + dx * s + dz * o, -0.012, z + dz * s - dx * o); I.push(k, k + 1, k + 2, k, k + 2, k + 3); } }
+  const join = (a, b) => { const o = new Float32Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; }, m = p.length / 3, uv = [], nor = []; for (let i = 0; i < m; i++) { uv.push(p[i * 3] / 3.2, p[i * 3 + 2] / 3.2); nor.push(0, at.normal.array[1] < 0 ? -1 : 1, 0); }
+  for (const [k, b, s] of [['position', p, 3], ['uv', uv, 2], ['normal', nor, 3]]) g.setAttribute(k, new THREE.BufferAttribute(join(at[k].array, b), s)); const all = [...g.index.array, ...I]; g.setIndex(n0 + m > 65535 ? new THREE.Uint32BufferAttribute(all, 1) : new THREE.Uint16BufferAttribute(all, 1)); const q = new THREE.Mesh(g, MT.gutter); q.receiveShadow = true; world.add(q);
+}
 yield;
-const UV = { curb: 1 / 3.2, island: 1 / 3.2, walk: 1 / 3.2, paverwalk: 1 / 1.7, pave: 1 / 4.8, gravel: 1 / 2, sand: 1 / 3, dirt: 1 / 3, lawn: 1 / 2.6, park: 1 / 2.6, grass: 1 / 2.6, median: 1 / 2.6, scrub: 1 / 3, far: 1 / 2.6 };
-for (const k in UV) addFlat(k === 'far' ? D.far : D.surf[k], CURB, MT[k], UV[k]);
+const UV = { curb: 1 / 3.2, island: 1 / 3.2, walk: 1 / 3.2, paverwalk: 1 / 1.7, brick: 1 / 1.7, pave: 1 / 4.8, gravel: 1 / 2, sand: 1 / 3, dirt: 1 / 3, lawn: 1 / 2.6, park: 1 / 2.6, grass: 1 / 2.6, median: 1 / 2.6, scrub: 1 / 3, far: 1 / 2.6 };
+for (const k in UV) addFlat(k !== 'far' ? D.surf[k] : FAR_LAKE.length ? D.far.map((p, i) => i ? p : p.concat(FAR_LAKE.map(q => q[0]))) : D.far, CURB, MT[k], UV[k]);
 // round: the upper edge turns over into the top (its normals do), so that a curb catches the light along its lip
 function wallLines(lines, y0, y1, mat, uvs, round) {
   const qb = new QB();
@@ -97,23 +109,29 @@ class Ribbon {
     const cum = cumLen(P), L = cum[cum.length - 1];
     for (let s = 0; s < L; s += dash + gap) { const e = Math.min(L, s + dash); let prev = pointAt(P, cum, s); for (let i = 1; i < cum.length - 1; i++) if (cum[i] > s && cum[i] < e) { this.seg(prev, P[i], w, y); prev = P[i]; } this.seg(prev, pointAt(P, cum, e), w, y); }
   }
-  mesh(mat, order) { if (!this.n) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.setAttribute('rb', new THREE.Float32BufferAttribute(this.o, 2)); g.setIndex(this.n > 65535 ? new THREE.Uint32BufferAttribute(this.i, 1) : new THREE.Uint16BufferAttribute(this.i, 1)); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; if (order) m.renderOrder = order; world.add(m); return m; }
+  mesh(mat, order, near) { if (!this.n) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.setAttribute('rb', new THREE.Float32BufferAttribute(this.o, 2)); g.setIndex(this.n > 65535 ? new THREE.Uint32BufferAttribute(this.i, 1) : new THREE.Uint16BufferAttribute(this.i, 1)); g.computeVertexNormals(); if (near) { g.deleteAttribute('uv'); slim(g); return bySquare(g, mat, { sq: SQ, cell: 192, far: near, cast: false, order, dull: true }); } const m = new THREE.Mesh(g, mat); m.receiveShadow = true; if (order) m.renderOrder = order; world.add(m); return m; }      // (near: seen only from as near as that)
 }
 yield;
 // ---- what traffic leaves on a road: a dark line of oil down the middle of each lane, tracks where the wheels run, and cracks that have been sealed with tar
 {
-  const O = new Ribbon(), K = new Ribbon(), r = mulberry(2718), off = (a, b) => ({ polygonOffset: true, polygonOffsetFactor: a, polygonOffsetUnits: b, side: DS });
+  const O = new Ribbon(), K = new Ribbon(), r = mulberry(2718), bricks = (D.road.paver || []).map(R => R.map(pairs)), laid = (x, z) => bricks.some(R => R.length && inPoly(x, z, R[0]) && !R.slice(1).some(h => inPoly(x, z, h))),      // (laid: whether the road is of bricks there: they don't crack)
+    off = (a, b) => ({ polygonOffset: true, polygonOffsetFactor: a, polygonOffsetUnits: b, side: DS });
   for (const e of D.graph.edges) {
     if (!(e.lw > 0)) continue; const P = pairs(e.pts), cum = cumLen(P), L = cum[cum.length - 1], cb = e.cb === undefined ? e.c0 : e.cb, lat = [];
     for (let k = 0; k < (e.oneway ? e.lanes : e.lf); k++) lat.push(e.c0 + (k + 0.5) * e.lw); if (!e.oneway) for (let k = 0; k < e.lb; k++) lat.push(cb - (k + 0.5) * e.lw);
     for (const o of lat) { const Q = offsetLine(P, o); let s = r() * 9; for (let i = 0; i + 1 < Q.length; i++) { const l = Math.hypot(Q[i + 1][0] - Q[i][0], Q[i + 1][1] - Q[i][1]); O.seg(Q[i], Q[i + 1], Math.min(e.lw, 3.1), 0.005, s / 9, (s + l) / 9); s += l; } }
-    for (let s = 6 + r() * 25; s < L - 4; s += 9 + r() * 34) {
-      let q = pointAt(P, cum, s), a = r() < 0.55 ? (r() < 0.5 ? 90 : -90) + (r() - 0.5) * 30 : (r() - 0.5) * 20, x = q[0] + rightOf(q[2])[0] * (r() - 0.5) * (e.left + e.right - 2), z = q[1] + rightOf(q[2])[1] * (r() - 0.5) * (e.left + e.right - 2), w = 0.035 + r() * 0.05;
-      const n = 5 + Math.floor(r() * 9); for (let i = 0; i < n; i++) { a += (r() - 0.5) * 34; const f = fwd(q[2] + a), l = 0.28 + r() * 0.4, x1 = x + f[0] * l, z1 = z + f[1] * l; if (!onRoad(x1, z1)) break; K.seg([x, z], [x1, z1], w, 0.007); x = x1; z = z1; }
+    // One street was laid last year, the next has seen thirty winters (old: 0 to 1). Frost cracks a road across, from curb to curb, and along the seams between two lanes of paving; what was sealed is a black line of tar that wanders, now thin, now a hand wide, and forks
+    const old = 0.3 + 0.7 * hashStr((e.name || '') + Math.round(P[0][0] / 220) + ':' + Math.round(P[0][1] / 220)), wide = e.left + e.right, crack = (x, z, h, long, turn, w) => {
+      let a = 0, d = 0, wd = w; for (let g = 0; g < long;) { d = d * 0.7 + (r() - 0.5) * turn; a = clamp(a * 0.86 + d, -52, 52); wd = clamp(wd + (r() - 0.5) * 0.036, 0.018, 0.085); const f = fwd(h + a), l = 0.32 + r() * 0.5, x1 = x + f[0] * l, z1 = z + f[1] * l; if (!onRoad(x1, z1) || bricks.length && laid(x1, z1)) return; K.seg([x - f[0] * 0.012, z - f[1] * 0.012], [x1 + f[0] * 0.012, z1 + f[1] * 0.012], wd, 0.007); x = x1; z = z1; g += l; if (long > 3 && r() < 0.05) crack(x, z, h + a + (r() < 0.5 ? 1 : -1) * (35 + r() * 40), 0.6 + r() * 2, turn, wd * 0.7); }
+    };
+    const gap = lerp(34, 9, old) * (e.lw > 3.45 && wide > 17 ? 1.6 : 1); for (let s = 1 + r() * gap; s < L - 1; s += gap * (0.5 + r())) {
+      const q = pointAt(P, cum, s), rt = rightOf(q[2]), k = r(), at = o => [q[0] + rt[0] * o, q[1] + rt[1] * o], w = 0.026 + r() * 0.04;
+      if (k < 0.6) { const sd = r() < 0.5 ? 1 : -1, p = at(sd > 0 ? 0.25 - e.left : e.right - 0.25); crack(p[0], p[1], q[2] + sd * 90 + (r() - 0.5) * 16, wide * (r() < 0.5 ? 1 : 0.3 + r() * 0.5), 26, w); }
+      else { const o = (k < 0.85 && lat.length > 1 ? (lat[Math.floor(r() * (lat.length - 1))] + e.lw / 2) : (r() - 0.5) * (wide - 2)) + (r() - 0.5) * 0.3, p = at(o); crack(p[0], p[1], q[2], 2 + r() * r() * 22, 15, w); }
     }
   }
   O.mesh(std(Object.assign({ map: TX.lane, color: 0x050505, transparent: true, opacity: 0.5, depthWrite: false, roughness: 0.7 }, off(-1, -1))), 1);
-  K.mesh(lineMat({ color: 0x0f0f11, roughness: 0.42, polygonOffsetUnits: -1 }), -2);
+  K.mesh(lineMat({ color: 0x131315, roughness: 0.78, envMapIntensity: 0.5, polygonOffsetUnits: -1 }), -2, 120);
 }
 yield; MT.paintW = paintMat(0xf2f2ec); MT.paintY = paintMat(0xe0a512);
 {
@@ -135,7 +153,11 @@ yield; MT.paintW = paintMat(0xf2f2ec); MT.paintY = paintMat(0xe0a512);
   const J = new Ribbon();
   for (const e of D.foot.edges) {
     if (e.k !== 0 || e.s !== 0) continue; const P = pairs(e.pts), cum = cumLen(P), L = cum[cum.length - 1], w = (e.w || 2.2) - 0.25;
-    for (let s = 0.75; s < L; s += 1.52) { const q = pointAt(P, cum, s); if (onRoad(q[0], q[1])) continue; const r = rightOf(q[2]); J.seg([q[0] - r[0] * w / 2, q[1] - r[1] * w / 2], [q[0] + r[0] * w / 2, q[1] + r[1] * w / 2], 0.022, CURB + 0.004); }
+    // (e.j: how far the concrete goes on to the right and to the left of the walk at each joint, in fifths of a meter: there the joints run on, and others along the street make slabs of it)
+    let n = 0, was = null; for (let s = 0.75; s < L; s += 1.52, n += 2) {
+      const q = pointAt(P, cum, s); if (onRoad(q[0], q[1])) { was = null; continue; } const r = rightOf(q[2]), far = i => Math.max(w / 2, (parseInt(e.j && e.j[n + i] || '0', 36) || 0) / 5 - 0.03), at = (A, o) => [A.q[0] + A.r[0] * o, A.q[1] + A.r[1] * o], now = { q, r, a: far(0), b: far(1) };
+      J.seg(at(now, -now.b), at(now, now.a), 0.022, CURB + 0.004); if (was) for (const [k, sd] of [['a', 1], ['b', -1]]) for (let o = w / 2 + 0.1; o < Math.min(was[k], now[k]) - 0.5; o += 1.52) J.seg(at(was, o * sd), at(now, o * sd), 0.022, CURB + 0.004); was = now;
+    }
   }
   J.mesh(lineMat({ color: 0x57544d, roughness: 1 }), -1);
 }

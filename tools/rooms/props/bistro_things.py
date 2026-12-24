@@ -1,0 +1,38 @@
+# bistro_things.py [name ...]: furniture and fittings out of the Amazon Lumberyard Bistro (CC BY 4.0), made light, their pictures small
+from take import *
+from seats import OAK, HONEY, WALNUT, DARK, wood, seat, metal
+L = {}
+def T(name, id, what, tris=3000, skin=None, **k): L[name] = lambda n: take(n, 'bistro:' + id, what, tris, skin, **k)
+W_, C, S = dict(at='wall', solid=None), dict(at='ceiling', solid=None), dict(at='table', solid=None)
+T('chair_bistro', 'Paris_Bistro_Chair_01', 'folding bistro chair, wooden slats on black iron', 3000, seat='auto')
+T('chair_tavern', 'Paris_Bistro_Interior_Chair_57', 'old tavern chair, turned legs', 3400, {'*': wood(DARK)}, seat='auto')
+T('stool_tavern', 'paris_barstool_01a7', 'tavern bar stool with a leather seat', 4400, pic=768, seat='auto')
+T('table_bistro', 'Paris_Table_01', 'round bistro table, slats on iron', 1692, solid=[[-0.38, -0.38, 0.38, 0.38, 0.8]])
+T('table_tavern', 'Paris_Bistro_Interior_Table_Small_7', 'tavern table 0.8 x 1.0', 732, {'*': wood(DARK)})
+T('table_tavern_long', 'Paris_Bistro_Interior_Table_Large_13', 'tavern table 0.8 x 1.45', 732, {'*': wood(DARK)})
+T('till_old', 'Paris_CashRegister_01A_Mesh', 'old mechanical till', 5200, pic=768, **S)
+T('beer_tap_old', 'paris_beertap_2', 'old brass beer tap', 3800, pic=768, **S)
+T('coat_stand', 'Paris_Coat_Rack_01A_Mesh', 'coat stand of bent iron', 4200, {'*': metal()})
+T('coat_rack', 'Paris_Coat_Rack_01B_Mesh', 'wall rack for coats', 3600, **W_)
+T('radiator', 'paris_radiator_4', 'old iron radiator', 3400)
+T('bar_cart', 'paris_bar_cart_1', 'serving trolley', 4600)
+T('basket_bread', 'paris_wickerbasket_01a1', 'small wicker basket', 1600, pic=384, **S)
+T('ashtray', 'AshTray_01', 'glass ashtray', 488, {'*': lambda p: p.glass('#e9f1ee')}, **S)
+def both(p, o):      # what shines has an outer and an inner side of its own (a glow is not drawn from behind)
+    me = o.data; bm = bmesh.new(); bm.from_mesh(me); k = {i for i, m in enumerate(me.materials) if m and 'glow' in json.loads(m.get('room', '{}'))}; f = [q for q in bm.faces if q.material_index in k]; n = bmesh.ops.duplicate(bm, geom=f); bmesh.ops.reverse_faces(bm, faces=[q for q in n['geom'] if isinstance(q, bmesh.types.BMFace)]); bm.to_mesh(me); bm.free()
+T('sconce_cafe', 'paris_wall_light_interior_4', 'wall lamp with a pleated shade', 1900, pic=256, fix=both, **W_)
+T('sconce_lantern', 'Paris_Wall_Light_Interior_02A_Mesh', 'small wall lantern', 2600, pic=512, **W_)
+T('lantern_cafe', 'Paris_Bistro_Lantern_9', 'paper lantern', 1900, pic=512, **C)
+T('wine_cooler', 'Paris_Wine_Cooler_01A_Mesh', 'champagne bowl', 1500, {'*': lambda p: p.mat('steel_brushed', slot='metal')}, **S)
+T('chalkboard_easel', 'Menusign_Large', 'blackboard on an easel', 1700, pic=768)
+T('plant_strelitzia', 'Paris_Flower_Pot_01A_Mesh', 'large leaves in a metal pot, 1.25 m', 3320, pic=1024)
+T('plant_leaves', 'Paris_Flower_Pot_02A_Mesh', 'tall leaves in a metal pot, 0.97 m', 2578, pic=1024)
+T('towel_hung', 'Paris_Cloths_01A', 'kitchen cloth hanging', 900, {'*': ('terry', dict(tint='#e6e2d8', slot='cloth', two=1))}, **W_)
+T('cloth_hung', 'Paris_Cloths_01B', 'long cloth hanging', 718, {'*': ('linen', dict(tint='#e6e2d8', slot='cloth', two=1))}, **W_)
+T('cloth_heap', 'Paris_Cloths_01C', 'cloth thrown down', 870, {'*': ('terry', dict(tint='#d9d4c8', slot='cloth', two=1))}, **S)
+T('cloth_fold', 'Paris_Cloths_01D', 'cloth, half folded', 1250, {'*': ('terry', dict(tint='#d9d4c8', slot='cloth', two=1))}, **S)
+for i, (q, w) in enumerate((('paris_painting_01_a1', 'painting 1.24 x 0.83'), ('paris_painting_01_b1', 'painting 1.24 x 0.82'), ('paris_painting_01_c1', 'painting 1.29 x 0.87'), ('paris_painting_01_d1', 'painting 1.30 x 0.87'), ('paris_painting_medium_01_a1', 'painting 0.49 x 0.73'), ('paris_painting_medium_01_b1', 'painting 0.67 x 0.39'), ('paris_painting_round_01_a1', 'oval picture 0.31 x 0.39'), ('paris_painting_small_01_a1', 'small picture 0.28 x 0.42'))): T('painting_' + 'abcdefgh'[i], q, w + ' in its frame', 900, pic=512, **W_)
+if __name__ == '__main__':
+    for n in sys.argv[1:] or L:
+        try: L[n](n)
+        except Exception as e: import traceback; print(n, 'FAILED'); traceback.print_exc()

@@ -10,9 +10,14 @@ const HAIR = (() => {
   const TAU = Math.PI * 2, SM = smooth01;
 
   // ----------------------------------------------------------------------------- the sheet of tufts: eight strips side by side, from the roots (v 0) to the tips. r: how light, g: which hair, b: which side of the hair, a: how much of the dot it covers
-  const STRIPS = 8; let sheet = null;
+  // Painting it takes a while. A shader that asks for it gets it at once, still plain, and it is painted right after, by itself: whoever waits for the shaders does not wait for this.
+  const STRIPS = 8, W = 2048, H = 512; let sheet = null;
   function tufts() {
-    if (sheet) return sheet; const W = 2048, H = 512, w = W / STRIPS, r = mulberry(771), cs = [0, 1].map(() => mkCanvas(W, H)), [d, m] = cs.map(c => c.getContext('2d', { willReadFrequently: true })); d.fillStyle = 'rgb(150,128,128)'; d.fillRect(0, 0, W, H); m.fillStyle = '#000'; m.fillRect(0, 0, W, H); m.fillStyle = '#fff';
+    if (sheet) return sheet; const px = new Uint8Array(W * H * 4).fill(160); sheet = new THREE.DataTexture(px, W, H, THREE.RGBAFormat); sheet.minFilter = THREE.LinearMipmapLinearFilter; sheet.magFilter = THREE.LinearFilter; sheet.generateMipmaps = true; sheet.anisotropy = Math.min(16, MAXANISO); sheet.needsUpdate = true;
+    setTimeout(() => { painted(px); sheet.needsUpdate = true; }, 0); return sheet;
+  }
+  function painted(px) {
+    const w = W / STRIPS, r = mulberry(771), cs = [0, 1].map(() => mkCanvas(W, H)), [d, m] = cs.map(c => c.getContext('2d', { willReadFrequently: true })); d.fillStyle = 'rgb(150,128,128)'; d.fillRect(0, 0, W, H); m.fillStyle = '#000'; m.fillRect(0, 0, W, H); m.fillStyle = '#fff';
     // one hair: along X(t) from t0 to t1 of the strip's length, wide dots across, side: which side of its tuft it is on
     const hair = (s, X, t0, t1, wide, tone, id, side = 0, blunt = 0) => {
       const n = 16, L = []; for (let i = 0; i <= n; i++) { const t = i / n, q = lerp(t0, t1, t); L.push([s * w + clamp(X(q), 7, w - 7), q * H, wide * Math.min(1, 0.6 + t * 6) * Math.max(blunt, Math.pow(Math.max(0, 1 - Math.pow(t, 3)), 0.8)) + 0.15]); }
@@ -32,8 +37,7 @@ const HAIR = (() => {
     d.fillStyle = 'rgb(190,128,128)'; d.fillRect(5 * w, 0, 44, H); m.fillRect(5 * w + 6, 0, 28, H);      // (a bar, for hairs that are shapes of their own)
     for (let i = 0; i < 6; i++) { const x = w * (0.28 + 0.125 * i), e = (r() - 0.5) * 44, X = wave(9, 0.5 + r()); hair(5, t => x + e * t * t + X(t), 0, 0.65 + 0.35 * r(), 2.0 + r() * 1.2, 0.7, r()); }      // single hairs
     for (let i = 0; i < 46; i++) { const t0 = Math.pow(i / 46, 0.9) * 0.62 - 0.04, x = 14 + r() * (w - 28), e = (r() - 0.5) * 40, b = (r() - 0.5) * 26; hair(6, t => { const u = (t - t0) / 0.4; return x + e * u + b * u * u; }, Math.max(0, t0), Math.min(1, t0 + 0.26 + r() * 0.24), 5.0 + 2.4 * r(), 0.5 + 0.34 * r(), r(), 0); }      // short ones, each from a root of its own
-    const a = d.getImageData(0, 0, W, H).data, b = m.getImageData(0, 0, W, H).data, px = new Uint8Array(W * H * 4); for (let i = 0; i < px.length; i += 4) { px[i] = a[i]; px[i + 1] = a[i + 1]; px[i + 2] = a[i + 2]; px[i + 3] = b[i]; }
-    sheet = new THREE.DataTexture(px, W, H, THREE.RGBAFormat); sheet.minFilter = THREE.LinearMipmapLinearFilter; sheet.magFilter = THREE.LinearFilter; sheet.generateMipmaps = true; sheet.anisotropy = Math.min(16, MAXANISO); sheet.needsUpdate = true; return sheet;
+    const a = d.getImageData(0, 0, W, H).data, b = m.getImageData(0, 0, W, H).data; for (let i = 0; i < px.length; i += 4) { px[i] = a[i]; px[i + 1] = a[i + 1]; px[i + 2] = a[i + 2]; px[i + 3] = b[i]; }
   }
 
   // ----------------------------------------------------------------------------- how it looks. aK: [whose color it has (0 hair, 1 beard, 2 brows, 3 lashes), which way the hair runs (packed; below 0: roots on the skin, not a ribbon), where on the sheet (for roots: how many there are)],

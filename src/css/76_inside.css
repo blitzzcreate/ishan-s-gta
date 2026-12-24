@@ -1,0 +1,23 @@
+/* inside a place: the menu, the bill, the racks */
+  /* Eating out (87_dine.js): what the staff say, over their heads; the player's own words, like a subtitle; what there is to do, at the foot. Everything else is out of the way meanwhile */
+  #dine{position:fixed;inset:0;pointer-events:none;z-index:6}
+  #dine .line{position:absolute;left:0;top:0;width:max-content;max-width:min(330px,60vw);padding:8px 14px 9px;border-radius:14px;background:rgba(12,15,20,.80);color:#fff;font-size:15.5px;line-height:1.35;text-align:center;text-wrap:balance;opacity:0;transition:opacity .28s;backdrop-filter:blur(5px)}
+  #dine .line::after{content:"";position:absolute;left:50%;bottom:-6px;width:12px;height:12px;margin-left:-6px;background:inherit;clip-path:polygon(0 50%,100% 50%,50% 100%)}
+  #dine .line.on{opacity:1}
+  #dine .you{position:absolute;left:50%;bottom:112px;transform:translateX(-50%);margin:0;width:max-content;max-width:min(760px,86vw);text-align:center;text-wrap:balance;font-size:clamp(18px,1.55vw,24px);line-height:1.4;font-style:italic;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 18px rgba(0,0,0,.7);opacity:0;transition:opacity .3s}
+  #dine .you.on{opacity:1}
+  #dine .sum{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);margin:0;width:max-content;max-width:86vw;text-align:center;font-size:14px;font-weight:620;color:#1b1a18;background:rgba(246,242,233,.94);border-radius:10px;padding:5px 13px 6px;opacity:0;transition:opacity .2s}
+  #dine .sum.on{opacity:.96}
+  #dine .ask{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);display:flex;gap:8px;width:max-content;max-width:96vw}
+  #dine .ask span{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 12px;font-size:14px;white-space:nowrap;backdrop-filter:blur(6px)}
+  #dine .ask span.no{color:var(--mute)}#dine .ask span.no kbd{opacity:.5}
+  #dine .ask kbd{font:inherit;font-weight:700;border:1px solid rgba(255,255,255,.55);border-radius:6px;padding:0 6px;margin-right:8px}#dine .ask kbd+kbd{margin-left:-4px}
+  body:not([data-mode="drive"]) #dine{display:none}
+  body.dining #mini,body.dining #speedo,body.dining #btns,body.dining #tl,body.dining #nav,body.dining #note,body.dining #help,body.dining #foot,body.dining #half{display:none!important}
+  body.dining canvas.gl{cursor:grab}body.picking canvas.gl{cursor:pointer!important}
+  /* some time later */
+  body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:5;background:radial-gradient(ellipse at center,rgba(6,5,4,.72),rgba(6,5,4,.97));opacity:0;transition:opacity .26s ease-in-out}
+  body.later::after{opacity:1}
+  /* the list of restaurants: where one has eaten already */
+  #pickL .ate{flex:none;display:flex;opacity:.85}
+  #pickL .ate svg{width:15px;height:15px;fill:none;stroke:#ffb27a;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}

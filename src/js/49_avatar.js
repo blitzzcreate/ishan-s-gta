@@ -155,8 +155,8 @@ const AVATAR = (() => {
 
   // ----------------------------------------------------------------------------- bending it, and what it looks like
   // uP: 48 numbers. The first sixteen are those of 49_people.js: [right leg: hip, knee, ankle; right arm forward], [left leg, left arm], [right arm out, elbow, left arm out, elbow], [trunk forward, turned, head turned, head down]
-  // 16 where the shoulder is (dress sets it), 17 free; 18, 19 right and left hand closed; 20 head to the side, 21 trunk to the side, 22 eyes shut, 23 smile; 24, 25 right and left forearm turned (palm to the back), 26, 27 right and left wrist bent (to the palm),
-  // 28, 29 right and left upper arm turned (the hand in, the elbow out), 30, 31 the eyes look to the right, up; 32, 33 right and left leg out to the side, 34, 35 right and left leg turned (toes out), 36, 37 right and left toes bent, 38 breath, 39 shoulders shrugged; 40, 41 right and left first finger held straight, 42, 43 right and left thumb held away while the hand closes; the rest are free
+  // 16 where the shoulder is (dress sets it), 17 the jaw open (talking up to 0.2, a bite 0.4); 18, 19 right and left hand closed; 20 head to the side, 21 trunk to the side, 22 eyes shut, 23 smile; 24, 25 right and left forearm turned (palm to the back), 26, 27 right and left wrist bent (to the palm),
+  // 28, 29 right and left upper arm turned (the hand in, the elbow out), 30, 31 the eyes look to the right, up; 32, 33 right and left leg out to the side, 34, 35 right and left leg turned (toes out), 36, 37 right and left toes bent, 38 breath, 39 shoulders shrugged; 40, 41 right and left first finger held straight, 42, 43 right and left thumb held away while the hand closes (a thumb above 1: swung out sideways by that much, as round a glass), 44 the brows raised, 45 the right hand tilted toward the thumb, 46 the left; 47 is free
   const BEND = `
 attribute vec4 aJ, aC, aK; attribute vec3 aA, aB; uniform vec4 uP[ 12 ], uE; uniform vec3 uF[ 30 ]; varying vec3 vMp; varying vec4 vMc, vMk;
 void mSw( inout vec3 p, inout vec3 n, vec3 o, float a ) { float c = cos( a ), s = sin( a ); p -= o; p.yz = vec2( p.y * c + p.z * s, p.z * c - p.y * s ); p += o; n.yz = vec2( n.y * c + n.z * s, n.z * c - n.y * s ); }   // forward and up
@@ -165,30 +165,30 @@ void mTu( inout vec3 p, inout vec3 n, vec3 o, float a ) { float c = cos( a ), s 
 // the face: aJ.w above 0 is an eyelid, which turns about the middle of the eye (uE); below 0 a corner of the mouth
 void mFace( inout vec3 p, inout vec3 n ) { if ( aJ.w > 0.0 ) mSw( p, n, vec3( 0.0, uE.y, uE.z ), - aJ.w * uP[ 5 ].z ); else if ( aJ.w < 0.0 ) p += vec3( sign( p.x ) * 0.004, 0.006, -0.002 ) * ( - aJ.w * uP[ 5 ].w ); }
 // round a joint at c: r tells about which way and how far, a how much of it
-void mBend( inout vec3 p, inout vec3 n, vec3 c, vec3 r, float a ) { float l = length( r ), t = l * a; if ( t < 1e-4 ) return; vec3 k = r / l; float s = sin( t ), o = cos( t ); p -= c; p = c + p * o + cross( k, p ) * s + k * ( dot( k, p ) * ( 1.0 - o ) ); n = n * o + cross( k, n ) * s + k * ( dot( k, n ) * ( 1.0 - o ) ); }
+void mBend( inout vec3 p, inout vec3 n, vec3 c, vec3 r, float a ) { float l = length( r ), t = l * a; if ( abs( t ) < 1e-4 ) return; vec3 k = r / l; float s = sin( t ), o = cos( t ); p -= c; p = c + p * o + cross( k, p ) * s + k * ( dot( k, p ) * ( 1.0 - o ) ); n = n * o + cross( k, n ) * s + k * ( dot( k, n ) * ( 1.0 - o ) ); }
 // what the skin does by itself: a finger bends at its joints (aA: which finger, how far the first and the second joint take it along, aB.x: the third; uF: where the joints of the right hand are and how they turn until it is a fist);
-// an eyelid goes down round the eyeball (aA), a mouth smiles (aB)
+// an eyelid goes down round the eyeball (aA), a mouth smiles (aB). Below the eyes aA is how far the jaw takes a point along when it opens, above them aB how far it goes when the brows are raised
 void mSelf( inout vec3 p, inout vec3 n ) {
 	if ( aJ.x > 2.5 && aJ.x < 4.5 ) { if ( aA.x > 0.5 ) {
-		bool R = aJ.x < 3.5; float m = R ? 1.0 : -1.0, g = R ? uP[ 4 ].z : uP[ 4 ].w; int f = ( int( aA.x + 0.5 ) - 1 ) * 3; if ( f == 3 ) g *= 1.0 - ( R ? uP[ 10 ].x : uP[ 10 ].y ); else if ( f == 0 ) g *= 1.0 - ( R ? uP[ 10 ].z : uP[ 10 ].w );
-		p.x *= m; n.x *= m; mBend( p, n, uF[ f + 2 ], uF[ f + 17 ], g * aB.x ); mBend( p, n, uF[ f + 1 ], uF[ f + 16 ], g * aA.z ); mBend( p, n, uF[ f ], uF[ f + 15 ], g * aA.y ); p.x *= m; n.x *= m; } }
-	else if ( aJ.x < 0.5 ) { p += aB * uP[ 5 ].w; if ( dot( aA, aA ) > 0.0 ) { vec3 e = vec3( p.x > 0.0 ? uE.x : - uE.x, uE.y, uE.z ), a = p - e, b = a + aA; p = e + normalize( a + aA * uP[ 5 ].z ) * mix( length( a ), length( b ), uP[ 5 ].z ); } }
+		bool R = aJ.x < 3.5; float m = R ? 1.0 : -1.0, g = R ? uP[ 4 ].z : uP[ 4 ].w; int f = ( int( aA.x + 0.5 ) - 1 ) * 3; if ( f == 3 ) g *= 1.0 - ( R ? uP[ 10 ].x : uP[ 10 ].y ); float o = 0.0; if ( f == 0 ) { float t = R ? uP[ 10 ].z : uP[ 10 ].w; g *= 1.0 - min( t, 1.0 ); o = max( t - 1.0, 0.0 ); }
+		p.x *= m; n.x *= m; mBend( p, n, uF[ f + 2 ], uF[ f + 17 ], g * aB.x ); mBend( p, n, uF[ f + 1 ], uF[ f + 16 ], g * aA.z ); mBend( p, n, uF[ f ], uF[ f + 15 ], g * aA.y ); if ( o > 0.0 ) mRa( p, n, uF[ 0 ], - o * aA.y ); p.x *= m; n.x *= m; } }
+	else if ( aJ.x < 0.5 ) { p += aB * ( p.y > uE.y + 0.002 ? uP[ 11 ].x : uP[ 5 ].w ); if ( p.y < uE.y - 0.010 ) p += aA * uP[ 4 ].y; else if ( dot( aA, aA ) > 0.0 ) { vec3 e = vec3( p.x > 0.0 ? uE.x : - uE.x, uE.y, uE.z ), a = p - e, b = a + aA; p = e + normalize( a + aA * uP[ 5 ].z ) * mix( length( a ), length( b ), uP[ 5 ].z ); } }
 }
 // a leg, from the toes up. A: hip, knee, ankle; x: out to the side, turned (toes out), toes bent; w: how far hip, knee and ankle take the point along. A foot stays level when the leg goes out to the side
 void mLeg( inout vec3 p, inout vec3 n, float m, vec4 A, vec3 x, vec3 w ) {
 	float o = 0.035 + x.x; if ( w.z > 0.0 ) { mSw( p, n, vec3( 0.0, 0.014, 0.100 ), x.z * smoothstep( 0.076, 0.124, p.z ) * w.z ); mRa( p, n, vec3( m * 0.098, 0.085, 0.0 ), - m * o * w.z ); mSw( p, n, vec3( 0.0, 0.085, -0.015 ), A.z * w.z ); }
 	mSw( p, n, vec3( 0.0, 0.475, -0.006 ), - A.y * w.y ); mSw( p, n, vec3( 0.0, 0.90, 0.0 ), A.x * w.x ); mTu( p, n, vec3( m * 0.088, 0.0, 0.0 ), m * x.y * w.x ); mRa( p, n, vec3( m * 0.088, 0.90, 0.0 ), m * o * w.x );
 }
-// an arm. A: forward, out, elbow; x: upper arm turned, forearm turned, wrist bent; w: how far shoulder, elbow and wrist take the point along
-void mArm( inout vec3 p, inout vec3 n, float m, vec3 A, vec3 x, vec3 w ) {
-	vec3 j = vec3( m * uP[ 4 ].x, 1.395, -0.012 ); float wx = j.x + m * 0.027, t = smoothstep( 1.12, 0.90, p.y ); if ( w.z > 0.0 ) mRa( p, n, vec3( wx, 0.868, 0.0 ), - m * x.z * w.z );
+// an arm. A: forward, out, elbow; x: upper arm turned, forearm turned, wrist bent; y: the hand tilted toward the thumb; w: how far shoulder, elbow and wrist take the point along
+void mArm( inout vec3 p, inout vec3 n, float m, vec3 A, vec3 x, float y, vec3 w ) {
+	vec3 j = vec3( m * uP[ 4 ].x, 1.395, -0.012 ); float wx = j.x + m * 0.027, t = smoothstep( 1.12, 0.90, p.y ); if ( w.z > 0.0 ) { mSw( p, n, vec3( 0.0, 0.868, 0.014 ), y * w.z ); mRa( p, n, vec3( wx, 0.868, 0.0 ), - m * x.z * w.z ); }
 	mTu( p, n, vec3( wx, 0.0, 0.014 ), - m * x.y * t * w.y ); mSw( p, n, vec3( 0.0, 1.122, -0.008 ), A.z * w.y ); mTu( p, n, j, - m * x.x * w.x ); mRa( p, n, j, m * A.y * w.x ); mSw( p, n, j, A.x * w.x );
 }
 void manPose( inout vec3 p, inout vec3 n ) {
 	vMp = p; vMc = aC; vMk = aK; float L = aJ.x, trunk = aJ.y, neck = aJ.z; mSelf( p, n );
 	if ( L > 0.5 && L < 2.5 ) { float r = step( L, 1.5 ); mLeg( p, n, r * 2.0 - 1.0, mix( uP[ 1 ], uP[ 0 ], r ), mix( vec3( uP[ 8 ].yw, uP[ 9 ].y ), vec3( uP[ 8 ].xz, uP[ 9 ].x ), r ), aJ.yzw ); trunk = neck = 0.0; }
 	else if ( L > 2.5 && L < 4.5 ) {
-		float r = step( L, 3.5 ); p.y += 0.032 * uP[ 9 ].w * aJ.y; mArm( p, n, r * 2.0 - 1.0, mix( vec3( uP[ 1 ].w, uP[ 2 ].zw ), vec3( uP[ 0 ].w, uP[ 2 ].xy ), r ), mix( vec3( uP[ 7 ].y, uP[ 6 ].yw ), vec3( uP[ 7 ].x, uP[ 6 ].xz ), r ), max( aJ.yzw, 0.0 ) ); trunk = 1.0; neck = max( - aJ.z, 0.0 ); }      // (below 0 in the place of the elbow: how far the neck takes it along, between neck and shoulder)
+		float r = step( L, 3.5 ); p.y += 0.032 * uP[ 9 ].w * aJ.y; mArm( p, n, r * 2.0 - 1.0, mix( vec3( uP[ 1 ].w, uP[ 2 ].zw ), vec3( uP[ 0 ].w, uP[ 2 ].xy ), r ), mix( vec3( uP[ 7 ].y, uP[ 6 ].yw ), vec3( uP[ 7 ].x, uP[ 6 ].xz ), r ), mix( uP[ 11 ].z, uP[ 11 ].y, r ), max( aJ.yzw, 0.0 ) ); trunk = 1.0; neck = max( - aJ.z, 0.0 ); }      // (below 0 in the place of the elbow: how far the neck takes it along, between neck and shoulder)
 	else if ( L > 4.5 ) {      // round both legs: bent with the one and with the other, and mixed. In front it goes with the leg that is farther forward, behind with the one farther back
 		vec3 q = p, k = n; float d = clamp( ( uP[ 0 ].x - uP[ 1 ].x ) * 1.6, -0.5, 0.5 ), s = clamp( aJ.z + clamp( n.z * 3.0, -1.0, 1.0 ) * d * ( 1.0 - abs( 2.0 * aJ.z - 1.0 ) ), 0.0, 1.0 ); trunk = smoothstep( 0.92, 1.10, p.y ); neck = 0.0;
 		mLeg( p, n, 1.0, uP[ 0 ], vec3( uP[ 8 ].xz, 0.0 ), vec3( aJ.y, aJ.w, 0.0 ) ); mLeg( q, k, -1.0, uP[ 1 ], vec3( uP[ 8 ].yw, 0.0 ), vec3( aJ.y, aJ.w, 0.0 ) ); p = mix( q, p, s ); n = normalize( mix( k, n, s ) + vec3( 0.0, 1e-5, 0.0 ) );
@@ -217,7 +217,7 @@ ${ CLOTH.GLSL }`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMk.x > 8.5 && vMk.x < 9.5 ? 0.9 : 0.0;')
         .replace('#include <normal_fragment_maps>', 'if ( mCloth( vMk.x ) ) normal = mFolds( normal, vMk.x );').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nif ( mFuzz > 0.0 ) material.diffuseColor *= 1.0 + mFuzz * pow( 1.0 - saturate( abs( dot( normal, normalize( vViewPosition ) ) ) ), 2.0 );');
     };
-    m.customProgramCacheKey = () => 'avatar' + (clear ? 'C' : ''); return m;
+    m.customProgramCacheKey = () => 'avatar'; return m;      // (what can be seen through is the same program, mixed in)
   }
   function shadow(U) { const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); d.onBeforeCompile = sh => { Object.assign(sh.uniforms, U); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + BEND).replace('#include <begin_vertex>', 'vec3 transformed = vec3( position ), mN = vec3( 0.0, 1.0, 0.0 ); manPose( transformed, mN );'); }; d.customProgramCacheKey = () => 'avatarD'; return d; }
 
@@ -245,35 +245,49 @@ ${ CLOTH.GLSL }`)
   }
   // how far out the arms have to hang so that they clear hips, belly and what is worn (radians)
   function berth(K) { const S = K._S, more = K._cover.bulk + 0.004; let out = 0; for (const y of [1.14, 1.06, 0.99, 0.92]) out = Math.max(out, (S.torso(0, y)[0] + more - S.bare(1, Math.PI, y)[0]) / (1.395 - y)); return clamp(out, 0, 0.34); }
-  function made(c, key, coarse) {
-    let o = MADE.get(key); if (o) { MADE.delete(key); MADE.set(key, o); return o; } const jobs = [...PARTS.map(f => [f, f]), ...chosen(c).filter(it => it.make).map(it => [it, (K, c) => it.make(K, c)])]; let K = new Kit(c, coarse), sheet = null;
+  // It is made in steps, a piece of clothing or a layer each (making). Whoever wants somebody dressed has it done at once (made); whoever can wait asks for it a little at a time (soon), and what is half done then is not begun anew
+  let half = null; function made(c, key, coarse) {
+    let o = MADE.get(key); if (o) { MADE.delete(key); MADE.set(key, o); return o; } const it = half && half.key === key ? half.it : making(c, key, coarse); half = null; let r;      // (all of a size are painted on the same canvas: what is half done of another one is lost)
+     do r = it.next(); while (!r.done); return r.value;
+  }
+  // -> whether these clothes are ready to be put on. ms: how long it may go on with them now (0: only asked); a step that has begun is finished
+  function soon(c = me(), coarse = 0, ms = 4) {
+    const key = keyOf(c) + (coarse ? '~' + coarse : ''); if (MADE.has(key)) return true; if (!ms) return false; if (!half || half.key !== key) half = { key, it: making(c, key, coarse) }; const t = performance.now(); let r; do r = half.it.next(); while (!r.done && performance.now() - t < ms); if (r.done) half = null; return r.done;
+  }
+  function* making(c, key, coarse) {
+    let o; const jobs = [...PARTS.map(f => [f, f]), ...chosen(c).filter(it => it.make).map(it => [it, (K, c) => it.make(K, c)])]; let K = new Kit(c, coarse), sheet = null;
     if (jobs.every(([id]) => KNOWN.has(id))) { const L = jobs.filter(([id]) => KNOWN.get(id)).map(([id]) => PIECES.get(id).filter(q => q.sheet && q.sheet.uses > 0 && same(K, q))); if (L.length) { const q = L[0].find(q => L.every(l => l.some(p => p.sheet === q.sheet))); if (q) sheet = q.sheet; } }
-    const run = s => { K.ready = !!s; K.sheet = s || CLOTH.sheet(coarse ? 0.5 : 1); for (const [id, f] of jobs) piece(K, id, f); if (!s) K._sheet.done(); }; try { run(sheet); } catch (e) { if (e !== AGAIN) throw e; K = new Kit(c, coarse); run(null); }      // (AGAIN: something paints now that did not before)
-    K._sheet.uses = (K._sheet.uses || 0) + 1; o = { kit: K, n: 0, geo: {}, tris: 0, sheet: K._sheet }; for (const k in LAYERS) { let g = layered(K, k); if (coarse && g.index.count && !LAYERS[k].whole) { const all = g; g = thinned(all, (y, L) => coarse * (y > 1.50 ? 0.013 : L > 2.5 && L < 4.5 && y < 0.87 ? 0.014 : 0.030)); if (!all.uses) gone(k, all); } o.geo[k] = g; g.uses = (g.uses || 0) + 1; o.tris += g.index.count / 3; } o.room = o.beside = 0; for (const b of [K.buf.solid, ...K.buf.solid.kept]) if (b.p.length) { const r = AVATAR.MOVE.room(b.p, b.j); if (r && (!o.room || r < o.room)) o.room = r; o.beside = Math.max(o.beside, AVATAR.MOVE.beside(b.p, b.j, K.S.joint)); } K.buf = K.outside = null; K._sheet = null; o.wide = Math.max(berth(K), o.beside); MADE.set(key, o); tidy(); return o;
+    const run = function* (s) { K.ready = !!s; K.sheet = s || CLOTH.sheet(coarse ? 0.5 : 1); yield; for (const [id, f] of jobs) { piece(K, id, f); yield; } if (!s) { K._sheet.done(); yield; } }; try { yield* run(sheet); } catch (e) { if (e !== AGAIN) throw e; K = new Kit(c, coarse); yield* run(null); }      // (AGAIN: something paints now that did not before)
+    K._sheet.uses = (K._sheet.uses || 0) + 1; o = { kit: K, n: 0, geo: {}, tris: 0, sheet: K._sheet }; for (const k in LAYERS) { let g = layered(K, k); if (coarse && g.index.count && !LAYERS[k].whole) { const all = g; g = thinned(all, (y, L) => coarse * (y > 1.50 ? 0.013 : L > 2.5 && L < 4.5 && y < 0.87 ? 0.014 : 0.030)); if (!all.uses) gone(k, all); } o.geo[k] = g; g.uses = (g.uses || 0) + 1; o.tris += g.index.count / 3; yield; } o.room = o.beside = 0; for (const b of [K.buf.solid, ...K.buf.solid.kept]) if (b.p.length) { const r = AVATAR.MOVE.room(b.p, b.j); if (r && (!o.room || r < o.room)) o.room = r; o.beside = Math.max(o.beside, AVATAR.MOVE.beside(b.p, b.j, K.S.joint)); } K.buf = K.outside = null; K._sheet = null; o.wide = Math.max(berth(K), o.beside); MADE.set(key, o); tidy(); return o;
   }
   const gone = (k, g) => { g.dispose(); const L = JOINED[k], i = L ? L.indexOf(g) : -1; if (i >= 0) L.splice(i, 1); };
   function shed(o, keep = 3) { if (o) o.n--; let spare = 0; for (const [key, q] of [...MADE].reverse()) if (!q.n && ++spare > keep) { MADE.delete(key); for (const k in q.geo) if (!--q.geo[k].uses) gone(k, q.geo[k]); for (const g of q.own || []) g.dispose();      // (own: what somebody else has made of it: 61_driver.js)
       if (!--q.sheet.uses) q.sheet.dispose(); } }
+  // a camera that is at somebody's eyes would see their head from inside: what is above the collar can be left out. Points are known by where they are at rest (vMp), so it is the same however they move
+  function headless(m, U) {
+    const was = m.onBeforeCompile, key = m.customProgramCacheKey; m.onBeforeCompile = function (sh, r) { was.call(this, sh, r); if (!/\bvMp\b/.test(sh.vertexShader)) return; sh.uniforms.uBare = U.uBare; sh.fragmentShader = (/varying[^;]*\bvMp\b/.test(sh.fragmentShader) ? '' : 'varying vec3 vMp;\n') + 'uniform float uBare;\n' + sh.fragmentShader.replace(/void main\(\) \{/, 'void main() {\n if ( uBare > 0.0 && vMp.y > 1.462 && uBare > fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) ) discard;'); }; m.customProgramCacheKey = function () { return key.call(this) + 'h'; }; return m;
+  }
   class Figure {
     constructor(parent) {
       this.root = new THREE.Group(); this.root.matrixAutoUpdate = false; this.v = new Float32Array(48); this.key = ''; this.c = null; this.fit = { hand: 0, car: 0 }; this.lift = 0; this.made = null;
-      this.U = { uP: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) }, uPr: { value: blank }, uRe: { value: blank }, uSh: { value: new THREE.Vector2(1, 1) }, uE: { value: new THREE.Vector4(0, HY, HZ, 0) }, uF: { value: Array.from({ length: 30 }, (_, i) => { const r = i < 15 ? [0, 0, 0] : HUMAN.fist[i - 15]; return new THREE.Vector3(r[0], r[1], r[2]); }) } }; this.mats = {}; for (const k in LAYERS) this.mats[k] = LAYERS[k].mat(this.U); this.depth = shadow(this.U); this.mesh = {};
+      this.U = { uP: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) }, uPr: { value: blank }, uRe: { value: blank }, uSh: { value: new THREE.Vector2(1, 1) }, uE: { value: new THREE.Vector4(0, HY, HZ, 0) }, uF: { value: Array.from({ length: 30 }, (_, i) => { const r = i < 15 ? [0, 0, 0] : HUMAN.fist[i - 15]; return new THREE.Vector3(r[0], r[1], r[2]); }) }, uBare: { value: 0 } }; this.mats = {}; for (const k in LAYERS) this.mats[k] = headless(LAYERS[k].mat(this.U), this.U); this.depth = shadow(this.U); this.mesh = {};
       for (const k in LAYERS) { const m = this.mesh[k] = new THREE.Mesh(new THREE.BufferGeometry(), this.mats[k]); m.frustumCulled = false; m.receiveShadow = true; m.castShadow = !!LAYERS[k].cast; m.customDepthMaterial = LAYERS[k].depth ? LAYERS[k].depth(this.U) : this.depth; m.visible = false; m.renderOrder = LAYERS[k].order || 0; m.onBeforeRender = () => this.pose(); this.root.add(m); } if (parent) parent.add(this.root);
     }
-    pose() { const P = this.U.uP.value, v = this.v; for (let i = 0; i < 12; i++) P[i].set(v[i * 4], v[i * 4 + 1], v[i * 4 + 2], v[i * 4 + 3]); }
+    pose() { const P = this.U.uP.value, v = this.v, q = this.pitch; for (let i = 0; i < 12; i++) P[i].set(v[i * 4], v[i * 4 + 1], v[i * 4 + 2], v[i * 4 + 3]); if (q) { P[0].z -= q; P[1].z -= q; P[9].x += q; P[9].y += q; } }      // (pitch: in high heels a foot stands on its ball whatever else it does: the ankle turned down, the toes up again. How much higher they stand is in kit.sole)
     dress(c = me(), coarse = 0) {  // put on what this character wears (nothing is done if they have it on already). coarse: made with few faces, for somebody seen small (1: from some 6 meters on, 2: twice as rough)
       this.c = c; const key = keyOf(c) + (coarse ? '~' + coarse : ''); if (key === this.key) return this; const o = made(c, key, coarse), was = this.made, K = o.kit; this.key = key; this.made = o; o.n++; for (const k in LAYERS) { const m = this.mesh[k]; m.geometry = o.geo[k]; m.visible = o.geo[k].index.count > 0; } if (was) shed(was);
-      this.tris = o.tris; this.U.uE.value.fromArray(K.face); for (let i = 0; i < 15; i++) this.U.uF.value[i].fromArray(K.S.knuckles[i]); o.sheet.on(this.U); this.v[16] = K.S.joint; this.tall = K.S.tall; this.wide = o.wide; this.room = o.room; this.pouch = !!(c.coat && c.coat !== 'none' ? ITEMS.coat[c.coat] || {} : ITEMS.top[c.top] || {}).pouch; for (const f of AFTER) f(this, K, c); return this;
+      this.tris = o.tris; this.U.uE.value.fromArray(K.face); for (let i = 0; i < 15; i++) this.U.uF.value[i].fromArray(K.S.knuckles[i]); o.sheet.on(this.U); this.v[16] = K.S.joint; this.tall = K.S.tall; this.wide = o.wide; this.room = o.room; this.pitch = (ITEMS.shoes[c.shoes] || {}).pitch || 0; this.pouch = !!(c.coat && c.coat !== 'none' ? ITEMS.coat[c.coat] || {} : ITEMS.top[c.top] || {}).pouch; for (const f of AFTER) f(this, K, c); return this;
     }
     at(x, y, z, h) { const s = this.tall || 1, up = this.lift + (this.made ? this.made.kit.sole : 0); this.root.matrix.copy(mtx(x, y + up * s, z, h, s, s, s)); if (this.hip) this.root.matrix.multiply(this.hip); this.root.matrixWorldNeedsUpdate = true; this.pose(); return this; }      // standing here, facing that way (radians)
     like(man) { this.hip = null; this.go = undefined; this.root.matrix.copy(man.m); this.root.matrixWorldNeedsUpdate = true; for (let i = 0; i < 16; i++) this.v[i] = man.v[i]; for (let i = 20; i < 48; i++) this.v[i] = 0; this.v[38] = 0.5; this.v[18] = this.v[19] = 0.2; this.pose(); return this; }      // the same place and the same pose as somebody in a Crowd
     move(dt, t, how) { this.lift = AVATAR.MOVE.step(this, dt, t, Object.assign({ on: false, v: 0, run: false, back: false, wave: false, seed: 7 }, how)); return this; }      // one step on: standing about, walking, running (49_avatar_move.js)
     sit(kind, t, o) { AVATAR.MOVE.sit(this, kind, t, o); return this; }      // seated, in place of move: 'wheel', 'train', 'bench'; at() is then the point of the seat
+    bare(k) { this.U.uBare.value = +k; return this; }      // the head left out of the picture (0 to 1: part of the way, in grains), not out of the shadow: for a camera that is their own eyes
     act(name, o) { AVATAR.MOVE.act(this, name, o); return this; }      // a short gesture on top of it
     show(yes) { this.root.visible = !!yes; return this; }
     dispose() { for (const f of this.last || []) f(); if (this.root.parent) this.root.parent.remove(this.root); for (const k in this.mesh) this.mats[k].dispose(); this.depth.dispose(); if (this.made) shed(this.made); this.made = null; this.key = ''; }
   }
   // the same character as one of the simple figures of a crowd: the six colors they are told by ([shirt, trousers, skin, hair, shoes, long sleeves])
   const plain = (c = me()) => [c.topC, c.legsC, c.skin, c.hairC, c.shoesC, 1];
-  return { TABS, KIND, FIELDS, BY, ITEMS, LOOKS, hooks, field, item, part: f => PARTS.push(f), skull: f => { skull = f; }, axes: f => AXES.push(f), after: f => AFTER.push(f), layer, look: (name, c) => LOOKS.push({ name, c }), get me() { return me(); }, get rev() { return rev; }, wear, clean, shape, loose: m => { LOOSE.push(m); return m; }, tidy: most => { shed(null, 0); for (const m of LOOSE) m.clear(); KEPT.clear(); return tidy(most); }, Kit, Figure, plain, BEND };
+  return { TABS, KIND, FIELDS, BY, ITEMS, LOOKS, hooks, field, item, part: f => PARTS.push(f), skull: f => { skull = f; }, axes: f => AXES.push(f), after: f => AFTER.push(f), layer, look: (name, c) => LOOKS.push({ name, c }), get me() { return me(); }, get rev() { return rev; }, wear, clean, shape, soon, loose: m => { LOOSE.push(m); return m; }, tidy: most => { shed(null, 0); for (const m of LOOSE) m.clear(); KEPT.clear(); return tidy(most); }, Kit, Figure, plain, BEND };
 })();

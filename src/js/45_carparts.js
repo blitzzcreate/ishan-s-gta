@@ -318,7 +318,7 @@ function carMat(o = {}) {
   const hero = !!o.hero, glass = !!o.glass, m = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.30, metalness: 0.45, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.15 }); m.lamp = { value: new THREE.Vector4(0, 0, 0, 0) };
   if (glass) { m.transparent = true; m.depthWrite = false; m.vertexColors = true; } else if (!hero) coverMat(m); m.defines = Object.assign({}, m.defines, { LAMP_DIR: '0.85' }, hero ? { HERO: '' } : {}, glass ? { GLASS: '' } : {});
   m.onBeforeCompile = sh => {
-    withGU(sh); sh.uniforms.tNoise = { value: TX.noise }; sh.uniforms.tPlates = { value: PLATES }; sh.uniforms.uLamp = m.lamp;
+    withGU(sh, true); sh.uniforms.tNoise = { value: TX.noise }; sh.uniforms.tPlates = { value: PLATES }; sh.uniforms.uLamp = m.lamp;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 mt; attribute vec3 hub; attribute vec4 aState; varying vec3 vOP, vON, vCol, vTint; varying vec4 vMt, vSt; varying vec2 vRel;')
       .replace('#include <color_vertex>', `
 vCol = color; vTint = vec3( 1.0 ); vSt = vec4( 0.0, 0.0, 0.0, 1.0 ); vMt = mt; vOP = position; vON = normal; vRel = position.yz - hub.yz;

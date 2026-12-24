@@ -88,8 +88,8 @@ const DRIVER = (() => {
   function fit(car, c) { const key = car.cg.type + F.key; let o = FIT.get(key); if (o) return o; o = place(car.cg, F.tall, crown(F.made).crown, F.v[16]); o.tris = F.tris; if (FIT.size > 60) FIT.clear(); FIT.set(key, o); return o; }
   const NOHAT = { hat: 'none' };
   function sit(car, race, own) {   // dressed for this car, and in its seat. From outside they are small, and a rougher dress does; their own arms they see from close by
-    const c = dressed(race), rough = own || POST.Q.level > 2 ? 0 : POST.Q.level < 2 ? 1 : 0.5; F.dress(c, rough); let o = fit(car, c); o.hat = true;
-    if (AVATAR.ITEMS.hat && AVATAR.ITEMS.hat.none && c.hat !== 'none' && c.hat !== 'helmet' && (o.low > 0.07 || o.t > 0.26)) { F.dress(Object.assign({}, c, NOHAT), rough); const q = fit(car, c); if (q.low < o.low - 0.03 || q.t < o.t - 0.05 || q.s > o.s + 0.03) { o = q; o.hat = false; } else F.dress(c, rough); }      // (nobody slides down in their seat for the sake of a hat)
+    const c = dressed(race), k = own ? 0 : rough(); F.dress(c, k); let o = fit(car, c); o.hat = true;
+    if (AVATAR.ITEMS.hat && AVATAR.ITEMS.hat.none && c.hat !== 'none' && c.hat !== 'helmet' && (o.low > 0.07 || o.t > 0.26)) { F.dress(Object.assign({}, c, NOHAT), k); const q = fit(car, c); if (q.low < o.low - 0.03 || q.t < o.t - 0.05 || q.s > o.s + 0.03) { o = q; o.hat = false; } else F.dress(c, k); }      // (nobody slides down in their seat for the sake of a hat)
     chair(car, o); return o;
   }
   function chair(car, o) {         // the seat, made where they sit
@@ -138,8 +138,14 @@ const DRIVER = (() => {
   function part(how) { const o = F.made; if (!o) return; const G = how ? held(o)[how] : o.geo; if (F.mesh.solid.geometry === G.solid) return; for (const k in F.mesh) { F.mesh[k].geometry = G[k]; F.mesh[k].visible = G[k].index.count > 0; } }
   const now = { t: 0, look: 0, down: 0, twist: 0, lean: 0, sway: 0, key: '' }; let O = null, at = null;
   const ease = (k, to, w) => { now[k] += (to - now[k]) * w; return now[k]; };
+  // On the home screen nobody waits for them: they are made a little at a time while the loading screen has nothing better to do, and the rest of them after it (make, READY.later), and come when they are done. In a car that is
+  // driven, at the door, wherever else they are wanted, they are finished at once
+  const rough = () => POST.Q.level > 2 ? 0 : POST.Q.level < 2 ? 1 : 0.5;
+  const now1 = !!window.TEST && !TEST.warm; let lit = now1 || !POST.on || !AHEAD.many, shaders = null; F.root.userData.later = !lit;      // (lit: their shaders are there; now1: a test page, which takes its pictures at once)
+  function there(car) { if (MODE !== 'home' || now1) return true; if (!by || by.car !== car || Math.hypot(by.x - P.x, by.z - P.z) > 0.3) by = roomBy(car); return lit && (by.ok ? AVATAR.soon(AVATAR.me, 0, 0) : AVATAR.soon(dressed(false), rough(), 0)); }
+  const make = ms => { if (MODE !== 'home') return lit = true; const t = performance.now(); if (!AVATAR.soon(AVATAR.me, 0, ms)) return false; if (!lit) { F.dress(AVATAR.me); if (!shaders) shaders = READY.quietly(() => F.root); if (!shaders(ms - performance.now() + t)) return false; lit = true; F.root.userData.later = FOOT.fig.root.userData.later = false; } return AVATAR.soon(AVATAR.me, 0, ms) && AVATAR.soon(dressed(false), rough(), Math.max(0.1, ms - performance.now() + t)); };      // (as they stand by the car, and as they sit in it, where they are often seen less closely and made of less)
   function frame(car, seen, own) {
-    if (!seen) { F.root.visible = spot.visible = false; if (MODE !== 'home') by = null; return; } if (MODE === 'home' && standBy(car)) return; if (MODE !== 'home') by = null; if (spot.visible) { spot.visible = false; throws(false); }
+    if (!seen) { F.root.visible = spot.visible = false; if (MODE !== 'home') by = null; return; } if (!there(car)) { F.root.visible = spot.visible = false; return; } if (MODE === 'home' && standBy(car)) return; if (MODE !== 'home') by = null; if (spot.visible) { spot.visible = false; throws(false); }
     const race = MODE === 'race', key = car.cg.type + (race ? 'race' + RIDE.color : '') + AVATAR.rev + (own ? 'own' : ''); F.root.visible = true; if (F.root.parent !== car.body) { car.body.add(F.root); at = null; }
     if (at !== car || now.key !== key) { part(''); O = sit(car, race, own); at = car; now.key = key; } part(own ? 'arms' : 'all'); const s = O.s, { oy, oz } = car.cg, o = own ? { y: car.eye.y - 0.365 - 0.490 * s, z: car.eye.z + 0.13 + 0.070 * s, t: 0.12, s } : O, T = performance.now() / 1000, dt = clamp(T - now.t, 0, 0.1); now.t = T; const w = Math.min(1, dt * 6), home = MODE === 'home' || (race && RACE.done());
     // where they look: into the bend; over the shoulder when backing; on the home screen at whoever looks at them, as far as a neck turns
@@ -155,5 +161,5 @@ const DRIVER = (() => {
   }
   // where the camera of the home screen does best to begin: ahead of the car on the side they stand on (87_home.js; an angle as it is counted there). null: they are not out there
   function from() { if (AFOOT || !hero || !hero.seat) return null; if (!by || by.car !== hero || Math.hypot(by.x - P.x, by.z - P.z) > 0.3) by = roomBy(hero); if (!by.ok) return null; const a = 0.80, b = 0.60, c = Math.cos(P.h), s = Math.sin(P.h); return Math.atan2(-(c * a + s * b), -s * a + c * b); }
-  return { fig: F, frame, from, hands, place, reach, sat: car => (sit(car, MODE === 'race')), get now() { return O; } };
+  return { fig: F, frame, from, make, hands, place, reach, sat: car => (sit(car, MODE === 'race')), get now() { return O; } };
 })();

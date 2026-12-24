@@ -37,14 +37,16 @@ const WRECK = (() => {
   const room = () => down.length < MAX || down.some(d => d.rest && d.t > 4 && hidden(d));
   // a piece of one of the merged batches (a PB or QB that has been made into a mesh), lifted out as a geometry of its own about the foot of the thing, and
   // blanked where it was (every corner moved to one point: nothing is drawn). What was there is kept, to be put back
+  const changed = (A, a, e) => { const R = A.updateRange, end = Math.max(e, R.count < 0 ? 0 : R.offset + R.count); R.offset = R.count < 0 ? a : Math.min(a, R.offset); R.count = end - R.offset; A.needsUpdate = true; };      // (only that much of it goes to the graphics card again: the batches are large)
   function lift(batch, a, e, b, keep, uvToo, dark, t0, t1) {
-    const g = batch.made.geometry, P3 = g.attributes.position, N3 = g.attributes.normal, old = P3.array.slice(a, e);
+    if (batch.v0) { a += batch.v0 * 3; e += batch.v0 * 3; t0 += batch.i0; t1 += batch.i0; }      // (it is drawn as part of another one: PB.take)
+    const g = batch.made.geometry, P3 = g.attributes.position, old = P3.array.slice(a, e), wide = q => { const A = q.isInterleavedBufferAttribute ? q.data.array : q.array, s = q.isInterleavedBufferAttribute ? q.data.stride : q.itemSize; if (A.BYTES_PER_ELEMENT === 4) return pick(A, 3); const m = A.BYTES_PER_ELEMENT === 1 ? 127 : 65535, b = new Float32Array(e - a); for (let i = a / 3, j = 0; i < e / 3; i++) for (let k = 0; k < 3; k++) b[j++] = A[i * s + k] / m; return pick(b, 3, a); };      // (wide: the big batches keep normals and colors in small numbers: 10_core.js slim)
     // (a to e: its corners. t0 to t1: which of them its triangles have, one after another; where nothing is said of that, they are just as they stand)
-    const I = uvToo ? null : g.index.array.slice(t0, t1), n = I ? I.length * 3 : e - a, pick = (A, s) => { if (!I) return A.slice(a / 3 * s, e / 3 * s); const q = new A.constructor(I.length * s); for (let i = 0; i < I.length; i++) for (let k = 0; k < s; k++) q[i * s + k] = A[I[i] * s + k]; return q; }, pos = pick(P3.array, 3);
+    const I = uvToo ? null : g.index.array.slice(t0, t1), n = I ? I.length * 3 : e - a, pick = (A, s, o = 0) => { if (!I) return A.slice(a / 3 * s - o, e / 3 * s - o); const q = new A.constructor(I.length * s); for (let i = 0; i < I.length; i++) for (let k = 0; k < s; k++) q[i * s + k] = A[I[i] * s + k - o]; return q; }, pos = pick(P3.array, 3);
     for (let i = 0; i < n; i += 3) { pos[i] -= b.x; pos[i + 1] -= b.y; pos[i + 2] -= b.z; } for (let i = a; i < e; i += 3) { P3.array[i] = b.x; P3.array[i + 1] = b.y - 3; P3.array[i + 2] = b.z; }
-    P3.needsUpdate = true; keep.push([P3, a, old]);
-    const out = { pos, nor: pick(N3.array, 3) };
-    if (uvToo) { out.uv = pick(g.attributes.uv.array, 2); if (g.attributes.aBg) for (const k of ['aBg', 'aFg']) out[k] = pick(g.attributes[k].array, 4); } else { out.col = pick(g.attributes.color.array, 3); out.mt = g.attributes.mt ? pick(g.attributes.mt.array, 4) : new Uint8Array(n / 3 * 4).fill(60).map((v, i) => i % 4 === 1 ? v : 0); if (dark) for (let i = 0; i < n; i++) out.col[i] *= 0.16; }   // (dark: a lamp's lens, out)
+    changed(P3, a, e); keep.push([P3, a, old]);
+    const out = { pos, nor: wide(g.attributes.normal) };
+    if (uvToo) { out.uv = pick(g.attributes.uv.array, 2); if (g.attributes.aBg) for (const k of ['aBg', 'aFg']) out[k] = pick(g.attributes[k].array, 4); } else { out.col = wide(g.attributes.color); out.mt = g.attributes.mt ? pick(g.attributes.mt.array, 4) : new Uint8Array(n / 3 * 4).fill(60).map((v, i) => i % 4 === 1 ? v : 0); if (dark) for (let i = 0; i < n; i++) out.col[i] *= 0.16; }   // (dark: a lamp's lens, out)
     return out;
   }
   const join = (list, key) => { let n = 0; for (const q of list) n += q[key].length; const out = new list[0][key].constructor(n); n = 0; for (const q of list) { out.set(q[key], n); n += q[key].length; } return out; };
@@ -58,7 +60,7 @@ const WRECK = (() => {
     // which way it goes over: the way it was pushed, unless a building stands there (then to one side of that, the nearest that is clear)
     for (const a of [0, 0.6, -0.6, 1.2, -1.2, 1.75, -1.75]) { const c = Math.cos(a), sn = Math.sin(a), ex = dx * c - dz * sn, ez = dx * sn + dz * c; if (!buildingAt(b.x + ex * b.H * 0.45, b.z + ez * b.H * 0.45) && !buildingAt(b.x + ex * b.H * 0.9, b.z + ez * b.H * 0.9)) { dx = ex; dz = ez; break; } }
     if (b.tree) {                // a tree: one of the many the town draws at once; it gets a mesh of its own (drawn with the same material), and the town's is put out of sight
-      const t = b.tree, m = new THREE.InstancedMesh(t.k.full, t.k.mat, 1); _m.copy(t.m); _m.elements[12] -= b.x; _m.elements[13] -= b.y; _m.elements[14] -= b.z; m.setMatrixAt(0, _m); m.setColorAt(0, t.c); m.frustumCulled = false; m.castShadow = true; m.receiveShadow = false; m.customDepthMaterial = FLORA.depth; g.add(m); SQ.put(t, HIDE);
+      const t = b.tree; _m.copy(t.m); _m.elements[12] -= b.x; _m.elements[13] -= b.y; _m.elements[14] -= b.z; g.add(FLORA.single(t, _m)); SQ.put(t, HIDE);
     } else {                     // a lamp or a sign: its parts are lifted out of the merged meshes they were built into
       const metal = [], paint = [];
       for (const [pb, a, e, t0, t1] of b.parts) if (e > a && pb.made) (pb === METAL ? metal : paint).push(lift(pb, a, e, b, keep, false, pb === GLOW, t0, t1));
@@ -66,6 +68,7 @@ const WRECK = (() => {
       for (const [qb, a, e] of b.faces) if (e > a && qb.made) { const m = faceMesh(lift(qb, a, e, b, keep, true), qb.made.material); g.add(m); made.push(m.geometry); }
       if (b.halo && b.halo[1] > b.halo[0] && POOLS.halo) { const H3 = POOLS.halo.geometry.attributes.position, a = b.halo[0], old = H3.array.slice(a, b.halo[1]); for (let i = a + 1; i < b.halo[1]; i += 3) H3.array[i] = -999; H3.needsUpdate = true; keep.push([H3, a, old]); }   // its glow, out
       if (b.lm !== undefined) LMAP.put(b.lm, false);     // and the light it threw on the ground
+      for (const q of b.hang || []) SQ.put(q, HIDE);     // (what hung on it is gone)
     }
     g.position.set(b.x, b.y, b.z); world.add(g); ogDrop(o);
     const k = Math.min(1, s.go / sp), d = { o, b, s, g, keep, made, dx, dz, px: b.x, pz: b.z, vx: vx * k, vz: vz * k, th: 0.02, om: clamp(1.8 * sp / (b.H * b.H), 0.25, 3), yaw: 0, yt: 0, t: 0, rest: false, hit: false, look: 0, len: b.H * s.len * Math.sin(s.lie) };
@@ -84,8 +87,8 @@ const WRECK = (() => {
   }
   function restore(d) {          // standing again, as it was
     const b = d.b; world.remove(d.g); for (const g of d.made) g.dispose();
-    for (const [attr, a, old] of d.keep) { attr.array.set(old, a); attr.needsUpdate = true; } if (b.lm !== undefined) LMAP.put(b.lm, true);
-    if (b.tree) { SQ.put(b.tree, b.tree.m); for (const m of d.g.children) m.dispose && m.dispose(); }
+    for (const [attr, a, old] of d.keep) { attr.array.set(old, a); changed(attr, a, a + old.length); } if (b.lm !== undefined) LMAP.put(b.lm, true);
+    for (const q of b.hang || []) SQ.put(q, q.m); if (b.tree) { SQ.put(b.tree, b.tree.m); for (const m of d.g.children) m.dispose && m.dispose(); }
     ogAdd(d.o); b.out = null; const i = down.indexOf(d); if (i >= 0) down.splice(i, 1);
   }
   // ---- what is down is still there to be driven over. A wheel that meets a pole or a bare trunk lying on the ground is lifted over it (60_car.js: curbs)

@@ -6,7 +6,7 @@
 const BIGMAP = (() => {
   const el = { box: $('map'), c: $('mapC'), x: $('mapX'), info: $('mapI'), go: $('mapGo'), t: $('mapT') }; let g = el.c.getContext('2d');
   const M = 30; let x0, z1, mw, mh, ASPECT, LAB;   // the frame of the map and the street names on it: those of the town in play (retown)
-  const COLORS = { food: '#f76707', cafe: '#0ca678', bar: '#7048e8' }, KEYS = [['food', 'Restaurants'], ['cafe', 'Coffee and dessert'], ['bar', 'Bars and pubs']], FONT = 'px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+  const COLORS = { food: '#f76707', cafe: '#0ca678', bar: '#7048e8', shop: '#d6336c', home: '#2563eb' }, KEYS = [['food', 'Restaurants'], ['cafe', 'Coffee and dessert'], ['bar', 'Bars and pubs'], ['shop', 'Clothes stores'], ['home', 'Homes']], FONT = 'px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
   let isOpen = false, W = 0, H = 0, dpr = 1, hover = null, sel = null, SP = [], AW = [], stale = false;   // SP: what can be picked on the map while it is open (the places to eat, or on the Eastside its own places); AW: the ways to the other towns, picked by their signs at the edge and by the station; stale: the town has changed under the open map
   const X = x => (x - x0) / mw * W, Y = z => (z1 - z) / mh * H;
   function frame(road) {        // what is on the map: the town, and with road the whole of the road the car is on too, as far as the edge of the next town
@@ -102,7 +102,7 @@ const BIGMAP = (() => {
       const b = document.createElement('b'); b.textContent = sel.name; el.info.appendChild(b);
       el.info.appendChild(document.createTextNode('  ·  ' + sel.sub + '  ·  ' + (sel.far === null ? sel.k === 'away' ? 'closed' : 'about ' + NAV.feet(sel.air) + ' away' : NAV.feet(sel.far) + (sel.rail ? ' to the station' : ' drive from your car'))));      // (on foot it is about how far, as the crow flies: 76_nav.js, measure)
       el.go.hidden = false; el.go.textContent = AFOOT ? 'Walk here' : 'Drive here';
-    } else { for (const [c, t] of CITY.on() ? CITY.mapKeys() : KEYS.map(([k, t]) => [COLORS[k], t])) key(c, t); if (d) key('#ff3d95', 'Where you’re headed'); el.go.hidden = true; }
+    } else { for (const [c, t] of CITY.on() ? CITY.mapKeys() : KEYS.filter(q => (q[0] !== 'home' || DWELL.on) && (q[0] !== 'shop' || NAV.places.some(p => p.k === 'shop'))).map(([k, t]) => [COLORS[k], t])) key(c, t); if (d) key('#ff3d95', 'Where you’re headed'); el.go.hidden = true; }
   }
   function open() {
     if (isOpen || NAV.isOpen()) return; isOpen = true; for (const k in keys) keys[k] = false; keys.hand = true;

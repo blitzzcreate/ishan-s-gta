@@ -845,6 +845,7 @@ const PEDS = (() => {
   // =====================================================================================
   const ext = (th, ax) => { const c = Math.cos(th); return Math.abs(c) * (c > 0 ? 0.95 : 0.75) + Math.abs(Math.sin(th)) * (ax ? 0.2 : 0.13); };   // how far the lowest part of a figure turned over by th is below its middle (in meters, for someone of ordinary height)
   function knock(p, vx, vz, cx, cz, ch) {   // run into by a car going (vx, vz), with its middle at (cx, cz) and pointing ch -> false if they are out of its reach already (in the air, having just been hit)
+    if (p.swap) { p = p.swap(); if (!p) return false; }      // (somebody before a place: 87_outdoors.js puts one of these in their stead)
     const sp = Math.hypot(vx, vz); if (p.imm > 0 || sp < 0.5) return false;
     const K = p.k || (p.k = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, th: 0, th0: 0, w: 0, ax: 0, psi: 0, t: 0, nb: 0, fl: 0, tx: 0, tz: 0, te: null, ts: 0 }), k = clamp(sp / 14, 0.12, 1);
     const r0 = Math.cos(ch), r1 = -Math.sin(ch), lat = (p.x - cx) * r0 + (p.z - cz) * r1, sd = lat >= 0 ? 1 : -1, down = p.kn >= 2 && p.kn <= 4;
@@ -936,6 +937,7 @@ const PEDS = (() => {
       m.m.copy(mtx(p.x, m.y + dy * hy, p.z, p.h, b, hy, b));
       if ((p.road || (Math.abs(p.x - P.x) < 45 && Math.abs(p.z - P.z) < 45)) && !(p.act && p.act.pup && FOOT.above())) DYN.push({ x: p.x, z: p.z, r: 0.45, ped: true, p });   // in the way of the player's car, wherever it drives (and on the road, of everyone's)
     }
+    if (typeof OUTDOORS !== 'undefined') OUTDOORS.step(dt);      // (and those who stand and sit before the places)
   }
   return { list, update, knock, ACT, cast, uncast, curbside, crossing, ways: () => ({ FE, FN, adj }), actors: () => list.slice(COUNT) };
 })();

@@ -168,8 +168,8 @@ const GARAGE = (() => {
       for (const l of gs.children) if (l.isLight) { const c = l.clone(); one.add(c); } one.environment = gs.environment; CLOSET.mats(add); gs.traverse(o => { if (o.isMesh && !Array.isArray(o.material)) add(o.geometry, o.material); });
       for (const m of [carMat({ hero: 1 }), carMat({ hero: 1, glass: 1 }), std({ map: px, emissiveMap: px, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.42 }), new THREE.MeshBasicMaterial({ map: px, toneMapped: false })]) { kept.push(m); add(g, m); } add(g, carAOMat); return out;      // (kept: a shader lives as long as something that uses it)
     }
-    return dt => {                 // called once a frame, while there is time
-      if (slow || !POST.on || L && !L.length && !now) return; if (now) { if (now.ready()) { now.take(); one.remove(now.m); now = null; if (!L.length) PORTRAIT.of('You', true); } return; }      // (with the last of them there, the player's own picture for the talks can be taken in no time: 86_portrait.js)
+    return dt => {                 // called once a frame, while there is time -> true: they are all there
+      if (slow || !POST.on || L && !L.length && !now) return true; if (now) { if (now.ready()) { now.take(); one.remove(now.m); now = null; if (!L.length) PORTRAIT.of('You', true); } return; }      // (with the last of them there, the player's own picture for the talks can be taken in no time: 86_portrait.js)
       if ((rest -= Math.min(dt, 0.05)) > 0) return; rest = 0.15;
       if (!L) { L = list(); return; } const m = L.shift(); one.add(m); now = POST.ahead(one, cam); now.m = m;
     };

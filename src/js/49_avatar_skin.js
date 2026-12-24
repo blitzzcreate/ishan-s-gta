@@ -36,16 +36,20 @@ AVATAR.SKIN = (() => {
   const scalp = (x, y, z) => SM(-0.004, 0.009, HAIR.inside(x, y, z));
 
   // ----------------------------------------------------------------------------- the photographs, and what is taken from them
-  const PHOTO = {}, HEADS = ['yfl', 'yml', 'ofl', 'oml', 'yfd', 'ymd', 'ofd', 'omd']; const read = n => new Promise(ok => { const im = new Image(); im.onload = () => { const t = PHOTO[n] = new THREE.Texture(im); t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; ok(); }; im.onerror = ok; im.src = HUMAN.skins[n]; });
-  const all = Promise.all(Object.keys(HUMAN.skins).map(read)), target = (w, h, o = {}) => new THREE.WebGLRenderTarget(w, h, Object.assign({ minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false, stencilBuffer: false }, o));
-  let GRAIN = null;
-  function grain() {               // what is finer than half a centimeter, for all eight at once: how much lighter or darker a dot is than what lies round it, leaving out what is of another kind (hair beside skin, a lip beside a cheek)
-    if (GRAIN) return GRAIN; const half = HDR_OK ? THREE.HalfFloatType : THREE.UnsignedByteType, blur = FSQ.mat(`uniform sampler2D tP; uniform vec2 uD; uniform float uG; float lm( vec3 c ) { return log( dot( c, vec3( 0.30, 0.59, 0.11 ) ) + 0.002 ); } vec3 get( vec2 u ) { vec3 c = texture2D( tP, u ).rgb; return uG > 0.5 ? pow( c, vec3( 2.2 ) ) : c * c; }
+  const PHOTO = {}, HEADS = ['yfl', 'yml', 'ofl', 'oml', 'yfd', 'ymd', 'ofd', 'omd']; const read = n => new Promise(ok => { const im = new Image(); im.onload = () => { const t = PHOTO[n] = new THREE.Texture(im); t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; ok(); }; im.onerror = ok; HUMAN.skin(n).then(a => { if (a) im.src = a; else ok(); }, ok); });
+  const all = Promise.all([...HEADS, 'body_l', 'body_d'].map(read)), target = (w, h, o = {}) => new THREE.WebGLRenderTarget(w, h, Object.assign({ minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false, stencilBuffer: false }, o));
+  let GRAIN = null, GM = null; const grainMats = () => GM || (GM = grainers());
+  function grainers() {
+    const blur = FSQ.mat(`uniform sampler2D tP; uniform vec2 uD; uniform float uG; float lm( vec3 c ) { return log( dot( c, vec3( 0.30, 0.59, 0.11 ) ) + 0.002 ); } vec3 get( vec2 u ) { vec3 c = texture2D( tP, u ).rgb; return uG > 0.5 ? pow( c, vec3( 2.2 ) ) : c * c; }
 void main() { vec3 a = get( vU ), s = vec3( 0.0 ); float l = lm( a ), w = 0.0; for ( float i = -12.0; i < 12.5; i += 1.0 ) { vec3 b = get( vU + uD * i ); float d = lm( b ) - l, k = exp( - i * i / 72.0 - d * d * 5.5 ); s += b * k; w += k; } gl_FragColor = vec4( sqrt( s / w ), 1.0 ); }`, { tP: { value: null }, uD: { value: new THREE.Vector2() }, uG: { value: 1 } });
-    const A = target(HW, HH, { type: half }), low = HEADS.map(() => target(HW >> 1, HH >> 1, { type: half })); HEADS.forEach((n, i) => { blur.uniforms.tP.value = PHOTO[n]; blur.uniforms.uG.value = 1; blur.uniforms.uD.value.set(2 / HW, 0); FSQ.draw(blur, A); blur.uniforms.tP.value = A.texture; blur.uniforms.uG.value = 0; blur.uniforms.uD.value.set(0, 2 / HH); FSQ.draw(blur, low[i]); });
     const U = { uC: { value: 0 } }; for (let i = 0; i < 4; i++) { U['tA' + i] = { value: null }; U['tB' + i] = { value: null }; } const pack = FSQ.mat(`uniform sampler2D tA0, tA1, tA2, tA3, tB0, tB1, tB2, tB3; float r( sampler2D a, sampler2D b ) { vec3 p = pow( texture2D( a, vU ).rgb, vec3( 2.2 ) ), q = texture2D( b, vU ).rgb, w = vec3( 0.30, 0.59, 0.11 ); return sqrt( clamp( ( dot( p, w ) + 0.0015 ) / ( dot( q * q, w ) + 0.0015 ) * 0.5, 0.0, 1.0 ) ); }
-void main() { gl_FragColor = vec4( r( tA0, tB0 ), r( tA1, tB1 ), r( tA2, tB2 ), r( tA3, tB3 ) ); }`, U), out = [0, 1].map(k => { const o = target(HW, HH); for (let i = 0; i < 4; i++) { U['tA' + i].value = PHOTO[HEADS[k * 4 + i]]; U['tB' + i].value = low[k * 4 + i].texture; } FSQ.draw(pack, o); return o.texture; });
-    blur.dispose(); pack.dispose(); A.dispose(); for (const l of low) l.dispose(); for (const n of HEADS) { PHOTO[n].dispose(); } return GRAIN = { light: out[0], dark: out[1] };
+void main() { gl_FragColor = vec4( r( tA0, tB0 ), r( tA1, tB1 ), r( tA2, tB2 ), r( tA3, tB3 ) ); }`, U); return { blur, pack, U };
+  }
+  function grain() {               // what is finer than half a centimeter, for all eight at once: how much lighter or darker a dot is than what lies round it, leaving out what is of another kind (hair beside skin, a lip beside a cheek)
+    if (GRAIN) return GRAIN; const half = HDR_OK ? THREE.HalfFloatType : THREE.UnsignedByteType, { blur, pack, U } = grainMats();
+    const A = target(HW, HH, { type: half }), low = HEADS.map(() => target(HW >> 1, HH >> 1, { type: half })); HEADS.forEach((n, i) => { blur.uniforms.tP.value = PHOTO[n]; blur.uniforms.uG.value = 1; blur.uniforms.uD.value.set(2 / HW, 0); FSQ.draw(blur, A); blur.uniforms.tP.value = A.texture; blur.uniforms.uG.value = 0; blur.uniforms.uD.value.set(0, 2 / HH); FSQ.draw(blur, low[i]); });
+    const out = [0, 1].map(k => { const o = target(HW, HH); for (let i = 0; i < 4; i++) { U['tA' + i].value = PHOTO[HEADS[k * 4 + i]]; U['tB' + i].value = low[k * 4 + i].texture; } FSQ.draw(pack, o); return o.texture; });
+    blur.dispose(); pack.dispose(); GM = null; A.dispose(); for (const l of low) l.dispose(); for (const n of HEADS) { PHOTO[n].dispose(); } return GRAIN = { light: out[0], dark: out[1] };
   }
 
   // ----------------------------------------------------------------------------- the picture itself, drawn face by face where each lies on it
@@ -164,6 +168,8 @@ void skin( out vec3 c, out float h, out float ro, out float po ) {
       // heights (mm) into how they rise from one dot to the next, a fifth of a millimeter at most
       slope: FSQ.mat(`uniform sampler2D tH; uniform vec2 uS; void main() { vec2 e = 1.0 / uS; vec4 a = texture2D( tH, vU ); float x0 = texture2D( tH, vU - vec2( e.x, 0.0 ) ).r, x1 = texture2D( tH, vU + vec2( e.x, 0.0 ) ).r, y0 = texture2D( tH, vU - vec2( 0.0, e.y ) ).r, y1 = texture2D( tH, vU + vec2( 0.0, e.y ) ).r; gl_FragColor = vec4( clamp( vec2( x1 - x0, y1 - y0 ) * 2.5 + 0.5, 0.0, 1.0 ), a.g, a.b ); }`, { tH: { value: null }, uS: { value: new THREE.Vector2() } }) };
   }
+  // Their programs are asked for together (the graphics driver works on several at a time), and nothing is painted until they are there: painting() says so
+  let asked = null, done = false; function painting() { if (done) return true; if (!asked) { const E = easel(), G = grainMats(); asked = FSQ.ask([...E.mats[0], ...E.mats[1], E.small, E.slope, G.blur, G.pack], target(4, 4)); } if (!asked.ready()) return false; asked.take(); return done = true; }
   function draw(which, relief, rt, back, m) { const E = easel(), rt0 = renderer.getRenderTarget(), au = renderer.shadowMap.autoUpdate, cc = renderer.getClearColor(new THREE.Color()).clone(), ca = renderer.getClearAlpha(); renderer.shadowMap.autoUpdate = false; E.mesh.geometry = sheets()[which]; E.mesh.material = m || E.mats[which][relief ? 1 : 0]; renderer.setRenderTarget(rt); renderer.setClearColor(back, m ? 0 : 0.3); renderer.clear(true, false, false); renderer.setClearColor(cc, ca); const ac = renderer.autoClear; renderer.autoClear = false; renderer.render(E.sc, E.cam); renderer.autoClear = ac; renderer.setRenderTarget(rt0); renderer.shadowMap.autoUpdate = au; }
 
   // what of a character is on the picture: these and nothing else decide whether it has to be drawn anew
@@ -182,12 +188,13 @@ void skin( out vec3 c, out float h, out float ro, out float po ) {
   let front = null; function zAt(x, y) { if (!front) front = HUMAN.surface('head', HUMAN.rest); let a = Math.PI / 2 - Math.sign(x) * 0.2, p = null; for (let i = 0; i < 24; i++) { p = front(a, 1.62 + y / 1000); a += (p[0] * 1000 - x) * 0.006; } return p[2] * 1000; }      // (how far to the front the face is there)
 
   // ---- a set of pictures for a character, the last few kept
-  const SETS = new Map(), size = TEST.bake && !TEST.skin ? 0.5 : 1, SW = 2048 * size, SH = 1344 * size, SB = 1024 * size; let spare = [], work = null;
+  const SETS = new Map(), size = TEST.bake && !TEST.skin ? 0.5 : 1, SW = 2048 * size, SH = 1344 * size, SB = 1024 * size; let spare = [], work = null, rested = 0;
   function pictures(c) {
-    const o = told(c), key = JSON.stringify(o); let s = SETS.get(key); if (s) { SETS.delete(key); SETS.set(key, s); return s; } if (!renderer.capabilities.isWebGL2 || !GRAIN && !HEADS.every(n => PHOTO[n])) return { waiting: true, head: flat(c.skin), body: flat(c.skin), headR: texel([128, 128, 128, 255]), bodyR: texel([128, 128, 128, 255]) };
+    const o = told(c), key = JSON.stringify(o); let s = SETS.get(key); if (s) { SETS.delete(key); SETS.set(key, s); return s; } if (!renderer.capabilities.isWebGL2 || !GRAIN && !HEADS.every(n => PHOTO[n]) || !painting()) return { waiting: true, head: flat(c.skin), body: flat(c.skin), headR: texel([128, 128, 128, 255]), bodyR: texel([128, 128, 128, 255]) };
     s = spare.pop(); const fine = { minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: Math.min(8, MAXANISO) };
     if (!s) { s = { n: 0, rt: [target(SW, SH, fine), target(SW, SH, fine), target(SB, SB, fine), target(SB, SB, fine)] }; [s.head, s.headR, s.body, s.bodyR] = s.rt.map(r => r.texture); } SETS.set(key, s); const half = HDR_OK ? THREE.HalfFloatType : THREE.UnsignedByteType; if (!work) work = [target(SW, SH, { type: half }), target(SB, SB, { type: half })];
     const G = grain(); setUp(o); const t = new THREE.Color().copy(U.uTone.value), back = new THREE.Color(Math.sqrt(t.r), Math.sqrt(t.g), Math.sqrt(t.b)), E = easel();
+    clearTimeout(rested); rested = setTimeout(() => { for (const w of work) w.dispose(); }, 4000);      // (what it is painted on by the way takes 30 MB: not kept)
     for (const i of [0, 1]) { U.tL.value = i ? PHOTO.body_l : G.light; U.tD.value = i ? PHOTO.body_d : G.dark; draw(i, false, s.rt[i * 2], back); draw(i, true, work[i], new THREE.Color(0, 0.5, 1)); E.slope.uniforms.tH.value = work[i].texture; E.slope.uniforms.uS.value.set(work[i].width, work[i].height); FSQ.draw(E.slope, s.rt[i * 2 + 1]); }
     return s;
   }
@@ -294,6 +301,6 @@ kPo = min( kT.a, 0.45 ) / 0.45 * ( 1.0 - smoothstep( 0.45, 0.6, kT.a ) );
     const s = pictures(c), V = fig.U; V.tSkA.value = s.head; V.tSkB.value = s.body; V.tReA.value = s.headR; V.tReB.value = s.bodyR; if (s.waiting) { V.uReS.value.set(1, 1, 1, 1); waiting.add(fig); return; } V.uReS.value.set(SW, SH, SB, SB); V.uSkH.value.copy(C(c.hairC === undefined ? 0x2e2018 : c.hairC));
     if (fig.skinSet === s) return; if (fig.skinSet) fig.skinSet.n--; else (fig.last || (fig.last = [])).push(() => { if (fig.skinSet) fig.skinSet.n--; fig.skinSet = null; }); fig.skinSet = s; s.n++; let idle = 0; for (const [k, q] of [...SETS].reverse()) if (!q.n && ++idle > 2) { SETS.delete(k); spare.push(q); } while (spare.length > 1) for (const r of spare.pop().rt) r.dispose();
   }
-  const waiting = new Set(); AVATAR.after((fig, K, c) => show(fig, c)); all.then(() => { for (const f of [...waiting]) { waiting.delete(f); if (f.c) show(f, f.c); } });      // (who was dressed before the photographs were there)
-  return { material, relief, pictures, small, tone, TONE_GLSL, get loaded() { return renderer.capabilities.isWebGL2 && (!!GRAIN || HEADS.every(n => PHOTO[n])); }, scalp, RING, WU, WV, ready: all };
+  const waiting = new Set(); AVATAR.after((fig, K, c) => show(fig, c)); all.then(() => new Promise(ok => { const look = () => !renderer.capabilities.isWebGL2 || painting() ? ok() : setTimeout(look, 30); look(); })).then(() => { for (const f of [...waiting]) { waiting.delete(f); if (f.c) show(f, f.c); } });      // (who was dressed before the photographs were there)
+  return { material, relief, pictures, small, tone, TONE_GLSL, get loaded() { return renderer.capabilities.isWebGL2 && (!!GRAIN || HEADS.every(n => PHOTO[n])) && painting(); }, scalp, RING, WU, WV, ready: all };
 })();

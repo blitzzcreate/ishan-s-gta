@@ -437,7 +437,7 @@ const MISSION = (() => {
   }
   function hud() {
     let big = '–', line = '', w = 0, warn = false, gold = false; const rules = state === 'brief';
-    const head = cur.boss + ' · ' + cur.name + (state === 'run' && cur.stages.length > 1 ? ' · ' + (si + 1) + ' of ' + cur.stages.length : '') + (CITY.on() ? ' · ' + CITY.cash() : '');
+    const head = cur.boss + ' · ' + cur.name + (state === 'run' && cur.stages.length > 1 ? ' · ' + (si + 1) + ' of ' + cur.stages.length : '') + (CITY.on() ? ' · ' + CITY.money(CITY.cash()) : '');
     if (rules) { big = String(Math.max(1, Math.min(3, Math.ceil(t / 0.75)))); line = cur.goal; }
     else if (state === 'run' && st && S) {
       const s = st, left = S.timed || typeof s.secs === 'number' ? S.t : cur.limit ? cur.limit - clock : null, total = S.timed || typeof s.secs === 'number' ? S.T : cur.limit || 1;

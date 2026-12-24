@@ -10,7 +10,7 @@
 const SKYLINE = (() => {
   const U = { uWin: { value: 0 } }, mat = std({ color: 0xffffff, roughness: 1, metalness: 1, side: THREE.DoubleSide });
   mat.onBeforeCompile = sh => {
-    withGU(sh); Object.assign(sh.uniforms, U);
+    withGU(sh, true); Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aT; attribute vec3 aC; varying vec4 vT; varying vec3 vTc;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vT = aT; vTc = aC;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec4 vT; varying vec3 vTc; uniform float uWin; float gMt, gRo; vec3 gWob;

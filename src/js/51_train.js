@@ -31,7 +31,7 @@ const TRAIN = (() => {
     // signs: orange lamps on black
     const led = (y, s, w = 1024) => { g.fillStyle = '#060504'; g.fillRect(0, y, w, 96); g.fillStyle = '#ffae2b'; g.font = '700 70px Overpass,system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, w / 2, y + 52, w - 40); g.fillStyle = 'rgba(0,0,0,0.45)'; for (let x = 0; x < w; x += 6) g.fillRect(x, y, 1.6, 96); for (let k = 0; k < 96; k += 6) g.fillRect(0, y + k, w, 1.6); };
     led(528, 'DOWNTOWN REDMOND'); led(640, 'BELLEVUE'); led(752, 'SEATTLE'); g.fillStyle = '#ffffff'; g.font = '800 92px Overpass,system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.beginPath(); g.arc(1382, 584, 45, 0, 7); g.fill(); g.globalCompositeOperation = 'destination-out'; g.font = '900 78px Overpass,system-ui,sans-serif'; g.fillText('2', 1382, 590); g.globalCompositeOperation = 'source-over'; g.font = '800 92px Overpass,system-ui,sans-serif'; g.textAlign = 'left'; g.fillText('LINE', 1450, 590); g.textAlign = 'center'; g.font = '700 84px Overpass,system-ui,sans-serif'; g.fillText('204', 1200, 696);
-    const t = texFrom(c, { aniso: 8 }); t.wrapS = THREE.RepeatWrapping; t.premultiplyAlpha = true; 
+    const t = texFrom(c, { aniso: 8 }); if (PRESS) PRESS.LIST.push(t); t.wrapS = THREE.RepeatWrapping; t.premultiplyAlpha = true; 
     // photographs of real people in place of the three rows: 86_rooms.js
     SHOTS.get('rooms', im => { g.setTransform(1, 0, 0, 1, 0, 0); for (const [k, y] of [[0, 0], [1, 256 * K], [2, 1024 * K]]) { g.clearRect(0, y, W, 256 * K); g.drawImage(im, 0, 2048 + k * 512, 2048, 512, 0, y, W, 256 * K); } t.needsUpdate = true; }); return t;
   }
@@ -42,7 +42,7 @@ const TRAIN = (() => {
   function skinMat(U, tex) {
     const m = std({ roughness: 0.28, metalness: 0, envMapIntensity: 1.1 });
     m.onBeforeCompile = sh => {
-      withGU(sh); Object.assign(sh.uniforms, U, { tCar: { value: tex }, tNoise: { value: TX.noise }, uIn: IN }); const V = 'varying vec3 vTP, vTN, vTE;\n';
+      withGU(sh, true); Object.assign(sh.uniforms, U, { tCar: { value: tex }, tNoise: { value: TX.noise }, uIn: IN }); const V = 'varying vec3 vTP, vTN, vTE;\n';
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + V).replace('#include <begin_vertex>', '#include <begin_vertex>\n vTP = position; vTN = normal; vTE = ( cameraPosition - modelMatrix[ 3 ].xyz ) * mat3( modelMatrix );');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + V + `
 uniform sampler2D tCar, tNoise; uniform vec4 uIn; uniform float uLead, uDoor, uSide, uDest, uSeed; float sRo = 0.28;

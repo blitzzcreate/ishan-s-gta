@@ -4,7 +4,7 @@ const MAPIMG = (() => {
   const c = mkCanvas(w, h), g = c.getContext('2d'), X = x => (x - x0) * s, Y = z => (z1 - z) * s;
   const fill = (polys, colr) => { g.fillStyle = colr; for (const rings of polys || []) { g.beginPath(); for (const r of rings) { for (let i = 0; i < r.length; i += 2) i ? g.lineTo(X(r[i]), Y(r[i + 1])) : g.moveTo(X(r[i]), Y(r[i + 1])); g.closePath(); } g.fill('evenodd'); } };
   g.fillStyle = '#dde2d3'; g.fillRect(0, 0, w, h); fill(D.lake, '#8ec0e2');
-  for (const k of ['park', 'lawn', 'median']) fill(D.surf[k], '#b9d8a4'); fill(D.surf.sand, '#efe2b8'); for (const k of ['pave', 'walk', 'paverwalk', 'curb', 'island']) fill(D.surf[k], '#ece9e0');
+  for (const k of ['park', 'lawn', 'median']) fill(D.surf[k], '#b9d8a4'); fill(D.surf.sand, '#efe2b8'); for (const k of ['pave', 'walk', 'paverwalk', 'brick', 'curb', 'island']) fill(D.surf[k], '#ece9e0');
   fill(D.road.lot, '#cdd1d6'); for (const k of ['asphalt', 'gutter', 'paver']) fill(D.road[k], '#ffffff');
   const shape = (P, colr) => { g.fillStyle = g.strokeStyle = colr; g.lineWidth = 1; g.beginPath(); P.forEach((p, i) => i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1]))); g.closePath(); g.fill(); g.stroke(); };
   for (const H of ENDS.holes) shape(H, '#dde2d3'); for (const f of ENDS.fills) shape(f.P, f.kind === 'walk' || f.kind === 'curb' ? '#ece9e0' : '#dde2d3');      // (where a road out of town begins, the ground is not what the map says: 29_ends.js)

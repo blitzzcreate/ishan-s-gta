@@ -1,0 +1,628 @@
+# What the library holds: one line a thing, "name | what it is". index.py turns it into lib/INDEX.md and says there what is already in it
+## Surfaces (K.mat). Grain and planks run along v: into the room on a floor, upward on a wall. "tint me": light and neutral, made to be multiplied with a color
+wood_floor | oak planks, 14 cm wide, matt lacquer; light, tint me
+wood_floor_dark | worn dark planks with open joints
+wood_herringbone | oak herringbone parquet; light, tint me
+wood_oak | oak for furniture, fine straight grain, no joints; light, tint me
+wood_ash | pale plain wood without much figure (ash, hinoki); tint me
+wood_walnut | walnut, warm brown
+wood_mahogany | dark red-brown wood of an old bar
+wood_hinoki | pale hinoki boards
+bamboo | bamboo veneer; tint me
+butcher_block | block of maple staves for work tops
+planks_white | boards painted white; tint me
+tatami | tatami mat
+wood_black | black-stained boards, 12 cm, brushed grain
+wood_slats | white oak slats 3 cm wide on black felt, upright
+wood_ply | birch plywood face
+plaster | trowelled wall, painted; near white, tint me
+plaster_lime | lime or clay plaster with clouds and trowel marks; near white, tint me
+brick | old red brick, sandy mortar
+brick_white | brick painted white, thick coats; tint me
+tile_white | square glazed tile 10 cm, white, light joints; tint me
+tile_subway | glazed tile 7.5 x 15 cm in running bond; tint me
+tile_glazed | hand-made glazed tile (zellige), every one a little different in color, tilt and shine; near white, tint me
+tile_hex | small white hexagon mosaic; tint me
+tile_pattern | cement tile 20 cm with a pattern in black, gray and white
+tile_pattern_blue | cement tile 20 cm, blue and white
+tile_cotto | terracotta floor tile 20 cm
+tile_quarry | red-brown kitchen floor tile 15 cm, rough
+tile_slate | dark slate floor tile
+tile_check | checkered marble floor, black and white
+terrazzo | white cement with chips in warm grays and ochre, polished
+terrazzo_dark | the same on dark gray
+marble_white | white marble, soft gray veins, polished
+marble_dark | black marble, thin white and gold veins, polished
+concrete_floor | polished concrete floor
+concrete_wall | poured concrete with board joints and pinholes
+steel_brushed | brushed stainless steel (metal)
+steel_black | black powder-coated steel, very fine grain
+brass | aged brass, faintly brushed (metal)
+copper | aged copper (metal)
+leather | leather with fine grain; light, tint me: brown #7a4a2c, cognac #a5633a, black #26231f, green #38463a, oxblood #5c2422
+vinyl | smooth booth vinyl; tint me
+linen | coarse plain weave; light, tint me
+cloth | tight upholstery cloth; light, tint me
+wool | boucle; light, tint me
+tweed | woolen herringbone; light, tint me
+velvet | velvet with a pile that catches light; tint me
+felt | acoustic felt panel with pressed grooves; tint me
+carpet | short loop carpet; tint me
+cork | cork board
+ceiling_tile | mineral fiber ceiling tile 60 cm, with its T bars
+tin_ceiling | pressed tin ceiling squares 60 cm, painted; tint me
+chalkboard | wiped blackboard
+rubber | black rubber mat
+stone_wall | stacked ledge stone
+paper_washi | handmade lamp paper; let it glow
+wood_floor_worn | old worn planks (homes)
+jacquard | floral upholstery (homes)
+gingham | gingham check (homes)
+linoleum | brown linoleum (homes)
+wallpaper_old | old wallpaper (homes)
+terry | terry cloth; tint me
+denim | denim
+## Chairs, stools, benches
+chair_cafe | wooden cafe chair, cross back
+chair_spindle | spindle back chair, black
+chair_wood | plain wooden dining chair
+chair_curve | ash chair with a curved back, light
+chair_metal | pressed steel cafe chair, wooden seat
+chair_bistro | folding bistro chair, wooden slats on black iron
+chair_cane | chair with cane seat or back
+chair_shell | molded shell on wooden legs
+chair_dining | upholstered dining chair, cloth
+chair_leather | channelled leather chair on a steel frame
+chair_tufted | tall buttoned leather chair
+chair_velvet | velvet dining chair, rounded back
+armchair | small armchair, cloth
+armchair_leather | club chair, leather
+chair_lounge | low lounge chair, wood and cushions
+high_chair | wooden high chair for children
+stool_wood | wooden bar stool, seat 0.75
+stool_low | wooden stool, seat 0.65
+stool_metal | pressed steel stool, seat 0.75
+stool_metal_low | the same, seat 0.45
+stool_wire | wooden seat on thin steel legs, seat 0.75
+stool_ring | round wooden seat on steel tube, seat 0.75
+stool_bar | padded bar stool with a low back, seat 0.75
+stool_leather | channelled leather bar stool with a back, steel frame, seat 0.75
+stool_pub | turned pub stool with a round padded seat
+stool_try | low padded stool to try shoes on
+bench_cushion | seat cushion 1.2 m for a bench
+bench_back | back cushion 1.2 m for a bench
+bench_wood | wooden bench 1.2 m
+ottoman | round pouf
+bench_painted | painted wooden bench
+chair_chinese | chinese armchair, dark carved wood
+chair_gothic | tall carved armchair
+chair_old | carved chair with arms, worn green velvet
+stool_chinese | chinese drum stool
+stool_old | old wooden stool
+stool_old_b | old wooden stool, another
+stool_round | round bar stool, worn leather
+bench_brass | padded bench on a brass frame 1.47 m
+bench_padded | padded bench on wooden legs 1.1 m
+booth_round | round booth for a table up to 1.1 (its middle is the origin), open toward -y, outside radius 1.58
+chair_tavern | old tavern chair, turned legs
+stool_ceramic | glazed ceramic garden stool
+stool_tavern | tavern bar stool with a leather seat
+## Tables
+table_round | round table 0.75, wooden top, cast iron foot
+table_round_small | round table 0.6, wooden top, cast iron foot
+table_marble | round table 0.6, marble top, cast iron foot
+table_square | square table 0.7, wooden top, steel foot
+table_long | table 1.5 x 0.75, wooden top, two steel feet
+table_farm | wooden farm table 1.8 x 0.9
+table_big_round | round table 1.5, wooden foot
+table_bar | high table 0.6, top at 1.05
+table_low | low coffee table
+table_side | small side table
+table_cloth_square | table 0.9 square under a white cloth
+table_cloth_round | round table 1.1 under a white cloth
+table_legs_iron | cast iron foot without a top, 0.72 high
+table_legs_x | steel cross foot without a top, 0.72 high
+host_stand | host's stand with a small lamp and a book
+coffee_table_round | round coffee table
+commode_chinese | chinese commode
+console_chinese | chinese console table
+table_cloth_two | table for two 0.65 x 0.75 under a white cloth
+table_lamp_pipe | lamp made of pipes
+table_legs_disc | round iron foot without a top, 0.72 high
+table_marble_big | round table 0.9, marble top, brass foot
+table_old_round | old round table
+table_side_tall | tall narrow side table
+table_tea_chinese | low chinese tea table
+table_two | table for two 0.6 x 0.7, wooden top, steel foot
+bar_trolley | small tray table with two shelves
+coffee_table_drum | round coffee table 1.0, inlaid wooden top, bronze side
+coffee_table_marble | coffee table 1.2, marble top, brass frame
+coffee_table_pin | coffee table 1.4, wooden top on steel pins
+side_table | round side table 0.4, black oak
+side_table_c | small table that reaches over a sofa, brass
+side_table_wood | side table, wooden top on black steel 0.48
+table_bistro | round bistro table, slats on iron
+table_cross | round table 1.04 on crossed legs
+table_dining | dining table 1.6 x 0.8, walnut
+table_facet | six-sided table 1.15 on a faceted foot
+table_tavern | tavern table 0.8 x 1.0
+table_tavern_long | tavern table 0.8 x 1.45
+table_white | round table 0.9, white top, ash legs
+table_lamp_globe | table lamp, white globe on a brass stick, marble foot 0.48
+## On the table (plates, bowls, cups and glasses are food's: tw_...)
+fork | origin at the fingers, tip toward +y (to be held)
+knife | the same
+spoon | the same
+teaspoon | the same
+knife_steak | the same
+chopstick | one, the same
+tw_fork | origin in the middle (to be laid down)
+tw_knife | the same
+tw_spoon | the same
+tw_knife_steak | the same
+tw_chopsticks | a pair on its rest
+cutlery_set | fork and knife rolled in a napkin
+napkin | folded cloth napkin
+napkins | stack of paper napkins
+napkin_holder | paper napkins in a wooden holder
+napkin_dispenser | steel dispenser
+salt_pepper | salt and pepper mills
+salt_pepper_glass | glass shakers with steel tops
+sugar_caddy | sugar packets in a holder
+sauce_bottles | soy, vinegar and chili on a small tray
+squeeze_bottles | red and yellow squeeze bottles
+oil_bottle | olive oil and vinegar
+sauce_hot | small hot sauce bottle, blank label
+chopstick_jar | jar of chopsticks and spoons
+tea_pot | cast iron tea pot
+tea_pot_white | porcelain tea pot
+sake_set | sake bottle and small cups
+tea_cups | handleless cups, a few
+carafe | water carafe
+decanter | wine decanter
+milk_jug | small steel jug
+menu | closed menu, lying (slot menu)
+menu_stand | menu in a stand (slot menu)
+menu_stack | stack of menus
+candle_votive | candle in a small glass, lit
+candle_lamp | small cordless table lamp
+candle_taper | candle in a brass holder
+vase_small | bud vase with a few stems
+vase_branch | tall vase with a branch
+vase_flowers | vase of flowers
+tip_jar | glass jar with bills and coins
+receipt | paper strip 80 x 180 mm (slot list)
+check_tray | black folder the bill comes in
+tray | round serving tray
+tray_square | cafeteria tray
+tray_stack | stack of cafeteria trays
+bread_basket | empty basket with a cloth
+placemat | woven placemat
+table_number | number on a stand
+board_wood | wooden cutting board
+bowl_stack_big | stack of large dark bowls
+bowl_wood | wooden bowl
+bowl_wood_b | wooden bowl, another
+candelabra | candelabra with three candles, lit
+candelabra_big | candelabra with five candles, lit
+candle_brass | brass candlestick, lit
+candlestick_wood | wooden candlestick
+check_tray_open | small black tray for the bill and the change
+jug | jug
+jug_metal | metal jug
+spoon_wood | wooden spoon
+squeeze_row | six kitchen squeeze bottles
+tea_set | tea set: pot, sugar, two cups
+tw_teaspoon | teaspoon to lay down, origin in the middle, tip toward +y
+vase_a | ceramic vase
+vase_b | ceramic vase
+vase_brass_a | brass vase
+vase_brass_b | brass vase
+vase_brass_c | brass vase
+vase_brass_d | brass vase
+vase_c | ceramic vase
+vase_d | ceramic vase
+vase_e | old painted vase
+ashtray | glass ashtray
+basket_bread | small wicker basket
+jar_kimchi | jar of kimchi
+menu_clipboards | menus on clipboards in a stand (slot menu on the first)
+mortar | stone mortar with its pestle
+spice_bowls | five bowls of ground spices
+tortilla_press | iron tortilla press
+vase_pampas | floor vase with dry pampas grass, 1.8 m
+wine_cooler | champagne bowl
+tw_bowl | 
+tw_bowl_ramen | 
+tw_bowl_rice | 
+tw_bowl_small | 
+tw_bowls | 
+tw_cup | 
+tw_espresso | 
+tw_mug | 
+tw_pint | 
+tw_plate | 
+tw_plate_dark | 
+tw_plate_side | 
+tw_plates | 
+tw_plates_side | 
+tw_rocks | 
+tw_tall | 
+tw_teacup | 
+tw_water | 
+tw_wine | 
+tw_wine_white | 
+tw_yunomi | 
+## Counter and bar
+espresso_machine | two-group espresso machine
+coffee_grinder | grinder with a hopper of beans
+coffee_brewer | batch brewer
+drip_stand | pour-over stand with drippers
+kettle | gooseneck kettle
+blender | bar blender
+toaster_oven | small oven
+pastry_case | glass case 1.2 m, lit
+till | tablet on a stand
+till_old | old mechanical till
+card_reader | card reader
+stack_paper_cups | stacks of paper cups
+stack_lids | cup lids
+stack_cups | stacked coffee cups on a machine
+straws | straws in a jar
+jar_beans | glass jar with beans
+jar_cookies | glass jar with cookies
+coffee_bag | bag of coffee, blank label
+syrup_bottles | syrups with pumps
+cake_stand | cake stand with a glass dome
+bus_tub | gray tub for dirty plates
+beer_tap | tap tower with blank handles
+wine_bottle | bordeaux bottle, dark, blank label
+wine_bottle_b | burgundy bottle
+wine_bottle_c | clear bottle, white wine
+wine_bottle_d | sparkling
+wine_row | eight bottles standing in a row
+wine_lying | bottle lying, neck forward, for a rack
+liquor_a | bottle; liquor_a to liquor_l are twelve shapes
+liquor_row | ten different bottles in a row, 0.9 m
+bottles_plain | five tall bottles without labels
+shaker | cocktail shaker
+bar_tools | mat with shaker, jigger, spoon, strainer
+ice_bucket | wine cooler on a stand
+glass_rack | wine glasses hanging
+bar_mat | rubber mat
+liquor_b | liquor bottle, shape b
+liquor_c | liquor bottle, shape c
+liquor_d | liquor bottle, shape d
+liquor_e | liquor bottle, shape e
+liquor_f | liquor bottle, shape f
+liquor_g | liquor bottle, shape g
+liquor_h | liquor bottle, shape h
+liquor_i | liquor bottle, shape i
+liquor_j | liquor bottle, shape j
+liquor_k | liquor bottle, shape k
+liquor_l | liquor bottle, shape l
+till_vintage | old cash register
+bar_cart | serving trolley
+beer_tap_old | old brass beer tap
+## Kitchen
+range_hood | steel hood 1.2 m
+range_hood_long | steel hood 2.4 m
+stove_range | gas range with oven, 0.9 m
+stove_wok | wok range with two woks
+fryer | double fryer
+griddle | flat griddle
+oven_deck | deck oven, two decks
+prep_table | steel work table 1.5 m with a shelf below
+sink_steel | double sink with a spray tap
+sink_hand | small hand sink
+fridge_steel | upright steel fridge, two doors
+fridge_glass | drinks fridge with glass doors, lit
+shelf_wire | wire shelf with containers
+shelf_wire_empty | wire shelf
+shelf_wall_steel | steel wall shelf with bowls and pots
+order_rail | rail with order slips
+heat_lamp | pair of heat lamps
+pans_hanging | pans and ladles on a rail
+cutting_board | board with a knife
+knife_block | knives in a block
+knife_strip | knives on a magnetic strip
+plate_stack | stack of dinner plates
+plate_stack_small | stack of side plates
+bowl_stack | stack of bowls
+pot_stock | stock pot
+pot_sauce | saucepan
+pan_copper | copper pan
+pan_iron | cast iron pan
+mixer | dough mixer
+dough_box | stacked dough boxes
+pizza_peel | peel
+crate | wooden crate
+crate_bottles | plastic crate of bottles
+sack_flour | flour sack
+boxes | a few cardboard boxes
+containers | food tubs with lids
+bin | slim waste bin
+bin_kitchen | gray kitchen bin on wheels
+soda_fountain | soda fountain, blank valves
+juice_dispenser | two clear tanks of juice
+trash_cabinet | waste cabinet with a tray shelf
+utensils | jar of kitchen spoons
+wine_barrel | barrel
+barrel_old | old barrel
+basket_wicker | wicker basket
+basket_wicker_b | wicker basket with handles
+bin_metal | metal trash can
+bin_slim | steel waste bin
+box_card | cardboard box
+bucket_wood | wooden bucket
+chest | wooden chest with rope handles
+chest_b | wooden chest, another
+fruit_avocado | avocado
+fruit_banana | banana
+fruit_ginger | ginger
+fruit_kiwi | kiwi
+fruit_lemon | lemon
+fruit_lime | lime
+fruit_lychee | lychee
+fruit_pear | pear
+fruit_pomegranate | pomegranate
+pan_steel | steel frying pan
+pot_brass | brass pot
+pot_brass_b | brass pot, another
+pot_clay | clay flower pot
+pot_enamel | enamel pot
+prep_table_small | steel work table 0.9 x 0.7 with a shelf below
+shelf_steel | steel shelf with wooden boards
+shelf_steel_b | steel shelf with wooden boards, another
+shelf_steel_c | steel shelf, wide
+cloth_fold | cloth, half folded
+cloth_heap | cloth thrown down
+cloth_hung | long cloth hanging
+towel_hung | kitchen cloth hanging
+## Lamps (their light is the room's: K.lamp)
+pendant_globe | opal glass globe on a rod, origin at the ceiling
+pendant_cone | enamelled metal shade
+pendant_dome | large metal dome
+pendant_rattan | woven shade
+pendant_paper | round paper lamp
+pendant_linen | drum shade
+pendant_brass | small brass shade
+pendant_bulb | bare filament bulb on a cord
+pendant_linear | thin bar of light, 1.2 m
+chandelier | ring with small globes
+track | track 1.5 m
+track_lamp | head for a track
+downlight | recessed ceiling light, seen from below
+floor_lamp | standing lamp with a shade
+floor_lamp_arc | arc lamp
+table_lamp | table lamp with a shade
+table_lamp_b | ceramic foot, linen shade
+desk_lamp | jointed lamp
+sconce | wall lamp, glass globe on brass
+sconce_shade | wall lamp with a linen shade
+sconce_up | wall lamp up and down
+lantern | hanging lantern
+light_strip | office ceiling light 1.2 m
+string_lights | string of bulbs, 4 m
+picture_light | brass lamp over a picture
+ceiling_lamp | ceiling lamp
+chandelier_crystal | chandelier, another
+chandelier_iron | large chandelier
+chandelier_old | old chandelier with shades
+desk_lamp_b | jointed desk lamp
+downlight_flat | flat ceiling light 0.12
+lantern_chinese | chinese lamp
+lantern_iron | iron lantern
+light_panel | flat ceiling light panel 1.2 x 0.6
+light_tube | fluorescent tubes
+oil_lamp | oil lamp
+pendant_caged | hanging lamp in a cage
+pendant_globe_small | opal glass globe 0.17 on a black cord, 0.89 m long
+pendant_industrial | old factory lamp
+sconce_caged | wall lamp in a cage
+sconce_factory | enamel wall lamp
+sconce_industrial | old factory wall lamp
+spot_ceiling | short round ceiling spot
+lantern_cafe | paper lantern
+neon_frame | neon ring 0.6 on the wall
+sconce_cafe | wall lamp with a pleated shade
+sconce_lantern | small wall lantern
+chandelier_arms | brass lamp with crossing arms and six bulbs 0.68, 0.74 m long
+chandelier_globes | brass chandelier with five globes 0.8, 1.33 m long
+desk_lamp_c | brass desk lamp on a marble foot
+pendant_brass_dome | brass dome over a white globe 0.41, 0.76 m long
+pendant_cluster | five white globes at different heights 0.49, 1.27 m long
+pendant_glass | clear glass shade with a bulb 0.29, 1.14 m long
+pendant_green | green glass lamp 0.24, 0.96 m long
+sconce_glass | wall lamp, clear glass globe
+sconce_swing | wall lamp on a long arm, black and brass
+sconce_wood | wall lamp, white glass under a wooden cap
+## Walls and ceiling
+picture_frame | black frame 0.5 x 0.7 (slot art1)
+picture_frame_wide | black frame 0.9 x 0.6 (slot art2)
+picture_frame_oak | oak frame 0.6 x 0.6 (slot art3)
+picture_frame_gold | old gilt frame 0.8 x 0.6 (slot art4)
+picture_small | small frame 0.21 x 0.3 (slot art5)
+canvas_big | canvas 1.4 x 1.0 (slot art6)
+mirror_round | round mirror 0.7
+mirror_full | standing mirror 0.6 x 1.7
+mirror_wall | wall mirror 0.6 x 1.8
+clock | wall clock
+exit_sign | lit exit sign
+extinguisher | fire extinguisher on its hook
+sprinkler | ceiling sprinkler
+smoke_detector | ceiling smoke detector
+vent | ceiling air grille 0.6
+vent_wall | wall grille
+vent_round | round ceiling diffuser
+switch | light switch, two rockers
+outlet | wall outlet
+thermostat | thermostat
+speaker | wall speaker
+speaker_ceiling | round ceiling speaker
+camera_dome | small ceiling camera
+coat_hook | hook
+coat_hooks | board with five hooks
+coat_stand | coat stand
+hand_dryer | hand dryer
+dartboard | dartboard in its cabinet
+tv | television 55 in on the wall (slot screen)
+chalkboard_frame | framed blackboard 1.2 x 0.8 (slot board)
+menu_board | lit menu board 1.0 x 0.6 (slot board)
+fan_ceiling | ceiling fan
+radiator | old iron radiator
+duct | round duct 1.2 m, both ends open
+duct_bend | bend for it
+duct_vent | duct with a grille
+shelf_wall | wooden wall shelf 1.0 m on brackets
+shelf_bracket | bracket
+fire_alarm | pull station and strobe
+ac_unit | wall air conditioner
+curtain | curtain 1.0 x 2.4, drawn aside
+curtain_closed | curtain 1.4 x 2.4, closed
+blind | roller blind 1.0 m
+bull_head | cast bull head for the wall
+camera_wall | camera on the wall
+chalkboard_stand | folding blackboard for the floor
+clock_b | old wall clock
+duct_square | square air duct, one length
+duct_square_bend | square air duct, a bend
+duct_square_long | square air duct, three lengths
+exit_sign_hung | lit exit sign hanging from the ceiling, seen from both sides
+mirror_ornate | old mirror in a carved frame
+outlet_floor | brass floor outlet
+screen_chinese | folding screen
+switch_one | light switch
+vent_floor | floor register 0.3 x 0.12
+chalkboard_easel | blackboard on an easel
+coat_rack | wall rack for coats
+curtain_sheer | thin white curtain 1.4 x 2.4, closed (origin on the floor at the wall)
+painting_a | painting 1.24 x 0.83 in its frame
+painting_b | painting 1.24 x 0.82 in its frame
+painting_c | painting 1.29 x 0.87 in its frame
+painting_d | painting 1.30 x 0.87 in its frame
+painting_e | painting 0.49 x 0.73 in its frame
+painting_f | painting 0.67 x 0.39 in its frame
+painting_g | oval picture 0.31 x 0.39 in its frame
+painting_h | small picture 0.28 x 0.42 in its frame
+shelf_ledge | narrow black steel ledge 0.6
+shelf_round | round wall shelf 0.89, steel and wood
+shelf_wall_brass | wall shelf 0.65, wood in a brass frame
+fan_ceiling_b | black ceiling fan with a light 1.32
+## Plants
+plant_hang | trailing plant in a pot
+plant_big | fiddle leaf fig, 1.7 m
+plant_ficus | small tree, 2 m
+plant_palm | palm, 1.8 m
+plant_rubber | rubber plant, 1.2 m
+plant_monstera | monstera, 1 m
+plant_snake | snake plant, 0.8 m
+plant_olive | olive tree, 1.8 m
+plant_pot_a | small plant in a pot; plant_pot_a to plant_pot_d
+succulent | three succulents
+herbs | herbs in tins
+planter | long planter box with plants
+pot | empty pot
+plant_anthurium | anthurium in a pot, 0.5 m
+plant_calathea | calathea in a pot, 0.6 m
+plant_money | money tree with a braided trunk, 1.5 m
+plant_money_b | money tree, 1.1 m
+plant_pot_b | plant in a pot
+plant_pot_c | plant in a pot
+plant_trail | trailing plant for a shelf: it hangs over the edge toward -y
+plant_leaves | tall leaves in a metal pot, 0.97 m
+plant_strelitzia | large leaves in a metal pot, 1.25 m
+plant_small_a | small pothos in a white pot, 0.2 m
+plant_small_b | small snake plant, 0.25 m
+plant_small_c | small fern in a clay pot, 0.25 m
+plant_small_d | small round-leaved plant in a glazed pot, 0.18 m
+plant_small_e | small aloe in a clay pot, 0.2 m
+plant_small_f | small cactus, 0.17 m
+## Shop
+till_shop | till with a card reader and a printer
+steamer | garment steamer
+## Home
+nightstand | nightstand
+sofa | sofa, three seats, cloth
+sofa_leather | leather sofa
+tv_cabinet | low cabinet for a television
+shelf_open | open shelf, empty
+dresser | chest of drawers
+desk | desk 1.3 m with a drawer
+rug_wool | wool rug 2.0 x 3.0
+rug_persian | patterned rug 1.7 x 2.4
+rug_stripe | flat woven rug 1.4 x 2.0
+rug_round | round rug 1.6
+rug_runner | runner 0.7 x 2.4
+doormat | doormat
+microwave | microwave
+toaster | toaster
+coffee_maker | small coffee machine
+kettle_home | electric kettle
+towel | towel on a rail
+towels | folded towels
+toiletries | bottles and a cup with brushes
+row_books | a foot of books
+book | book lying
+books_stack | three books and a small thing on top
+magazine | magazines, a few
+phone | phone lying
+headphones | headphones
+backpack | backpack
+jacket_on_chair | jacket over a chair back
+pillow | cushion; pillow and pillow_b
+keys_bowl | keys in a bowl
+umbrella_stand | umbrellas in a stand
+suitcase | suitcase
+guitar | guitar on a stand
+bicycle | bicycle against a wall
+game_pad | game controller
+remote | remote control
+candle_jar | scented candle
+photo_frames | photographs in standing frames
+book_open | open book
+bookcase_tall | tall bookcase with two drawers 0.67 x 1.55
+bookshelf_worn | worn bookshelf
+broom | broom
+bust | marble bust
+cabinet_chinese | chinese cabinet with shelves above
+cabinet_mango | small cabinet, patchwork of mango wood 0.65 m
+cabinet_modern | low modern cabinet
+cat_statue | stone cat
+clipboard | clipboard
+dresser_b | chest of seven drawers 1.26 m, oak
+elephant_wood | carved elephant
+hand_truck | hand truck
+horse_head | horse head
+ladder_wood | wooden ladder
+magazine_one | one magazine
+nightstand_b | nightstand with two drawers
+ottoman_big | large round buttoned velvet pouf 1.0
+ottoman_button | round buttoned pouf 0.6
+ottoman_leather | round leather pouf 0.6
+pillow_b | long cushion 0.55 x 0.34, velvet, lying
+pillow_up | cushion 0.46, leaning back
+pillows | throw pillows
+row_books_b | half a meter of books standing, backs toward -y
+rug_blue | blue wool rug 3.2 x 2.4
+rug_gray | faded gray rug 2.4 x 1.5
+rug_kilim | red wool rug with a woven pattern 2.2 x 1.6
+rug_persian_big | worn persian rug, warm reds 2.6 x 1.8
+rug_plain | plain cream rug 2.1 x 1.5
+rug_runner_b | wool runner 2.3 x 0.72, heather gray
+shelf_display | wooden display shelves
+shelf_ladder | leaning shelf 0.65 x 2.0
+sideboard | sideboard with carved front 1.4 m
+sideboard_cane | black cabinet with herringbone doors 0.95 m
+sideboard_dark | dark bar cabinet with brass inlay 1.0 m
+sofa_chesterfield | buttoned leather sofa with rolled arms 1.8 m
+sofa_tufted | buttoned sofa, two wide seats, wooden legs 2.0 m
+ukulele | ukulele
+wet_floor_sign | wet floor sign
+basket_big | large wicker basket, for laundry
+floor_lamp_dome | brass floor lamp with a small dome 1.48
+kettle_old | old electric kettle
+lamp_ball | glass ball resting on a brass drum 0.25
+lamp_flush | black dome close to the ceiling 0.35
+succulent_one | a succulent in a small pot
+gamepad | gamepad
