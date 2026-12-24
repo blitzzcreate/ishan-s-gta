@@ -34,9 +34,9 @@ const RW = (() => {
   function folk(x, y, z, h) { const k = hashStr('fk' + x.toFixed(1) + z.toFixed(1)), n = q => Math.floor(k * q) , w = WEAR[n(9973) % 8], look = [w[0], w[1], SKIN[n(7919) % 5], HAIR[n(6007) % 5], 0x1a1b1e, w[0]], seed = 40000 + n(9000), o = CROWD.add(), fit = MAN.dress(look, seed); MAN.wear(o.v, look, fit, seed); o.on = true; o.y = y; const f = { o, y, seed, fit, act: null }; FOLK.push(f); o.m.copy(mtx(x, y + MAN.stand(o.v, seed, 0, fit), z, h * D2R)); return f; }
   function live(t) { for (const f of FOLK) { if (f.act) continue; const e = f.o.m.elements; if (Math.hypot(-e[12] - camera.position.x, e[14] - camera.position.z) < 80) e[13] = f.y + MAN.stand(f.o.v, f.seed, t, f.fit); } }
 
-  // everything above and the railway, in the town
-  function done() {
-    C.join(M, new THREE.Matrix4()); C.mesh(solidMat(), { sq: SQ, cell: 128, far: 700 }); F.mesh(solidMat(), { sq: SQ, far: 190, small: true }); S.mesh(solidMat({ see: true }), { sq: SQ, far: 420, cast: false }); L.mesh(glowMat, { sq: SQ, cell: 192, cast: false }); Q.mesh(wireMat(), { sq: SQ, cell: 192, cast: false, order: 1 });
+  // everything above and the railway, in the town, and with it all that the houses and the street were given (50_props.js: merged)
+  function* done() {
+    yield* merged({ solid: [C, M], fine: [F], see: [S], wires: [Q], lamps: [L] });
     const t = texFrom(sheet, { aniso: 8 }), m = std({ map: t, roughness: 0.35, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.2 }); W.mesh(m, { sq: SQ, far: 420, cast: false }); NIGHT.hooks.push(q => { m.emissiveIntensity = q.night >= 1 ? 0.80 : q.night > 0 ? 0.5 : 0.22; }); litWave(m);
   }
   return { C, M, F, S, L, Q, W, art, words, font, spot, bx, rb, ccw, off, mid, flat, sweep, folk, live, done };

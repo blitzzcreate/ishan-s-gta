@@ -137,7 +137,7 @@ vec4 stMirror( vec3 p, vec3 r, float rough ) {
 	vec3 q = r; float d = 16.0; for ( int i = 0; i < 3; i ++ ) {
 		vec3 o = p - uStO[ stSide( q ) ]; q = o + r * d; float a = textureLod( uStC, q, 2.0 ).a, D = a < 0.5 ? 50.0 : a > 0.995 ? 16.0 : 10.0 / max( 2.0 * a - 1.0, 0.02 ) - 10.0, b = dot( o, r ); d = max( sqrt( max( b * b - dot( o, o ) + D * D, 0.0 ) ) - b, 0.4 );
 	}
-	vec4 s = textureLod( uStC, p - uStO[ stSide( q ) ] + r * d, max( log2( max( rough * rough * 230.0, 1.0 ) ) + uStK.z, 0.0 ) ); s.a = min( s.a * 1.45, 1.0 ); return s;
+	vec4 s = textureLod( uStC, p - uStO[ stSide( q ) ] + r * d, max( log2( max( rough * rough * 230.0, 1.0 ) ) + uStK.z, 0.0 ) ); s.a = min( s.a * 1.45, 1.0 ); s.rgb = min( s.rgb, vec3( 12.0 ) ); return s;
 }
 #endif
 `;
@@ -302,19 +302,46 @@ float townL( vec2 p ) { return dot( texture2D( uTownMap, ( p - uTownBox.xy ) * u
 // second, so where many are needed at once all of them are asked for before the first is waited for.
 const AHEAD = (() => {
   const gl = renderer.getContext(), ext = gl.getExtension('KHR_parallel_shader_compile'), open = []; let List = null, asking = false;
+  // the shadows of a scene are drawn with programs of their own, one for each kind of thing that throws one: whatever turns its corners by itself, one or many of it, the sides that count. three.js would ask for each of them when it comes to it, and wait
+  const PLAIN = { 0: THREE.BackSide, 1: THREE.FrontSide, 2: THREE.DoubleSide }, plain = new Map(), box = new THREE.BufferGeometry(), dark = new THREE.WebGLRenderTarget(4, 4);
+  function shades(sc) {
+    const S = new THREE.Scene(), K = new Map(), T = []; sc.traverseVisible(q => { if (q.isLight) S.children.push(q); }); if (!S.children.some(l => l.castShadow)) return T;
+    sc.traverse(o => { if (!o.castShadow || !o.isMesh) return; for (const m of Array.isArray(o.material) ? o.material : [o.material]) { if (!m) continue; const side = m.shadowSide !== null ? m.shadowSide : PLAIN[m.side], many = o.isInstancedMesh ? o.instanceColor ? 2 : 1 : 0, c = o.customDepthMaterial, k = (c ? c.uuid : 'plain') + side + many; if (!K.has(k)) K.set(k, [c, side, many]); } });
+    for (const [c, side, many] of K.values()) { let m = c; if (!m) { m = plain.get(side); if (!m) plain.set(side, m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })); } m.side = side; const q = many ? new THREE.InstancedMesh(box, m, 1) : new THREE.Mesh(box, m); if (many > 1) q.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3), 3); S.children[S.children.length] = q; renderer.compile(S, eye); S.children.pop(); T.push(m); }
+    return T;
+  }
+  const eye = new THREE.Camera();
   // everything that is in a scene (what is out of sight in it, too), drawn into a target of this kind -> { ready(): whether it could be drawn without waiting, take(): wait for what is not there yet }
+  // (what is marked userData.later is left out: nobody sees it yet, and its programs are asked for by themselves)
   function ask(sc, cam, target) {
+    const late = []; sc.traverse(o => { if (o.userData.later && o.parent) late.push([o.parent, o.parent.children.indexOf(o), o]); }); for (const [p, , o] of late.slice().reverse()) p.children.splice(p.children.indexOf(o), 1);
     const had = new Set(renderer.info.programs), rt0 = renderer.getRenderTarget(), check = renderer.debug.checkShaderErrors; renderer.debug.checkShaderErrors = false; asking = true; gl.getProgramParameter = () => 0;      // (which programs have no uniforms, says this, so three.js finds nothing to wait for)
-    try { renderer.setRenderTarget(target); renderer.compile(sc, cam); } finally { delete gl.getProgramParameter; asking = false; renderer.debug.checkShaderErrors = check; renderer.setRenderTarget(rt0); }
+    let T = []; try { renderer.setRenderTarget(target); renderer.compile(sc, cam); if (renderer.shadowMap.enabled) { renderer.setRenderTarget(dark); T = shades(sc); } } finally { delete gl.getProgramParameter; asking = false; renderer.debug.checkShaderErrors = check; renderer.setRenderTarget(rt0); for (const [p, i, o] of late) p.children.splice(i, 0, o); }
     const L = renderer.info.programs.filter(p => !had.has(p)); for (const p of L) { const u = p.getUniforms(), get = p.getUniforms; List = u.constructor; p.getUniforms = () => { if (asking) return u; p.getUniforms = get; const q = new List(gl, p.program); u.seq = q.seq; u.map = q.map; if (!gl.getProgramParameter(p.program, gl.LINK_STATUS)) complain(p); return u; }; }
     const o = { sc, n: L.length, ready: () => !ext || L.every(p => !p.program || gl.getProgramParameter(p.program, ext.COMPLETION_STATUS_KHR)), take() {
-      const i = open.indexOf(o); if (i < 0) return; open.splice(i, 1); if (!List) return; sc.traverse(q => { for (const m of Array.isArray(q.material) ? q.material : q.material ? [q.material] : []) { const k = renderer.properties.get(m); if (k.currentProgram) k.uniformsList = List.seqWithValue(k.currentProgram.getUniforms().seq, k.uniforms); } });
+      const i = open.indexOf(o); if (i < 0) return; open.splice(i, 1); if (!List) return; const own = m => { const k = renderer.properties.get(m); if (k.currentProgram) k.uniformsList = List.seqWithValue(k.currentProgram.getUniforms().seq, k.uniforms); }; for (const m of T) own(m); sc.traverse(q => { for (const m of Array.isArray(q.material) ? q.material : q.material ? [q.material] : []) own(m); });
     } }; open.push(o); return o;
   }
   function complain(p) { for (const s of [p.vertexShader, p.fragmentShader]) { const t = gl.getShaderInfoLog(s); if (t) console.error('THREE.WebGLProgram: shader error: ' + t + gl.getShaderSource(s).split('\n').map((l, i) => (i + 1) + ': ' + l).join('\n')); } if (!gl.getProgramInfoLog(p.program)) return; console.error('THREE.WebGLProgram: ' + gl.getProgramInfoLog(p.program)); }
   // (a test says so when a program wants more pictures at once than every graphics card can give it)
   const told = new WeakSet(); function units() { for (const p of renderer.info.programs) if (p.program && !told.has(p)) { told.add(p); let n = 0; const u = gl.getProgramParameter(p.program, gl.ACTIVE_UNIFORMS), N = []; for (let i = 0; i < u; i++) { const a = gl.getActiveUniform(p.program, i); if ([gl.SAMPLER_2D, gl.SAMPLER_CUBE, gl.SAMPLER_3D, gl.SAMPLER_2D_ARRAY, gl.SAMPLER_2D_SHADOW].includes(a.type)) { n += a.size; N.push(a.name); } } if (n > 16) console.error('12_render: ' + n + ' pictures in one shader, more than the 16 there may be (' + p.name + '): ' + N.join(' ')); } }
-  return { units, ask, due: sc => { for (const o of open.slice()) if (o.sc === sc) o.take(); }, tidy: () => { for (const o of open.slice()) if (o.ready()) o.take(); }, open };
+  return { many: !!ext, units, ask, due: sc => { for (const o of open.slice()) if (o.sc === sc) o.take(); }, tidy: () => { for (const o of open.slice()) if (o.ready()) o.take(); }, open };
+})();
+
+// A picture that has grown by a few pieces (a canvas, or an array of numbers): only those go to the graphics card, not all of it again. L: [[x, y, w, h], ...] in dots, counted from the top of a canvas, from the first row of an array
+const RENEW = (() => {
+  const gl = renderer.getContext(); let c = null, g = null;
+  return (tex, L) => {
+    const q = renderer.properties.get(tex), im = tex.image, S = renderer.state; if (!renderer.capabilities.isWebGL2 || !q.__webglTexture || q.__version !== tex.version) { tex.needsUpdate = true; return; }
+    S.activeTexture(gl.TEXTURE0); S.bindTexture(gl.TEXTURE_2D, q.__webglTexture); gl.pixelStorei(gl.UNPACK_ALIGNMENT, tex.unpackAlignment); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, tex.premultiplyAlpha);
+    for (let [x, y, w, h] of L) {
+      x = Math.max(0, Math.floor(x)); y = Math.max(0, Math.floor(y)); w = Math.min(im.width - x, Math.ceil(w)); h = Math.min(im.height - y, Math.ceil(h)); if (w < 1 || h < 1) continue;
+      if (im.data) { const part = new Uint8Array(w * h * 4); for (let j = 0; j < h; j++) { const at = ((y + j) * im.width + x) * 4; part.set(im.data.subarray(at, at + w * 4), j * w * 4); } gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, part); continue; }
+      if (!c) { c = mkCanvas(w, h); g = c.getContext('2d', { willReadFrequently: true }); } if (c.width < w || c.height < h) { c.width = Math.max(c.width, w); c.height = Math.max(c.height, h); } g.globalCompositeOperation = 'copy'; g.drawImage(im, x, y, w, h, 0, 0, w, h);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, tex.flipY); gl.texSubImage2D(gl.TEXTURE_2D, 0, x, tex.flipY ? im.height - y - h : y, gl.RGBA, gl.UNSIGNED_BYTE, c.width === w && c.height === h ? c : g.getImageData(0, 0, w, h));
+    }
+    if (tex.generateMipmaps) gl.generateMipmap(gl.TEXTURE_2D); S.unbindTexture();
+  };
 })();
 
 // ----------------------------------------------------------------------------- drawing over the whole target

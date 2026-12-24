@@ -13,11 +13,12 @@ T, H, LOW, STEP = 0.25, 3.55, 3.43, 3.20      # the wall to the street; the ceil
 X = lambda v: v - 4.225      # from the left end of the house front to the room's x
 WL, WR, D1, D2, HA, HB, DH = X(0.28), X(7.85), 9.0, 8.25, X(4.27), X(5.87), 11.2      # left and right wall; the far wall, the wall with the shelves; the passage between them and how far it goes
 SILL, HEAD = 0.74, 2.90; WIN, DOOR = (X(0.40), X(6.45)), (X(6.66), X(7.72)); OPEN = (X(6.56), X(8.14))
+UP = 4.5      # as high as the street floor of the house goes: above it the town's own wall begins
 RY, RZ, RR = 2.90, 2.43, 0.80      # the round window in the left wall: its middle and its radius
 E0, E1, E2, E3, E4 = [Vector(v) for v in ((WL, 1.93), (X(3.01), 2.08), (X(3.56), 2.62), (X(3.56), 4.87), (X(3.56), 5.66))]      # the bar's outer edge: from the left wall round the corner and into the room; from E3 on it is lower
 DEEP, TOP, TOP2 = 0.70, 1.06, 0.93
 OUTLINE = [[WL, 0], [WR, 0], [WR, D2], [HB, D2], [HB, DH], [HA, DH], [HA, D1], [WL, D1]]
-ROOM = dict(w=7.9, d=DH + 0.05, h=H, seed=5, outline=[[round(a, 3), round(b, 3)] for a, b in OUTLINE], front=dict(glass=[round(WIN[0], 3), round(WIN[1], 3)], sill=SILL, head=HEAD, door=[round(v, 3) for v in DOOR], hinge='r', wall=T, own=True, stand=80, at=dict(b='107390089', wall=5, s=4.225), cuts=[[5, 0, 8.46, 4.2], [4, 14.78 - 5.6, 14.8, 4.2]]))
+ROOM = dict(w=7.9, d=DH + 0.05, h=H, seed=5, outline=[[round(a, 3), round(b, 3)] for a, b in OUTLINE], front=dict(glass=[round(WIN[0], 3), round(WIN[1], 3)], sill=SILL, head=HEAD, door=[round(v, 3) for v in DOOR], hinge='r', wall=T, own=True, stand=80, at=dict(b='107390089', wall=5, s=4.225), cuts=[[5, 0, 8.46, UP], [4, 14.78 - 5.6, 14.8, UP]]))
 LOOKS = [dict(id='ladro', suits=['cafe'], art1='forest', art2='leaf', art3='bird', nameBack='#24221f', nameInk='#f0a640', letters=2)]
 SIZES = dict(coffee_grinder=(0.2, 0.25, 0.55), till=(0.34, 0.19, 0.23))
 
@@ -26,8 +27,8 @@ GAIN = 2.2      # how much brighter all lamps are than the numbers below say: th
 def build(K):
     lamp = K.lamp; K.lamp = lambda kind, x, y, z, lm=800, k=2900, **q: lamp(kind, x, y, z, lm=lm * GAIN, k=2750 + (k - 2300) * 0.65, **q)
     f = P.fixtures(K); wood = lambda t, r=1.0, **k: K.mat('wood_oak', tint=t, rough=r, **k)
-    m = dict(K=K, f=f, rnd=K.rnd, blue=K.mat('plaster_smooth', tint='#6d7b91', slot='wall'), cream=K.mat('plaster_lime', tint='#dcd4bc', rough=0.8), yellow=K.paint('#d6a62a', 0.5, name='mustard'), floor=K.mat('concrete_floor', tint='#8e6b4d', rough=0.75, slot='floor'), marble=K.mat('marble_gray'), black=K.paint('#17171a', 0.55, name='black'), board=K.paint('#1a1a1c', 0.75, name='board_black'), terra=K.paint('#b5673b', 0.6, name='terra'), steel=K.paint('#bcbfc1', 0.27, 1.0, name='steel_satin'), chrome=K.paint('#c9ccce', 0.16, 1.0, name='chrome'),
-        maroon=wood('#4a2326', 0.8), oak=wood('#c7935a'), white=K.paint('#efede7', 0.4, name='white'), green=K.paint('#5b6a63', 0.45, name='frame_green'), stucco=K.mat('out_stucco', tint='#a5a694'), orange=K.paint('#ee8a27', 0.5, name='orange'), dark=K.paint('#101011', 0.8, name='dark'), glass=K.glass('#f3f9f7', 0.0), silver=K.paint('#aeb1b3', 0.42, 0.85, name='zinc'))
+    m = dict(K=K, f=f, rnd=K.rnd, blue=S.dyed(K, 'plaster_smooth', '#6b7a90', slot='wall'), cream=S.dyed(K, 'plaster_lime', '#d8d0b8', rough=0.8), yellow=K.paint('#d6a62a', 0.5, name='mustard'), floor=S.dyed(K, 'concrete_floor', '#6f563c', rough=0.75, slot='floor'), marble=K.mat('marble_gray'), black=K.paint('#17171a', 0.55, name='black'), board=K.paint('#1a1a1c', 0.75, name='board_black'), terra=K.paint('#b5673b', 0.6, name='terra'), steel=K.paint('#bcbfc1', 0.27, 1.0, name='steel_satin'), chrome=K.paint('#c9ccce', 0.16, 1.0, name='chrome'),
+        maroon=S.dyed(K, 'wood_oak', '#4a2326', rough=0.8), oak=wood('#c7935a'), white=K.paint('#efede7', 0.4, name='white'), green=K.paint('#5b6a63', 0.45, name='frame_green'), stucco=S.dyed(K, 'out_stucco', '#a9aa98'), orange=K.paint('#ee8a27', 0.5, name='orange'), dark=K.paint('#101011', 0.8, name='dark'), glass=K.glass('#f3f9f7', 0.0), silver=K.paint('#aeb1b3', 0.42, 0.85, name='zinc'))
     m.update(A=At(K, 0, -T, 180), L=At(K, WL, 0, 90), R=At(K, WR, 0, 270), B=At(K, 0, D1), C=At(K, 0, D2), F0=S.wall_at(K, E0, E1), F1=S.wall_at(K, E1, E2), F2=S.wall_at(K, E2, E3), F3=S.wall_at(K, E3, E4)); P.ghosts(K, SIZES)
     for part in (shell, front, bar, on_bar, cases, behind, right, seats, lamps, passage): part(**m)
     ways(K); P.wear(K, 0.12); S.finish(K); P.tidy(K)
@@ -113,7 +114,7 @@ def front(K, A, L, green, stucco, cream, black, white, yellow, blue, oak, marble
     S.bay(A, WIN[0], WIN[1], SILL, HEAD, T, 0.07, 4, 3, green, wood_in, stucco, blue, sill=(0.045, 0.06, green), frame=0.065, bar=0.045, deep=0.05, case=0.07)
     a0, a1 = OPEN
     with S.Out(K):
-        P.wall(A, 'wall', X(0), X(8.45), 4.2, stucco, [(*WIN, SILL, HEAD), (*OPEN, 0, HEAD)], solid=False)
+        P.wall(A, 'wall', X(0), X(8.45), UP, stucco, [(*WIN, SILL, HEAD), (*OPEN, 0, HEAD)], solid=False)
         [A.box('surround', *q, green, 0.004) for q in ((WIN[0] - 0.05, -0.022, SILL - 0.05, WIN[0] + 0.004, 0.03, HEAD + 0.05), (WIN[1] - 0.004, -0.022, SILL - 0.05, WIN[1] + 0.05, 0.03, HEAD + 0.05), (WIN[0] + 0.004, -0.022, HEAD - 0.004, WIN[1] - 0.004, 0.03, HEAD + 0.05), (a0 - 0.05, -0.022, 0, a0 + 0.004, 0.03, HEAD + 0.05), (a1 - 0.004, -0.022, 0, a1 + 0.05, 0.03, HEAD + 0.05), (a0 + 0.004, -0.022, HEAD - 0.004, a1 - 0.004, 0.03, HEAD + 0.05))]
         for x, d in ((a0, 1), (a1, -1)): A.quad('reveal', [(x, 0, 0), (x, T, 0), (x, T, HEAD), (x, 0, HEAD)][::d], green)
         A.quad('reveal', [(a0, 0, HEAD), (a0, T, HEAD), (a1, T, HEAD), (a1, 0, HEAD)], green)
@@ -131,9 +132,9 @@ def front(K, A, L, green, stucco, cream, black, white, yellow, blue, oak, marble
         note, paper, ink2 = S.both(K, '#e9d34a', 0.8), S.both(K, '#e6e4dc', 0.85), S.both(K, '#4a4a4e', 0.8); g = 0.064; A.face('note', X(5.72), 0.80, X(5.95), 0.965, g, note); [A.face('line', X(5.745), 0.935 - i * 0.026, X(5.925 - 0.02 * (i % 2)), 0.945 - i * 0.026, g - 0.001, ink2) for i in range(5)]
         A.face('paper', X(6.02), 0.80, X(6.34), 1.17, g + 0.012, paper); A.face('head', X(6.04), 1.095, X(6.32), 1.145, g + 0.011, ink2); [A.face('line', X(6.04 + 0.145 * (i % 2)), 1.06 - 0.034 * (i // 2), X(6.17 + 0.145 * (i % 2)), 1.072 - 0.034 * (i // 2), g + 0.011, S.both(K, '#a9a8a2', 0.85)) for i in range(14)]; A.mesh('label', [(X(6.19) + a, g - 0.001, 0.85 + b) for a, b in ((0, -0.055), (0.055, 0), (0, 0.055), (-0.055, 0))], [(0, 1, 2, 3)], S.both(K, '#5a4aa0', 0.5))
         # round the corner: the wall to Market Street with the round window
-        G = S.wall_at(K, (X(0), 5.35), (X(0), -T)); c = 5.35 - RY; disc(G, 0, 5.6, 0, 4.2, c, RZ, RR, stucco); tube(G, c, RZ, RR, 0, 0.12, stucco); ring(G, c, RZ, RR - 0.05, RR, 0.08, 0.14, green); gl = [(c + (RR - 0.03) * math.cos(TAU * i / 32), 0.12, RZ + (RR - 0.03) * math.sin(TAU * i / 32)) for i in range(32)]; G.mesh('pane', gl, [tuple(range(32))], K.glass('#f2f7f5', 0.0))
+        G = S.wall_at(K, (X(0), 5.35), (X(0), -T)); c = 5.35 - RY; disc(G, 0, 5.6, 0, UP, c, RZ, RR, stucco); tube(G, c, RZ, RR, 0, 0.12, stucco); ring(G, c, RZ, RR - 0.05, RR, 0.08, 0.14, green); gl = [(c + (RR - 0.03) * math.cos(TAU * i / 32), 0.12, RZ + (RR - 0.03) * math.sin(TAU * i / 32)) for i in range(32)]; G.mesh('pane', gl, [tuple(range(32))], K.glass('#f2f7f5', 0.0))
         for q in (-0.27, 0.27): w = math.sqrt((RR - 0.04) ** 2 - q * q); G.box('muntin', c + q - 0.012, 0.09, RZ - w, c + q + 0.012, 0.118, RZ + w, green, 0.002); G.box('muntin', c - w, 0.088, RZ + q - 0.012, c + w, 0.116, RZ + q + 0.012, green, 0.002)
-        ring(G, c, RZ, RR + 0.0, RR + 0.10, -0.03, 0.0, stucco); G.box('base', 0, -0.02, 0, 5.6, 0, 0.10, K.paint('#7f8173', 0.8, name='base'), 0.006)
+        ring(G, c, RZ, RR + 0.0, RR + 0.10, -0.03, 0.0, stucco); G.box('base', 0, -0.02, 0, 5.6, 0, 0.10, K.paint('#7f8173', 0.8, name='base'), 0.006); [Q.box('band', a, -0.045, UP - 0.13, b, 0, UP + 0.05, stucco, 0.012) for Q, a, b in ((G, 0, 5.62), (A, X(0) - 0.02, X(8.45)))]      # (the band where the town's own wall goes on)
     tube(L, RY, RZ, RR, 0, 0.16, yellow); [L.box('muntin', RY + q - 0.011, 0.165, RZ - w, RY + q + 0.011, 0.185, RZ + w, oak, 0.002) or L.box('muntin', RY - w, 0.163, RZ + q - 0.011, RY + w, 0.183, RZ + q + 0.011, oak, 0.002) for q in (-0.27, 0.27) for w in [math.sqrt((RR - 0.04) ** 2 - q * q)]]; ring(L, RY, RZ, RR - 0.045, RR, 0.14, 0.20, oak)
     r_ = RR * 0.86; K.kept.setdefault('panes', []).append(dict(a=L.xy(RY - r_, 0.12), b=L.xy(RY + r_, 0.12), z0=round(RZ - r_, 3), z1=round(RZ + r_, 3)))
     # inside of the door's opening, and the door: a tall leaf with one pane, open all day

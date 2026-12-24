@@ -62,9 +62,13 @@ function texFrom(c, o = {}) {
   if (o.repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
 }
-// Photographs that come with the page (src/data/shot_*.webp, put in by tools/build.py), because they are the same for everybody. SHOTS.get(name, f): f(image) as soon as it can be drawn, which is at once if it
+// Photographs that come with the page (src/data/shot_*.webp, put in by tools/build.py, behind the script), because they are the same for everybody. SHOTS.get(name, f): f(image) as soon as it can be drawn, which is at once if it
 // can be by now; never, if it cannot be shown
-const SHOTS = (() => { const P = {}; return { get(k, f) { let q = P[k]; if (!q) { q = P[k] = { im: new Image(), on: false, L: [] }; q.im.onload = () => { q.on = true; for (const g of q.L.splice(0)) g(q.im); }; if (SHOT_DATA[k]) q.im.src = SHOT_DATA[k]; } if (q.on) f(q.im); else q.L.push(f); } }; })();
+const SHOTS = (() => { const P = {}; return { get(k, f) { let q = P[k]; if (!q) { q = P[k] = { im: new Image(), on: false, L: [] }; q.im.onload = () => { q.on = true; for (const g of q.L.splice(0)) g(q.im); }; if (SHOT_DATA[k]) q.im.src = SHOT_DATA[k]; else Promise.resolve().then(() => PACKS.text('shot_' + k)).then(t => { if (t) q.im.src = 'data:image/webp;base64,' + t; }, () => { }); } if (q.on) f(q.im); else q.L.push(f); } }; })();
+// What is drawn or made the same for every town is made once: once(name, f) -> what f gave the first time
+const ONCE = new Map(), once = (k, f) => { if (!ONCE.has(k)) ONCE.set(k, f()); return ONCE.get(k); };
+// A large picture that is not ready yet (its photographs or its letters come a moment later) does not go to the graphics card twice: hold(texture) keeps it back until somebody sets needsUpdate; let go in any case after a while, whatever is on it by then (a test page takes its pictures at once and has it both times)
+const hold = t => { if (window.TEST && !TEST.warm) return t; t.version = 0; setTimeout(() => { if (!t.version) t.needsUpdate = true; }, 60000); return t; };
 // (the surfaces themselves, asphalt and brick and the rest, are made in 14_surfaces.js)
 
 // ----------------------------------------------------------------------------- materials
@@ -139,7 +143,7 @@ const KIND = {
   paint: [0, 0.5, 0], gloss: [0, 0.22, 0], matte: [0, 0.88, 0], pmetal: [0, 0.38, 0.35], steel: [1, 0.42, 0.85], chrome: [0, 0.12, 1], wood: [2, 0.7, 0], conc: [3, 0.88, 0], stone: [4, 0.6, 0], cloth: [5, 0.92, 0], rubber: [6, 0.9, 0],
   bars: [7, 0.4, 0.6], glass: [8, 0.05, 0], seam: [9, 0.6, 0.15], brick: [10, 0.88, 0], mesh: [11, 0.45, 0.7], ribs: [12, 0.5, 0.3],
   body: [13, 0.34, 0.45], pane: [14, 0.05, 0], head: [15, 0, 0], tail: [16, 0, 0], grille: [17, 0, 0], plate: [18, 0.5, 0], tread: [19, 0.92, 0], human: [20, 0.8, 0],      // (cars only: 45_carparts.js)
-  spray: [21, 0.25, 0], wire: [22, 0, 0]      // (wire: a batch of its own, laid with PB.wire)
+  spray: [21, 0.25, 0], wire: [22, 0, 0], lamp: [23, 0.35, 0]      // (wire: a batch of its own, laid with PB.wire; lamp: its own light after dark, in its own color)
 };
 // The same triangles with a corner that comes up more than once kept only once, and a list (index) of which corners each triangle has: less to keep, and far less for the graphics card to work out.
 // names: the attributes that count (all of them, if left out)
@@ -187,6 +191,12 @@ class PB {
   }
   join(b, m) {                    // everything in another batch, put where the matrix says, keeping its colors and what it is made of
     const c0 = this.c.length, m0 = this.m ? this.m.length : 0; this.put(b.p.a, b.n.a, b.p.length / 3, b.i.a, b.i.length, m, C(0xffffff)); this.c.a.set(b.c.cut(), c0); if (this.m && b.m) this.m.a.set(b.m.cut(), m0);
+  }
+  // All of another batch just as it stands, so that the two are drawn as one. (v0, i0: where in this one the corners and the triangles of that one begin, for whoever keeps a note of where in it a thing is: 56_wreck.js.) Nothing can be added to that one after this
+  take(b) {
+    const n = b.p.length, t = b.i.length, v0 = b.v0 = this.p.length / 3, i0 = b.i0 = this.i.length; (this.guests || (this.guests = [])).push(b); if (!n) return this;
+    for (const k of ['p', 'n', 'c']) { const o = this[k].more(n); this[k].a.set(b[k].a.subarray(0, n), o); } if (this.m) { const o = this.m.more(n / 3); this.m.a.set(b.m.a.subarray(0, n / 3), o); }
+    this.i.more(t); const I = this.i.a, J = b.i.a; for (let k = 0; k < t; k++) I[i0 + k] = J[k] + v0; for (const r of [b.p, b.n, b.c, b.m, b.i]) if (r) { Row.give(r.a); r.a = null; } return this;
   }
   grain(m, w, h, d) { const e = m.elements, i = h >= w && h >= d ? 4 : w >= d ? 0 : 8, y = e[i + 1], L = Math.hypot(e[i], y, e[i + 2]) || 1; this.ax = Math.abs(y / L) > 0.8 ? 0 : 1 + Math.round((((Math.atan2(e[i], e[i + 2]) / Math.PI) % 1 + 1) % 1) * 253); }      // which way a plank's grain runs: along its longest side (0: upright, else its heading)
   box(x, y, z, w, h, d, ry, col, rx = 0, rz = 0) { const m = mtx(x, y, z, ry, w, h, d, rx, rz); if (this.m) this.grain(m, w, h, d); this.add(G.box, m, col); this.ax = 0; }              // centred
@@ -257,9 +267,15 @@ class PB {
     if (shared) g.setIndex(new THREE.BufferAttribute(this.p.length < 65536 * 3 ? new Uint16Array(I.subarray(0, n)) : this.i.cut(), 1)); return g;
   }
   mesh(mat, o = {}) {
-    if (!this.p.length) return null; const g = this.geom(true); if (o.sq) { for (const r of [this.p, this.n, this.c, this.m, this.i]) if (r) { Row.give(r.a); r.a = null; } return this.made = bySquare(g, mat, o); }      // (a big batch lets go of its own copy: nothing can be added to it after that)
+    if (!this.p.length) return null; const g = this.geom(true); if (o.sq) { slim(g); for (const r of [this.p, this.n, this.c, this.m, this.i]) if (r) { Row.give(r.a); r.a = null; } this.made = bySquare(g, mat, o); for (const b of this.guests || []) b.made = this.made; return this.made; }      // (a big batch lets go of its own copy: nothing can be added to it after that)
     const m = new THREE.Mesh(g, mat); m.castShadow = o.cast !== false; m.receiveShadow = o.receive !== false; (o.parent || world).add(m); this.made = m; return m;
   }
+}
+// The same corners in two thirds of the room on the graphics card: which way they face in a byte for each axis, their colors in two bytes each. (For the big batches of a town, which come to hundreds of megabytes. A color stays one of three numbers, not four, else three.js takes the fourth for how solid it is)
+function slim(g) {
+  const N = g.attributes.normal, K = g.attributes.color; if (N && N.array instanceof Float32Array) { const n = N.count, a = N.array, b = new Int8Array(n * 4); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) b[i * 4 + k] = Math.round(a[i * 3 + k] * 127); g.setAttribute('normal', new THREE.BufferAttribute(b, 4, true)); }
+  if (K && K.array instanceof Float32Array) { const n = K.count, a = K.array, b = new Uint16Array(n * 4); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const v = a[i * 3 + k]; b[i * 4 + k] = v <= 0 ? 0 : v >= 1 ? 65535 : v * 65535 + 0.5; } g.setAttribute('color', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(b, 4), 3, 0, true)); }
+  return g;
 }
 // A box with its edges rounded off: narrow slanting faces along the edges, lit as if they were round
 function roundBox(w, h, d, c) {
@@ -282,6 +298,7 @@ function lathe(prof, seg = 12) {
 }
 // A merged batch as one mesh for each map square it reaches into (o.sq: the town's Squares; o.cell: how wide a square is), all reading the same corners:
 // what is out of sight, or farther off than o.far, is not drawn. What it gives back stands for the whole batch (56_wreck.js takes parts out of it)
+// (o.dull: left out of the street that windows and wet roads mirror: 21_around.js)
 const SMALL = [];      // (o.small: made of such small things that they would not show in the sun's coarse shadow map: 20_environment.js leaves these out of it)
 function bySquare(geom, mat, o) {
   const P = geom.attributes.position.array, I = geom.index ? geom.index.array : null, n = (I ? I.length : P.length / 3) / 3 | 0, cell = o.cell || 96, of = new Uint16Array(n), by = new Map(), S = []; let last = NaN, q = null;      // of: which of the squares (S) a triangle is in; most often the same one as the triangle before it
@@ -290,7 +307,7 @@ function bySquare(geom, mat, o) {
   for (const q of S) {
     const g = new THREE.BufferGeometry(), B = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (const k in geom.attributes) g.setAttribute(k, geom.attributes[k]); g.setIndex(new THREE.BufferAttribute(q.a, 1));
     for (let j = 0, a = q.a, e = a.length; j < e; j++) for (let i = a[j] * 3, k = 0; k < 3; k++) { const v = P[i + k]; if (v < B[k]) B[k] = v; if (v > B[k + 3]) B[k + 3] = v; } g.boundingBox = new THREE.Box3(new THREE.Vector3(B[0], B[1], B[2]), new THREE.Vector3(B[3], B[4], B[5])); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
-    const m = new THREE.Mesh(g, mat); m.castShadow = o.cast !== false; m.receiveShadow = o.receive !== false; if (o.order) m.renderOrder = o.order; if (o.small) SMALL.push(m); (o.parent || world).add(m); o.sq.part(m, o.far);
+    const m = new THREE.Mesh(g, mat); m.castShadow = o.cast !== false; m.receiveShadow = o.receive !== false; if (o.order) m.renderOrder = o.order; if (o.small) SMALL.push(m); if (o.dull) m.userData.around = 1; (o.parent || world).add(m); o.sq.part(m, o.far);
   }
   return { geometry: geom, material: mat };
 }
@@ -305,21 +322,23 @@ class Squares {
   constructor(cell = 140, at = null) { this.at = at; this.cell = cell; this.sq = new Map(); this.sets = []; this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); this.inv = new THREE.Matrix4(); this.sp = new THREE.Sphere(); this.drawn = 0; this.all = 0; this.parts = []; this.hide = null; this.town = false; this.shades = true; }     // (parts: meshes of merged batches, one to a square: bySquare; at: the group all of it is in, if that is moved about; hide(square or part): true for what is not to be seen at all; town: it is a town's, and may be hidden by what stands along the road out of it: Squares.veil)
   // meshes: InstancedMeshes that show the same instances (a car's paint, trim and glass); inst: [{ m: Matrix4, x, z, c: Color }]; tinted: the one mesh
   // among them that takes each instance's colour; far and near: the set is drawn only for squares no farther than far metres and no nearer than near
-  // (so a detailed set up close can hand over to a plain one of the same things farther off)
-  add(meshes, inst, tinted, far = 1e9, near = -1e9) {
+  // (so a detailed set up close can hand over to a plain one of the same things farther off). each: 1: in the squares at its far end every instance is told by its own distance, 2: in those at its near end
+  // (for models that are too heavy to draw a square full of them for the sake of one)
+  add(meshes, inst, tinted, far = 1e9, near = -1e9, each = 0) {
     const by = new Map(), n = inst.length;
     for (const it of inst) { const i = Math.floor(it.x / this.cell), j = Math.floor(it.z / this.cell), k = i + ',' + j; (by.get(k) || by.set(k, []).get(k)).push(it); if (!this.sq.has(k)) this.sq.set(k, { x: (i + 0.5) * this.cell, z: (j + 0.5) * this.cell, on: true, seen: true, d: 0, box: new THREE.Box3(), sp: new THREE.Sphere() }); }
     const M = new THREE.InstancedBufferAttribute(new Float32Array(n * 16), 16), K = tinted ? new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3) : null, blocks = [];
     M.setUsage(THREE.DynamicDrawUsage); if (K) K.setUsage(THREE.DynamicDrawUsage);
     const B = new THREE.Box3(), one = new THREE.Box3(); for (const m of meshes) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); B.union(m.geometry.boundingBox); }
-    const set = { meshes, M, K, blocks, far, near, was: null, n, B, shade: meshes.some(m => m.castShadow), cast: meshes.filter(m => m.castShadow) };
+    const set = { meshes, M, K, blocks, far, near, each, was: null, n, B, shade: meshes.some(m => m.castShadow), cast: meshes.filter(m => m.castShadow) };
     for (const [k, list] of by) { const mat = new Float32Array(list.length * 16), colr = K ? new Float32Array(list.length * 3) : null, b = { sq: this.sq.get(k), n: list.length, mat, colr }; list.forEach((it, i) => { it.m.toArray(mat, i * 16); if (near < 0) b.sq.box.union(one.copy(B).applyMatrix4(it.m)); if (colr) it.c.toArray(colr, i * 3); (it.at || (it.at = [])).push(set, b, i); }); blocks.push(b); }   // (at: where each instance is kept, for put)
     for (const b of blocks) b.sq.box.getBoundingSphere(b.sq.sp); for (const m of meshes) { m.instanceMatrix = M; m.frustumCulled = false; } if (K) tinted.instanceColor = K;
     set.was = new Uint8Array(blocks.length).fill(2); this.sets.push(set); if (near < 0) this.all += n;
   }
-  part(m, far) { const b = m.geometry.boundingBox; this.parts.push({ m, x: (b.min.x + b.max.x) / 2, z: (b.min.z + b.max.z) / 2, r: Math.hypot(b.max.x - b.min.x, b.max.z - b.min.z) / 2, top: b.max.y, far: far || 1e9, cast: m.castShadow }); return m; }      // a mesh that is drawn as a whole
+  part(m, far) { const b = m.geometry.boundingBox; if (far) m.userData.far = far; this.parts.push({ m, x: (b.min.x + b.max.x) / 2, z: (b.min.z + b.max.z) / 2, r: Math.hypot(b.max.x - b.min.x, b.max.z - b.min.z) / 2, top: b.max.y, far: far || 1e9, cast: m.castShadow }); return m; }      // a mesh that is drawn as a whole
   put(it, m) { const a = it.at || []; for (let k = 0; k < a.length; k += 3) { m.toArray(a[k + 1].mat, a[k + 2] * 16); a[k].was.fill(2); if (m.elements[5] && a[k].near < 0) { const q = a[k + 1].sq; q.box.union(new THREE.Box3().copy(a[k].B).applyMatrix4(m)).getBoundingSphere(q.sp); } } }   // one instance drawn somewhere else from now on (or, with a matrix that scales it to nothing, not at all), in every set it is in
   update(cam, near = 110, pad = 28) {
+    if (this.due) this.due();       // (what waits to be put in before anything is drawn: 43_flora.js)
     cam.updateMatrixWorld(); this.fr.setFromProjectionMatrix(this.pm.multiplyMatrices(cam.projectionMatrix, this.inv.copy(cam.matrixWorld).invert()));
     const rr = this.cell * 0.7072, r = rr + pad, ox = this.at ? this.at.position.x : 0, oz = this.at ? this.at.position.z : 0, sp = this.sp, V = this.town ? Squares.veil : null, veil = V && V.look(cam) ? V.hides : null;   // rr: from the middle of a square to its corner
     const shades = !(veil && V.deep); if (shades !== this.shades) { this.shades = shades; for (const S of this.sets) for (const m of S.cast) m.castShadow = shades; for (const p of this.parts) if (p.cast) p.m.castShadow = shades; }      // (deep in the woods outside a town no shadow of anything in it falls where it could be seen)
@@ -327,10 +346,17 @@ class Squares {
       const x = ox - s.sp.center.x, z = oz + s.sp.center.z, ok = !(no && no(s)); s.d = Math.hypot(ox - s.x - cam.position.x, oz + s.z - cam.position.z); sp.center.set(x, s.sp.center.y, z); sp.radius = s.sp.radius + 1.5;
       s.seen = ok && this.fr.intersectsSphere(sp); const v = s.seen && veil && veil(x, z, sp.radius, s.box.max.y); s.on = ok && (s.d < near + r || s.seen) && !v; if (v) s.seen = false;
     }
-    let drawn = 0; const K = [0.45, 0.6, 0.75, 0.9, 1][clamp(POST.Q.level, 0, 4)];      // (on a slow machine the simpler models take over nearer by: 12_render.js)
+    let drawn = 0; const px = cam.position.x, pz = cam.position.z, K = [0.45, 0.6, 0.75, 0.9, 1][clamp(POST.Q.level, 0, 4)], went = !this.last || K !== this.last[2] || Math.abs(px - this.last[0]) + Math.abs(pz - this.last[1]) > 1.5; if (went) this.last = [px, pz, K];      // (on a slow machine the simpler models take over nearer by: 12_render.js)
     for (const S of this.sets) {
-      let same = true; for (let i = 0; i < S.blocks.length; i++) { const b = S.blocks[i], v = (S.shade ? b.sq.on : b.sq.seen) && b.sq.d < S.far * K + rr && b.sq.d >= S.near * K + rr ? 1 : 0; if (v !== S.was[i]) { S.was[i] = v; same = false; } }
-      if (!same) { let n = 0; for (let i = 0; i < S.blocks.length; i++) if (S.was[i]) { const b = S.blocks[i]; S.M.array.set(b.mat, n * 16); if (S.K) S.K.array.set(b.colr, n * 3); n += b.n; } S.M.needsUpdate = true; if (S.K) S.K.needsUpdate = true; for (const m of S.meshes) { m.count = n; m.visible = n > 0; } S.n = n; }
+      const F = S.far * K, N = S.near * K, lo = S.each === 2 ? N - rr : N + rr; let same = true, some = false;      // (was: 0 not drawn, 1 all of it, 3 one by one, 2 to be packed anew)
+      for (let i = 0; i < S.blocks.length; i++) { const b = S.blocks[i], d = b.sq.d, v = (S.shade ? b.sq.on : b.sq.seen) && d < F + rr && d >= lo ? S.each === 1 && d > F - rr || S.each === 2 && d < N + rr ? 3 : 1 : 0; if (v !== S.was[i]) { S.was[i] = v; same = false; } if (v === 3) some = true; }
+      if (!same || some && went) {
+        let n = 0; for (let i = 0; i < S.blocks.length; i++) {
+          const b = S.blocks[i], w = S.was[i]; if (!w) continue; if (w === 1) { S.M.array.set(b.mat, n * 16); if (S.K) S.K.array.set(b.colr, n * 3); n += b.n; continue; }
+          for (let j = 0; j < b.n; j++) { const d = Math.hypot(ox - b.mat[j * 16 + 12] - px, oz + b.mat[j * 16 + 14] - pz); if (S.each === 1 ? d >= F : d < N) continue; S.M.array.set(b.mat.subarray(j * 16, j * 16 + 16), n * 16); if (S.K) S.K.array.set(b.colr.subarray(j * 3, j * 3 + 3), n * 3); n++; }
+        }
+        S.M.updateRange.count = n * 16; S.M.needsUpdate = n > 0; if (S.K) { S.K.updateRange.count = n * 3; S.K.needsUpdate = n > 0; } for (const m of S.meshes) { m.count = n; m.visible = n > 0; } S.n = n;
+      }
       if (S.near < 0) drawn += S.n;
     }
     this.drawn = drawn; for (const p of this.parts) { const x = ox - p.x, z = oz + p.z; p.m.visible = Math.hypot(x - cam.position.x, z - cam.position.z) - p.r < p.far * K && !(no && no(p)) && !(veil && veil(x, z, p.r, p.top)); }

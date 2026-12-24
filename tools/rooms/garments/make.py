@@ -21,6 +21,7 @@ MAKE = {      # name in the library: (what, function, settings, color it is show
     'hung_joggers_side': ('the same, one of many', P.trousers, dict(kind='jersey', seed=16, fabric='jersey', jeans=True, side=True), '#8c8d8e'), 'hung_tee': ('T-shirt on a hanger', P.tee, {}, '#e9e4d8'), 'hung_tee_side': ('the same, one of many', P.tee, S, '#e9e4d8'),
     'hung_jeans': ('jeans on a clip hanger', P.trousers, dict(kind='denim', jeans=True, seed=12, fabric='denim_raw'), '#3d5676'), 'hung_jeans_side': ('the same, one of many', P.trousers, dict(kind='denim', jeans=True, seed=12, fabric='denim_raw', side=True), '#3d5676'),
     'hung_hoodie': ('hoodie on a hanger', P.hoodie, {}, '#8c8d8e'), 'hung_hoodie_side': ('the same, one of many', P.hoodie, S, '#8c8d8e'), 'hung_jacket': ('zipped jacket on a hanger', P.jacket, {}, '#36495c'), 'hung_jacket_side': ('the same, one of many', P.jacket, S, '#36495c'),
+    'hung_trucker': ('denim jacket on a hanger', P.trucker, {}, '#3d5676'), 'hung_trucker_side': ('the same, one of many', P.trucker, S, '#3d5676'),
     'hung_puffer': ('down jacket on a hanger', P.puffer, {}, '#d0632a'), 'hung_puffer_side': ('the same, one of many', P.puffer, S, '#d0632a'), 'hung_joggers': ('sweatpants on a clip hanger', P.trousers, dict(kind='jersey', seed=16, fabric='jersey', jeans=True), '#8c8d8e'),
     'fold_cable': ('folded cable sweater', P.folded, dict(fabric='cable', high=0.064, seed=21), '#e9dfc9'), 'fold_cable_side': ('the same, one of a pile', P.folded, dict(fabric='cable', high=0.064, seed=21, side=True), '#e9dfc9'),
     'ware_scarf': ('folded wool scarf', P.folded, dict(fabric='coating', w=0.205, d=0.265, high=0.044, neck=0, seed=31), '#b08a5e'),
@@ -56,16 +57,17 @@ def one(name, pics=True):
     s.save(d / 'look.png')
 
 
-ROW = {n: 140 if n.startswith('fold') else 330 for n in ('hung_jeans', 'hung_jacket', 'hung_tee', 'hung_shirt', 'hung_flannel', 'hung_hoodie', 'hung_blouse', 'hung_dress', 'hung_slip', 'hung_skirt', 'hung_knit', 'hung_cable', 'fold_jeans', 'fold_tee', 'fold_knit', 'fold_cable')}
-def row(n):      # the one seen from the side once more, with half its triangles: for walls with hundreds of them
+# <name>_row: once more, for walls with hundreds of them: the cloth from the side with half its triangles, a folded one with just enough to be round
+for n in ('hung_jeans', 'hung_trucker', 'hung_jacket', 'hung_tee', 'hung_shirt', 'hung_flannel', 'hung_hoodie', 'hung_blouse', 'hung_dress', 'hung_slip', 'hung_skirt', 'hung_knit', 'hung_cable'): MAKE[n + '_row'] = ('the same, one of hundreds', MAKE[n][1], dict(MAKE[n][2], side=2), MAKE[n][3])
+def row(n):
     s = LIB / 'props' / (n + '_side')
     with bpy.data.libraries.load(str(s / 'prop.blend')) as (a, b): b.objects = list(a.objects)
-    o = b.objects[0]; bpy.context.scene.collection.objects.link(o); o = (cloth.thin if n.startswith('fold') else cloth.lighter)(o, ROW[n]); o.name = 'prop'; o.data.calc_loop_triangles(); d = LIB / 'props' / (n + '_row'); d.mkdir(parents=True, exist_ok=True); m = json.loads((s / 'meta.json').read_text()); m.update(what=m['what'] + ', of hundreds', tris=len(o.data.loop_triangles))
-    bpy.data.libraries.write(str(d / 'prop.blend'), {o}, fake_user=True, compress=True); (d / 'meta.json').write_text(json.dumps(m)); print('%s_row: %d triangles, of %d' % (n, m['tris'], json.loads((s / 'meta.json').read_text())['tris']), flush=True); bpy.data.objects.remove(o)
+    o = b.objects[0]; bpy.context.scene.collection.objects.link(o); o = cloth.thin(o, 140); o.name = 'prop'; o.data.calc_loop_triangles(); d = LIB / 'props' / (n + '_row'); d.mkdir(parents=True, exist_ok=True); m = json.loads((s / 'meta.json').read_text()); m.update(what=m['what'] + ', of hundreds', tris=len(o.data.loop_triangles))
+    bpy.data.libraries.write(str(d / 'prop.blend'), {o}, fake_user=True, compress=True); (d / 'meta.json').write_text(json.dumps(m)); print('%s_row: %d triangles' % (n, m['tris']), flush=True); bpy.data.objects.remove(o)
 
 
 if __name__ == '__main__':
-    if '--rows' in sys.argv: [row(n) for n in ROW]; sys.exit()
+    if '--rows' in sys.argv: [one(n, False) for n in MAKE if n.endswith('_row')]; [row(n) for n in ('fold_jeans', 'fold_tee', 'fold_knit', 'fold_cable')]; sys.exit()
     names = [m for a in sys.argv[1:] if not a.startswith('--') for m in (a, a + '_side') if m in MAKE]      # (the one for the rail, seen from the side, is made of the same settled cloth)
     for n in names:
         try: one(n, '--quick' not in sys.argv)

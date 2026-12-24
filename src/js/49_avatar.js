@@ -217,7 +217,7 @@ ${ CLOTH.GLSL }`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMk.x > 8.5 && vMk.x < 9.5 ? 0.9 : 0.0;')
         .replace('#include <normal_fragment_maps>', 'if ( mCloth( vMk.x ) ) normal = mFolds( normal, vMk.x );').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nif ( mFuzz > 0.0 ) material.diffuseColor *= 1.0 + mFuzz * pow( 1.0 - saturate( abs( dot( normal, normalize( vViewPosition ) ) ) ), 2.0 );');
     };
-    m.customProgramCacheKey = () => 'avatar' + (clear ? 'C' : ''); return m;
+    m.customProgramCacheKey = () => 'avatar'; return m;      // (what can be seen through is the same program, mixed in)
   }
   function shadow(U) { const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); d.onBeforeCompile = sh => { Object.assign(sh.uniforms, U); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + BEND).replace('#include <begin_vertex>', 'vec3 transformed = vec3( position ), mN = vec3( 0.0, 1.0, 0.0 ); manPose( transformed, mN );'); }; d.customProgramCacheKey = () => 'avatarD'; return d; }
 
@@ -245,11 +245,20 @@ ${ CLOTH.GLSL }`)
   }
   // how far out the arms have to hang so that they clear hips, belly and what is worn (radians)
   function berth(K) { const S = K._S, more = K._cover.bulk + 0.004; let out = 0; for (const y of [1.14, 1.06, 0.99, 0.92]) out = Math.max(out, (S.torso(0, y)[0] + more - S.bare(1, Math.PI, y)[0]) / (1.395 - y)); return clamp(out, 0, 0.34); }
-  function made(c, key, coarse) {
-    let o = MADE.get(key); if (o) { MADE.delete(key); MADE.set(key, o); return o; } const jobs = [...PARTS.map(f => [f, f]), ...chosen(c).filter(it => it.make).map(it => [it, (K, c) => it.make(K, c)])]; let K = new Kit(c, coarse), sheet = null;
+  // It is made in steps, a piece of clothing or a layer each (making). Whoever wants somebody dressed has it done at once (made); whoever can wait asks for it a little at a time (soon), and what is half done then is not begun anew
+  let half = null; function made(c, key, coarse) {
+    let o = MADE.get(key); if (o) { MADE.delete(key); MADE.set(key, o); return o; } const it = half && half.key === key ? half.it : making(c, key, coarse); half = null; let r;      // (all of a size are painted on the same canvas: what is half done of another one is lost)
+     do r = it.next(); while (!r.done); return r.value;
+  }
+  // -> whether these clothes are ready to be put on. ms: how long it may go on with them now (0: only asked); a step that has begun is finished
+  function soon(c = me(), coarse = 0, ms = 4) {
+    const key = keyOf(c) + (coarse ? '~' + coarse : ''); if (MADE.has(key)) return true; if (!ms) return false; if (!half || half.key !== key) half = { key, it: making(c, key, coarse) }; const t = performance.now(); let r; do r = half.it.next(); while (!r.done && performance.now() - t < ms); if (r.done) half = null; return r.done;
+  }
+  function* making(c, key, coarse) {
+    let o; const jobs = [...PARTS.map(f => [f, f]), ...chosen(c).filter(it => it.make).map(it => [it, (K, c) => it.make(K, c)])]; let K = new Kit(c, coarse), sheet = null;
     if (jobs.every(([id]) => KNOWN.has(id))) { const L = jobs.filter(([id]) => KNOWN.get(id)).map(([id]) => PIECES.get(id).filter(q => q.sheet && q.sheet.uses > 0 && same(K, q))); if (L.length) { const q = L[0].find(q => L.every(l => l.some(p => p.sheet === q.sheet))); if (q) sheet = q.sheet; } }
-    const run = s => { K.ready = !!s; K.sheet = s || CLOTH.sheet(coarse ? 0.5 : 1); for (const [id, f] of jobs) piece(K, id, f); if (!s) K._sheet.done(); }; try { run(sheet); } catch (e) { if (e !== AGAIN) throw e; K = new Kit(c, coarse); run(null); }      // (AGAIN: something paints now that did not before)
-    K._sheet.uses = (K._sheet.uses || 0) + 1; o = { kit: K, n: 0, geo: {}, tris: 0, sheet: K._sheet }; for (const k in LAYERS) { let g = layered(K, k); if (coarse && g.index.count && !LAYERS[k].whole) { const all = g; g = thinned(all, (y, L) => coarse * (y > 1.50 ? 0.013 : L > 2.5 && L < 4.5 && y < 0.87 ? 0.014 : 0.030)); if (!all.uses) gone(k, all); } o.geo[k] = g; g.uses = (g.uses || 0) + 1; o.tris += g.index.count / 3; } o.room = o.beside = 0; for (const b of [K.buf.solid, ...K.buf.solid.kept]) if (b.p.length) { const r = AVATAR.MOVE.room(b.p, b.j); if (r && (!o.room || r < o.room)) o.room = r; o.beside = Math.max(o.beside, AVATAR.MOVE.beside(b.p, b.j, K.S.joint)); } K.buf = K.outside = null; K._sheet = null; o.wide = Math.max(berth(K), o.beside); MADE.set(key, o); tidy(); return o;
+    const run = function* (s) { K.ready = !!s; K.sheet = s || CLOTH.sheet(coarse ? 0.5 : 1); yield; for (const [id, f] of jobs) { piece(K, id, f); yield; } if (!s) { K._sheet.done(); yield; } }; try { yield* run(sheet); } catch (e) { if (e !== AGAIN) throw e; K = new Kit(c, coarse); yield* run(null); }      // (AGAIN: something paints now that did not before)
+    K._sheet.uses = (K._sheet.uses || 0) + 1; o = { kit: K, n: 0, geo: {}, tris: 0, sheet: K._sheet }; for (const k in LAYERS) { let g = layered(K, k); if (coarse && g.index.count && !LAYERS[k].whole) { const all = g; g = thinned(all, (y, L) => coarse * (y > 1.50 ? 0.013 : L > 2.5 && L < 4.5 && y < 0.87 ? 0.014 : 0.030)); if (!all.uses) gone(k, all); } o.geo[k] = g; g.uses = (g.uses || 0) + 1; o.tris += g.index.count / 3; yield; } o.room = o.beside = 0; for (const b of [K.buf.solid, ...K.buf.solid.kept]) if (b.p.length) { const r = AVATAR.MOVE.room(b.p, b.j); if (r && (!o.room || r < o.room)) o.room = r; o.beside = Math.max(o.beside, AVATAR.MOVE.beside(b.p, b.j, K.S.joint)); } K.buf = K.outside = null; K._sheet = null; o.wide = Math.max(berth(K), o.beside); MADE.set(key, o); tidy(); return o;
   }
   const gone = (k, g) => { g.dispose(); const L = JOINED[k], i = L ? L.indexOf(g) : -1; if (i >= 0) L.splice(i, 1); };
   function shed(o, keep = 3) { if (o) o.n--; let spare = 0; for (const [key, q] of [...MADE].reverse()) if (!q.n && ++spare > keep) { MADE.delete(key); for (const k in q.geo) if (!--q.geo[k].uses) gone(k, q.geo[k]); for (const g of q.own || []) g.dispose();      // (own: what somebody else has made of it: 61_driver.js)
@@ -280,5 +289,5 @@ ${ CLOTH.GLSL }`)
   }
   // the same character as one of the simple figures of a crowd: the six colors they are told by ([shirt, trousers, skin, hair, shoes, long sleeves])
   const plain = (c = me()) => [c.topC, c.legsC, c.skin, c.hairC, c.shoesC, 1];
-  return { TABS, KIND, FIELDS, BY, ITEMS, LOOKS, hooks, field, item, part: f => PARTS.push(f), skull: f => { skull = f; }, axes: f => AXES.push(f), after: f => AFTER.push(f), layer, look: (name, c) => LOOKS.push({ name, c }), get me() { return me(); }, get rev() { return rev; }, wear, clean, shape, loose: m => { LOOSE.push(m); return m; }, tidy: most => { shed(null, 0); for (const m of LOOSE) m.clear(); KEPT.clear(); return tidy(most); }, Kit, Figure, plain, BEND };
+  return { TABS, KIND, FIELDS, BY, ITEMS, LOOKS, hooks, field, item, part: f => PARTS.push(f), skull: f => { skull = f; }, axes: f => AXES.push(f), after: f => AFTER.push(f), layer, look: (name, c) => LOOKS.push({ name, c }), get me() { return me(); }, get rev() { return rev; }, wear, clean, shape, soon, loose: m => { LOOSE.push(m); return m; }, tidy: most => { shed(null, 0); for (const m of LOOSE) m.clear(); KEPT.clear(); return tidy(most); }, Kit, Figure, plain, BEND };
 })();

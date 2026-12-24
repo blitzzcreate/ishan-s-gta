@@ -87,7 +87,7 @@ def shell(K, wall, brown, slate, trim, black, gray, white, f, MW, OW, XW, RW, BW
 
 
 def windows(K, wall, trim, white, black, f, AE, AC, AN, **_):      # the walls to the two streets as one sees them from inside, and the windows in them
-    cream, tan = K.paint('#f2f0ea', 0.45, name='frame_out'), K.mat('out_stucco', tint='#b5a68f'); K.kept['tan'], K.kept['cream'] = tan, cream; deep = (0.05, 0.05, cream)
+    cream, tan = K.paint('#f2f0ea', 0.45, name='frame_out'), S.dyed(K, 'out_stucco', '#b9a98f'); K.kept['tan'], K.kept['cream'] = tan, cream; deep = (0.05, 0.05, cream)
     for A, bays, a0, a1, name in ((AE, EB, -5.88, K1.x, 'e'), (AN, NB, 0.13, 11.0, 'n')):
         I = S.inner(A, T); holes = [(-b, -a, z0, z1) for a, b in bays for z0, z1 in ((SILL, HEAD), (T0, T1))]; P.wall(I, 'wall_' + name, -a1, -a0, H, wall, holes, solid=False)
         for i, (a, b) in enumerate(bays):
@@ -121,7 +121,7 @@ def windows(K, wall, trim, white, black, f, AE, AC, AN, **_):      # the walls t
 
 # ------------------------------------------------------------------------- what stands in the street
 def street(K, AE, AC, AN, f, black, rnd, **_):
-    tan, cream = K.kept['tan'], K.kept['cream']; base = K.mat('out_stucco', tint='#7d7468'); ledge = K.paint('#8f8371', 0.6, name='ledge'); cap = K.paint('#4c4a47', 0.5, 0.3, name='coping'); clay = [K.paint(c, 0.82, name='clay') for c in ('#8a4a38', '#7a3f31', '#97563f', '#6b392e', '#a3664a', '#59332b')]; TOP, Z1 = 6.55, 5.02
+    tan, cream = K.kept['tan'], K.kept['cream']; base = K.mat('out_stucco', tint='#857a6b', plain=1); ledge = K.paint('#8f8371', 0.6, name='ledge'); cap = K.paint('#4c4a47', 0.5, 0.3, name='coping'); clay = [K.paint(c, 0.82, name='clay') for c in ('#7d4636', '#6f3d30', '#8a5440', '#633529', '#94604a', '#59332b')]; TOP, Z1 = 6.55, 5.02
     with S.Out(K):
         for A, a0, a1, bays in ((AE, -6.03, CX, EB), (AC, 0, AC.long, None), (AN, 0, LONG, NB)):
             holes = [(a, b, z0, z1) for a, b in bays for z0, z1 in ((SILL, HEAD), (T0, T1))] if bays else [(*DOOR, 0, 2.60), (*DOOR, T0, T1)]
@@ -135,8 +135,8 @@ def street(K, AE, AC, AN, f, black, rnd, **_):
             A.box('beam', a0, -0.03, 2.71, a1, 0, 2.86, cream, 0.008) if bays else None
         # the ledge the tiles stand on, all round the corner, the strip of clay tiles, and what closes it above
         L = [(-6.03, -T), tuple(C0), tuple(N0), tuple(cw(LONG))]; Z = At(K); prof = [(0, -0.34), (0.05, -0.34), (0.06, -0.30), (0.06, -0.20), (0.12, -0.13), (0.20, -0.09), (0.30, -0.06), (0.34, -0.05), (0.34, 0.0), (0.30, 0.02), (-0.10, 0.06)]
-        Z.mold('ledge', [(x, y, Z1) for x, y in L], (0, 0, 1), [(-o, u) for o, u in prof], ledge, smooth=25)
-        t1, t2 = math.tan(math.acos(max(-1, min(1, Vector((1, 0)).dot(CD)))) / 2), math.tan(math.acos(max(-1, min(1, CD.dot(ND)))) / 2); e, back, zt = 0.32, 0.62, TOP - 0.12      # (the tangents of half the turns at the two corners)
+        Z.mold('ledge', [(x, y, Z1) for x, y in L], (0, 0, 1), [(-o * 1.4, u) for o, u in prof], ledge, smooth=25)
+        t1, t2 = math.tan(math.acos(max(-1, min(1, Vector((1, 0)).dot(CD)))) / 2), math.tan(math.acos(max(-1, min(1, CD.dot(ND)))) / 2); e, back, zt = 0.52, -0.05, TOP - 0.12      # (the tangents of half the turns at the two corners)
         for A, a0, a1, s0, s1 in ((AE, -6.03, CX, 0, t1), (AC, 0, AC.long, t1, t2), (AN, 0, LONG, t2, 0)): S.roof(A, a0 - e * s0, a1 + e * s1, -e, Z1 + 0.05, back, zt, clay, rows=4, rnd=rnd, skew=(s0, s1)); A.quad('under', [(a0 - e * s0, -e, Z1 + 0.035), (a1 + e * s1, -e, Z1 + 0.035), (a1 - back * s1, back, zt - 0.02), (a0 + back * s0, back, zt - 0.02)], K.paint('#3c2a24', 0.9, name='under_tiles'))
         inn = lambda d: [(-6.03, -T + d), tuple(cross(C0 + CN * d, CD, Vector((0, -T + d)), Vector((1, 0)))), tuple(cross(C0 + CN * d, CD, cw(0, d), ND)), tuple(cw(LONG, d))]
         for d, u in ((0, 0), ): # hips where the strip turns
@@ -145,19 +145,19 @@ def street(K, AE, AC, AN, f, black, rnd, **_):
                 for i in range(n): a, b = lo.lerp(hi, i / n), lo.lerp(hi, (i + 1.12) / n); Z.pipe('hip', [a, b], [0.095, 0.08], clay[(i * 2 + p) % 5], 10, 1)
         Z.mold('coping', [(x, y, TOP) for x, y in inn(back)], (0, 0, 1), [(-o, u) for o, u in ((0.06, -0.16), (0.08, -0.14), (0.08, 0.0), (0.05, 0.03), (-0.30, 0.03), (-0.30, -0.16))], cap, smooth=20)
         for p, n in (((-6.03, -T), 1), (tuple(cw(LONG)), 0)):      # its two ends: a plain wall in the shape of the strip
-            v = Vector(p); w = Vector((0, 1)) if n else NN; q = [(-0.30, Z1), (0.9, Z1), (0.9, TOP + 0.03), (back - 0.02, TOP + 0.03), (-0.30, Z1 + 0.12)]; V = [(*(v + w * o), z) for o, z in q]; Z.mesh('end', V, [tuple(range(5))[::1 if n else -1]], tan); Z.mesh('end', [(*(v + w * o), z) for o, z in ((-0.3, Z1), (0.9, Z1), (0.9, TOP + 0.03), (back - 0.02, TOP + 0.03), (-0.3, Z1 + 0.12))], [tuple(range(5))[::-1 if n else 1]], tan)
-            q = [(0.0, TOP - 0.3), (4.5, TOP - 0.3), (4.5, 7.33), (0.0, 7.33)]; [Z.mesh('party', [(*(v + w * o), z) for o, z in q], [f_], K.paint('#5b5a5a', 0.8, name='party')) for f_ in ((0, 1, 2, 3), (3, 2, 1, 0))]      # (the neighbors' part of the house is higher)
+            v = Vector(p); w = Vector((0, 1)) if n else NN; V = [(*(v + w * o), z) for o, z in ((-e, Z1), (0.0, Z1), (0.0, TOP + 0.03), (back - 0.02, TOP + 0.03), (-e, Z1 + 0.12))]; [Z.mesh('end', V, [f_], tan) for f_ in ((0, 1, 2, 3, 4), (4, 3, 2, 1, 0))]
+        [A.face('wall', a0, Z1, a1, TOP, 0, tan) for A, a0, a1 in ((AE, -6.03, CX), (AC, 0, AC.long), (AN, 0, LONG))]      # (the wall goes on behind the tiles: the flat roof of the house lies at 6.0)
         # cast iron ornaments on the piers
-        orn = P.own(K, 'z_ornament', lambda A: ornament(A, K.paint('#3d3631', 0.55, 0.6, name='iron_old')))
-        for A, a in ((AE, -2.11), (AE, -5.82), (AN, 4.075), (AN, 8.525), (AN, 11.03)): A.put(orn, a, -0.045, 3.42, 180, solid=False, part='front')
-        sign(K, AC, cream, f)
+        orn = K.paint('#3d3631', 0.55, 0.6, name='iron_old')
+        for A, a in ((AE, -2.11), (AE, -5.82), (AN, 4.075), (AN, 8.525), (AN, 11.03)): ornament(A.at(a, -0.045, 180, 3.42), orn)
+        sign(K, AC.at(0, -0.40), cream, f); [AC.box('bracket', a - 0.015, -0.46, z - 0.015, a + 0.015, 0, z + 0.015, black, 0) for a in (0.75, 2.52) for z in (4.30, 4.55)]
         # small lamps that light the name
-        for a in (0.62, 2.656): AC.pipe('arm', [(a, 0, 4.92), (a, -0.18, 5.0), (a, -0.40, 4.98), (a, -0.46, 4.88)], 0.012, black, 8, 4); AC.turn('hood', [[0.085, -0.10], [0.075, -0.06], [0.04, -0.01], [0.014, 0.02]], a, -0.46, 4.90, black, 16); AC.turn('bulb', [[0.0, -0.085], [0.03, -0.075], [0.03, -0.04]], a, -0.46, 4.90, K.glow('#ffe2b4', 5), 10)
+        for a in (0.62, 2.656): AC.pipe('arm', [(a, -0.44, 4.90), (a, -0.62, 5.0), (a, -0.84, 4.98), (a, -0.90, 4.88)], 0.012, black, 8, 4); AC.turn('hood', [[0.085, -0.10], [0.075, -0.06], [0.04, -0.01], [0.014, 0.02]], a, -0.90, 4.90, black, 16); AC.turn('bulb', [[0.0, -0.085], [0.03, -0.075], [0.03, -0.04]], a, -0.90, 4.90, K.glow('#ffe2b4', 5), 10)
         # the house number over the door
         AC.box('plate', 1.50, -0.012, 2.655, 1.776, 0, 2.785, black, 0.003); S.letters(AC, '129', 1.638, 2.69, 0.065, cream, 'mont_700', 0.006, 0.05, b=-0.012, res=2)
     # a folding board with chalk on it beside the door, tables along Central Way, two pots at the door
     def folding(A):
-        oak_ = K.mat('wood_oak', tint='#b98a58'); slate = K.paint('#202224', 0.8, name='slate_board')
+        oak_ = K.paint('#a57a49', 0.6, name='oak_paint'); slate = K.paint('#202224', 0.8, name='slate_board')
         for s in (-1, 1):
             B = A.at(0, 0, 180 if s > 0 else 0); u = lambda a, z, o=0.0: (a, -0.235 + z * 0.215 - o, z); B.quad('slate', [u(-0.27, 0.13), u(0.27, 0.13), u(0.27, 0.93), u(-0.27, 0.93)], slate)
             for a0, z0, a1, z1 in ((-0.31, 0.0, -0.265, 0.98), (0.265, 0.0, 0.31, 0.98), (-0.265, 0.09, 0.265, 0.135), (-0.265, 0.925, 0.265, 0.98)): B.prism('frame', 0, [(-0.235 + z0 * 0.215 - 0.014, z0), (-0.235 + z0 * 0.215 + 0.012, z0), (-0.235 + z1 * 0.215 + 0.012, z1), (-0.235 + z1 * 0.215 - 0.014, z1)], a0, a1, oak_, 0.003, 2 if z1 - z0 > 0.5 else 0)
@@ -166,14 +166,14 @@ def street(K, AE, AC, AN, f, black, rnd, **_):
     P.own(K, 'z_folding', folding, solid=[[-0.32, -0.25, 0.32, 0.25, 1.0]]); q = C0 + CD * 0.10 - CN * 1.05; K.put('z_folding', q.x, q.y, -0.02, h=math.degrees(math.atan2(-CN.x, -CN.y)) + 14, part='front')
     for n, k in ((2.2, 1), (6.0, 2), (9.9, 3)):
         p = cw(n, -0.62); hh = 68 + 10 + rnd.uniform(-6, 6); K.put('table_bistro', p.x, p.y, -0.02, h=hh, part='front', s=0.74); [K.put('chair_bistro', *(cw(n + s * 0.62, -0.62 + rnd.uniform(-0.05, 0.05))), -0.02, h=math.degrees(math.atan2(ND.x, ND.y)) + (180 if s > 0 else 0) + rnd.uniform(-12, 12), part='front') for s in (-1, 1)]
-    for a in (0.30, 2.98): q = C0 + CD * a - CN * 0.30; K.put('plant_rubber' if a < 1 else 'plant_olive', q.x, q.y, -0.02, h=rnd.uniform(0, 360), s=0.95, part='front')
+    for a in (0.30, 2.98): q = C0 + CD * a - CN * 0.30; K.put('plant_olive', q.x, q.y, -0.02, h=rnd.uniform(0, 360), s=0.95, part='front')
 
 def ornament(A, m):      # a small cartouche, .28 x .5 m
-    A.turn('rose', [[0.105, 0.0], [0.095, 0.016], [0.066, 0.012], [0.062, 0.026], [0.050, 0.036], [0.030, 0.034], [0.022, 0.050], [0.0, 0.055]], 0, 0, 0, m, 14, 1)
+    A.turn('rose', [[0.105, 0.0], [0.095, 0.016], [0.064, 0.012], [0.050, 0.036], [0.022, 0.050], [0.0, 0.055]], 0, 0, 0, m, 12, 1)
     for s in (1, -1):
-        A.turn('tip', [[0.042, 0.0], [0.036, 0.012], [0.020, 0.026], [0.0, 0.030]], 0, 0, s * 0.135, m, 8, 1); A.turn('tip', [[0.024, 0.0], [0.014, 0.018], [0.0, 0.022]], 0, 0, s * 0.205, m, 7, 1)
-        for d in (1, -1): A.pipe('leaf', [(d * 0.04, -0.012, s * 0.20), (d * 0.085, -0.02, s * 0.165), (d * 0.10, -0.018, s * 0.11), (d * 0.075, -0.014, s * 0.085)], [0.008, 0.016, 0.014, 0.006], m, 5, 2); A.pipe('leaf', [(d * 0.10, -0.012, s * 0.05), (d * 0.135, -0.016, s * 0.03), (d * 0.128, -0.012, 0)], [0.012, 0.014, 0.006], m, 5, 2)
-    A.pipe('drop', [(0, -0.01, -0.22), (0, -0.012, -0.27), (0, -0.004, -0.31)], [0.012, 0.008, 0.002], m, 5, 1)
+        A.turn('tip', [[0.042, 0.0], [0.034, 0.014], [0.0, 0.030]], 0, 0, s * 0.135, m, 8, 1); A.turn('tip', [[0.024, 0.0], [0.0, 0.022]], 0, 0, s * 0.205, m, 6, 1)
+        for d in (1, -1): A.pipe('leaf', [(d * 0.04, -0.012, s * 0.20), (d * 0.092, -0.02, s * 0.15), (d * 0.075, -0.014, s * 0.085)], [0.008, 0.016, 0.006], m, 4, 2); A.pipe('leaf', [(d * 0.10, -0.012, s * 0.05), (d * 0.135, -0.016, s * 0.03), (d * 0.128, -0.012, 0)], [0.012, 0.014, 0.006], m, 4, 1)
+    A.pipe('drop', [(0, -0.01, -0.22), (0, -0.012, -0.27), (0, -0.004, -0.31)], [0.012, 0.008, 0.002], m, 4, 1)
 
 def sign(K, A, cream, f):      # the name in an arch over the door: letters on a board that is cut round the same way
     blue, edge = K.paint('#2a5b84', 0.42, coat=0.2, name='sign_blue'), K.paint('#1c3d59', 0.45, name='sign_edge'); a, r, th, y, n = 1.638, 2.35, 0.62, 4.07, 28; R = r; w = 1.18; c = y + 0.10 - math.sqrt(R * R - w * w)      # (a, c): the middle of the circles

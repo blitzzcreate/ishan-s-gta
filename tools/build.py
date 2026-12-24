@@ -75,10 +75,11 @@ def town_data():
     return 'const TOWN_DATA = {\n' + ',\n'.join(rows) + '\n};'
 
 
-def people_data():
-    """The human body (src/data/human.bin), the skins (skin_*.webp) and the photographs that come with the page (shot_*.webp: SHOTS in 10_core.js), written into the page as text: see 49_human.js."""
+def people_data(later=False):
+    """The human body (src/data/human.bin), the skins (skin_*.webp) and the photographs that come with the page (shot_*.webp: SHOTS in 10_core.js), written into the page as text: see 49_human.js.
+    later: the pictures are left to packs(), behind the script."""
     b64 = lambda p: base64.b64encode(p.read_bytes()).decode()
-    pictures = lambda kind: ',\n'.join(f"{p.stem[5:]}: 'data:image/webp;base64,{b64(p)}'" for p in sorted((SRC / 'data').glob(kind + '_*.webp')))
+    pictures = lambda kind: '' if later else ',\n'.join(f"{p.stem[5:]}: 'data:image/webp;base64,{b64(p)}'" for p in sorted((SRC / 'data').glob(kind + '_*.webp')))
     faces = SRC / 'data' / 'shot_faces.txt'
     return "const HUMAN_DATA = '" + b64(SRC / 'data' / 'human.bin') + "';\nconst SKIN_DATA = {\n" + pictures('skin') + '\n};\nconst SHOT_DATA = {\n' + pictures('shot') + '\n}, SHOT_FACES = ' + (faces.read_text().strip() if faces.exists() else '[]') + ';'
 
@@ -93,10 +94,22 @@ def text91(b):
     return f'{len(b)}:' + text[:(len(b) * 8 + 12) // 13 * 2]
 
 
+def pack_head(p):
+    """What a pack says about itself, before its numbers."""
+    b = p.read_bytes()
+    raw = zlib.decompress(b[8:8 + int.from_bytes(b[4:8], 'little')], -15)
+    return json.loads(raw[4:4 + int.from_bytes(raw[:4], 'little')])
+
+
 def packs():
     """The rooms behind the shop doors, and what stands in them (src/data/rooms/*.bin, made by tools/rooms). They come after the game's script, so that the game can start while they are still on their way: see 53_pack.js."""
     text = lambda p: text91(p.read_bytes()) if p.stem.split('_')[0] in ('room', 'prop', 'mat') else base64.b64encode(p.read_bytes()).decode()
-    return '\n'.join(f'<script type="text/plain" id="pack:{p.stem}">{text(p)}</script>' for p in sorted((SRC / 'data' / 'rooms').glob('*.bin')))
+    # what the loading screen waits for comes first (letters, skins, photographs, leaves), then what stands in the street: the fronts of copied houses with all they need, and the surfaces of the walls. Then all the rest
+    first = ('font_', 'skin_', 'shot_', 'pic_green')
+    street = {k for p in (SRC / 'data' / 'rooms').glob('room_x_*_front.bin') for k in [p.stem, *(pack_head(p).get('need') or [])]}
+    turn = lambda p: (next((i for i, k in enumerate(first) if p.stem.startswith(k)), 4 if p.stem in street else 5 if p.stem.startswith('mat_out_') else 6), p.stem)
+    files = [*(SRC / 'data' / 'rooms').glob('*.bin'), *(SRC / 'data').glob('skin_*.webp'), *(SRC / 'data').glob('shot_*.webp')]
+    return '\n'.join(f'<script type="text/plain" id="pack:{p.stem}">{text(p)}</script>' for p in sorted(files, key=turn))
 
 
 def rooms():
@@ -105,11 +118,12 @@ def rooms():
     for p in sorted((SRC / 'data' / 'rooms').glob('room_x_*.bin')):
         if p.stem.endswith('_front'):      # (the outside by itself)
             continue
-        b = p.read_bytes()
-        raw = zlib.decompress(b[8:8 + int.from_bytes(b[4:8], 'little')], -15)
-        head = json.loads(raw[4:4 + int.from_bytes(raw[:4], 'little')])
-        if head['front'].get('own') and not p.with_name(p.stem + '_front.bin').exists():      # (one that brings its outside along is two packs)
+        head, out = pack_head(p), p.with_name(p.stem + '_front.bin')
+        if head['front'].get('own') and not out.exists():      # (one that brings its outside along is two packs)
             continue
+        if out.exists():      # what it has standing on the sidewalk, for 49_sidewalk.js: [name, x, y, z, heading, size]
+            f = pack_head(out)
+            head['front']['things'] = [[f['props'][c['p']], *c['at'], c.get('h', 0), c.get('s', 1)] for c in f.get('copies', []) if c['at'][1] < 1]
         own[p.stem[5:]] = {k: head[k] for k in ('w', 'd', 'h', 'front', 'panes', 'outline') if k in head}
     shots = SRC / 'data' / 'rooms' / 'windows.json'      # what goes with the pictures of the rooms as they are seen from the street (tools/rooms/windows.py)
     return 'const ROOM_OWN = ' + json.dumps(own, separators=(',', ':')) + ';\nconst WINDOWS = ' + (shots.read_text(encoding='utf-8').strip() if shots.exists() else '{}') + ';'
@@ -133,7 +147,7 @@ def game():
     names = ', '.join(TOWN_EXPORTS)
     return '\n'.join([
         town_data(),
-        people_data(),
+        people_data(later=True),
         rooms(),
         '',
         '// ----- the town in play: its data, its 3D group, and the things the rest of the game uses from it (see tools/build.py)',

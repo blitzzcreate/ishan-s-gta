@@ -1,7 +1,7 @@
 // =====================================================================================
 // People before the places: somebody who waits at the door with a phone, two who stand under the awning and talk, people who look into a shop window or read the menu beside a door, guests at the tables on the sidewalk.
-// They are the people of the rooms (GUESTS.Room, GUESTS.One, MANNERS) in the space of the place they belong to, whether its room is there just now or not; out here y is below 0. All of them are drawn together, and with the light
-// and the shadows of the street. How many there are goes by the kind of place and the time of day.
+// They are the people of the rooms (GUESTS.Room, GUESTS.One, MANNERS) in the space of the place they belong to, whether its room is there just now or not; out here y is below 0. They are drawn with the people of the street, in its light
+// and with its shadows. How many there are goes by the kind of place and the time of day.
 //   OUTDOORS.step(dt)         before the cars are moved: whoever is near is in the way of the player's car like everybody on the street (DYN), steps aside if it comes at them, and goes down if it hits them
 //   OUTDOORS.update(dt), OUTDOORS.frame()
 //   OUTDOORS.near(x, z)       [[x, z], ...]: those within a few steps of a point of the town, for the player on foot
@@ -11,7 +11,7 @@
 const OUTDOORS = (() => {
   const none = { step() { }, update() { }, frame() { }, near: () => [], count: () => 0, stoops: new Map(), clear() { } }; if (TEST.nogate || !PEOPLE.on || !GUESTS || !GUESTS.Room) return none;
   const { Room, thing, hour } = GUESTS, COME = 78, GO = 108, MOST = 15, pick = (r, L) => L[Math.min(L.length - 1, Math.floor(r() * L.length))], wrap = d => ((d % 360) + 540) % 360 - 180;
-  const root = new THREE.Group(); root.scale.x = -1; scene.add(root); const crowd = new Crowd(root), ALL = new Map(), DOWN = [], MIR = new THREE.Matrix4().makeScale(-1, 1, 1), FIELD = [[-90, -45], [90, -45], [90, 0], [-90, 0]];
+  const ALL = new Map(), DOWN = [], FIELD = [[-90, -45], [90, -45], [90, 0], [-90, 0]];
   // how likely one finds somebody who waits, two who talk, somebody at the window: [by day, at sunset, at night]
   const LIFE = { cafe: [[0.35, 0.30, 0.08], [0.45, 0.40, 0.10], [0.22, 0.20, 0.05]], food: [[0.25, 0.45, 0.25], [0.28, 0.50, 0.30], [0.28, 0.40, 0.14]], pub: [[0.18, 0.45, 0.50], [0.22, 0.55, 0.62], [0.05, 0.10, 0.05]], scoop: [[0.30, 0.40, 0.18], [0.50, 0.60, 0.25], [0.30, 0.35, 0.10]], shop: [[0.20, 0.16, 0.02], [0.22, 0.24, 0.06], [0.62, 0.62, 0.22]] };
   const group = k => /boutique|street|shop|levi|people/.test(k) ? 'shop' : /cafe|coffee|bakery|zoka|ladro|thruline/.test(k) ? 'cafe' : /scoop|gelato|sirena/.test(k) ? 'scoop' : /pub|bar|palmers|matador/.test(k) ? 'pub' : 'food', count = () => { let n = 0; for (const S of ALL.values()) n += S.folk.length; return n; };
@@ -23,7 +23,7 @@ const OUTDOORS = (() => {
     return { id: p.id + ' outside', name: p.name + ' (outside)', poi: p.poi, kind: p.kind, G, front: { }, gate: p.gate, room: { w: 180, d: 1, front: f, solid: M.solid || M.filter(m => m.box || m.wall), outline: FIELD }, marks: k => M.filter(m => !k || m.kind === k), toWorld: (x, y, z) => p.toWorld(x, y, z), toRoom: (x, z) => p.toRoom(x, z), heading: h => p.heading(h), prop: () => null, part: () => null, door() { } };
   }
   class Stoop extends Room {
-    constructor(p) { const q = before(p); super(q, { crowd, up: p.up, turn: new THREE.Matrix4().copy(MIR).multiply(q.G.matrixWorld).multiply(MIR) }); this.of = p; const g = q.room.front.glass; this.glass = [g[0] + 0.35, g[1] - 0.35]; this.half = (q.room.front.door[1] - q.room.front.door[0]) / 2;
+    constructor(p) { const q = before(p); super(q, { out: true, up: p.up, crowd: typeof FLEET !== 'undefined' && FLEET && FLEET.crowd || null }); this.of = p; const g = q.room.front.glass; this.glass = [g[0] + 0.35, g[1] - 0.35]; this.half = (q.room.front.door[1] - q.room.front.door[0]) / 2;
       // a bench by the wall has no table: whoever sits there just sits, two together if there is room
       for (const s of this.seats) if (!s.tab && !s.used) { s.used = true; const n = this.seats.find(o => !o.tab && !o.used && Math.hypot(o.x - s.x, o.y - s.y) < 0.95); if (n) n.used = true; this.tables.push({ t: { x: s.x, y: s.y, z: s.z }, bare: true, id: 'bench', x: s.x, y: s.y, z: s.z, party: null, seats: n ? [s, n] : [s] }); }
       this.nextT = 12 + 40 * this.r(); }
@@ -43,17 +43,17 @@ const OUTDOORS = (() => {
       } return null;
     }
     // somebody who does that: there already, or on their way along the sidewalk (walk)
-    begin(what, walk) {
+    * begin(what, walk) {
       if (count() >= MOST) return false; const S = this.spotsFor(what); if (!S) return false; const r = this.r, W = walk ? this.walks.filter(w => !this.seen([...this.gated(w.side * w.len, w.v), 1])) : []; if (walk && !W.length) return false; const w = walk ? pick(r, W) : null;
-      const L = S.map(() => this.add({ alone: S.length < 2, out: true })).filter(o => o); if (!L.length) return false; if (L[1]) { L[0].mate = L[1]; L[1].mate = L[0]; } let ready = 0;
-      L.forEach((o, i) => { const q = S[i], start = () => { if (++ready === L.length) this[what](L[0], L[1]); }; o.has = {}; if (!w) { o.x = q[0]; o.y = q[1]; o.h = q[2]; o.z = this.ground(o); o.lie(); start(); return; } [o.x, o.y] = this.gated(w.side * (w.len - 0.8 * i), w.v - 0.15 * i); o.h = this.toDoor(w.side); o.z = this.ground(o); const u = this.off(q[0], q[1])[0]; const a = this.gated(u + w.side * 0.5, w.v), b = [q[0], q[1]]; o.way(this.solid.clear(a, b) ? [a, b] : [a, ...this.solid.round(a, b)], start); o.path.h = q[2]; }); return true;
+      const L = []; for (const q of S) { const o = this.add({ alone: S.length < 2, out: true }); if (o) { o.c.on = false; L.push(o); } yield; } if (!L.length) return false; if (L[1]) { L[0].mate = L[1]; L[1].mate = L[0]; } let ready = 0;
+      L.forEach((o, i) => { o.c.on = true; const q = S[i], start = () => { if (++ready === L.length) this[what](L[0], L[1]); }; o.has = {}; if (!w) { o.x = q[0]; o.y = q[1]; o.h = q[2]; o.z = this.ground(o); o.lie(); start(); return; } [o.x, o.y] = this.gated(w.side * (w.len - 0.8 * i), w.v - 0.15 * i); o.h = this.toDoor(w.side); o.z = this.ground(o); const u = this.off(q[0], q[1])[0]; const a = this.gated(u + w.side * 0.5, w.v), b = [q[0], q[1]]; o.way(this.solid.clear(a, b) ? [a, b] : [a, ...this.solid.round(a, b)], start); o.path.h = q[2]; o.lie(); }); return true;
     }
     ground(o) { const [gx, gz] = this.of.toWorld(o.x, o.y); return (onRoad(gx, gz) ? 0 : CURB) + LINKS.y(gx, gz) - this.up; }
     * filling() {
-      const r = this.r, L = LIFE[group(this.kind)], h = hour(); if (!this.p.poi) return; for (const T of this.tables) if (count() < MOST + 8 && r() < (T.bare ? [0.35, 0.3, 0.08] : [0.55, 0.6, 0.18])[h]) { this.party(T, Math.min(T.seats.length, r() < 0.25 ? 1 : r() < 0.85 ? 2 : 3)); yield; }
-      for (const [i, k] of ['waiting', 'talking', 'looking'].entries()) if (r() < L[i][h]) { this.begin(k, false); yield; }
+      const r = this.r, L = LIFE[group(this.kind)], h = hour(); if (!this.p.poi) return; for (const T of this.tables) if (count() < MOST + 8 && r() < (T.bare ? [0.35, 0.3, 0.08] : [0.55, 0.6, 0.18])[h]) yield * this.party(T, Math.min(T.seats.length, r() < 0.25 ? 1 : r() < 0.85 ? 2 : 3));
+      for (const [i, k] of ['waiting', 'talking', 'looking'].entries()) if (r() < L[i][h]) yield * this.begin(k, false);
     }
-    come() { const r = this.r, L = LIFE[group(this.kind)], h = hour(), free = this.tables.filter(T => !T.party && T.seats.every(s => !s.who)); if (free.length && r() < 0.5 && count() < MOST + 8) return super.come(); const k = r() < 0.4 ? 0 : r() < 0.6 ? 1 : 2; return r() < L[k][h] * 1.4 && !this.folk.some(o => o.what === k) ? this.begin(['waiting', 'talking', 'looking'][k], true) : false; }
+    come() { const r = this.r, L = LIFE[group(this.kind)], h = hour(), free = this.tables.filter(T => !T.party && T.seats.every(s => !s.who)); if (free.length && r() < 0.5 && count() < MOST + 8) return super.come(); const k = r() < 0.4 ? 0 : r() < 0.6 ? 1 : 2; return r() < L[k][h] * 1.4 && !this.folk.some(o => o.what === k) ? this.todo.push(this.begin(['waiting', 'talking', 'looking'][k], true)) : 0; }
     // ---- what stands on the tables and who brings it comes from the room inside, while it is there; else it is something plain, seen from afar
     get room() { const R = GUESTS.rooms.get(this.of); return R && R.real ? R : null; }
     dish(m) { const R = this.room, t = R && m.prop ? R.dish(m) : null; if (t) return t; const o = thing(this, m.ours); if (o) { o.prop = m.prop; o.plain = true; } return o; }
@@ -64,7 +64,7 @@ const OUTDOORS = (() => {
     }
     update(dt) { super.update(dt); if (this.tables.length && (this.betterT = (this.betterT || 0) - dt) < 0) { this.betterT = 0.9; this.better(); } }
     // (nothing to eat and drink where there is no table)
-    party(T, n, seat) { const P0 = this.parties.length, k = super.party(T, n, seat); if (T.bare) for (const P of this.parties.slice(P0)) this.plain(P, 'after'); return k; }
+    * party(T, n, seat) { const P0 = this.parties.length, k = yield * super.party(T, n, seat); if (T.bare) for (const P of this.parties.slice(P0)) this.plain(P, 'after'); return k; }
     begun(P) { if (P.T.bare) this.plain(P, 'after'); else super.begun(P); }
     plain(P, phase) { for (const o of P.L) { P.clear(o); o.meal = { drink: null, dish: null, how: null }; if (o.hold[1] && o.hold[1].mine) o.grab(1, null); } P.asked = P.brought = true; P.go(phase, this.r()); P.left = 60 + 160 * this.r(); }
     into(side, v, s) { const u = this.off(s.at[0], s.at[1])[0]; return [this.gated(u + side * 0.6, v)]; }      // (to a table out here nobody goes through the door)
@@ -121,11 +121,11 @@ const OUTDOORS = (() => {
   function shut(S) { ALL.delete(S.of); try { S.free(); } catch (e) { } scene.remove(S.p.G); }
   function clear() { for (const S of [...ALL.values()]) shut(S); for (const q of DOWN) q.p.man.who = null; DOWN.length = 0; }
   function look() {
-    for (const S of [...ALL.values()]) if (far(S.of) > GO) shut(S); const L = INSIDE.of(TOWN.id).filter(p => p.stoop !== -1 && !ALL.has(p) && far(p) < COME).sort((a, b) => far(a) - far(b)); for (const p of L.slice(0, ALL.size ? 1 : 12)) { let S = null; try { S = new Stoop(p); } catch (e) { console.error(e); p.stoop = -1; continue; } ALL.set(p, S); safe(S, () => S.fill()); }
+    for (const S of [...ALL.values()]) if (far(S.of) > GO) shut(S); const L = INSIDE.of(TOWN.id).filter(p => p.stoop !== -1 && !ALL.has(p) && far(p) < COME).sort((a, b) => far(a) - far(b)), p = L[0]; if (p && GUESTS.left > 0) GUESTS.spend(() => { let S = null; try { S = new Stoop(p); } catch (e) { console.error(e); p.stoop = -1; return; } ALL.set(p, S); safe(S, () => S.fill()); });
   }
   TOWN_HOOKS.push(() => clear());
   return {
-    stoops: ALL, crowd, count, clear, near(x, z) { const L = []; for (const S of ALL.values()) for (const o of S.folk) { const q = where(o); if (Math.abs(q[0] - x) < 3 && Math.abs(q[1] - z) < 3) L.push(q); } return L; },
+    stoops: ALL, count, clear, near(x, z) { const L = []; for (const S of ALL.values()) for (const o of S.folk) { const q = where(o); if (Math.abs(q[0] - x) < 3 && Math.abs(q[1] - z) < 3) L.push(q); } return L; },
     step(dt) {
       if (!ALL.size && !DOWN.length) return; getUp(dt); const s = Math.sin(P.h), c = Math.cos(P.h), v = P.v, drives = !AFOOT && Math.abs(v) > 1.9; for (const S of ALL.values()) { if (far(S.of) > 60) continue; for (const o of S.folk) {
         const [x, z] = where(o), dx = x - P.x, dz = z - P.z; if (Math.abs(dx) > 45 || Math.abs(dz) > 45) continue; if (!o.px) o.px = { kn: 0, imm: 0, x, z, swap: () => fall(o) }; o.px.x = x; o.px.z = z; DYN.push({ x, z, r: 0.42, ped: true, p: o.px });
@@ -133,9 +133,9 @@ const OUTDOORS = (() => {
       } }
     },
     update(dt) {
-      const on = world.visible && MODE !== 'race' && MODE !== 'garage'; if (TOWN !== town) { clear(); town = TOWN; wait = 0; } if (!on) { if (ALL.size) clear(); return; } if ((wait -= dt) < 0) { wait = 0.2; look(); }
+      const on = world.visible && MODE !== 'race' && MODE !== 'garage'; if (TOWN !== town) { clear(); town = TOWN; wait = 0; } if (!on) { if (ALL.size) clear(); return; } if ((wait -= dt) < 0) { wait = 0.15; look(); }
       for (const S of [...ALL.values()]) safe(S, () => S.update(dt));
     },
-    frame() { root.visible = world.visible; if (root.visible) crowd.update(camera); }
+    frame() { }, now() { for (let n = 0; n < 40; n++) { const k = ALL.size; for (const p of INSIDE.of(TOWN.id)) if (p.stoop !== -1 && !ALL.has(p) && far(p) < COME) { const S = new Stoop(p); ALL.set(p, S); S.fill(); } for (const S of ALL.values()) S.all(); if (ALL.size === k) break; } }
   };
 })();

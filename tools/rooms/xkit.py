@@ -1,7 +1,7 @@
 # xkit.py      what copies of real places (rooms/x_*.py) are built with besides parts.py and dining.py: ways with round corners and what runs along them (benches, moldings, ribs), table tops,
 # screens cut out of sheet, letters that stand by themselves, and the outside of the house (what is made within `front` belongs to the street: the page lights it by the sun, the sky and the street lamps).
 # A thing is made in a place of its own, like in parts.py (At): x to the right as one stands before it, y away from one, z up.
-import bpy, bmesh, math
+import bpy, bmesh, json, math
 from pathlib import Path
 from mathutils import Vector, Matrix
 import kit
@@ -12,9 +12,11 @@ from parts import At, own, TAU, D2R
 def made(K, f, col='shell'):      # what f builds, as a list
     before = set(K.col[col].objects); f(); return [o for o in K.col[col].objects if o not in before]
 
-def front(K, f):      # f builds something of the outside of the house
+def front(K, f):      # f builds something of the outside of the house. What is of one surface is drawn at once, lit by a lamp or not: so all brick of a house has a glow, and it is nothing where nobody has said how much
     L = made(K, f)
-    for o in L: o['part'] = 'front'
+    for o in L:
+        o['part'] = 'front'
+        if o.type == 'MESH' and 'tone' not in o.data.attributes and any('lib' in q and q.get('glow') for q in [json.loads(m['room']) for m in o.data.materials if m and 'room' in m]): K.tone(o, lambda *p: 0.0)
     return L
 
 def leaf(K, part, x, y, z, f):      # something that turns about the upright line at x, y: f(A) builds it as it is when shut, A: a place at the hinge
@@ -129,6 +131,13 @@ def perforated(A, name, nx, nz, cell, bar, r, deep, mat, x=0.0, z=0.0, cut=None,
     o = A.mesh(name, V, F, mat)
     if frame: W, H = nx * cell, nz * cell; [A.box('edge', *q, mat, 0.002) for q in ((x - frame, -0.008, z - frame, x, deep + 0.008, z + H + frame), (x + W, -0.008, z - frame, x + W + frame, deep + 0.008, z + H + frame), (x, -0.008, z + H, x + W, deep + 0.008, z + H + frame), (x, -0.008, z - frame, x + W, deep + 0.008, z))]
     return o
+
+
+def wash(A, name, a0, a1, c0, c1, b, mat, f, na=24, nc=8, flat=None):      # a piece of wall on which lamps shine: mat has a glow, f(a, c) -> 0..1 says how much of it there is where. Nothing else lights a front by night but the street lamps. flat: it lies, at that height, c0 and c1 are its depth, and looks down
+    V, T, U = [], [], []
+    for j in range(nc + 1):
+        for i in range(na + 1): a, c = a0 + (a1 - a0) * i / na, c0 + (c1 - c0) * j / nc; V.append((a, b, c) if flat is None else (a, c, flat)); T.append(min(1.0, max(0.0, f(a, c)))); U.append((a, c))
+    F = [(j * (na + 1) + i, j * (na + 1) + i + 1, (j + 1) * (na + 1) + i + 1, (j + 1) * (na + 1) + i) for j in range(nc) for i in range(na)]; return A.mesh(name, V, F if flat is None else [q[::-1] for q in F], mat, uv=U, tone=T)
 
 
 # ----------------------------------------------------------------------------- letters

@@ -27,7 +27,8 @@ def build(K):
     brick, pebble, big = K.mat('mosaic_brick'), K.mat('mosaic_pebble'), K.mat('tile_gray', tint='#a49e94'); warm = K.glow('#ffb765', 5); amber = K.glow('#ff9a3c', 3.2); paper = K.glow('#ffe2ba', 2.6); glass = K.glass(); fx = P.fixtures(K)
 
     # ============================================================= the outside
-    YO = -WALL; lime = K.mat('stone_blocks', tint='#f2dcc0'); slate = K.mat('tile_slate', tint='#94837a', size=0.9); fin = K.mat('wood_oak', tint='#6e4427', glow=0.4); finl = K.mat('wood_oak', tint='#6e4427', glow=1.0, id='fin_lit'); G2, GH = 2.65, 3.5      # (half the width of the gate inside its frame, and its height)
+    YO = -WALL; lime = K.mat('stone_blocks', tint='#f2dcc0'); slate = K.mat('tile_slate', tint='#94837a', size=0.9); fin = K.mat('wood_oak', tint='#6e4427', glow=1.0); G2, GH = 2.65, 3.5      # (half the width of the gate inside its frame, and its height)
+    lamplit = lambda o, k: K.tone(o, lambda *p: k)      # (how much of the hidden lamps falls on it)
     def outside():
         A = At(K, 0, YO); B = At(K, HX, YO)
         # the wall of the house, as far as it is ours: pale stone in courses on a dark foot, a flat band over it all
@@ -41,16 +42,16 @@ def build(K):
             u = i / (n - 1); a, b = z0 + (z1 - z0) * i / n, z0 + (z1 - z0) * (i + 1) / n; m = K.mat('relief_bark', tint='#%02x%02x%02x' % (int(218 - 12 * u), int(196 - 58 * math.sin(u * 2.6)), int(176 - 66 * math.sin(u * 2.6))), glow=0.75); nx = 12; V = [(-2.76 + 5.52 * k / nx, 0.012, z) for z in (a, b) for k in range(nx + 1)]; f = lambda x, z: min(1.0, 0.34 + 0.75 * math.exp(-(z - z0) / 0.5) + 0.34 * math.exp(-((x / 1.5) ** 2 + ((z - 4.75) / 0.6) ** 2)) + 0.3 * math.exp(-(z1 - z) / 0.25))
             B.mesh('bark', V, [(k, k + 1, k + nx + 2, k + nx + 1) for k in range(nx)], m, uv=[(v[0], v[2]) for v in V], tone=[f(v[0], v[2]) for v in V])
         for s in (-1, 1):
-            for k, x in enumerate((1.70, 1.80, 1.94, 2.05, 2.19, 2.33, 2.44, 2.58)): B.box('fin', s * x, -0.135 + 0.03 * (k % 3 == 1), 3.57, s * (x + 0.052), 0.0, 5.5, finl, 0.003, 2, (1, 0))
-        m0 = K.mat('relief_bark', tint='#c0ad97', glow=0.3); X.plate(B, 'bark_c', [(-2.77, 0), (-2.70, 0)] + [(-x, z) for x, z in X.gate(-2.70, 2.70, 3.55, 0.68)[1:-1]] + [(2.70, 0), (2.77, 0), (2.77, 3.58), (-2.77, 3.58)], [], 0.012, m0, uv=lambda u, v: (u, v))      # (what shows of the panel round the corners of the gate)
+            for k, x in enumerate((1.70, 1.80, 1.94, 2.05, 2.19, 2.33, 2.44, 2.58)): lamplit(B.box('fin', s * x, -0.135 + 0.03 * (k % 3 == 1), 3.57, s * (x + 0.052), 0.0, 5.5, fin, 0.003, 2, (1, 0)), 1.0)
+        m0 = K.mat('relief_bark', tint='#c0ad97', glow=0.75); lamplit(X.plate(B, 'bark_c', [(-2.77, 0), (-2.70, 0)] + [(-x, z) for x, z in X.gate(-2.70, 2.70, 3.55, 0.68)[1:-1]] + [(2.70, 0), (2.77, 0), (2.77, 3.58), (-2.77, 3.58)], [], 0.012, m0, uv=lambda u, v: (u, v)), 0.4)      # (what shows of the panel round the corners of the gate)
         out, inn = X.gate(-2.77, 2.77, 3.60, 0.74), X.gate(-G2, G2, GH, 0.63); y0, y1 = -0.14, -YO + GY - 0.02
         B.mesh('arch', [(x, y0, z) for x, z in out] + [(x, y0, z) for x, z in inn], [(i, i + 1, len(out) + i + 1, len(out) + i) for i in range(len(out) - 1)], bronze); X.band(B, 'arch_in', inn, y0, y1, bronze); X.band(B, 'arch_out', out, y0, 0.0, bronze, out=True)
         for s in (-1, 1):      # beside the doors: bars that follow the round of the gate, a rail across them
-            for k, x in enumerate((1.66, 1.77, 1.90, 2.00, 2.13, 2.26, 2.36, 2.49, 2.58)): d = max(0.0, x + 0.03 - (G2 - 0.63)); B.box('fin', s * x, 0.27 + 0.035 * (k % 2), 0.12, s * (x + 0.05), 0.40, GH - 0.63 + math.sqrt(max(0, 0.63 ** 2 - d * d)) - 0.004, fin, 0.003, 2, (0, 0))
-            B.box('rail', s * 1.62, 0.255, 0.99, s * 2.64, 0.35, 1.045, fin, 0.003, 0); B.box('rail', s * 1.62, 0.24, 0.0, s * 2.64, 0.42, 0.12, fin, 0.004, 0); B.box('jamb', s * 1.62, 0.22, 0, s * 1.352, 0.56, GH, fin, 0.005, 2, (0, 0)); B.box('slot', s * 1.50, 0.215, 0.02, s * 1.47, 0.222, 3.22, black, 0)
-        B.box('header', -1.62, 0.25, 3.235, 1.62, 0.56, GH, bronze, 0.004); B.box('sill', -2.65, -0.14, -0.05, 2.65, 0.62, 0.0, K.mat('tile_gray', tint='#b9b2a6'), 0.004)
+            for k, x in enumerate((1.66, 1.77, 1.90, 2.00, 2.13, 2.26, 2.36, 2.49, 2.58)): d = max(0.0, x + 0.03 - (G2 - 0.63)); lamplit(B.box('fin', s * x, 0.27 + 0.035 * (k % 2), 0.12, s * (x + 0.05), 0.40, GH - 0.63 + math.sqrt(max(0, 0.63 ** 2 - d * d)) - 0.004, fin, 0.003, 2, (0, 0)), 0.4)
+            lamplit(B.box('rail', s * 1.62, 0.255, 0.99, s * 2.64, 0.35, 1.045, fin, 0.003, 0), 0.4); lamplit(B.box('rail', s * 1.62, 0.24, 0.0, s * 2.64, 0.42, 0.12, fin, 0.004, 0), 0.4); lamplit(B.box('jamb', s * 1.62, 0.22, 0, s * 1.352, 0.56, GH, fin, 0.005, 2, (0, 0)), 0.3); B.box('slot', s * 1.50, 0.215, 0.02, s * 1.47, 0.222, 3.22, black, 0)
+        B.box('header', -1.62, 0.25, 3.235, 1.62, 0.56, GH, bronze, 0.004); B.box('sill', -2.65, -0.14, -0.05, 2.65, 0.62, 0.0, K.paint('#9c968c', 0.7), 0.004)
         # the name
-        B.box('plank', -1.13, -0.27, 4.02, 1.13, -0.09, 4.27, K.mat('wood_oak', tint='#5e3a22'), 0.004, 0); B.box('led', -1.12, -0.262, 4.004, 1.12, -0.10, 4.02, amber, 0); ivory = K.glow('#fff3d6', 3.4); lit = K.glow('#ffd58a', 3.6); red = K.glow('#ff2f16', 2.6)
+        B.box('plank', -1.13, -0.27, 4.02, 1.13, -0.09, 4.27, K.mat('wood_oak', tint='#5e3a22', glow=1.0), 0.004, 0); B.box('led', -1.12, -0.262, 4.004, 1.12, -0.10, 4.02, amber, 0); ivory = K.glow('#fff3d6', 3.4); lit = K.glow('#ffd58a', 3.6); red = K.glow('#ff2f16', 2.6)
         for s, x in (('DIN', -0.76), ('TAI', 0.0), ('FUNG', 0.75)): X.letters(B, s, 'eb_garamond_700', 0.215, x, -0.27, 4.078, 0.012, ivory, None, 0, 2)
         for s, x in (('鼎', -0.75), ('泰', 0.0), ('豐', 0.75)): X.letters(B, s, 'yuji_boku', 0.86, x, -0.12, 4.40, 0.05, lit, red, 0.004, fine=1, thin=0.0025); X.letters(B, s, 'yuji_boku', 0.86, x, -0.10, 4.40, 0.004, red, None, 0.014, 1, sides=False, thin=0.005)
         # the long lamp on the wall between the gate and the windows
@@ -65,7 +66,7 @@ def build(K):
             a, b = WX0 + 1.35 * i + (0.035 if i else 0.06), WX0 + 1.35 * (i + 1) - (0.035 if i < 3 else 0.06); [A.face('pane', a, z0, b, z1, 0.15, glass) for z0, z1 in ((WZ0 + 0.06, 2.50), (2.56, WZ1 - 0.06))]
         for s in (-1, 1): B.face('pane', min(s * 1.62, s * 2.63), 0.12, max(s * 1.62, s * 2.63), 3.30, 0.43, glass)
     X.front(K, outside)
-    weave = K.mat('wood_weave', tint='#7a4c2b'); plain = K.mat('wood_oak', tint='#7a4c2b'); pull = K.paint('#8d9092', 0.35)
+    weave = K.mat('wood_weave', tint='#7a4c2b', glow=0.22); plain = K.paint('#54341f', 0.55, name='leaf_'); pull = K.paint('#8d9092', 0.35)
     def door(s):      # one of the two tall doors: four by nine carved fields, a river stone to pull it by, a bar to push on its inner side
         def f(A):
             w, h = 1.342, 3.225; x = lambda a: s * a; A.box('leaf', x(0.004), 0, 0.012, x(w), 0.07, h, plain, 0.004, 2)

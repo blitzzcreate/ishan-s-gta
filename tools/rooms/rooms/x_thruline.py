@@ -18,7 +18,7 @@ END, WEST = 4.60, -3.90      # how far the front goes: to the corner of the hous
 ZE, YE, PITCH = 3.12, -T - 1.60, 0.85      # the eaves and the slope of the roof
 BY, BACK, HX, DEND = 9.15, 11.5, 1.36, 13.75      # the bar's front, the wall behind it, the hall's left side, the far wall
 PASS = BY + 1.80
-roof = lambda y: ZE + PITCH * (y - YE)
+RIDGE, FAR = 6.58, -18.28; roof = lambda y: ZE + PITCH * (y - YE)      # the ridge; how far the same roof goes on over the neighbors
 
 def inside(p, q, t):      # the inner face of a wall whose outer face runs from p to q: where it meets y = 0 and the inner face of the door's wall
     u = (q - p).normalized(); n = Vector((-u.y, u.x)); n = n if n.x * (1 if p.x + q.x > 0 else -1) > 0 else -n; a = p + n * t; at = lambda y: a + u * ((y - a.y) / u.y); return at(0.0), at(YD + TD)
@@ -33,9 +33,9 @@ SIZES = dict(coffee_grinder=(0.2, 0.25, 0.55), till=(0.34, 0.19, 0.23))
 GAIN = 1.9      # how much brighter all lamps are than the numbers below say: these only tell what they are to each other. Set beside the photographs: turn this first if the room is too dark or too bright
 def build(K):
     lamp = K.lamp; K.lamp = lambda kind, x, y, z, lm=800, k=2900, **q: lamp(kind, x, y, z, lm=lm * GAIN, k=2750 + (k - 2300) * 0.7, **q)
-    f = P.fixtures(K); cherry = K.mat('wood_oak', tint='#642317', rough=0.55, coat=0.35, slot='wood')
-    m = dict(K=K, f=f, rnd=K.rnd, cream=K.paint('#ecdcb4', 0.55, slot='wall', name='cream'), dark=K.paint('#3a2f2a', 0.62, slot='ceil', name='brown_dark'), floor=K.mat('concrete_floor', tint='#8f7e5f', rough=0.8, slot='floor'), red=K.mat('concrete_floor', tint='#6e2a2c', rough=0.7, slot='floor2'), cherry=cherry, black=K.paint('#17171a', 0.45, name='black'), steel=K.paint('#bcbfc1', 0.27, 1.0, name='steel_satin'), zinc=K.paint('#b3b6b8', 0.40, 0.9, name='zinc'), white=K.paint('#efede7', 0.4, name='white'),
-        coal=K.paint('#3d4147', 0.42, name='charcoal'), coal2=K.paint('#33363b', 0.42, name='charcoal_dark'), door=K.paint('#eae7df', 0.42, name='door_white'), trim=K.paint('#ecebe6', 0.45, name='trim_white'), lap=K.paint('#83868b', 0.6, name='boards_gray'), mustard=K.paint('#e2b63a', 0.5, name='mustard'), ink=K.paint('#26282b', 0.6, name='ink'), glass=K.glass('#f3f8f7', 0.0), darkwood=K.mat('wood_oak', tint='#4a372b', rough=0.8), vinyl=K.mat('vinyl', tint='#55606b'), sun=S.picture(K, 'thru_sun', rough=0.5, fine=(1024, 74)), faces=S.picture(K, 'thru_faces', rough=0.35, fine=(1024, 66)))
+    f = P.fixtures(K); cherry = S.dyed(K, 'wood_oak', '#6d2a1c', rough=0.55, coat=0.35, slot='wood')
+    m = dict(K=K, f=f, rnd=K.rnd, cream=K.paint('#ecdcb4', 0.55, slot='wall', name='cream'), dark=K.paint('#3a2f2a', 0.62, slot='ceil', name='brown_dark'), floor=S.dyed(K, 'concrete_floor', '#8a7b62', rough=0.8, slot='floor'), red=S.dyed(K, 'concrete_floor', '#5c2325', rough=0.7, slot='floor2'), cherry=cherry, black=K.paint('#17171a', 0.45, name='black'), steel=K.paint('#bcbfc1', 0.27, 1.0, name='steel_satin'), zinc=K.paint('#b3b6b8', 0.40, 0.9, name='zinc'), white=K.paint('#efede7', 0.4, name='white'),
+        coal=K.paint('#3d4147', 0.42, name='charcoal'), coal2=K.paint('#33363b', 0.42, name='charcoal_dark'), door=K.paint('#eae7df', 0.42, name='door_white'), trim=K.paint('#ecebe6', 0.45, name='trim_white'), lap=K.paint('#83868b', 0.6, name='boards_gray'), mustard=K.paint('#e2b63a', 0.5, name='mustard'), ink=K.paint('#26282b', 0.6, name='ink'), glass=K.glass('#f3f8f7', 0.0), darkwood=S.dyed(K, 'wood_oak', '#4a372b', rough=0.8), vinyl=K.mat('vinyl', tint='#55606b'), sun=S.picture(K, 'thru_sun', rough=0.5, fine=(1024, 74)), faces=S.picture(K, 'thru_faces', rough=0.35, fine=(1024, 66)))
     m.update(A=At(K, 0, -T, 180), L=At(K, XL, 0, 90), R=At(K, XR, 0, 270), B=At(K, 0, BACK), F=At(K, 0, BY)); P.ghosts(K, SIZES)
     for part in (shell, windows, niche, eaves, gable, before, frames, bar, behind, sides, tables, lamps): part(**m)
     ways(K); P.wear(K, 0.10); S.finish(K); P.tidy(K)
@@ -104,7 +104,7 @@ def niche(K, A, coal, coal2, cream, door, white, steel, trim, ink, glass, f, **_
         [D.box('stop', *v, coal2, 0.003) for v in ((DOOR[0] - 0.035, -0.014, 0, DOOR[0], 0, 2.085), (DOOR[1], -0.014, 0, DOOR[1] + 0.035, 0, 2.085), (DOOR[0], -0.014, 2.05, DOOR[1], 0, 2.085), (-1.10, -0.012, 0, 1.10, 0, 0.06))]
         S.letters(D, '136', 0.02, 2.215, 0.095, S.both(K, '#f2f1ec'), 'mont_400', 0, 0.22, b=0.046, res=2); D.box('strip', -1.06, -0.012, 2.565, 1.06, 0, 2.715, trim, 0.003); S.letters(D, 'COMMUNITY THRU COFFEE', 0, 2.604, 0.075, ink, 'mont_400', 0, 0.16, b=-0.0135, res=1, wide=1.98)
         D.turn('light', [[0.0, -0.115], [0.044, -0.115], [0.048, -0.11], [0.048, 0.0]], 0.02, -0.55, BAND, K.paint('#8c9094', 0.35, 0.9, name='can'), 18); D.turn('bulb', [[0.0, -0.1165], [0.038, -0.1165]], 0.02, -0.55, BAND, K.glow('#ffe3b4', 9), 14)
-        A.box('mat', -0.72, 0.42, 0, 0.72, T + YD - 0.10, 0.012, K.paint('#1d1e20', 0.95, name='mat'), 0.004); V = [(C0.x, -T, 0.004), (C1.x, -T, 0.004), (I1.x, YD, 0.004), (I0.x, YD, 0.004)]; K.add('paving', V, [(0, 1, 2, 3)], K.mat('tile_slate', tint='#8d8f92'))
+        A.box('mat', -0.72, 0.42, 0, 0.72, T + YD - 0.10, 0.012, K.paint('#1d1e20', 0.95, name='mat'), 0.004); V = [(C0.x, -T, 0.004), (C1.x, -T, 0.004), (I1.x, YD, 0.004), (I0.x, YD, 0.004)]; K.add('paving', V, [(0, 1, 2, 3)], S.dyed(K, 'tile_slate', '#5d6064'))
     S.leaves(D, DOOR[0], DOOR[1], 2.05, 0.055, door, door, steel, False, 0.135, 0.42, 0.155, 0.0, pull='thumb')
     with S.Out(K, 'door'):      # its steel plate, the slot for letters, the letter in a ring on the glass
         D.box('kick', -0.42, 0.028, 0.07, 0.41, 0.032, 0.235, steel, 0.001); D.box('slot', -0.16, 0.026, 0.30, 0.18, 0.032, 0.365, steel, 0.003); D.turn('ring', [[0.150, 0.0], [0.150, 0.0015], [0.162, 0.0015], [0.162, 0.0]], -0.005, 0.052, 1.46, white, 36, 1); S.letters(D, 't', -0.005, 1.365, 0.190, S.both(K, '#f2f1ec'), 'slab', 0, b=0.052, res=3); S.letters(D, '8am - 9pm', -0.005, 1.20, 0.028, S.both(K, '#f2f1ec'), 'mont_400', 0, 0.05, b=0.052, res=1)
@@ -123,7 +123,7 @@ def laps(A, left, right, z0, z1, mat, step=0.127, b=0.0):      # boards that ove
     A.mesh('laps', V, F, mat)
 
 def eaves(K, A, trim, lap, coal, coal2, darkwood, **_):
-    shingle = K.mat('shingles', tint='#787774', rough=1.0); brown = K.paint('#4a3a2f', 0.8, name='porch_boards'); y1 = YE + (7.32 - ZE) / PITCH; Y = lambda y: y + T      # (A's b is counted from the outer face)
+    shingle = S.dyed(K, 'shingles', '#74716c'); brown = K.paint('#4a3a2f', 0.8, name='porch_boards'); y1 = YE + (RIDGE - ZE) / PITCH; yb = 2 * y1 + 0.05; Y = lambda y: y + T      # (A's b is counted from the outer face)
     with S.Out(K):
         # the ceiling of the walk: a pale strip along the wall, then dark boards to the gutter
         K.add('soffit', [(WEST, -T - 0.56, TOP), (WEST, -T, TOP), (END, -T, TOP), (END, -T - 0.56, TOP)], [(0, 1, 2, 3)], K.paint('#a9b0b8', 0.6, name='soffit')); n = 7; w = (1.60 - 0.56 - 0.06) / n
@@ -133,10 +133,10 @@ def eaves(K, A, trim, lap, coal, coal2, darkwood, **_):
         A.mold('gutter', [(WEST, -1.60, 2.86), (END + 0.06, -1.60, 2.86)], (0, -1, 0), [[0.0, 0.0], [0.0, 0.04], [0.05, 0.075], [0.11, 0.085], [0.16, 0.115], [0.235, 0.125], [0.25, 0.125], [0.25, 0.11], [0.236, 0.10], [0.236, 0.0]], trim); A.box('fascia', WEST, -1.60, 2.84, END, -1.565, 3.12, trim, 0.004)
         # the roof: one sheet of shingles, thick at its foot
         k = math.hypot(1, PITCH); s1 = (y1 - YE) * k; q = lambda a, y, z: (a, Y(y), z); A.quad('roof', [q(WEST, YE - 0.06, roof(YE - 0.06) + 0.03), q(END + 0.05, YE - 0.06, roof(YE - 0.06) + 0.03), q(END + 0.05, y1, roof(y1) + 0.03), q(WEST, y1, roof(y1) + 0.03)], shingle, uv=[(WEST, 0), (END + 0.05, 0), (END + 0.05, s1 + 0.08), (WEST, s1 + 0.08)]); A.quad('roof', [q(WEST, YE - 0.06, roof(YE - 0.06)), q(END + 0.05, YE - 0.06, roof(YE - 0.06)), q(END + 0.05, YE - 0.06, roof(YE - 0.06) + 0.03), q(WEST, YE - 0.06, roof(YE - 0.06) + 0.03)], shingle, uv=[(0, 0), (8, 0), (8, 0.03), (0, 0.03)])
-        A.box('ridge', WEST, Y(y1) - 0.10, roof(y1) - 0.02, END + 0.05, Y(y1) + 0.12, roof(y1) + 0.045, shingle, 0.01)
+        s0 = (0 - YE) * k; A.quad('roof', [q(FAR, 0.0, roof(0) + 0.03), q(WEST, 0.0, roof(0) + 0.03), q(WEST, y1, roof(y1) + 0.03), q(FAR, y1, roof(y1) + 0.03)], shingle, uv=[(FAR, s0), (WEST, s0), (WEST, s1), (FAR, s1)]); A.quad('roof', [q(END + 0.05, yb, roof(0) + 0.03), q(FAR, yb, roof(0) + 0.03), q(FAR, y1, roof(y1) + 0.03), q(END + 0.05, y1, roof(y1) + 0.03)], shingle, uv=[(0, 0), (END - FAR, 0), (END - FAR, s1 - s0), (0, s1 - s0)])
+        A.box('ridge', FAR, Y(y1) - 0.10, roof(y1) - 0.02, END + 0.05, Y(y1) + 0.12, roof(y1) + 0.045, shingle, 0.01)
         # both ends: a white board along the slope, gray boards under it
-        for h, x, L_ in ((90, END, [(YE, 2.86), (0.0, TOP), (y1, TOP), (y1, roof(y1)), (YE, ZE)]), (270, WEST, [(YE, 2.86), (0.0, 2.86), (0.0, roof(0.0)), (YE, ZE)])): sg = 1 if h == 90 else -1; V = [(y * sg, 0.0, z) for y, z in L_[::sg]]; k = tuple(range(len(V))); [At(K, x, 0, h).mesh('end', V, [q], lap) for q in (k, k[::-1])]
-        A2 = At(K, WEST, 0, 270); A2.mesh('party', [(-0.0, -0.002, roof(0) - 0.3), (-0.0, -0.002, 7.32), (-y1, -0.002, 7.32)], [(0, 1, 2)], lap); A2.mesh('party', [(-0.0, -0.002, roof(0) - 0.3), (-0.0, -0.002, 7.32), (-y1, -0.002, 7.32)], [(2, 1, 0)], lap)
+        for h, x, L_, two in ((90, END, [(YE, 2.86), (0.0, TOP), (0.0, 4.4), (yb, 4.4), (yb, roof(0)), (y1, RIDGE), (YE, ZE)], 1), (270, WEST, [(YE, 2.86), (0.0, 2.86), (0.0, roof(0.0)), (YE, ZE)], 1), (270, FAR, [(0.0, 4.4), (yb, 4.4), (yb, roof(0)), (y1, RIDGE), (0.0, roof(0))], 0)): sg = 1 if h == 90 else -1; V = [(y * sg, 0.0, z) for y, z in L_[::sg]]; f_ = tuple(range(len(V))); [At(K, x, 0, h).mesh('end', V, [q_], lap) for q_ in ((f_, f_[::-1]) if two else (f_,))]
         # bulbs on a black cord from hook to hook
         glow = K.glow('#ffd9a0', 7.0); x0 = WEST + 0.35; n = 9; d = 0.925
         for i in range(n):
@@ -144,7 +144,7 @@ def eaves(K, A, trim, lap, coal, coal2, darkwood, **_):
             if i < n - 1: A.pipe('cord', [(x, -1.36, 2.925), (x + d * 0.25, -1.36, 2.885), (x + d * 0.5, -1.36, 2.872), (x + d * 0.75, -1.36, 2.885), (x + d, -1.36, 2.925)], 0.0045, coal2, 5, 2)
 
 def gable(K, A, trim, lap, **_):      # gray boards under a small roof of its own, white boards along its edges, a round vent
-    shingle = K.mat('shingles', tint='#787774', rough=1.0); yf = -1.14; b = yf + T; x0, x1 = -1.78, 1.80; z0, z1 = roof(yf) - 0.05, 4.42; ex, za, ze = 2.16, 5.70, 4.60; up = (za - ze) / ex
+    shingle = S.dyed(K, 'shingles', '#74716c'); yf = -1.14; b = yf + T; x0, x1 = -1.78, 1.80; z0, z1 = roof(yf) - 0.05, 4.42; ex, za, ze = 2.16, 5.70, 4.60; up = (za - ze) / ex
     with S.Out(K):
         laps(A, lambda z: x0, lambda z: x1, z0 + 0.10, z1, lap, 0.127, b); A.face('wall', x0, z0, x1, z1, b, lap); A.box('flash', x0 - 0.04, b - 0.05, z0 - 0.02, x1 + 0.04, b, z0 + 0.10, K.paint('#2f3338', 0.4, 0.8, name='flashing'), 0.004)
         for x, s in ((x0, -1), (x1, 1)):
@@ -181,11 +181,12 @@ def conifer(A, seed=3, high=1.32, r0=0.44, n=430):      # a clipped thuja: flat 
     for i, (V, F) in B.items(): A.mesh('leaf', V, F, greens[i], smooth=True, sharp=80)
 
 def before(K, A, coal, trim, darkwood, **_):
-    col = {n: K.paint(c, 0.38, name='chair_' + n) for n, c in (('blue', '#4f8db0'), ('yellow', '#e6c63c'), ('white', '#ecece7'))}; ch = {n: P.own(K, 't_chair_' + n, lambda B, m=m: fold_chair(B, m, m)) for n, m in col.items()}; ta = {n: P.own(K, 't_table_' + n, lambda B, m=col[n]: fold_table(B, m)) for n in ('blue', 'white')}
+    col = dict(blue='#4f8db0', yellow='#e6c63c', white='#ecece7'); lac = K.paint('#ffffff', 0.38, slot='tint', name='lacquer'); P.own(K, 't_chair', lambda B: fold_chair(B, lac, lac), solid=[[-0.21, -0.22, 0.21, 0.26, 0.82]]); P.own(K, 't_table', lambda B: fold_table(B, lac), solid=[[-0.30, -0.30, 0.30, 0.30, 0.71]])
     put = lambda n, x, y, h, **k: K.put(n, x, -T + y, -0.02, h=h, part='front', **k)
-    for (x, y), t, c, d in (((2.70, -0.74), 'blue', ('yellow', 'blue'), 8), ((-2.55, -0.80), 'white', ('blue', 'yellow'), -10)): put(ta[t], x, y, 90 + d); put(ch[c[0]], x - 0.62, y - 0.02, 90 + d, solid=False); put(ch[c[1]], x + 0.62, y + 0.03, 270 + d, solid=False)
+    for (x, y), t, c, d in (((2.70, -0.74), 'blue', ('yellow', 'blue'), 8), ((-2.55, -0.80), 'white', ('blue', 'yellow'), -10)): put('t_table', x, y, 90 + d, tint=col[t]); put('t_chair', x - 0.62, y - 0.02, 90 + d, tint=col[c[0]]); put('t_chair', x + 0.62, y + 0.03, 270 + d, tint=col[c[1]])
     # the evergreen in its tall tub at the right end
-    tub = P.own(K, 't_tub', lambda B: B.mesh('tub', [(sx * w, sy * w, z) for z, w in ((0.0, 0.165), (0.60, 0.235), (0.62, 0.235), (0.62, 0.205), (0.56, 0.20)) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [(4 * j + i, 4 * j + (i + 1) % 4, 4 * j + 4 + (i + 1) % 4, 4 * j + 4 + i) for j in range(4) for i in range(4)] + [(16, 17, 18, 19)], K.paint('#4a3a30', 0.55, name='tub')), solid=[[-0.24, -0.24, 0.24, 0.24, 1.8]]); con = P.own(K, 't_conifer', lambda B: conifer(B)); put(tub, 4.28, -0.42, 172); K.put(con, 4.28, -T - 0.42, 0.54, h=30, solid=False, part='front')
+    tub = P.own(K, 't_tub', lambda B: B.mesh('tub', [(sx * w, sy * w, z) for z, w in ((0.0, 0.165), (0.60, 0.235), (0.62, 0.235), (0.62, 0.205), (0.56, 0.20)) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [(4 * j + i, 4 * j + (i + 1) % 4, 4 * j + 4 + (i + 1) % 4, 4 * j + 4 + i) for j in range(4) for i in range(4)] + [(16, 17, 18, 19)], K.paint('#4a3a30', 0.55, name='tub')), solid=[[-0.24, -0.24, 0.24, 0.24, 1.8]]); put(tub, 4.28, -0.42, 172)
+    with S.Out(K): conifer(At(K, 4.28, -T - 0.42, 210, 0.54))
     # inside the big panes hang garlands of pink blossoms on a cord, with white ribbons at their ends
     pink = [S.both(K, c, 0.8) for c in ('#e9b7c4', '#f3d3da', '#d99aae')]; r = random.Random(7); B_ = [([], []) for _ in pink]
     with S.Out(K):
@@ -318,7 +319,7 @@ def tables(K, cherry, black, steel, vinyl, darkwood, rnd, L, R, white, glass, cr
             if name == 't1' and s > 0: continue      # (one has to come by between the two)
             for x in xs: y = y0 + 0.38 + s * 0.66; P.seat(K, pick(n), x, y, 180 if s > 0 else 0, name, [x, y0 + 0.38 + s * 0.20], [x, y + s * 0.62], loose=(0.03, 6), guest={1: 'laptop', 4: 'book', 7: 'cup'}.get(n)); n += 1
     # the high one with flowers before the bar, stools of black vinyl
-    top('high', -1.18, 6.84, 1.15, 7.40, 1.05, 0.10, K.mat('wood_oak', tint='#6d5a52', rough=0.9)); [Z.pipe('leg', [(x, y, 0), (x, y, 0.95)], 0.024, steel, 12, 1) for x in (-1.02, -0.92, 0.88, 0.98) for y in (7.12,)]; [Z.box('plate', x - 0.22, 6.88, 0, x + 0.22, 7.36, 0.014, steel, 0.004) for x in (-0.97, 0.93)]
+    top('high', -1.18, 6.84, 1.15, 7.40, 1.05, 0.10, S.dyed(K, 'wood_oak', '#6d5a52', rough=0.9)); [Z.pipe('leg', [(x, y, 0), (x, y, 0.95)], 0.024, steel, 12, 1) for x in (-1.02, -0.92, 0.88, 0.98) for y in (7.12,)]; [Z.box('plate', x - 0.22, 6.88, 0, x + 0.22, 7.36, 0.014, steel, 0.004) for x in (-0.97, 0.93)]
     for i, x in enumerate((-0.75, -0.02, 0.70)): P.seat(K, 'stool_leather', x, 7.40 + 0.14, 180, 'high', [x, 7.24], [x, 8.06], 'stool', 0.77, (0.02, 8), guest={1: 'cup'}.get(i))
     vase = P.own(K, 't_flowers', lambda A: flowers(A, glass)); K.put(vase, 0.18, 7.09, 1.051, solid=False)
     # tables across to the benches along both walls, a chair at the aisle

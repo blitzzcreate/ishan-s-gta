@@ -195,9 +195,9 @@ def paint_it(d, st='', dist=0.45, down=40, side=0, lens=48, aim=(0, 0, 0.015), r
         base[y, x] = c
     shade(~clear, out)
     if clear.any():      # glass: what is behind it goes through, the room shows in it
-        wet = np.array(['glass' in m and m.get('slot') == 'liquid' for m in mats])[M]; dye = np.array([np.array(lin(m.get('color', '#ffffff')), np.float32) ** 0.30 if m.get('slot') == 'liquid' else np.ones(3, np.float32) for m in mats])
+        wet = np.array(['glass' in m and m.get('slot') == 'liquid' for m in mats])[M]; dye = np.array([np.array(lin(m.get('color', '#ffffff')), np.float32) ** 0.30 if m.get('slot') == 'liquid' else np.ones(3, np.float32) for m in mats]); solid = view(~clear)[0]
         for back, sel in ((True, wet), (False, wet), (True, clear & ~wet), (False, clear & ~wet)):      # (a clear drink first, then its glass)
             i = np.where(sel & ok)[0]
             if not len(i): continue
-            j = i[(d2[i] < 0) == back]; o_ = [0, 1, 2] if back else [0, 2, 1]; zb, at, w = raster(X[j][:, o_], W, H, Z[j][:, o_], 0.02); w = w[..., o_]; y, x = np.nonzero(at >= 0); t = j[at[y, x]]; w = w[y, x] * Z[t] / np.maximum(zb[y, x], 1e-9)[:, None]; p = np.einsum('ij,ijk->ik', w, P[t]); n = unit(np.einsum('ij,ijk->ik', w, N[t])) * (-1 if back else 1); v = unit(e - p); nv = np.clip((n * v).sum(1), 0.02, 1); fr = (0.04 + 0.96 * (1 - nv) ** 5)[:, None]; out[y, x] = out[y, x] * (1 - fr) * 0.97 * dye[M[t]] + R.gloss(unit(2 * (n * v).sum(1, keepdims=True) * n - v), np.full(len(y), 0.04)) * fr * 0.62
+            j = i[(d2[i] < 0) == back]; o_ = [0, 1, 2] if back else [0, 2, 1]; zb, at, w = raster(X[j][:, o_], W, H, Z[j][:, o_], 0.02); w = w[..., o_]; y, x = np.nonzero((at >= 0) & (zb > solid * 0.9998)); t = j[at[y, x]]; w = w[y, x] * Z[t] / np.maximum(zb[y, x], 1e-9)[:, None]; p = np.einsum('ij,ijk->ik', w, P[t]); n = unit(np.einsum('ij,ijk->ik', w, N[t])) * (-1 if back else 1); v = unit(e - p); nv = np.clip((n * v).sum(1), 0.02, 1); fr = (0.04 + 0.96 * (1 - nv) ** 5)[:, None]; out[y, x] = out[y, x] * (1 - fr) * 0.97 * dye[M[t]] + R.gloss(unit(2 * (n * v).sum(1, keepdims=True) * n - v), np.full(len(y), 0.04)) * fr * 0.62
     c = film(out * 0.85 * 2 ** expo); a = srgb8(c); from PIL import Image; return np.asarray(Image.fromarray(a).resize(res, Image.LANCZOS)) if over != 1 else a

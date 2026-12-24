@@ -3,7 +3,7 @@
 // units, awnings, shop signs, landmarks
 // =====================================================================================
 const PAINT = new PB('paint'), METAL = new PB('steel'), GLOW = new PB();
-const FAC = { names: FACADE.names, uv: i => i }, facB = new FACADE.Walls();      // the kinds of bay a wall is put together from, and the walls themselves (42_facade.js)
+const FAC = { names: FACADE.names, uv: i => i }, facB = new FACADE.Walls(192);      // the kinds of bay a wall is put together from, and the walls themselves (42_facade.js)
 // The places that can be entered (37_places.js). Where the front of one goes, the wall is left out: a flat picture of that front hangs in the gap until somebody comes near enough to go in (87_inside.js). What is left of a bay beside it is a bay of its own, or plain wall if there is little left, and so is what is over it
 const OPENINGS = TEST.nogate ? [] : PLACES.find(D, BLD, onRoad, TOWN_ID); for (const o of OPENINGS) (o.b.open || (o.b.open = [])).push(o);
 // What each building is like in life (36_houses.js): how high it is and how many floors it has. The outline stays as it is, and what has a room in it stays higher than the room
@@ -16,8 +16,8 @@ for (const b of BLD) {
   const s = clamp(q.s || b.lv, 1, 40), h = Math.max(q.h - (b.roof === 'gable' ? 0 : EDGE1), low); b.h = h; b.lv = s > 1 ? Math.max(1, Math.min(s, Math.floor(h / 2.6))) : 1;      // (measured to the top of the wall)
   b.gf = Math.max(low > 2.8 ? Math.min(low, h) : 0, b.lv > 1 ? clamp(h - (b.lv - 1) * 3.25, shop ? 3.6 : 2.9, shop ? 5 : 4.4) : shop ? Math.min(4.1, Math.max(h * 0.8, 3.1)) : h);
 }
-const GABC = { dark: 0x6a6c70, brown: 0x9a7a5e, sage: 0x93a596, teal: 0x6fae8f, mid: 0x8c8a88, gray: 0xa9aaac, white: 0xc9c9c6, tan: 0xb39a7c, umber: 0x8a6250, coal: 0x4e4a48, red: 0xa84a40, green: 0x3f8a6a, blue: 0x3f72b4 };      // pitched roofs: shingle and standing-seam metal
-const roofLike = c => { const k = new THREE.Color(c), far = n => { const e = new THREE.Color(GABC[n]); return Math.abs(e.r * 0.76 - k.r) + Math.abs(e.g * 0.76 - k.g) + Math.abs(e.b * 0.76 - k.b); }; return Object.keys(GABC).sort((x, y) => far(x) - far(y))[0]; };      // the one that comes nearest to a color seen in a photograph (0.76: how much of it the picture of the shingles lets through)
+const GABC = { dark: 0x6a6c70, brown: 0x9a7a5e, sage: 0x93a596, teal: 0x6fae8f, mid: 0x8c8a88, gray: 0xa9aaac, white: 0xc9c9c6, tan: 0xb39a7c, };      // pitched roofs: shingle and standing-seam metal
+const roofLike = hex => { const c = C(hex); for (const k of ['r', 'g', 'b']) c[k] = Math.min(1, c[k] / 0.55); return c.clone().convertLinearToSRGB().getHex(); };      // the color such a roof is given to come out as it is in a photograph (0.55: how much of it the picture of the shingles lets through)
 // Roofs that are not flat: a band of shingles or metal round the top (a mansard), one that slopes in from all sides (hip), a gable. The last two only where the outline is nearly a rectangle (a hipped one reaches over what is missing of it, on posts); where it is not, the front at least gets its gable (b.gab)
 for (const b of BLD) {
   const q = b.hs; if (q && q.m === 0) b.mans = undefined; if (q && b.roof === 'gable' && Array.isArray(q.t) && q.t[0] !== 'f' && !(q.q < 0.5)) b.roofc = roofLike(parseInt(q.t[1].slice(1), 16)); if (!q || !Array.isArray(q.t) || q.q < 0.5 || b.part || b.shell || b.y0 || b.lv > 4 || b.roof === 'gable' || b.mans !== undefined || b.eave !== undefined || b.corn !== undefined || b.fascia !== undefined || /apt$|hotel|garage|tower/.test(b.style)) continue; const c = parseInt(q.t[1].slice(1), 16);
@@ -120,14 +120,17 @@ const SGN = (() => {
   function sign(L, w, h, bg, fg, bare, line) {
     const q = Math.min(54 * few / Math.max(...L.L.map(r => r.em)), 1300 / w, 420 / h), a = Math.ceil(w * q), b = Math.ceil(h * q), rc = alloc(a, b); if (!rc) return null; const job = [rc, rc[4], L, q, a, b, line]; if (PLACES.lettered) letters(...job); else late.push(job); return piece(rc, a, b, bg, fg, bare);
   }
-  function again() { if (!late.length || !PLACES.lettered) return; for (const j of late.splice(0)) letters(...j); if (S.tex) S.tex.needsUpdate = true; }
+  function again() { if (!PLACES.lettered) return; const n = late.length; for (const j of late.splice(0)) letters(...j); if (S.tex && (n || !S.tex.version)) S.tex.needsUpdate = true; }
   // A board with writing on it, or (where it has none: aBg.a) the writing by itself. Each dot takes as much of the ink as the letters cover of it, so that they neither crumble nor flicker far off; and from where a stroke is thinner than a dot
   // it is drawn a little bolder than it is, as an eye that knows the letters sees it: a name can be read from a car across the street, a small line under it melts into gray
+  // (ink: the sheet as it is drawn; and when the game has begun, its three pages one above the other, pressed: 13_skins.js. Then the drawn one is let go of)
+  const ink = { uInk: { value: null }, uInk3: { value: null }, uInkP: { value: 0 } };
   function mat(tex, o) {
+    if (!ink.uInk.value) { ink.uInk.value = tex; if (PRESS) PRESS.LIST.push(PRESS.inks(tex, q => { ink.uInk3.value = q; ink.uInkP.value = 1; ink.uInk.value = null; S.tex = null; tex.dispose(); c.width = c.height = 1; })); }
     const m = std({ ...OVER, ...o }); m.onBeforeCompile = sh => {
-      withGU(sh); sh.uniforms.uInk = { value: tex }; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aBg, aFg; varying vec2 vIU; varying vec4 vI0, vI1;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vIU = uv; vI0 = vec4( pow( aBg.rgb, vec3( 2.2 ) ), aBg.a ); vI1 = vec4( pow( aFg.rgb, vec3( 2.2 ) ), aFg.a );');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uInk; varying vec2 vIU; varying vec4 vI0, vI1; float gInk;')
-        .replace('#include <color_fragment>', '{ vec3 k = texture2D( uInk, vIU, -0.4 ).rgb; float q = vI1.w < 0.25 ? k.r : vI1.w < 0.75 ? k.g : k.b, e = length( vec2( dFdx( vIU.x ), dFdy( vIU.x ) ) ) * 4096.0, f = smoothstep( 0.7, 2.2, e ), w = clamp( e * 0.7, 0.14, 0.5 ); gInk = mix( smoothstep( 0.5 - w, 0.5 + w, q ), clamp( q * ( 1.15 + 0.65 * smoothstep( 1.5, 5.0, e ) ), 0.0, 1.0 ), f ); if ( vI0.w < 0.5 ) { if ( gInk < 0.004 ) discard; diffuseColor = vec4( vI1.rgb, gInk ); } else diffuseColor = vec4( mix( vI0.rgb, vI1.rgb, gInk ), 1.0 ); }')
+      withGU(sh); Object.assign(sh.uniforms, ink); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aBg, aFg; varying vec2 vIU; varying vec4 vI0, vI1;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vIU = uv; vI0 = vec4( pow( aBg.rgb, vec3( 2.2 ) ), aBg.a ); vI1 = vec4( pow( aFg.rgb, vec3( 2.2 ) ), aFg.a );');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uInk;' + (PRESS ? ' uniform mediump sampler2DArray uInk3; uniform float uInkP;' : '') + ' varying vec2 vIU; varying vec4 vI0, vI1; float gInk;')
+        .replace('#include <color_fragment>', '{ float q; ' + (PRESS ? 'if ( uInkP > 0.5 ) q = texture2D( uInk3, vec3( vIU, vI1.w < 0.25 ? 0.0 : vI1.w < 0.75 ? 1.0 : 2.0 ), -0.4 ).r; else ' : '') + '{ vec3 k = texture2D( uInk, vIU, -0.4 ).rgb; q = vI1.w < 0.25 ? k.r : vI1.w < 0.75 ? k.g : k.b; } float e = length( vec2( dFdx( vIU.x ), dFdy( vIU.x ) ) ) * 4096.0, f = smoothstep( 0.7, 2.2, e ), w = clamp( e * 0.7, 0.14, 0.5 ); gInk = mix( smoothstep( 0.5 - w, 0.5 + w, q ), clamp( q * ( 1.15 + 0.65 * smoothstep( 1.5, 5.0, e ) ), 0.0, 1.0 ), f ); if ( vI0.w < 0.5 ) { if ( gInk < 0.004 ) discard; diffuseColor = vec4( vI1.rgb, gInk ); } else diffuseColor = vec4( mix( vI0.rgb, vI1.rgb, gInk ), 1.0 ); }')
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= diffuseColor.rgb * mix( 0.75, 1.2, gInk );\n#include <emissivemap_fragment>');
     }; m.customProgramCacheKey = () => 'ink'; return m;
   }
@@ -198,7 +201,7 @@ const ROOFC = { white: [0xe7e7e3, 0], gray: [0xffffff, 1], mid: [0xb4b4b6, 1], d
 function polyArea(P) { let a = 0; for (let i = 0, j = P.length - 1; i < P.length; j = i++) a += (P[j][0] + P[i][0]) * (P[j][1] - P[i][1]); return Math.abs(a / 2); }
 const isFrontish = (b, i) => i === b.front || (b.st && b.st[i]);
 function facesStreet(mx, mz, nx, nz) { for (let t = 1.5; t <= 15; t += 1.5) if (onRoad(mx + nx * t, mz + nz * t)) return true; return false; }
-const roofPolys = [], roofYs = [], gableQB = new QB(), roofBy = {}, gableBy = {};
+const roofPolys = [], roofYs = [], roofBy = {}, gableBy = {};
 // A newer block: every bay keeps its colour and its kind (window, balcony, dark strip) from the first floor to the roof, the colours change
 // from one pair of bays to the next, shops or a brick base at street level, real balconies and a canopy over the pavement where a street runs past.
 function modernWalls(b, r) {
@@ -382,7 +385,7 @@ for (const b of BLD) {
       if (b.gab !== undefined && isFront && q === gabled) gableFront(way, q.s0, q.s1, t, top, d, b.gab); else crownOf(way, q, t, top, d); });
     if (flat && isFront && b.gab !== undefined && !gabled) { const m = L / 2, e = Math.min(L, 13) / 2; gableFront(way, m - e, m + e, W0, b.h + EDGE1, 0, b.gab); }
   }
-  facB.skin = 0; facB.frame = 0; CUTS = OUT = null; for (const o of b.open || []) { if (o.twin) { o.flat = null; continue; }      // (a copied house brings all that itself: 87_twin.js)
+  facB.skin = 0; facB.frame = 0; CUTS = OUT = null; for (const o of b.open || []) { if (o.twin) { o.flat = null; for (const [a, e] of TWINS.lit(o)) LMAP.spill(a, e, [0.62, 0.50, 0.36]); continue; }      // (a copied house brings all that itself: 87_twin.js. Only the light that falls out of its windows is the town's)
     const p = q => [o.a[0] + o.dx * q, o.a[1] + o.dz * q], k = facB.n, r = PLACES.shot(o), t = o.mute ? [1.12, 0.97, 0.84].map((v, i) => o.dim * lerp(v, [0.88, 1, 1.1][i], o.hue)) : PLACES.tint(o), sp = [0.62, 0.50, 0.36].map(v => o.mute ? v * Math.min(1, o.dim) : v), nm = !o.mute ? 'in_' + PLACES.FRONTS.indexOf(o.room.front) : r ? 'in_' + (o.hw > 2.5 ? 2 : 1) : o.pic, g = o.bars ? o.setBack || 0 : 0, q = s => { const a = p(s); return [a[0] - o.dz * g, a[1] + o.dx * g]; }; facB.quad(q(o.s + o.lo), q(o.s + o.hi), o.up - 0.02, o.top, N[o.bars ? nm : o.kindN], o.bars ? { r: t[0] / 2.5, g: t[1] / 2.5, b: t[2] / 2.5 } : C(o.frame.c), 0, r ? r.row + (o.mute ? 64 : 0) : 63); o.flat = null; facB.told.set(k, (m, i) => { o.flat = [m, i]; }); for (const [u0, u1] of o.wings || []) { facB.quad(q(o.s + u0), q(o.s + u1), o.up - 0.02, o.top, N[/^nl/.test(nm) ? nm : nm + (u0 < 0 ? '_l' : '_r')], { r: t[0] / 2.5, g: t[1] / 2.5, b: t[2] / 2.5 }, 0, r ? r.row + 64 : 63); LMAP.spill(p(o.s + u0), p(o.s + u1), sp); } LMAP.spill(p(o.s - o.hw), p(o.s + o.hw), sp); for (const q of [-2, 0, 2]) DOORS.push(p(o.s + q)); }      // (64: a side window never opens, one walks right up to its picture)
   for (const o of b.open || []) if (o.look && !o.look.wall.c) { const q = pieceAt(o.b, o.i, o.s); if (q) o.look.wall = { k: { long: 'longbrick', conc: 'concrete' }[WALL.L[q.k]] || WALL.L[q.k], c: q.c }; else if (H.w && H.w[0] !== 'glass') o.look.wall.k = { long: 'longbrick', conc: 'concrete' }[H.w[0]] || H.w[0]; }      // (piers and what is under a window are of the wall they stand in: 38_frontkit.js)
   for (const o of b.open || []) if (o.look && o.cut && !o.twin) {      // between and over its windows the bare wall, flat and a little back: what is seen of it from very far off, and until its piers stand there (41_fronts.js)
@@ -397,7 +400,7 @@ for (const b of BLD) {
     if (b.roofc && ROOFC[b.roofc]) { const q = roofBy[b.roofc] || (roofBy[b.roofc] = { p: [], y: [] }); q.p.push([b.pts]); q.y.push(b.h + 0.02); }
     else { roofPolys.push([b.pts]); roofYs.push(b.h + 0.02); }
     if (!TOWER[b.style] || b.crown === 'none' || b.area <= 350) rooftop(b, r, TOWER[b.style] ? b.wallC : tint, lv);
-  } else { if (H.w) facB.skin = oth && oth.at === 'g' ? oth.k : W0.k; gableRoof(b, r, oth && oth.at === 'g' ? oth.c : tint, b.roofc && GABC[b.roofc] ? (gableBy[b.roofc] || (gableBy[b.roofc] = new QB())) : gableQB); facB.skin = 0; }
+  } else { if (H.w) facB.skin = oth && oth.at === 'g' ? oth.k : W0.k; gableRoof(b, r, oth && oth.at === 'g' ? oth.c : tint, (k => gableBy[k] || (gableBy[k] = new QB()))(typeof b.roofc === 'number' ? b.roofc : GABC[b.roofc] || 0x9c9a98)); facB.skin = 0; }
   if (H.h && tall(H, b) && !b.part && !b.y0 && !TOWER[b.style]) rise(b);
   if (b.style === 'hall') {
     // Heritage Hall: white portico on the front (approximate form)
@@ -412,10 +415,13 @@ for (const b of BLD) {
 yield;
 {
   for (const m of facB.mesh(world)) SQ.part(m); yield;
-  const rm = new THREE.Mesh(flatGeom(roofPolys, roofYs, 1 / 5), surfMat('roof', { color: 0xa6a6a4, far: 0.9, wet: 0.5, side: DS })); rm.castShadow = true; rm.receiveShadow = true; world.add(rm);
-  gableQB.mesh(surfMat('shingle', { color: 0x9c9a98, up: false, turn: false, far: 0.5, side: DS }), { cast: true });
-  for (const k in roofBy) { const [hex, tex] = ROOFC[k], q = roofBy[k], m2 = new THREE.Mesh(flatGeom(q.p, q.y, 1 / 5), tex ? surfMat('roof', { color: hex, far: 0.9, wet: 0.5, side: DS }) : std({ color: hex, roughness: 0.88, side: DS })); m2.castShadow = true; m2.receiveShadow = true; world.add(m2); }
-  for (const k in gableBy) gableBy[k].mesh(surfMat('shingle', { color: GABC[k], up: false, turn: false, far: 0.5, side: DS }), { cast: true });
+  // all the flat roofs in one, and all the pitched ones: what color each is goes along with its corners. (The white ones, of which there is nothing else to be seen, go with the trim)
+  const all = (L, mat) => {      // L: [[geometry, color], ...]
+    const N = L.map(q => q[0].attributes.position.count), n = N.reduce((a, b) => a + b, 0), I = [], g = new THREE.BufferGeometry(), K = new Float32Array(n * 3); if (!n) return; for (const [k, s] of [['position', 3], ['normal', 3], ['uv', 2]]) { const a = new Float32Array(n * s); let o = 0; for (const q of L) { a.set(q[0].attributes[k].array, o); o += q[0].attributes[k].array.length; } g.setAttribute(k, new THREE.BufferAttribute(a, s)); }
+    let o = 0; L.forEach(([q, hex], i) => { const e = C(hex); for (let k = 0; k < N[i]; k++) K.set([e.r, e.g, e.b], (o + k) * 3); if (q.index) for (const v of q.index.array) I.push(o + v); else for (let k = 0; k < N[i]; k++) I.push(o + k); o += N[i]; }); g.setAttribute('color', new THREE.BufferAttribute(K, 3)); g.setIndex(n > 65535 ? new THREE.Uint32BufferAttribute(I, 1) : new THREE.Uint16BufferAttribute(I, 1)); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; world.add(m);
+  };
+  const flat = [[flatGeom(roofPolys, roofYs, 1 / 5), 0xa6a6a4]]; for (const k in roofBy) { const [hex, tex] = ROOFC[k], g = flatGeom(roofBy[k].p, roofBy[k].y, 1 / 5); if (tex) flat.push([g, hex]); else { const P = g.attributes.position.array, I = g.index.array, c = C(hex), o = TRIM.p.length / 3; TRIM.as('matte', 0.88); for (let i = 0; i < P.length; i += 3) TRIM.corner(P[i], P[i + 1], P[i + 2], 0, 1, 0, c); for (let i = 0; i < I.length; i += 3) TRIM.face(o + I[i], o + I[i + 2], o + I[i + 1]); } }
+  all(flat, surfMat('roof', { color: 0xffffff, vertexColors: true, far: 0.9, wet: 0.5, side: DS })); all(Object.entries(gableBy).map(([k, q]) => [q.geom(), +k]), surfMat('shingle', { color: 0xffffff, vertexColors: true, up: false, turn: false, far: 0.5, side: DS }));
 }
 
 yield;
@@ -496,7 +502,8 @@ yield;
   }
   // the names of houses, in large letters under the eaves or on a slab by the door; and their numbers, cut out of metal
   for (const s of D.bsigns) { if (long()) yield; const b = buildingAt(s.x - fwd(s.h)[0] * 0.6, s.z - fwd(s.h)[1] * 0.6), q = SIGNS.house(s.name, b ? paler(b) : undefined); const o = [...OPENINGS, ...NAMELESS].find(o => o.span && angDiff(o.h, s.h) < 30 && Math.abs((s.x - o.x) * o.dz - (s.z - o.z) * o.dx) < 1.5 && Math.abs((s.x - o.x) * o.dx + (s.z - o.z) * o.dz - (o.span[0] + o.span[1]) / 2) < (o.span[1] - o.span[0]) / 2 + 1), lo = o ? o.up + o.high + 0.06 : undefined, hi = b && b.roof !== 'gable' ? b.h + (b.lv > 1 ? 0.35 : 0.5) : undefined; if (lo && hi && hi - lo < 0.42) continue;      // (over the front that stands there now, and not above the wall: that is as high as in life)
-    hangSign(s.x, s.z, s.h, q, { b, y: s.y, most: 7.5, high: lo && hi ? Math.min(1.4, hi - lo) : 1.4, lo, hi, out: (b && b.wallC ? 0.12 : 0) + (o ? (pieceAt(o.b, o.i, o.s) || {}).jut || 0 : 0) }); }
+    const lv = b && b.roof !== 'gable' && !b.wallC && !b.y0 && b.lv > 1 ? b.lv : 0, gf = lv ? Math.min(b.gf, b.h) : 0, line = lv > 2 ? gf + (b.h - gf) / (lv - 1) : b ? b.h : 0, l1 = Math.max(lo || 0, line - 0.36), h1 = Math.min(hi || 99, line + (lv > 2 ? 0.74 : 0.42)), band = lv && h1 - l1 > 0.44;      // (band: where a wall has rows of windows the name goes between two of them, over the second floor, or over the last)
+    hangSign(s.x, s.z, s.h, q, { b, y: band ? line + (lv > 2 ? 0.2 : 0.05) : s.y, most: 7.5, high: band ? h1 - l1 : lo && hi ? Math.min(1.4, hi - lo) : 1.4, lo: band ? l1 : lo, hi: band ? h1 : hi, out: (b && b.wallC ? 0.12 : 0) + (o ? (pieceAt(o.b, o.i, o.s) || {}).jut || 0 : 0) }); }
   for (const s of D.nums) { const o = OPENINGS.find(o => Math.hypot(o.x - s.x, o.z - s.z) < o.hw + 0.4 && angDiff(o.h, s.h) < 30); if (o) { o.num = s.txt; continue; }      // (where a front is in the way it goes on its glass, or, where nobody can go in, on the pier beside it)
     const m = NAMELESS.find(o => Math.hypot(o.x - s.x, o.z - s.z) < o.span[1] && angDiff(o.h, s.h) < 30); if (m) { if (!m.num && m.look.pier[1] > 0.3) { const e = m.span[1] - m.look.pier[1] / 2; hangSign(m.x + m.dx * e, m.z + m.dz * e, m.h, SIGNS.number(s.txt, paler(m.b)), { b: m.b, y: 2.2, most: m.look.pier[1] - 0.06, out: 0.03 }); } m.num = s.txt; continue; }
     const b = buildingAt(s.x - fwd(s.h)[0] * 0.6, s.z - fwd(s.h)[1] * 0.6); hangSign(s.x, s.z, s.h, SIGNS.number(s.txt, b ? paler(b) : undefined), { b, y: 2.35, most: 1.2, out: b && b.wallC ? 0.1 : 0 }); }

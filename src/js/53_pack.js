@@ -3,6 +3,8 @@
 // A pack is a room, a thing that stands in rooms, or a surface. What is in one: tools/rooms/README.md. They stand behind the game's script, so the game starts while they are still on
 // their way. Taking them apart happens next door, in a worker (or here, where there is none to be had).
 //   PACKS.on             whether this browser can do it at all. If not, there are no rooms, and nobody misses them
+//   PACKS.come(name)     a promise: this one has arrived (or the page has ended without it). What is needed first stands first behind the script (tools/build.py): on a slow line the rest takes much longer
+//   PACKS.text(name)     a promise of what stands there, or null: letterings and pictures lie there as they are
 //   PACKS.there          a promise: the end of the page has arrived
 //   PACKS.has(name)      'room_cafe', 'prop_chair_wood', 'mat_oak'
 //   PACKS.get(name)      -> promise of what is in it, with all it needs beside it (.with: name -> pack). Whoever asks for the same one shares it
@@ -11,6 +13,7 @@
 const PACKS = (() => {
   const on = HDR_OK && !TEST.norooms && typeof DecompressionStream === 'function' && typeof createImageBitmap === 'function' && (() => { try { new DecompressionStream('deflate-raw'); return true; } catch (e) { return false; } })();
   const there = new Promise(f => { if (document.readyState !== 'loading') f(); else document.addEventListener('DOMContentLoaded', () => f()); }), kept = new Map(), tag = name => document.getElementById('pack:' + name);
+  const come = name => new Promise(f => { const look = () => { const s = tag(name); if (s && s.nextSibling || document.readyState !== 'loading') f(); else setTimeout(look, 40); }; look(); }), text = name => come(name).then(() => { const s = tag(name); return s ? s.textContent.trim() : null; });
 
   // ---- what the worker does. It stands alone: nothing in here may use anything of the page
   function shop() {
@@ -119,11 +122,11 @@ const PACKS = (() => {
   }
   function get(name) {
     if (!on) return Promise.reject(new Error('no rooms here')); let q = kept.get(name); if (q) { q.n++; return q.p; }
-    q = { n: 1, o: null }; kept.set(name, q); q.p = there.then(() => open(name)).then(o => { q.o = o; o.with = {}; const need = (o.need || []).filter(k => k !== name); return Promise.all(need.map(k => get(k).then(p => { o.with[k] = p; }, e => { if (window.TEST) console.log('DBG ' + name + ' needs ' + k + ': ' + e.message); }))).then(() => { if (!kept.has(name)) empty(o); if (o.fits) for (const c of o.copies) { const f = o.fits[c.p], q = o.with['prop_' + o.props[c.p]]; if (c.lm && f && q && q.fit !== f) delete c.lm; } return o; });      // (a room worked out with another shape of a prop: its dots of light do not fit this one, so its copies take the light of the air)
+    q = { n: 1, o: null }; kept.set(name, q); q.p = come(name).then(() => open(name)).then(o => { q.o = o; o.with = {}; const need = (o.need || []).filter(k => k !== name); return Promise.all(need.map(k => get(k).then(p => { o.with[k] = p; }, e => { if (window.TEST) console.log('DBG ' + name + ' needs ' + k + ': ' + e.message); }))).then(() => { if (!kept.has(name)) empty(o); if (o.fits) for (const c of o.copies) { const f = o.fits[c.p], q = o.with['prop_' + o.props[c.p]]; if (c.lm && f && q && q.fit !== f) delete c.lm; } return o; });      // (a room worked out with another shape of a prop: its dots of light do not fit this one, so its copies take the light of the air)
      });
     q.p.catch(() => { if (kept.get(name) === q) kept.delete(name); }); return q.p;
   }
   function empty(o) { for (const k in o.with) drop(k); o.with = {}; for (const f of o.gone || []) f(); o.gone = null; for (const b of o.pics || []) if (b && b.close) b.close(); o.pics = []; }      // (o.gone: what others made of it and want to clear away as well)
   function drop(name) { const q = kept.get(name); if (!q || --q.n > 0) return; kept.delete(name); if (q.o) empty(q.o); }
-  return { on, there, has: name => !!tag(name), get, drop, open, names: () => [...document.querySelectorAll('script[id^="pack:"]')].map(s => s.id.slice(5)), kept };
+  return { on, there, come, text, has: name => !!tag(name), get, drop, open, names: () => [...document.querySelectorAll('script[id^="pack:"]')].map(s => s.id.slice(5)), kept };
 })();

@@ -105,6 +105,12 @@ def cut(o, name):      # two colors on one sheet meet along a clean line: the tr
     bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3]); N = [Vector(v[nl]).normalized() for v in bm.verts]; bm.verts.layers.float_vector.remove(nl); bm.to_mesh(me); bm.free(); me.normals_split_custom_set_from_vertices(N); return o
 
 
+def filled(k, w):      # the cloth goes on where something was printed: what lies round it is drawn in from its edges, wider and wider
+    a, b = [np.fft.fftfreq(n) for n in w.shape[:2]]; soft = lambda v, r: np.fft.ifft2(np.fft.fft2(v) * np.exp(-2 * (math.pi * r) ** 2 * (a[:, None] ** 2 + b[None] ** 2))).real; keep = (soft((w[..., 0] > 0.02).astype(float), 1.5) < 0.02).astype(float); out, have = k[..., 0] * keep, keep
+    for r in (2, 5, 12, 30, 70): s = soft(have, r); q = soft(out * have, r) / np.maximum(s, 1e-5); out = np.where((have < 0.5) & (s > 0.02), q, out); have = np.where(s > 0.02, 1.0, have)
+    return out[..., None]
+
+
 def repack(T, F, mi, uv, on, key, size, main, plain=False):      # the patches of the sheet that this thing uses, laid side by side on a small picture. What is painted in `main` becomes white (only its light and dark stay), for the tint; also gives back which dots have another color
     par = list(range(len(uv)))
     def root(i):
@@ -143,7 +149,7 @@ def repack(T, F, mi, uv, on, key, size, main, plain=False):      # the patches o
     q = np.asarray(rel, float) / 255; g = (q[..., :2] - 0.50196) * 2.4; n = np.stack([-g[..., 0], -g[..., 1], np.ones(g.shape[:2])], 2); n /= np.linalg.norm(n, axis=2, keepdims=True); light = np.clip(q[..., 2:3] * 2, 0, 1.25); c = np.asarray(col, float) / 255; c = np.clip(c * np.sqrt(light), 0, 1)
     other = np.ones(c.shape[:2], bool)
     if main is not None:
-        lit, m = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4), np.array(main[:3], float); k = lit @ m / (m @ m); off = np.linalg.norm(lit - k[..., None] * m, axis=2) / (np.linalg.norm(lit, axis=2) + 0.012); w = np.clip((off - 0.16) / 0.22, 0, 1); w = (w * w * (3 - 2 * w))[..., None]; k = np.clip(k / max(1.0, float(np.percentile(k[w[..., 0] < 0.5], 97)) if (w < 0.5).any() else 1.0), 0, 1); k = np.where(k <= 0.0031308, 12.92 * k, 1.055 * k ** (1 / 2.4) - 0.055)[..., None]; c = k * (1 - w) + (0.95 if plain else c) * w; other = w[..., 0] > (2 if plain else 0.5)      # (plain: whatever is printed on it is left out)
+        lit, m = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4), np.array(main[:3], float); k = lit @ m / (m @ m); off = np.linalg.norm(lit - k[..., None] * m, axis=2) / (np.linalg.norm(lit, axis=2) + 0.012); w = np.clip((off - 0.16) / 0.22, 0, 1); w = (w * w * (3 - 2 * w))[..., None]; k = np.clip(k / max(1.0, float(np.percentile(k[w[..., 0] < 0.5], 97)) if (w < 0.5).any() else 1.0), 0, 1); k = np.where(k <= 0.0031308, 12.92 * k, 1.055 * k ** (1 / 2.4) - 0.055)[..., None]; c = np.repeat(filled(k, w), 3, 2) if plain else k * (1 - w) + c * w; other = w[..., 0] > (2 if plain else 0.5)      # (plain: whatever is printed on it is left out)
     return uv, (Image.fromarray((c * 255).round().astype('uint8')), Image.fromarray(((n * 0.5 + 0.5) * 255).round().astype('uint8'))), other
 
 

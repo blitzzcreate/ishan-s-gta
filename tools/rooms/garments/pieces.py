@@ -131,8 +131,8 @@ class Top:      # cut, sewn and hung up: what all tops and coats have in common
         nb = T.m['nb']; o = T.S.patch('back', [(-0.022, -nb - 0.030), (0.022, -nb - 0.030), (0.022, -nb - 0.010), (-0.022, -nb - 0.010)], mat or T.K.paint('#e9e4d8', 0.6), -0.0045, name='label', rim=False, off=(9, 0)); T.add.append(o)
 
     def ready(T, tris, few=440, thick=0.0022, deep=0.014, half=0.030, soft=0.045, wave=0.004, hem=None):
-        g = T.g; thin(g, few if T.side else tris); hems(g, hem, thick, 0 if T.side else deep); hasattr(T, 'h') and clear(g, T.h, 0.0035); above(g, T.add, 0.0010)
-        if T.side: [thin(o, max(10, int(len(o.data.polygons) * 0.07))) for o in T.add if len(o.data.polygons) > 20]
+        g = T.g; thin(g, 250 if T.side == 2 else few if T.side else tris); hems(g, hem, thick, 0 if T.side else deep); hasattr(T, 'h') and clear(g, T.h, 0.0035); above(g, T.add, 0.0010)
+        if T.side: [thin(o, max(8, int(len(o.data.polygons) * (0.045 if T.side == 2 else 0.07)))) for o in T.add if len(o.data.polygons) > 20]
         o = join('prop', [g] + T.add + getattr(T, 'under', []) + T.parts)
         if T.side: flatten(o, half, soft, wave, T.seed)
         return join('prop', [o] + tag(T, o))
@@ -306,6 +306,20 @@ def hoodie(K, seed=13, side=False, tris=2900, cloth=None, rib=None, frames=150, 
     T = Top(K, 'hoodie', cloth, 'knit', seed, e, frames, m, side=side, extra=hood); T.ribs(rib, 0.060, 0.0018)
     if not side: P = [(-0.165, -L + 0.062), (0.165, -L + 0.062), (0.165, -L + 0.120), (0.108, -L + 0.250), (-0.108, -L + 0.250), (-0.165, -L + 0.120)]; T.lay('front', P, cloth, 0.0030, name='pouch', off=(5.4, 0)); T.add += [K.pipe('cord', T.S.line('front', [(s * 0.034, -0.078), (s * 0.040, -0.160), (s * 0.036, -0.255 - 0.02 * s)], 0.0044, 0.02), 0.0024, K.paint('#e9e5db', 0.8), 6, res=2) for s in (1, -1)]
     return T.ready(tris, 440, thick=0.0036, half=0.036)
+
+
+def trucker(K, seed=14, side=False, tris=3400, cloth=None):      # a denim jacket: it hangs as the zipped one does (the same cut, so it need not fall again), with a collar that lies down, buttons of copper, two pockets with flaps, and the seams that run down from them
+    cloth = cloth or K.mat('denim_raw', slot='tint'); m = dict(wn=0.084, ws=0.238, sd=0.046, wb=0.290, ah=0.255, L=0.68, wh=0.280, nf=0.070, nb=0.020, Ls=0.600, wc=0.108, b=0.198); T = Top(K, 'jacket', cloth, 'nylon', seed, 0.027, 130, m, side=side, w=0.205); L, wh = 0.68, 0.280
+    thread, copper = K.paint('#b87f3e', 0.75), K.paint('#a8683c', 0.34, 1.0); seam = lambda a, b, w=0.0011: T.lay('front', [(a[0] - w, a[1]), (b[0] - w, b[1]), (b[0] + w, b[1]), (a[0] + w, a[1])], thread, 0.0013, name='seam', off=(5.4, a[0]))
+    T.collar(cloth, (0.066, -0.070 - 0.066), (0.116, -0.074)); [T.band(p, -wh - 0.001, wh + 0.001, -L - 0.002, -L + 0.044, cloth, 0.0024, name='waist', off=(4.4, 0)) for p in ('front', 'back')]; [T.band('slv_' + q, -0.109, 0.109, -0.602, -0.548, cloth, 0.0022, name='cuff', off=(4.2, 0)) for q in 'rl']
+    T.band('front', -0.019, 0.019, -L + 0.004, -0.074, cloth, 0.0020, name='strip', off=(4.0, 0))
+    if not side:
+        T.add += [button(K, T.S, 'front', 0, -0.105 - i * 0.107, r=0.0085, mat=copper, lift=0.0044) for i in range(6)] + [button(K, T.S, 'slv_' + q, -0.09, -0.575, r=0.0075, mat=copper, lift=0.0040) for q in 'rl']; T.label()
+        for s in (1, -1):
+            x0, x1, y = 0.052, 0.172, -0.246; T.lay('front', [(s * x0, y - 0.030), (s * (x0 + x1) / 2, y - 0.048), (s * x1, y - 0.030), (s * x1, y), (s * x0, y)][::s], cloth, 0.0026, name='flap', off=(4.6, s * 0.2)); T.add.append(button(K, T.S, 'front', s * (x0 + x1) / 2, y - 0.034, r=0.0075, mat=copper, lift=0.0046))
+            seam((s * 0.060, y - 0.034), (s * 0.046, -L + 0.044)); seam((s * 0.164, y - 0.034), (s * 0.122, -L + 0.044)); T.band('front', *sorted((s * 0.022, s * 0.236)), y + 0.0010, y + 0.0034, thread, 0.0014, name='seam', off=(5.6, 0))
+        [T.band('front', x - 0.0009, x + 0.0009, -L + 0.046, -0.080, thread, 0.0029, name='seam', off=(5.7, 0)) for x in (-0.0165, 0.0165)]; T.band('back', -0.236, 0.236, -0.1500, -0.1476, thread, 0.0014, name='seam', off=(5.8, 0))
+    return T.ready(tris, 460, thick=0.0030, half=0.034, soft=0.045)
 
 
 def jacket(K, seed=14, side=False, tris=2800, cloth=None, rib=None, frames=130, e=0.027, L=0.68, down=False, kind='nylon', dark=None, metal=None):      # a zipped jacket with a stand-up collar. down: quilted and filled

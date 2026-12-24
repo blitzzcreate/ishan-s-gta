@@ -32,8 +32,9 @@ This builds the room and takes a picture of it with Blender's own path tracer. `
 Some things to know:
 
 - The game draws only the outer side of things. Blender's pictures show both, so a wall that is inside out looks fine there and is missing in the game.
+- Where two walls meet, let each run a centimeter past the other. Surfaces that only just touch leave pinholes, and daylight glitters through them. `pack.py` closes those it finds along straight edges.
 - `slot='wall'` and the like name what may look different from place to place. `LOOKS` in the room's file lists the sets of colors, surfaces and pictures. The first one is the room as it was built.
-- What has `o['part'] = 'front'` or `'door'` stands in the street, in front of the room. It takes the light of the town and none of the room's, and is written into a pack of its own as well (`room_<name>_front`), so that it can be there long before the room is.
+- What has `o['part'] = 'front'` or `'door'` stands in the street, in front of the room. It takes the light of the town and none of the room's, and is written into a pack of its own (`room_<name>_front`), so that it can be there long before the room is.
 - `K.mark` tells the game what is where: seats, tables, where staff stand, where people walk. `K.wall` and `K.block` say what is solid. `check.py <room>` finds seats nobody can get to.
 - Something a room needs many times and nobody else needs at all (a booth, a screen) is made once with `K.own` and then put down like any other prop.
 
@@ -46,6 +47,8 @@ bl/bin/python tools/rooms/bake.py demo
 This is a draft. With `FULL=1 BL_THREADS=4` in front it is the bake that counts, finer and with less noise; that takes two to four minutes with four processors to itself. It writes `src/data/rooms/room_demo.bin`, along with the surfaces and props the room needs. `--nolight` writes only the shapes and takes seconds.
 
 The light is kept in a folder `baked` beside the library. If only marks, looks or names have changed since, it isn't worked out again. `baked/look` has small pictures of the room with nothing but the mean color of each thing and its light, from the room's own cameras: the quickest way to see blotches, seams and places that are too dark (`--look` makes them again without working out the light).
+
+`--px` is how many dots of light there are to a meter, 28 in a bake that counts. For a room of more than 200 square meters, 16 to 20 will do. `--keep` packs a room again with the light it has, as long as nothing has changed its shape.
 
 How it's done: everything in the room becomes one mesh, cut into pieces that are laid out flat, and Blender works out how much light reaches each dot of it. That happens three times: for the lamps, for the sky in the window, and for what the sun's patch on the floor throws back into the room. The game mixes the three by the time of day. The same is done for a net of points in the air, for people and anything else that moves, and for the six sides around each small thing. The noise a path tracer leaves is averaged away over the thing the light falls on: widely where the light changes slowly, narrowly at the edge of a shadow.
 

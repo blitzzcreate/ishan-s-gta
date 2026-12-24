@@ -8,7 +8,7 @@ A three.js driving game that ships as a single `index.html`. The source is in `s
 python3 tools/build.py
 ```
 
-This writes `index.html` in the project root (about 12 MB, most of it map data). Don't edit that file by hand, because the next build overwrites it. Pass a path to write somewhere else: `python3 tools/build.py /tmp/test.html`.
+This writes `index.html` in the project root (about 47 MB: the rooms one can walk into, map data and the game itself). Don't edit that file by hand, because the next build overwrites it. Pass a path to write somewhere else: `python3 tools/build.py /tmp/test.html`.
 
 ## Run
 
@@ -29,21 +29,73 @@ There is no watch mode and no test suite. After a change, build, reload, and che
 - `src/js/`: the game, one file per part (`60_car`, `70_traffic`, `86_city` and so on). Each opens with a comment saying what it does.
 - `src/js/00_loaderror.js`: a script of its own that runs before three.js, so it can say when the game failed to start.
 - `src/data/`: map data, one JSON file per town. They are huge single lines, so don't print them or read them whole. The rest is for people: their body (`human.bin`), their skin (`skin_*.webp`), and photographs of them (`shot_*`).
-- `tools/people/`: the scripts that made the body and the skin, with a README. The build doesn't need them.
+- `src/data/rooms/`: rooms, what stands in them, and surfaces, packed. Don't edit these files, make them again.
+- `tools/people/`, `tools/rooms/`, `tools/walls/`: the scripts that made all of that. The first two have a README. The build doesn't need them.
+- `CREDITS.md`: who made what we didn't. Anything new from outside needs a line in `tools/rooms/sources.json`, and a license that allows it.
 
 ## Where the look comes from
 
-Apart from the people, there are no image or model files. Every other shape, texture and sky is made by code while the page loads.
+Roads, cars, sky, water and street furniture are made by code while the page loads. People, leaves, outside walls and everything indoors start from models and photographs that come with the page.
 
 - `12_render`: how a picture is drawn: the light, the effects after it, and the film curve. `POST` holds five quality levels, `PACE` picks one to suit the computer and changes it while playing, and `AHEAD` gets shaders ready behind the loading screen.
 - `14_surfaces`, `16_decals`, `18_solid`: ground textures, road markings and covers, and the one material for solid things (`KIND` says what each part is made of).
 - `20_environment`, `24_light`: sky, sun and weather for day, sunset and night, and the map of street light and shade over the town. To make a time of day brighter, warmer or hazier, change its line in `TODS` (the race has its own, `RACETODS`).
-- `40_buildings`, `42_facade`, `26_trim`, `51_roofs`: walls, windows with rooms behind them, cornices and awnings, canopies and walkways.
-- `43_flora`, `32_meadow`, `34_outskirts`: trees, grass and flower beds, and the land beyond the map.
+- `40_buildings`, `42_facade`, `26_trim`, `51_roofs`: walls, windows with rooms behind them, cornices, canopies and walkways. Buildings and shop fronts have a section of their own below.
+- `43_flora`, `32_meadow`, `34_outskirts`: trees, grass and flower beds, and the land beyond the map. Leaves are photographs (`pic_green.bin`), set on twigs by `tools/rooms/props/leaves.py`.
+- `21_around` (`AROUND`): the street as shiny things see it, a cube picture around the player, renewed one side at a time.
 - `44_carbody` to `48_carfleet`: car bodies, parts and paint, police cars, extras, and how traffic is drawn.
 - `49_furniture`, `51_train`, `86_heli`: street furniture and boats, the train, the helicopter. People have a section of their own below.
 - `75_marks`, `78_effects`: markers in the street, smoke, skid marks and debris.
 - `85_showroom` is the garage; `86_circuit`, `86_circuit_stand` and `86_circuit_land` are the race circuit.
+
+## Buildings and shop fronts
+
+The buildings are the real ones. What each of them looks like was read off street photographs, which aren't part of the project.
+
+- `36_houses` (`HOUSES`): each building by its number on the map: materials, colors, floors, height, windows, cornice, roof. `40_buildings` builds by it. One that isn't listed gets something that suits its style. `tools/walls/houses.py` made the file, but you can just as well correct a line by hand.
+- `37_likeness` (`LIKENESS`): one entry for nearly every restaurant, café, bar and clothes store: its front (frames, panes, door, awning, wall, sign), its room, what it serves and what that costs. Anything may be missing; the place then gets something that suits its cuisine and its name. To change a place, change its entry. A name that several towns have is looked up as `town/Name` first.
+- `37_signs` (`SIGNS`): what each sign says and how it is made. `87_inside_sign` (`SIGNWORK`) builds it when somebody is within 40 m, in letters with depth, as a box, in neon. Farther away it is flat writing.
+- `17_walls` (`WALL`), `13_skins` (`SKINS`): photographed brick, stucco, stone, wood and metal, laid in their true size. They are nearly gray, because the color is the wall's own. They are fetched once the game has begun; until then walls are drawn plainly.
+- `38_frontkit` (`FRONTKIT`), `41_fronts` (`FRONTS`): what shop fronts are made of, and the fronts themselves. `plan` decides before the walls are built how wide each front is and what goes where, and notes it on the opening (`o.span`, `o.awn`, `o.field` and so on). Walls, signs and the sidewalk read it there, so none of them has to guess. The shapes are made when somebody comes near, a few milliseconds a picture. All fronts of three towns at once would cost 1.5 s of loading, so keep it that way.
+- `NAMELESS` in `40_buildings`: the fronts of shops, banks and offices nobody can go into. `fittings` in `26_trim`: rain pipes, vents, lamps and whatever else a wall has on it.
+- `49_sidewalk` (`SIDEWALK`): tables, umbrellas, pots and boards before a place. What finds no room beside the door and the line people walk on is left out.
+
+Keep to what anybody can see from the sidewalk or on a public menu: names, colors, materials, dishes, prices. No emblems, and no copies of artwork or photographs. Signs are set in the free lettering that comes nearest.
+
+## Going inside
+
+On foot, nearly 300 restaurants, cafés, bars and clothes stores can be walked into, and so can the four homes of the story. Behind the glass is a real room, with the street outside its windows. Nothing of it is made while the game loads.
+
+The rooms were built and lit in Blender by the scripts in `tools/rooms/` and packed into `src/data/rooms/`: `room_` is a room, `prop_` a thing, `mat_` a surface. The README there says how to change one, and the build puts the packs at the end of the page as text.
+
+How a room gets into the street:
+
+- `37_places` (`PLACES`): which place has which room, and where in its wall the front goes. The few places that find no spot for a front stay pictures. To give a place another room, change its entry in `37_likeness`, or `NAMED` and `CLOTHES` here.
+- `40_buildings` leaves the wall out there (`OPENINGS`, one list for each town). From afar a flat pane hangs in the gap, with photographs of our own rooms on it (`shot_windows.webp`). When a shared room has changed, take them again: `tools/rooms/windows.js`, then `windows.py`.
+- `87_inside` (`INSIDE`): fetches a room when the player comes within 38 m, and lets it go again, at most three at a time. `INSIDE.at` is the place the player is in. Other files take part through `INSIDE.on('open' | 'enter' | 'leave' | 'close', f)`.
+- `87_inside_front` (`SHOPFRONT`): what a front has only close by: glass that mirrors the street, stickers, the door that opens. It has to match the still front of `41_fronts` to the millimeter, or the door jumps when somebody walks up to it.
+- `86_foot` keeps the walls and furniture of a room as a `FOOT.site`.
+- A room lies in the scene, not in the town's group, because that is mirrored and a room isn't. `place.toWorld` and `place.toRoom` go from one to the other.
+- `room_x_<name>` is a room made after photographs of one real place, with a size, windows and a door of its own. `tools/build.py` reads those out of the pack, because the walls are cut before the packs are there. Most bring their whole outside as well (`room_x_<name>_front`): `37_twins` says which stretches of wall give way to it, `87_twin` puts it there.
+
+How it is drawn:
+
+- `53_pack` (`PACKS`) takes the packs apart in a worker. Without WebGL 2 there are no rooms. `run`, `lay`, `unknit` and `blend` are one half of a pair, the other is in `pack.py` and `bake.py`. If you change one side, change the other and pack everything again.
+- `53_interior` (`INTERIOR`): the light of a room was worked out beforehand in three parts, its lamps, the sky and the sun. They are mixed when the hour changes (`relight`), not in every picture. Direct sun through the panes is worked out for each dot. `HOURS` says how bright the lamps are at which hour.
+- People and anything else of a standard material take the room's light by themselves while they are in it. That is done in the shared shader chunks of `12_render`, so every such material has to call `withGU`.
+- All surfaces of all rooms share one shader (`FRAG`), and what differs is in uniforms. Don't add anything that makes a second version of it, because each version has to be made while somebody walks up to a door.
+- `53_interior_art`, `53_interior_prints`: the pictures on the walls, painted by code.
+- To see one room by itself, run `python3 tools/rooms/bench.py cafe out.html`, open the page, and try `BENCH.cam('a')`, `BENCH.look(1)` or `setTOD('night')` in the console.
+
+What goes on in there:
+
+- `87_guests` (`GUESTS`), `87_manners` (`MANNERS`): who is there and what they do, and how somebody sits, eats, drinks and carries. Guests and the player share the same poses. `GUESTS.staff(role)` hands over somebody who can be sent. `87_outdoors` (`OUTDOORS`) has the people before the places.
+- `87_kitchens` (`KITCHEN`): what every place has to eat. A new dish is a line in `CARDS`. `87_print` (`PRINT`) and `87_menucard` (`MENUCARD`) draw menus, boards and the check.
+- `87_seated` (`SEATED`), `87_dine` (`DINE`): sitting down, ordering, eating and paying, at a table or a counter. `87_roomtone` (`ROOMTONE`): the sound of a room, all of it made by code.
+- `87_wares` (`WARES`): the clothes stores, with racks, a fitting room and a till. `GOODS` lists the pieces. What was bought is kept in `STORE.d.wares`. An item of the wardrobe with `shop: true` can be worn only after that, so never put that mark on something people can wear already.
+- `87_dwell` (`DWELL`): the four homes. `HOMES` says where they are, and the marks in a room's script say what can be done there.
+
+On a test page, `TEST.room = 'cafe'` puts that room behind every door, and `TEST.noinside` leaves the rooms out.
 
 ## People
 
@@ -151,6 +203,12 @@ The gates that used to join the towns are gone, and so are `73_gate`, `19_tunnel
 - The `TEST.something` checks are debug switches read from `window.TEST`, which has to be set before the game script runs. Some comments mention `tools/run.sh`, which isn't in this project.
 - A page with `TEST` set builds only the town it starts in (`TEST.town`) and the next one when the car gets there. `TEST.warm` makes it build everything, as a player's page does, and `TEST.nogate` leaves the roads between the towns out.
 - For testing the look: `TEST.quality` (0 to 4) fixes the quality level, `TEST.bake` (0.25 or 0.5) makes smaller textures so the page loads faster, `TEST.plain` turns the picture effects off, and `TEST.eye` (`[x, y, z, lookX, lookY, lookZ, fov]`) puts the camera anywhere. With `TEST` set, the game doesn't adjust quality by itself.
+
+### What a player waits for
+
+- The page is long, and most of it is packs that stand behind the script. What the loading screen needs comes first there (`first` in `packs`, `tools/build.py`). Wait only for the pack you need (`PACKS.come(name)`). Never wait for the end of the page (`PACKS.there`) before the game has begun: on a slow connection that takes many seconds, and on your own computer you won't notice.
+- `READY.add` is for what has to be done before the game begins. What can wait goes to `READY.later` (a piece at a time) or `READY.last` (only while nobody drives).
+- Each new kind of shader program has to be made by the graphics driver while somebody waits. Before you add a material, see whether one that is there will do. `renderer.info.programs` counts them.
 
 ### Changing how things look without changing how they play
 

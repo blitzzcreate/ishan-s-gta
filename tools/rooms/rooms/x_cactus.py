@@ -21,7 +21,7 @@ def build(K):
     black = K.paint('#151516', 0.42, name='black'); iron = K.paint('#1b1a1a', 0.5, 0.6, name='iron'); brass = K.paint('#b08a4c', 0.28, 1.0, name='brass_'); steel = K.mat('steel_brushed'); stars = K.mat('tile_stars'); floor = K.mat('tile_black'); press = K.mat('wall_pressed', size=0.42); copper = K.mat('copper', tint='#a5603f', rough=1.4); pierced = K.mat('metal_pierced', tint='#c29180', metal=0.6, alpha=1, two=1); piercedk = K.mat('metal_pierced', tint='#cfc9be', metal=0.45, alpha=1, two=1, id='pierced_k'); white = K.paint('#e9e6df', 0.75); stone = K.mat('marble_dark'); warm = K.glow('#ffb765', 4); cream = K.glow('#ffd9a0', 2.0); glass = K.glass(); ochre = K.mat('plaster_lime', tint='#d08a34')
 
     # ============================================================= the outside: taupe paint, a gray awning, black windows that fold away, red lights on a string
-    YO = -WALL; taupe = K.mat('plaster', tint='#82786c'); trim = K.mat('plaster', tint='#756b60'); canvas = K.mat('canvas', tint='#5b5f69'); boards = K.mat('wood_black', tint='#6f6d6c')
+    YO = -WALL; taupe = K.mat('plaster', tint='#82786c', glow=0.9); trim = K.mat('plaster', tint='#756b60', glow=0.9); canvas = K.mat('canvas', tint='#5b5f69', glow=0.5); boards = K.paint('#1c1a19', 0.7, name='boards_')
     def outside():
         A = At(K, 0, YO); P.wall(A, 'house', -6.9, 6.9, 5.35, taupe, [(-6.2, 6.2, 0, 3.04)], solid=False)
         for x in (-6.9, -6.42, 6.42, 6.9): s = 1 if x < 0 else -1; A.box('pilaster', x if abs(x) > 6.5 else x - 0.0, -0.075, 0, (x + s * 0.46) if abs(x) > 6.5 else x + s * 0.20, 0, 5.05 if abs(x) > 6.5 else 3.04, trim, 0.006, 2)
@@ -30,12 +30,13 @@ def build(K):
         # the awning: a sheet of canvas on a frame, a straight valance before it, open at the sides below
         y1, z0, z1 = -1.28, 3.02, 3.78; n = 20
         for a, b in ((-6.35, 6.35),):
-            V = [(a + (b - a) * i / n, y1 * t, z1 + (z0 + 0.10 - z1) * t - 0.018 * math.sin(math.pi * t) - (0.010 * math.sin(i * 0.9) * t)) for t in (0, 0.25, 0.5, 0.75, 1) for i in range(n + 1)]; F = [(j * (n + 1) + i + n + 1, j * (n + 1) + i + n + 2, j * (n + 1) + i + 1, j * (n + 1) + i) for j in range(4) for i in range(n)]; A.mesh('awning', V, F, canvas, smooth=True); A.mesh('awning_u', [(x, y, z - 0.004) for x, y, z in V], [f[::-1] for f in F], canvas, smooth=True)
+            V = [(a + (b - a) * i / n, y1 * t, z1 + (z0 + 0.10 - z1) * t - 0.018 * math.sin(math.pi * t) - (0.010 * math.sin(i * 0.9) * t)) for t in (0, 0.25, 0.5, 0.75, 1) for i in range(n + 1)]; F = [(j * (n + 1) + i + n + 1, j * (n + 1) + i + n + 2, j * (n + 1) + i + 1, j * (n + 1) + i) for j in range(4) for i in range(n)]; A.mesh('awning', V, F, canvas, smooth=True); A.mesh('awning_u', [(x, y, z - 0.004) for x, y, z in V], [f[::-1] for f in F], K.mat('canvas', tint='#8a6a62', glow=0.5), smooth=True, tone=[0.10 + 0.75 * t ** 3 for t in (0, 0.25, 0.5, 0.75, 1) for i in range(n + 1)])
             V = [(a + (b - a) * i / (n * 3), y1 + 0.006 * math.sin(i * 0.7) * (0.12 - z) / 0.3, z0 + z) for z in (0.10, -0.06, -0.20) for i in range(n * 3 + 1)]; m = n * 3 + 1; F = [(j * m + i, (j + 1) * m + i, (j + 1) * m + i + 1, j * m + i + 1) for j in range(2) for i in range(n * 3)]; A.mesh('valance', V, F, canvas, smooth=True); A.mesh('valance_b', [(x, y + 0.004, z) for x, y, z in V], [f[::-1] for f in F], canvas, smooth=True)
             for x, s in ((a, 1), (b, -1)): t = [(x, 0, z1), (x, y1, z0 + 0.10), (x, y1, z0 - 0.20), (x, 0, z0 + 0.42)]; A.mesh('awning_s', t, [(3, 2, 1, 0) if s > 0 else (0, 1, 2, 3)], canvas); A.mesh('awning_si', [(p[0] + 0.004 * s, p[1], p[2]) for p in t], [(0, 1, 2, 3) if s > 0 else (3, 2, 1, 0)], canvas)
             for i in range(6): x = a + 0.05 + (b - a - 0.1) * i / 5; A.pipe('stay', [(x, 0, z0 + 0.36), (x, y1 + 0.03, z0 + 0.06)], 0.014, iron, 6, 1); A.pipe('stay', [(x, 0, z1 - 0.04), (x, y1 + 0.03, z0 + 0.07)], 0.014, iron, 6, 1)
             A.pipe('bar', [(a, y1 + 0.03, z0 + 0.07), (b, y1 + 0.03, z0 + 0.07)], 0.015, iron, 6, 1)
-        # the name over it, and once more on a board that hangs out under the awning
+        # the name over it, and once more on a board that hangs out under the awning. By night the letters shine on the wall behind them, the red lights on the cloth over them
+        X.wash(A, 'washed', -2.10, 2.10, 3.82, 4.76, -0.012, taupe, lambda a, c: 0.9 * math.exp(-(max(0.0, abs(a) - 0.75) / 0.55) ** 2) * math.exp(-((c - 4.30) / 0.36) ** 2), 28, 10)
         ivory = K.paint('#efe7d6', 0.45); X.letters(A, 'CACTUS', 'bebas_neue', 0.86, 0.0, -0.05, 4.02, 0.06, K.glow('#fff3dd', 1.0), K.paint('#8d8578', 0.6), 0.012, 3, 1.08); [A.box('pin', x - 0.008, -0.05, 4.2, x + 0.008, 0, 4.216, iron, 0) for x in (-0.95, 0.0, 0.95)]
         Q = At(K, DX + 1.35, YO); Q.box('blade', -0.02, -0.98, 2.42, 0.02, -0.16, 2.78, ivory, 0.004); Q.pipe('hang', [(0, 0, 2.86), (0, -1.02, 2.86)], 0.012, iron, 6, 1); [Q.pipe('chain', [(0, y, 2.86), (0, y, 2.78)], 0.005, iron, 4, 1) for y in (-0.85, -0.3)]
         for sd in (90, 270): X.letters(At(K, DX + 1.35 + (0.021 if sd == 90 else -0.021), YO - 0.57, sd), 'CACTUS', 'bebas_neue', 0.27, 0.0, 0.0, 2.51, 0.002, K.paint('#5a2a20', 0.5), None, 0.002, 2)
@@ -49,8 +50,8 @@ def build(K):
         for a, b in ((-6.2, 0.10), (1.80, 6.2)):
             A.box('sill', a, 0.02, 0.68, b, 0.10, 0.725, black, 0.004)
             for i in range(5): z = 0.10 + i * 0.116; A.box('board', a, 0.075, z, b, 0.10, z + 0.113, boards, 0.003, 0)
-            A.box('foot', a, 0.05, 0, b, 0.12, 0.10, K.mat('concrete_wall', tint='#7d7a76'), 0.004)
-        A.box('step', -0.1, -0.10, -0.05, 2.0, 0.25, 0.0, K.mat('concrete_floor', tint='#8a8782'), 0.006)
+            A.box('foot', a, 0.05, 0, b, 0.12, 0.10, K.paint('#6d6a66', 0.85), 0.004)
+        A.box('step', -0.1, -0.10, -0.05, 2.0, 0.25, 0.0, K.paint('#8a8782', 0.8), 0.006)
         # red lights along the inside of the valance and up one side: small peppers of glass on a wire
         pep = K.glow('#ff2a12', 5.0); pts = [(-6.2 + 12.4 * i / 52, -1.16 + 0.02 * math.sin(i * 1.7), 2.86 - 0.05 * abs(math.sin(i * math.pi / 6.5))) for i in range(53)]; A.pipe('wire', pts[::2], 0.004, iron, 4, 1)
         for i, (x, y, z) in enumerate(pts): A.turn('pepper', [[0.0, -0.088], [0.008, -0.070], [0.015, -0.040], [0.014, -0.018], [0.005, -0.006]], x, y, z, pep, 6); A.turn('stalk', [[0.007, -0.010], [0.004, 0.006]], x, y, z, iron, 5)

@@ -12,7 +12,7 @@ OUT = HERE.parent.parent / 'src' / 'data' / 'rooms'
 AX = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], 'f8')      # the page's axes: x, up, toward the street
 R3, R4 = lambda v: [round(float(x), 3) + 0.0 for x in v], lambda v: [round(float(x), 4) + 0.0 for x in v]
 SMALL = 0.34      # meters: whatever is smaller has no tile in the light map, but light from six sides
-SAME, KNIT = 8, 2      # one more whenever packs come out differently from the same input: then all are made again (KNIT: those with shapes in them)
+SAME, KNIT = 8, 3      # one more whenever packs come out differently from the same input: then all are made again (KNIT: those with shapes in them)
 
 
 # ------------------------------------------------------------------------- a file
@@ -278,7 +278,27 @@ def knit(F, T, r, bare, lit, many, dull):      # the shape of a mesh in as few b
     return M, r, np.array(G, 'i8'), list(part)
 
 
-def meshes(F, parts, step, extra=(), folder=None, table=None):      # parts: [(arrays, [materials]), ...], each perhaps with its place in the light map (lit) -> the meshes of a pack: one for everything that can be drawn at once
+# Where a corner of one surface stands on the side of another (a wall with a window beside one without), the graphics card leaves a dot open here and there, and in the dark corner of a room the bright street shines through. So such a side is cut at that corner: then both have the same points.
+def along(V):      # places (whole numbers) -> for each of the three directions all of them, sorted by the line they stand on
+    V = np.unique(V, axis=0); return [np.unique(V[:, (k + 1) % 3] << 40 | V[:, (k + 2) % 3] << 20 | V[:, k]) for k in (0, 1, 2)]
+def sew(row, piece, S):      # row: three corners to a triangle, each with all that the pack says of it
+    t = row.reshape(-1, 3, row.shape[1]); a, b = t[..., :3], t[:, [1, 2, 0], :3]; d = a != b; one = d.sum(2) == 1; lo, n = np.zeros(one.shape, 'i8'), np.zeros(one.shape, 'i8')
+    for k in (0, 1, 2): base = a[..., (k + 1) % 3] << 40 | a[..., (k + 2) % 3] << 20; i = np.searchsorted(S[k], base + np.minimum(a[..., k], b[..., k]), 'right'); m = one & d[..., k]; lo = np.where(m, i, lo); n = np.where(m, np.maximum(0, np.searchsorted(S[k], base + np.maximum(a[..., k], b[..., k]), 'left') - i), n)
+    hit = np.nonzero(n.any(1))[0]
+    if not len(hit): return row, piece
+    def cut(A, B, C, ab, bc, ca):      # the corners that stand on each side, from its beginning to its end
+        if ab: i = len(ab) // 2; return cut(A, ab[i], C, ab[:i], [], ca) + cut(ab[i], B, C, ab[i + 1:], bc, [])
+        return cut(B, C, A, bc, ca, ab) if bc else cut(C, A, B, ca, ab, bc) if ca else [A, B, C]
+    new, of = [], []
+    for i in hit.tolist():
+        c = t[i].tolist(); on = []
+        for j in (0, 1, 2):
+            p, q, m = c[j], c[(j + 1) % 3], n[i, j]; k = int(d[i, j].argmax()); v = (S[k][lo[i, j]:lo[i, j] + m] & 0xfffff).tolist() if m else []; v = v[::-1] if p[k] > q[k] else v; on.append([[int(math.floor(x + (y - x) * (w - p[k]) / (q[k] - p[k]) + 0.5)) for x, y in zip(p, q)] for w in v])
+        r = cut(*c, *on); new += r; of += [i] * (len(r) // 3)
+    keep = np.ones(len(t), bool); keep[hit] = False; return np.concatenate([t[keep].reshape(-1, row.shape[1]), np.array(new, row.dtype)]), np.concatenate([piece[keep], piece[of]])
+
+
+def meshes(F, parts, step, extra=(), folder=None, table=None, tight=False):      # parts: [(arrays, [materials]), ...], each perhaps with its place in the light map (lit) -> the meshes of a pack: one for everything that can be drawn at once. tight: no light may come through where they meet
     T = F.table = table if table is not None else F.J.setdefault('mats', []); G, seen = {}, {}
     for a, ms in parts:
         ms = list(ms) or [None]; mi = np.minimum(a['mi'], len(ms) - 1)[a['trif']]
@@ -288,7 +308,8 @@ def meshes(F, parts, step, extra=(), folder=None, table=None):      # parts: [(a
             if d not in T: T.append(d)
             F.sizes[T.index(d)] = d.get('size', 1)
             k, j = key + (a.get('part'),), T.index(d); s = seen.setdefault(k, {}); G.setdefault((k, s.setdefault(j, len(s)) // 24), []).append((a, mi == i, j, math.radians(says(ms[i]).get('turn', 0))))      # (the page's shader takes 24 materials to a mesh)
-    out = []
+    out = []; still = [a['co'][a['v'][a['tri'].ravel()]] @ AX.T for a, _ in parts if not a.get('part') and len(a['tri'])]; net = None
+    if still: P = np.concatenate(still); st = wide(step, P); at = np.floor(P.min(0) / st) * st; net = at, st, along(np.round((P - at) / st).astype('i8')) if tight else None      # (all meshes of a thing on the same net of places: where two meet no gap opens between them)
     for (key, _), L in G.items():
         if max(len(L), 1): c = [a['tri'][on].ravel() for a, on, _, _ in L]
         cat = lambda f: np.concatenate([f(a, k, on, i, w) for (a, on, i, w), k in zip(L, c)]); turned = lambda uv, w: uv if not w else np.stack([uv[:, 0] * math.cos(w) - uv[:, 1] * math.sin(w), uv[:, 0] * math.sin(w) + uv[:, 1] * math.cos(w)], 1)
@@ -296,17 +317,20 @@ def meshes(F, parts, step, extra=(), folder=None, table=None):      # parts: [(a
         if all('pt' in a for a, *_ in L): off = np.cumsum([0] + [len(a['pt']) for a, *_ in L]); lm = (np.concatenate([a['pc'][k] + o for (a, *_), k, o in zip(L, c, off)]), np.concatenate([a['pt'] for a, *_ in L]), L[0][0]['dots'])
         tone, m, piece = cat(lambda a, k, *_: a['tone'][a['v'][k]]), cat(lambda a, k, on, i, w: np.full(len(k), i)), cat(lambda a, k, on, *_: a['piece'][a['trif'][on]]); used = list(dict.fromkeys(m.tolist())); mi = np.searchsorted(np.sort(used), m); mi = np.argsort(used)[mi]
         if piece.any(): o = np.argsort(piece, kind='stable'); k = (o[:, None] * 3 + np.arange(3)).ravel(); co, nor, uv, tone, mi, piece = co[k], nor[k], uv[k], tone[k], mi[k], piece[o]; lm = lm and (lm[0][k], *lm[1:])      # a dish: in the order in which it is eaten
-        out += mesh(F, co, nor, uv, lm, tone, mi, used, step, key, piece, L[0][0])
+        out += mesh(F, co, nor, uv, lm, tone, mi, used, step, key, piece, L[0][0], net)
     return out
 
 
-def mesh(F, co, nor, uv, lm, tone, mi, used, step, key, piece, a0):
+def wide(step, P): return math.ceil(max(step, float(np.ptp(P, axis=0).max()) / 65400) * 2e4 - 1e-6) / 2e4
+def mesh(F, co, nor, uv, lm, tone, mi, used, step, key, piece, a0, net=None):
     co, nor, uv, tone = [np.nan_to_num(q, nan=v, posinf=v, neginf=v) for q, v in ((co, 0), (nor, 0), (uv, 0), (tone, 1))]
-    P, N = co @ AX.T, nor @ AX.T; st = math.ceil(max(step, float(np.ptp(P, axis=0).max()) / 65400) * 2e4 - 1e-6) / 2e4; at = np.floor(P.min(0) / st) * st;      # (all meshes of a thing on the same net of places: where two meet no gap opens between them)
+    P, N = co @ AX.T, nor @ AX.T; at, st, seams = net if net and not a0.get('part') else (None, wide(step, P), None); at = np.floor(P.min(0) / st) * st if at is None else at
     p = np.round((P - at) / st).astype('i8'); bare = key[0] in ('plain', 'liquid', 'glass', 'contact'); uv = np.clip(uv, 0, 1) if key[0] == 'show' else uv * 0 if bare else uv - np.floor(uv.min(0))
     u0 = uv.min(0); size = min([F.sizes.get(i, 1) for i in used] or [1]); ust = max(1 / 2048 if key[0] == 'show' or np.abs(uv).max() <= 1.001 else min(0.002, max(0.0004, size / 512)), float((uv.max(0) - u0).max()) / 65500); q = np.round((uv - u0) / ust).astype('i8'); lit = lm is not None and key[0] not in ('glass', 'contact'); l = lm[0] if lit else np.zeros(len(p), 'i8')
     n = octa(N); dull = not F.shiny(used); n = np.floor(n / 2 + 0.5).astype('i8').clip(-63, 63) if dull else n      # (on what is dull nobody sees a direction that is one degree off: half as fine)
-    row = np.concatenate([p, n, q, l[:, None], mi[:, None], np.round(tone * 255).astype('i8')[:, None]], 1); _, first, ix = np.unique(row, axis=0, return_index=True, return_inverse=True); ix = ix.reshape(-1, 3); w = np.unique(p, axis=0, return_inverse=True)[1].reshape(-1, 3); ok = (w[:, 0] != w[:, 1]) & (w[:, 1] != w[:, 2]) & (w[:, 0] != w[:, 2])      # (triangles that have no area any more are left out)
+    row = np.concatenate([p, n, q, l[:, None], mi[:, None], np.round(tone * 255).astype('i8')[:, None]], 1)
+    if seams and key[0] not in ('glass', 'contact'): row, piece = sew(row, piece, seams); p = row[:, :3]; l = row[:, 7]
+    _, first, ix = np.unique(row, axis=0, return_index=True, return_inverse=True); ix = ix.reshape(-1, 3); w = np.unique(p, axis=0, return_inverse=True)[1].reshape(-1, 3); ok = (w[:, 0] != w[:, 1]) & (w[:, 1] != w[:, 2]) & (w[:, 0] != w[:, 2])      # (triangles that have no area any more are left out)
     ix, piece = ix[ok], piece[ok]; out = []; todo = [np.arange(len(ix))]
     while todo:      # no more than 65,535 points in one mesh, and every piece of the light map in one of them
         k = todo.pop(0); i = ix[k]; pts, f, inv = np.unique(i.ravel(), return_index=True, return_inverse=True)
@@ -389,7 +413,7 @@ def layout(K, px=22, wide=1024):      # where everything lies in the room's ligh
 def pack_room(K, LOOKS=(), plan=None, light=None, out=OUT, front=False):      # light: a function that puts the light into the file (bake.py), or None. front: only what stands in the street, as a pack of its own (room_<name>_front), so that it can be there long before the room (and stays when the room comes: a front that is said to be `own` is not in the room's pack as well)
     F = File('room', K.name + '_front' * front); J = F.J; J.update(w=K.w, d=K.d, h=K.h, front=K.front, mats=[]); extra = {s for L in LOOKS for s, v in L.items() if isinstance(v, dict) and 'lib' in v}; plan = plan or layout(K); names, made = [], {}; own = not front and bool((K.front or {}).get('own')); copies = [c for c in plan['copies'] if (c['t']['how'] == 'street' if front else not own or c['t']['how'] != 'street')]; props = [c['o'] for c in copies]; K.outline and J.update(outline=[R3(q) for q in K.outline])
     back = [dict(o=o, a=dict(kit.shift(whole(o.data), np.array(o.matrix_world)), part='back', pivot=np.zeros(3))) for o in __import__('fronts').understudy(K)] if front and (K.front or {}).get('own') else []      # (what stands for the room as long as it is not there itself)
-    J['meshes'] = meshes(F, [(dict(a, co=a['co'] - a['pivot']) if a.get('part') else a, s['o'].data.materials) for s in ([] if front else plan['shell']) + ([] if own else plan['outer']) + back for a in [s['a']]], 0.0005, extra)
+    J['meshes'] = meshes(F, [(dict(a, co=a['co'] - a['pivot']) if a.get('part') else a, s['o'].data.materials) for s in ([] if front else plan['shell']) + ([] if own else plan['outer']) + back for a in [s['a']]], 0.0005, extra, tight=True)
     [bpy.data.objects.remove(s['o']) for s in back]
     shell = list(F.rects); [names.append(o['prop']) for o in props if o['prop'] not in names]
     for n in names:

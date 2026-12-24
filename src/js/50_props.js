@@ -64,7 +64,8 @@ FLORA.plant(HUNG, SQ, world);
 yield;
 // ----------------------------------------------------------------------------- traffic sign faces
 const TS = (() => {
-  const c = mkCanvas(2048, 2048), g = c.getContext('2d'); g.scale(2, 2); const cell = i => [(i % 4) * 256, Math.floor(i / 4) * 256];
+  const cell = i => [(i % 4) * 256, Math.floor(i / 4) * 256], [tex, backTex] = once('traffic signs', () => {      // (their faces are the same in every town)
+  const c = mkCanvas(2048, 2048), g = c.getContext('2d'); g.scale(2, 2);
   const T = (i, fn) => { const [ox, oy] = cell(i); g.save(); g.translate(ox, oy); fn(); g.restore(); };
   const rrect = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
   const txt = (s, x, y, px, colr = '#111', w) => { g.fillStyle = colr; g.font = `bold ${px}px system-ui,-apple-system,Segoe UI,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, x, y, w); };
@@ -84,9 +85,10 @@ const TS = (() => {
   T(14, () => { g.fillStyle = '#f4f8ff'; g.beginPath(); g.arc(140, 46, 20, 0, 6.283); g.fill(); g.strokeStyle = '#f4f8ff'; g.lineWidth = 22; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(134, 82); g.lineTo(124, 150); g.lineTo(86, 226); g.moveTo(124, 150); g.lineTo(164, 186); g.lineTo(174, 230); g.stroke(); g.lineWidth = 16; g.beginPath(); g.moveTo(130, 92); g.lineTo(88, 128); g.moveTo(134, 92); g.lineTo(178, 124); g.stroke(); });
   T(15, () => { const gr = g.createRadialGradient(128, 128, 0, 128, 128, 124); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.72, 'rgba(255,255,255,1)'); gr.addColorStop(0.8, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(0,0,0,0.30)'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#fff'; for (let y = 0; y < 17; y++) for (let x = 0; x < 16; x++) { g.beginPath(); g.arc(12 + x * 15.6 + (y % 2) * 7.8, 6 + y * 15, 5.2, 0, 6.283); g.fill(); } g.globalCompositeOperation = 'source-over'; });      // (a lens full of small lamps)
   const back = mkCanvas(1024, 1024), gb = back.getContext('2d'); gb.drawImage(c, 0, 0, 1024, 1024); gb.globalCompositeOperation = 'source-in'; gb.fillStyle = '#8f9498'; gb.fillRect(0, 0, 1024, 1024);
+  const L = [texFrom(c), texFrom(back)]; if (PRESS) PRESS.LIST.push(...L); return L; });
   const uv = (i, fx0 = 0, fy0 = 0, fx1 = 1, fy1 = 1) => { const [ox, oy] = cell(i); return [(ox + fx0 * 256 + 0.5) / 1024, 1 - (oy + fy1 * 256 - 0.5) / 1024, (ox + fx1 * 256 - 0.5) / 1024, 1 - (oy + fy0 * 256 + 0.5) / 1024]; };
-  const tex = texFrom(c), mat = std({ map: tex, alphaTest: 0.5, roughness: 0.55, emissiveMap: tex, emissive: new THREE.Color(1, 1, 1), emissiveIntensity: 0 });
-  return { tex, uv, mat, backMat: std({ map: texFrom(back), alphaTest: 0.5, roughness: 0.5, metalness: 0.6 }), qb: new QB(), back: new QB() };
+  const mat = std({ map: tex, alphaTest: 0.5, roughness: 0.55, emissiveMap: tex, emissive: new THREE.Color(1, 1, 1), emissiveIntensity: 0 });
+  return { tex, uv, mat, backMat: std({ map: backTex, alphaTest: 0.5, roughness: 0.5, metalness: 0.6 }), qb: new QB(), back: new QB() };
 })();
 NIGHT.hooks.push(t => { TS.mat.emissiveIntensity = t.night >= 1 ? 0.22 : 0; }); litWave(TS.mat);
 function signFace(x, z, trafficH, y, w, hh, uv, lateral = 0) {
@@ -232,13 +234,22 @@ yield;
 
 yield;
 // ----------------------------------------------------------------------------- finalize merged batches
+// All that houses, street and railway are made of besides walls and ground, in as few batches as there are ways to draw it: each square of each of them is one thing more to be drawn, in the street, in both of the sun's shadow maps and in the street that windows mirror.
+// This is done when the last of them is told: 51_roofs.js, RW.done. more: { solid, fine, see, wires, lamps: batches that go with these }. (far: from there on none of it can be made out any more; of lamps, by day, nothing is seen from far off)
+function* merged(more = {}) {
+  const put = (B, L) => { for (const b of L || []) B.take(b); return B; };
+  put(TRIM, [PAINT, METAL, ...more.solid || []]).mesh(solidMat(), { sq: SQ, cell: 128, far: 560 }); yield; put(FINE, more.fine).mesh(solidMat(), { sq: SQ, far: 110, small: true, dull: true }); yield;
+  put(SEE, more.see).mesh(solidMat({ see: true }), { sq: SQ, cell: 192, far: 340, cast: false, dull: true }); put(THREAD, more.wires).mesh(wireMat(), { sq: SQ, cell: 192, far: 170, cast: false, order: 1, dull: true });
+  const n = SQ.parts.length; put(GLOW, more.lamps).mesh(glowMat, { sq: SQ, cell: 192, cast: false, far: 700 }); const P = SQ.parts.slice(n); NIGHT.hooks.push(t => { for (const p of P) p.far = t.night > 0 ? 700 : 170; });
+}
 const glowMat = std({ vertexColors: true, roughness: 0.35, emissive: 0xffe6b8, emissiveIntensity: 0, side: DS });     // lit in its own color; the red lamps on tall buildings breathe
 glowMat.onBeforeCompile = sh => { withGU(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance *= vColor * 1.12; if ( vColor.g < 0.05 && vColor.r > 0.8 ) totalEmissiveRadiance *= 0.25 + 2.0 * smoothstep( 0.2, 0.9, 0.5 + 0.5 * sin( uTime * 2.4 ) );'); }; glowMat.customProgramCacheKey = () => 'glow';
 NIGHT.hooks.push(t => { glowMat.emissiveIntensity = t.night >= 1 ? 3.2 : t.night > 0 ? 1.6 : 0; }); litWave(glowMat, { flash: 1.3 });   // lamps strike bright, then settle
-PAINT.mesh(solidMat(), { sq: SQ, far: 300 }); yield; METAL.mesh(solidMat(), { sq: SQ, far: 420 }); TRIM.mesh(solidMat(), { sq: SQ, cell: 128, far: 700 }); yield; FINE.mesh(solidMat(), { sq: SQ, far: 230, small: true }); SEE.mesh(solidMat({ see: true }), { sq: SQ, far: 340, cast: false }); THREAD.mesh(wireMat(), { sq: SQ, far: 420, order: 1 }); GLOW.mesh(glowMat, { sq: SQ, cell: 192, cast: false, far: 700 }); STAIN.mesh(); { const m = WASH.mesh(); if (m) NIGHT.hooks.push(t => { const k = t.night >= 1 ? 0.62 : t.night > 0 ? 0.26 : 0; m.color.setScalar(k); m.visible = k > 0; }); }      // (far 700: from there on none of it can be made out any more)
+STAIN.mesh();
+ { const m = WASH.mesh(); if (m) NIGHT.hooks.push(t => { const k = t.night >= 1 ? 0.62 : t.night > 0 ? 0.26 : 0; m.color.setScalar(k); m.visible = k > 0; }); }
 TS.qb.mesh(TS.mat, { cast: true }); TS.back.mesh(TS.backMat, { cast: false });
 {
-  const tex = SGN.tex = texFrom(SGN.c, { aniso: 8, srgb: false }); SGN.qb.mesh(SGN.mat(tex, { roughness: 0.6 }), { cast: false, order: 7 }); CLOTH.qb.mesh(CLOTH.mat(), { cast: true });
+  const tex = SGN.tex = texFrom(SGN.c, { aniso: 8, srgb: false }); if (!PLACES.lettered) hold(tex); SGN.qb.mesh(SGN.mat(tex, { roughness: 0.6 }), { cast: false, order: 7 }); CLOTH.qb.mesh(CLOTH.mat(), { cast: true });
   const lm = SGN.mat(tex, { roughness: 0.4, emissive: new THREE.Color(1, 1, 1), emissiveIntensity: 0 }); SGN.lit.mesh(lm, { cast: false, order: 7 });
   NIGHT.hooks.push(t => { lm.emissiveIntensity = t.night >= 1 ? 0.85 : t.night > 0 ? 0.35 : 0; }); litWave(lm);
   { const m = DEC.qb.mesh(MT.decal, { order: 2 }); if (m) cutOut(m.geometry); }

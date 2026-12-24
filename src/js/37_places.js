@@ -79,6 +79,7 @@ const PLACES = (() => {
     const take = (q, [, s, w]) => {
       const R = ROOM[q.kind], hw = (R.front.glass[1] - R.front.glass[0]) / 2, c = at(w, s, 0), e = at(w, s + (R.front.door[0] + R.front.door[1]) / 2, 0.7), o = { id: q.p.name + '@' + Math.round(q.p.x) + ',' + Math.round(q.p.z), poi: q.p, kind: q.kind, wish: q.wish, room: R, b: w.b, i: w.i, s, hw, lo: R.front.glass[0], hi: R.front.glass[1], x: c[0], z: c[1], h: w.h, twin: !!q.told, up: (paved(e[0], e[1]) ? 0 : CURB) + 0.02, like: q.like, frame: frameOf(q.kind, q.p.name, q.like), dx: w.dx, dz: w.dz, a: w.a };
       o.top = o.up + R.front.head + 0.08; o.kindN = flatOf(R.front, o.frame.make); w.cut.push(o); out.push(o);
+      if (o.twin) for (const [i, a, b] of R.front.cuts || []) theWall(w.b, i).cut.push({ s: (a + b) / 2, hw: (b - a) / 2 - 0.4 });      // (a copied house has more of the walls than its opening, and round the corner too: nobody else's front goes there. They are taken first)
     }, late = [];
     for (const q of list) { const R = ROOM[q.kind], hw = (R.front.glass[1] - R.front.glass[0]) / 2, got = q.told ? q.at[0] : q.at.find(([, s, w]) => !w.cut.some(c => Math.abs(c.s - s) < c.hw + hw + 0.5)); if (got) take(q, got); else late.push(q); }
     for (const far of [FAR, 60]) for (const q of late) if (!q.on) { const got = otherwise(q, far); if (got) { q.on = 1; take(q, got); } }      // (60: the shops inside of a mall, whose names all stand at its corners on the map)
@@ -96,7 +97,8 @@ const PLACES = (() => {
   // What the picture of a room behind a flat front (42_facade.js) is tinted with, so that it goes with the colors that place has: how much more or less light its walls, floor and the rest give back than those of the room the picture was taken in
   const SHARE = { wall: 0.34, wall2: 0.12, floor: 0.20, ceil: 0.10, panel: 0.07, wood: 0.08, front: 0.05, seat: 0.04 }, lin = h => { const c = C(hex(h)); return [c.r, c.g, c.b]; };
   // which picture of its room a place shows: of most rooms there are two, in other colors and with other guests
-  const shot = o => { const R = WINDOWS.rooms || {}, b = R[o.kind + '2']; return b && hashStr(o.id + 'shot') < 0.5 ? b : R[o.kind] || null; };
+  // (a copy of a real one that has no picture of its own shows that of the room its kitchen would have)
+  const shot = o => { const R = WINDOWS.rooms || {}, k = R[o.kind] || !ROOM_OWN[o.kind] || !o.poi ? o.kind : roomOf(o.poi) || 'cafe', b = R[k + '2']; return b && hashStr(o.id + 'shot') < 0.5 ? b : R[k] || null; };
   function tint(o) {
     const w = shot(o), l = o.like && o.like.look, a = [0, 0, 0], b = [0, 0, 0]; if (!w || !l || o.kind !== o.wish) return [1, 1, 1];
     for (const s in SHARE) { const q = w.slots[s]; if (!q) continue; const v = l[s], c = v === undefined ? q[1] : typeof v === 'string' ? lin(v).map((x, i) => x * q[0][i]) : lin(v.tint || v.color || '#ffffff').map((x, i) => x * ((v.lib ? WINDOWS.libs[v.lib] : q[0]) || q[0])[i]); for (let i = 0; i < 3; i++) { a[i] += SHARE[s] * c[i]; b[i] += SHARE[s] * q[1][i]; } }

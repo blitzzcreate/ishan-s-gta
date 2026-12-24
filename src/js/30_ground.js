@@ -52,7 +52,7 @@ const homesU = { value: new THREE.Vector4(0, 0, 1, 1) };      // where the house
 const SLABS = `{ vec2 z = vec2( 0.61, 0.305 ), sq = vGP.xz / z; sq.x += mod( floor( sq.y ), 2.0 ) * 0.5; vec2 si = floor( sq ), sf = ( 0.5 - abs( fract( sq ) - 0.5 ) ) * z; float sw = max( fwidth( vGP.x ), fwidth( vGP.z ) ) * 0.5 + 1e-4; vec3 h = fract( vec3( si.xyx ) * vec3( 0.1031, 0.1030, 0.0973 ) ); h += dot( h, h.yzx + 33.33 ); h = fract( ( h.xxy + h.yzz ) * h.zyx );
   vec2 sj = clamp( ( min( sf + sw, 0.0045 ) - max( sf - sw, - 0.0045 ) ) / ( 2.0 * sw ), 0.0, 1.0 ); diffuseColor.rgb *= mix( vec3( 1.0 ), ( 0.86 + 0.24 * h.x ) * mix( vec3( 1.035, 1.0, 0.95 ), vec3( 0.97, 1.0, 1.03 ), h.y ), clamp( 0.25 / sw - 0.2, 0.0, 1.0 ) ) * ( 1.0 - 0.62 * ( 1.0 - ( 1.0 - sj.x ) * ( 1.0 - sj.y ) ) ); }`;
 const MT = {
-  asphalt: surfMat('asphalt', { color: 0xdcdce0, far: 0.55, wet: 1, side: DS }), lot: surfMat('asphalt', { color: 0xfffbf4, far: 0.7, wet: 0.9, side: DS }),
+  asphalt: surfMat('asphalt', { color: 0xe9e8e6, far: 0.55, wet: 1, side: DS }), lot: surfMat('asphalt', { color: 0xfffbf4, far: 0.7, wet: 0.9, side: DS }),
   gutter: surfMat('concrete', { color: 0xaeaca4, far: 0.6, wet: 1.15, side: DS }), paverRoad: surfMat('paver', { color: 0xc4a08e, turn: false, far: 0.4, wet: 0.9, side: DS }),
   curb: surfMat('concrete', { color: 0xe4e2da, far: 0.5, wet: 0.45, side: DS }), walk: surfMat('concrete', { color: 0xd9d5cb, far: 0.6, wet: 0.55, side: DS }),
   brick: surfMat('paver', { color: 0xbe8a76, turn: false, far: 0.5, wet: 0.7, side: DS }),      // (the red sidewalks of Main Street in Old Bellevue)
@@ -101,23 +101,29 @@ class Ribbon {
     const cum = cumLen(P), L = cum[cum.length - 1];
     for (let s = 0; s < L; s += dash + gap) { const e = Math.min(L, s + dash); let prev = pointAt(P, cum, s); for (let i = 1; i < cum.length - 1; i++) if (cum[i] > s && cum[i] < e) { this.seg(prev, P[i], w, y); prev = P[i]; } this.seg(prev, pointAt(P, cum, e), w, y); }
   }
-  mesh(mat, order) { if (!this.n) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.setAttribute('rb', new THREE.Float32BufferAttribute(this.o, 2)); g.setIndex(this.n > 65535 ? new THREE.Uint32BufferAttribute(this.i, 1) : new THREE.Uint16BufferAttribute(this.i, 1)); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; if (order) m.renderOrder = order; world.add(m); return m; }
+  mesh(mat, order, near) { if (!this.n) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.setAttribute('rb', new THREE.Float32BufferAttribute(this.o, 2)); g.setIndex(this.n > 65535 ? new THREE.Uint32BufferAttribute(this.i, 1) : new THREE.Uint16BufferAttribute(this.i, 1)); g.computeVertexNormals(); if (near) { g.deleteAttribute('uv'); slim(g); return bySquare(g, mat, { sq: SQ, cell: 192, far: near, cast: false, order, dull: true }); } const m = new THREE.Mesh(g, mat); m.receiveShadow = true; if (order) m.renderOrder = order; world.add(m); return m; }      // (near: seen only from as near as that)
 }
 yield;
 // ---- what traffic leaves on a road: a dark line of oil down the middle of each lane, tracks where the wheels run, and cracks that have been sealed with tar
 {
-  const O = new Ribbon(), K = new Ribbon(), r = mulberry(2718), off = (a, b) => ({ polygonOffset: true, polygonOffsetFactor: a, polygonOffsetUnits: b, side: DS });
+  const O = new Ribbon(), K = new Ribbon(), r = mulberry(2718), bricks = (D.road.paver || []).map(R => R.map(pairs)), laid = (x, z) => bricks.some(R => R.length && inPoly(x, z, R[0]) && !R.slice(1).some(h => inPoly(x, z, h))),      // (laid: whether the road is of bricks there: they don't crack)
+    off = (a, b) => ({ polygonOffset: true, polygonOffsetFactor: a, polygonOffsetUnits: b, side: DS });
   for (const e of D.graph.edges) {
     if (!(e.lw > 0)) continue; const P = pairs(e.pts), cum = cumLen(P), L = cum[cum.length - 1], cb = e.cb === undefined ? e.c0 : e.cb, lat = [];
     for (let k = 0; k < (e.oneway ? e.lanes : e.lf); k++) lat.push(e.c0 + (k + 0.5) * e.lw); if (!e.oneway) for (let k = 0; k < e.lb; k++) lat.push(cb - (k + 0.5) * e.lw);
     for (const o of lat) { const Q = offsetLine(P, o); let s = r() * 9; for (let i = 0; i + 1 < Q.length; i++) { const l = Math.hypot(Q[i + 1][0] - Q[i][0], Q[i + 1][1] - Q[i][1]); O.seg(Q[i], Q[i + 1], Math.min(e.lw, 3.1), 0.005, s / 9, (s + l) / 9); s += l; } }
-    for (let s = 6 + r() * 25; s < L - 4; s += 9 + r() * 34) {
-      let q = pointAt(P, cum, s), a = r() < 0.55 ? (r() < 0.5 ? 90 : -90) + (r() - 0.5) * 30 : (r() - 0.5) * 20, x = q[0] + rightOf(q[2])[0] * (r() - 0.5) * (e.left + e.right - 2), z = q[1] + rightOf(q[2])[1] * (r() - 0.5) * (e.left + e.right - 2), w = 0.035 + r() * 0.05;
-      const n = 5 + Math.floor(r() * 9); for (let i = 0; i < n; i++) { a += (r() - 0.5) * 34; const f = fwd(q[2] + a), l = 0.28 + r() * 0.4, x1 = x + f[0] * l, z1 = z + f[1] * l; if (!onRoad(x1, z1)) break; K.seg([x, z], [x1, z1], w, 0.007); x = x1; z = z1; }
+    // One street was laid last year, the next has seen thirty winters (old: 0 to 1). Frost cracks a road across, from curb to curb, and along the seams between two lanes of paving; what was sealed is a black line of tar that wanders, now thin, now a hand wide, and forks
+    const old = 0.3 + 0.7 * hashStr((e.name || '') + Math.round(P[0][0] / 220) + ':' + Math.round(P[0][1] / 220)), wide = e.left + e.right, crack = (x, z, h, long, turn, w) => {
+      let a = 0, d = 0, wd = w; for (let g = 0; g < long;) { d = d * 0.7 + (r() - 0.5) * turn; a = clamp(a * 0.86 + d, -52, 52); wd = clamp(wd + (r() - 0.5) * 0.036, 0.018, 0.085); const f = fwd(h + a), l = 0.32 + r() * 0.5, x1 = x + f[0] * l, z1 = z + f[1] * l; if (!onRoad(x1, z1) || bricks.length && laid(x1, z1)) return; K.seg([x - f[0] * 0.012, z - f[1] * 0.012], [x1 + f[0] * 0.012, z1 + f[1] * 0.012], wd, 0.007); x = x1; z = z1; g += l; if (long > 3 && r() < 0.05) crack(x, z, h + a + (r() < 0.5 ? 1 : -1) * (35 + r() * 40), 0.6 + r() * 2, turn, wd * 0.7); }
+    };
+    const gap = lerp(34, 9, old) * (e.lw > 3.45 && wide > 17 ? 1.6 : 1); for (let s = 1 + r() * gap; s < L - 1; s += gap * (0.5 + r())) {
+      const q = pointAt(P, cum, s), rt = rightOf(q[2]), k = r(), at = o => [q[0] + rt[0] * o, q[1] + rt[1] * o], w = 0.026 + r() * 0.04;
+      if (k < 0.6) { const sd = r() < 0.5 ? 1 : -1, p = at(sd > 0 ? 0.25 - e.left : e.right - 0.25); crack(p[0], p[1], q[2] + sd * 90 + (r() - 0.5) * 16, wide * (r() < 0.5 ? 1 : 0.3 + r() * 0.5), 26, w); }
+      else { const o = (k < 0.85 && lat.length > 1 ? (lat[Math.floor(r() * (lat.length - 1))] + e.lw / 2) : (r() - 0.5) * (wide - 2)) + (r() - 0.5) * 0.3, p = at(o); crack(p[0], p[1], q[2], 2 + r() * r() * 22, 15, w); }
     }
   }
   O.mesh(std(Object.assign({ map: TX.lane, color: 0x050505, transparent: true, opacity: 0.5, depthWrite: false, roughness: 0.7 }, off(-1, -1))), 1);
-  K.mesh(lineMat({ color: 0x0f0f11, roughness: 0.42, polygonOffsetUnits: -1 }), -2);
+  K.mesh(lineMat({ color: 0x131315, roughness: 0.78, envMapIntensity: 0.5, polygonOffsetUnits: -1 }), -2, 120);
 }
 yield; MT.paintW = paintMat(0xf2f2ec); MT.paintY = paintMat(0xe0a512);
 {

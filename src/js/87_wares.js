@@ -70,7 +70,7 @@ const WARES = (() => {
   good('crop', 'Crop top', 'top', 'crop', 35, 'tee', 's', [black, white, pink]);
   good('zip', 'Zip hoodie', 'coat', 'ziphoodie', 85, 'hoodie', 's', [gray, black, navy, pine]);
   good('track', 'Track jacket', 'coat', 'track', 95, 'jacket', 's', [['Navy and white', 0x1f2a40, 0xf4f2ec], ['Black and white', 0x17181b, 0xf4f2ec], ['Green and cream', 0x24382c, 0xe9dfc9], ['Red and white', 0xa32a2c, 0xf4f2ec]]);
-  good('denim', 'Denim jacket', 'coat', 'denimjacket', 120, 'jacket', 's', [faded, indigo, black]);
+  good('denim', 'Denim jacket', 'coat', 'denimjacket', 120, 'trucker', 's', [faded, indigo, black]); if (BYID.has('denim')) BYID.get('denim').also = 'jacket';      // (also: where zipped jackets hang, one of these may hang as well)
   good('bomber', 'Bomber jacket', 'coat', 'bomber', 150, 'jacket', 's', [moss, black, navy]);
   good('puffer', 'Down jacket', 'coat', 'puffer', 220, 'puffer', 's', [black, orange, moss, blue]);
   good('longpuffer', 'Long down coat', 'coat', 'longpuffer', 340, 'puffer', 's', [black, cream, moss]);
@@ -126,7 +126,7 @@ const WARES = (() => {
     bridal: { swap: { shirt: 'slip', stripe: 'dress', blouse: 'dress', knit: 'slip', cable: 'dress', roll: 'slip', trousers: 'skirt', coat: 'dress', blazer: 'slip' }, fond: /slip|wrap|daydress|heels|midi/, pale: true },
     vintage: { swap: { slip: 'flannel', blouse: 'shirt' }, fond: /teddy|leather|denim|flannel|cable|trench|fedora|beret|chunky/ },
     basics: { swap: { slip: 'tee', blouse: 'tee', stripe: 'tee', cable: 'hoodie', skirt: 'jeans', blazer: 'hoodie' }, fond: /tee|polo|chinos|merino|jeans/ },
-    denim: { swap: { hoodie: 'jeans', tee: 'jeans', puffer: 'jacket', shirt: 'jeans', blouse: 'jeans', dress: 'jacket', slip: 'jeans', trousers: 'jeans', skirt: 'jeans' }, fond: /denim|jeans|slim|widejeans|tee|flannel/ },
+    denim: { swap: { hoodie: 'jeans', tee: 'jeans', puffer: 'trucker', shirt: 'jeans', blouse: 'jeans', dress: 'trucker', jacket: 'trucker', slip: 'jeans', trousers: 'jeans', skirt: 'jeans' }, fond: /denim|jeans|slim|widejeans|tee|flannel/ },
     outdoor: { swap: { tee: 'flannel', shirt: 'flannel', blouse: 'jacket', dress: 'puffer', slip: 'jacket', skirt: 'joggers', coat: 'puffer', blazer: 'jacket' }, fond: /shell|anorak|puffer|longpuffer|fleece|hikers|work|pack|beanie|bucket|cargo/ },
     sport: { swap: { flannel: 'tee', puffer: 'jacket', shirt: 'tee', blouse: 'tee', dress: 'joggers', slip: 'tee', trousers: 'joggers', skirt: 'joggers', coat: 'jacket', blazer: 'hoodie' }, fond: /track|tank|leggings|runners|joggers|jersey|zip|longtee/ }
   }, wordOf = p => { const R = p.room, w = p.stock || R && R.look && R.look.stock || ''; return STOCK[w] ? w : ''; };
@@ -135,17 +135,17 @@ const WARES = (() => {
   // Every piece hangs there in a color (its place in `holds`), so that a rail goes well together. A store has of each piece the color it sells that comes closest; and which of the strong colors are where differs from store to store
   const FAMILY = [[0xc2a27c, 0xa97f58, 0x7b553b, 0x93533a], [0xc3ced6, 0x8fa3b3, 0x4f6579, 0x222c3a], [0xc3c3aa, 0x8b936f, 0x5a6547, 0x2a3428], [0xdcbab2, 0xb36b66, 0x6d2a35, 0x3a1820]], RGB = v => [v >> 16 & 255, v >> 8 & 255, v & 255], apart = (a, b) => { const p = RGB(a), q = RGB(b), l = (p[0] * 0.3 + p[1] * 0.59 + p[2] * 0.11) - (q[0] * 0.3 + q[1] * 0.59 + q[2] * 0.11); return (Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) + Math.abs(l)) / 255; };
   const mix = (a, b, k) => { const p = RGB(a), q = RGB(b); return p.reduce((s, v, i) => s << 8 | Math.round(v + (q[i] - v) * k), 0); };
-  function stock(p) {              // as it opens: which pieces it has, on which rack, in which colors. (On a rail several copies of the same piece hang side by side: its sizes)
-    const r = mulberry(Math.floor(hashStr('wares ' + p.id) * 4294967296)), W = STOCK[wordOf(p)], other = W ? k => W.swap[k] || k : k => k, all = GOODS, used = new Map(), S = { p, racks: [] }, turn = [0, 1, 2, 3].map(v => [r(), v]).sort((a, b) => a[0] - b[0]).map(q => q[1]);
+  function* fill(p, S) {           // as it opens: which pieces it has, on which rack, in which colors, one rack a picture (it may open while the player is still in the car). (On a rail several copies of the same piece hang side by side: its sizes)
+    const r = mulberry(Math.floor(hashStr('wares ' + p.id) * 4294967296)), W = STOCK[wordOf(p)], other = W && !/^x_/.test(p.kind) ? k => W.swap[k] || k : k => k, all = GOODS, used = new Map(), turn = [0, 1, 2, 3].map(v => [r(), v]).sort((a, b) => a[0] - b[0]).map(q => q[1]);
     const moved = v => { for (let f = 0; f < 4; f++) { const i = FAMILY[f].indexOf(v); if (i >= 0) return FAMILY[turn[f]][i]; } return v; }, had = k => used.get(k) || 0;
-    const home = p.kind === 'street' || p.kind === 'x_levis' ? 's' : 'b', pick = (kind, want) => { let L = kind[0] === '#' ? [BYID.get(kind.slice(1))].filter(Boolean) : all.filter(g => g.hang === kind); if (L.some(g => g.at.includes(home))) L = L.filter(g => g.at.includes(home));  let best = null, bd = 1e9; for (const g of L) g.cols.forEach((q, c) => { const d = (want === undefined ? 0 : apart(want, q[1])) + 0.10 * had(g.id) + 0.30 * had(g.id + c) - (W && W.fond.test(g.id) ? 0.20 : 0) + 0.12 * r(); if (d < bd) { bd = d; best = { g, c }; } }); if (best) { used.set(best.g.id, had(best.g.id) + 1); used.set(best.g.id + best.c, had(best.g.id + best.c) + 1); } return best; };
+    const home = p.kind === 'street' || p.kind === 'x_levis' ? 's' : 'b', pick = (kind, want) => { let L = kind[0] === '#' ? [BYID.get(kind.slice(1))].filter(Boolean) : all.filter(g => g.hang === kind || g.also === kind); if (L.some(g => g.at.includes(home))) L = L.filter(g => g.at.includes(home));  let best = null, bd = 1e9; for (const g of L) g.cols.forEach((q, c) => { const d = (want === undefined ? 0 : apart(want, q[1])) + 0.10 * had(g.id) + 0.30 * had(g.id + c) - (W && W.fond.test(g.id) ? 0.20 : 0) + 0.12 * r(); if (d < bd) { bd = d; best = { g, c }; } }); if (best) { used.set(best.g.id, had(best.g.id) + 1); used.set(best.g.id + best.c, had(best.g.id + best.c) + 1); } return best; };
     for (const m of p.marks('rack')) {
       const R = { m, doll: m.sort === 'mannequin', list: [] }; (m.holds || (p.kind === 'street' ? ['tee', 'hoodie', 'jacket', 'jeans', 'flannel'] : ['shirt', 'knit', 'coat', 'trousers', 'dress'])).map(h => Array.isArray(h) ? h : [h]).forEach(([kind, x = m.x, y = m.y, z = m.z, tint], k) => {
         kind = kind[0] === '#' ? kind : other(kind); const v = tint ? moved(parseInt(tint.slice(1), 16)) : undefined, q = pick(kind, v !== undefined && W && W.pale ? mix(v, 0xf4efe6, 0.75) : v); if (!q) return; Object.assign(q, { x, y, z, kind, k, copies: [] }); if (p.room.copy) for (let n = 0; n < 12; n++) { const c = p.room.copy(m.id + '_' + k + '_' + n); if (!c) break; c.tint(hex(tone(q)[1])); q.copies.push(c); } R.list.push(q); });
-      if (R.list.length) S.racks.push(R);
+      if (R.list.length) S.racks.push(R); yield;
     }
-    S.fits = p.marks('fit'); S.till = p.marks('order')[0] || null; S.asked = new Set(); return S;
   }
+  const stock = p => { const S = { p, racks: [], fits: p.marks('fit'), till: p.marks('order')[0] || null, asked: new Set(), go: null }; S.go = fill(p, S); return S; }, stocked = (S, all) => { do if (S.go.next().done) S.go = null; while (S.go && all); };
   // What one takes in hand is a finer one of its kind. It is fetched as somebody comes up to the rack (true: it is there)
   const nameOf = q => (HUNG.test(q.g.hang) ? 'hung_' : 'ware_') + q.g.hang;
   function want(name) {
@@ -153,7 +153,7 @@ const WARES = (() => {
     if (!S.asked.has(k) && PACKS.has(k)) { S.asked.add(k); PACKS.get(k).then(p => { if (K.with[k]) { S.asked.delete(k); PACKS.drop(k); } else K.with[k] = p; room.things.delete(name); const s = room.sets.get(name); if (s && !s.T) room.sets.delete(name); }).catch(() => { }); } return false;
   }
   INSIDE.on('open', p => { if (p.marks('rack').length) SITES.set(p.id, stock(p)); });      // (whatever room it is: one with racks is a store)
-  INSIDE.on('close', p => { const S = SITES.get(p.id); if (S) for (const k of S.asked) PACKS.drop(k); SITES.delete(p.id); }); INSIDE.on('enter', p => { site = SITES.get(p.id) || null; arm.length = 0; hello = site ? 2.2 : 0; if (p.bare) carry(false); else load(); });
+  INSIDE.on('close', p => { const S = SITES.get(p.id); if (S) for (const k of S.asked) PACKS.drop(k); SITES.delete(p.id); }); INSIDE.on('enter', p => { site = SITES.get(p.id) || null; if (site && site.go) stocked(site, true); arm.length = 0; hello = site ? 2.2 : 0; if (p.bare) carry(false); else load(); });
   INSIDE.on('leave', () => { if (on) stop(); if (arm.length) { toast('What you had on your arm stays in the store', '#39424e', 3); arm.length = 0; } site = null; load(); });
 
   // where the player stands, seen from a mark: [how far out from it, how far to the side]; a spot of the room as a place in the scene
@@ -163,7 +163,7 @@ const WARES = (() => {
       const w = Math.max(0.3, (R.m.w || 1) / 2); let d; if (R.doll || R.m.sort === 'table') { const [x, y] = me(), a = R.m.mid || R.m.at || [R.m.x, R.m.y]; d = Math.hypot(x - a[0], y - a[1]) - (R.doll ? 0.2 : w); if (d > 0.95) continue; } else { const [o, side] = from(R.m), out = R.m.both ? Math.abs(o) : o, more = Math.max(0, Math.abs(side) - w); d = Math.abs(out - 0.3) + more; if (out < -0.25 || out > 1.35 || more > 0.25) continue; } if (d < bd) { bd = d; best = R; }
     } return best;
   }
-  const NAMES = { shirt: 'shirts', stripe: 'shirts', flannel: 'shirts', blouse: 'blouses', knit: 'knitwear', cable: 'knitwear', roll: 'knitwear', dress: 'dresses', slip: 'dresses', coat: 'coats', blazer: 'jackets', trousers: 'pants', skirt: 'skirts', tee: 'T-shirts', hoodie: 'hoodies', jacket: 'jackets', puffer: 'down jackets', jeans: 'jeans', joggers: 'sweatpants' }, BYKEY = { shoes: 'shoes', bag: 'bags', hat: 'hats' };
+  const NAMES = { shirt: 'shirts', stripe: 'shirts', flannel: 'shirts', blouse: 'blouses', knit: 'knitwear', cable: 'knitwear', roll: 'knitwear', dress: 'dresses', slip: 'dresses', coat: 'coats', blazer: 'jackets', trousers: 'pants', skirt: 'skirts', tee: 'T-shirts', hoodie: 'hoodies', jacket: 'jackets', trucker: 'denim jackets', puffer: 'down jackets', jeans: 'jeans', joggers: 'sweatpants' }, BYKEY = { shoes: 'shoes', bag: 'bags', hat: 'hats' };
   const kinds = R => { const L = [...new Set(R.list.map(q => NAMES[q.kind] || BYKEY[q.g.key] || 'accessories'))]; return L.length > 3 ? 'clothes' : L.length > 1 ? L.slice(0, -1).join(', ') + ' and ' + L[L.length - 1] : L[0]; };
   FOOT.offer(() => {
     if (!site || on || dressing || !AFOOT) return null; const [x, y] = me(), f = site.fits.find(m => Math.hypot(x - m.x, y - m.y) < 1.75);
@@ -193,7 +193,7 @@ const WARES = (() => {
 
   // ----------------------------------------------------------------------------- looking through a rack
   // What is looked at is a copy of its own of the garment (the fine one, 'hung_shirt'), taken from its place on the rail to where the player holds it up. It swings a little on its hook
-  const hand = { q: null, c: null, t: 0, sw: 0, v: 0 }, HOLD = { rail: [0.62, 1.74], shelf: [0.45, 1.62], table: [0.25, 1.74], shoes: [0.45, 1.25], mannequin: [0.55, 1.74] }, HUNG = /^(knit|cable|roll|shirt|stripe|flannel|blouse|dress|slip|coat|blazer|trousers|skirt|tee|hoodie|jacket|puffer|jeans|joggers)$/; let rack = null, at = 0, born = null, way = 0, stale = false;      // (born: the key that began it does nothing else; way: which way the player looks at it, in degrees of the room)
+  const hand = { q: null, c: null, t: 0, sw: 0, v: 0 }, HOLD = { rail: [0.62, 1.74], shelf: [0.45, 1.62], table: [0.25, 1.74], shoes: [0.45, 1.25], mannequin: [0.55, 1.74] }, HUNG = /^(trucker|knit|cable|roll|shirt|stripe|flannel|blouse|dress|slip|coat|blazer|trousers|skirt|tee|hoodie|jacket|puffer|jeans|joggers)$/; let rack = null, at = 0, born = null, way = 0, stale = false;      // (born: the key that began it does nothing else; way: which way the player looks at it, in degrees of the room)
   function look(R) { on = 'look'; if (GUESTS.aside) GUESTS.aside(R.m.id); born = window.event || null; rack = R; at = 0; const [x, y] = me(); let b = 1e9; R.list.forEach((q, i) => { const d = Math.hypot(q.x - x, q.y - y); if (d < b - 0.01) { b = d; at = i; } }); const a = R.m.mid || R.m.at || [R.m.x, R.m.y]; way = R.doll || R.m.sort === 'table' ? Math.atan2(a[0] - x, a[1] - y) / D2R : R.m.h + (R.m.both && from(R.m)[0] < 0 ? 180 : 0); hold(); show(); ui.open(true); }      // (at a table and at a mannequin from wherever they stand; both: a rail that stands free)
   function show() {                // the piece at hand: it comes out, the last one goes back
     const q = rack.list[at], R = site.p.room; back(); hanger(); Object.assign(hand, { q, c: null, t: 0, v: 1.6, sw: 0 }); ui.piece(q); place(0);
@@ -289,7 +289,7 @@ const WARES = (() => {
   addEventListener('pointermove', e => { if (drag === null) return; const d = e.clientX - drag; drag = e.clientX; if (dressing) dressing.turn(-d * 0.008); else hand.v += d * 0.02; }); for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, () => { drag = null; if (n === 'blur' && dressing) dressing.hold(0); });
 
   function frame(dt) {             // once a picture, before it is drawn
-    dt = Math.min(0.05, Math.max(0.001, dt)); if (hello > 0 && (hello -= dt) <= 0 && site) say(['Hi there. Look around as long as you like', 'Hello. The fitting rooms are at the back', 'Good to see you. Everything on the rails can be tried on'][Math.floor(Math.random() * 3)]); if (bagOf && !AFOOT) carry(false); if (dressing) dressing.frame(dt); if (!held) return; if (on === 'look' && hand.q) place(dt); else if (on === 'fit') before(dt);
+    dt = Math.min(0.05, Math.max(0.001, dt)); for (const S of SITES.values()) if (S.go) { stocked(S); break; } if (hello > 0 && (hello -= dt) <= 0 && site) say(['Hi there. Look around as long as you like', 'Hello. The fitting rooms are at the back', 'Good to see you. Everything on the rails can be tried on'][Math.floor(Math.random() * 3)]); if (bagOf && !AFOOT) carry(false); if (dressing) dressing.frame(dt); if (!held) return; if (on === 'look' && hand.q) place(dt); else if (on === 'fit') before(dt);
     const k = 1 - Math.exp(-dt * (on === 'look' ? 7 : 4.5)); cur.p.lerp(eye.p, k); cur.l.lerp(eye.l, k); cur.f += (eye.f - cur.f) * k; camera.up.set(0, 1, 0); camera.position.copy(cur.p); camera.lookAt(cur.l); if (Math.abs(camera.fov - cur.f) > 0.02) { camera.fov = cur.f; camera.updateProjectionMatrix(); } camPos.copy(camera.position);
     FOOT.fig.show(on !== 'look' || _v.set(-P.x, FOOT.feet + 1.4, P.z).distanceTo(camera.position) > 2.2 );      // (they are where the camera is: only what they hold is seen)
   }

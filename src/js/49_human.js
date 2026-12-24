@@ -16,7 +16,7 @@
 //   HUMAN.lashes                   for each eye two rows of lashes: { v, uv, q }
 //   HUMAN.fine(['head', ...])      some of the parts with each face cut in four and the corners rounded off (Catmull and Clark), told in the same words as the whole (n, rv, uv, pic, quads, part, limb, w, moves);
 //                                  points(pos): where its vertices are for somebody; now(i): which of them is what vertex i of the whole has become; rim: the vertices along its open edges, each with the two of the whole it lies between, [i, a, b, ...] Where the parts end, the edge stays exactly as it was, so what is not made finer still fits
-//   HUMAN.skins                    the pictures by name, as addresses for an Image: yfl yml ofl oml yfd ymd ofd omd (young or old, female or male, light or dark), body_l, body_d
+//   HUMAN.skin(name)               a promise of the address of a picture, for an Image (null: there is none): yfl yml ofl oml yfd ymd ofd omd (young or old, female or male, light or dark), body_l, body_d
 // =====================================================================================
 const HUMAN = (() => {
   // ---- unpacking: plain deflate (RFC 1951)
@@ -82,5 +82,6 @@ const HUMAN = (() => {
     return fines[id] = { n: N, points, limb: L, w: W, rv: Uint16Array.from(RV), uv: Float32Array.from(UV2), uv0: Float32Array.from(UV1), pic: Uint8Array.from(PI), quads: Uint16Array.from(Q2), part: Uint8Array.from(P2), PARTS: HEAD.parts, moves: mv, now: i => corner.get(i), rim };
   }
   const lashes = {}; for (const [m, e] of [[1, 'R'], [-1, 'L']]) lashes[m] = ['1', '2'].map(k => { const q = 'lash' + e + k, v = get(q + 'v'), t = get(q + 'uv'), u = new Float32Array(v.length * 2); for (let i = 0; i < v.length; i++) { u[i * 2] = t[i] / 65535; u[i * 2 + 1] = t[v.length + i] / 65535; } return { v, uv: u, q: get(q + 'q') }; });
-  return { n, rest, limb, w, rv, quads, part, PARTS: HEAD.parts, uv, pic, AXES, shape, fine, surface, RAYS, POINTS, at, eye, moves, ao: get('ao'), thin: get('thin'), nape: get('nape'), fing: get('fing'), fingW: planes(get('fingW'), 1 / 255), fist: HEAD.fist, reach, tights: get('tights'), skirt: get('skirt'), lashes, skins: typeof SKIN_DATA === 'undefined' ? {} : SKIN_DATA };
+  const skin = k => typeof SKIN_DATA !== 'undefined' && SKIN_DATA[k] ? Promise.resolve(SKIN_DATA[k]) : Promise.resolve().then(() => typeof PACKS === 'undefined' ? null : PACKS.text('skin_' + k)).then(t => t && 'data:image/webp;base64,' + t);      // (they stand behind the script, so that the game can start before they are here)
+  return { n, rest, limb, w, rv, quads, part, PARTS: HEAD.parts, uv, pic, AXES, shape, fine, surface, RAYS, POINTS, at, eye, moves, ao: get('ao'), thin: get('thin'), nape: get('nape'), fing: get('fing'), fingW: planes(get('fingW'), 1 / 255), fist: HEAD.fist, reach, tights: get('tights'), skirt: get('skirt'), lashes, skin };
 })();

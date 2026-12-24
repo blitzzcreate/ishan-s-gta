@@ -186,7 +186,7 @@ if (D.rail) {
       { const C1 = [0, l]; for (const g of G) C1.push(g.s0, g.s1); C1.sort((p, q) => p - q); for (let k = 0; k + 1 < C1.length; k++) { const [s, t] = [C1[k], C1[k + 1]]; if (t - s < 0.05) continue; const p = at(s), q = at(t), m = at((s + t) / 2), open = G.filter(g => (s + t) / 2 > g.s0 && (s + t) / 2 < g.s1).sort((p, q) => p.y0 - q.y0); let y = -1; for (const g of open) { if (g.y0 - 0.4 > y) wall([p[0], p[2]], [q[0], q[2]], y, g.y0 - 0.4); y = g.y1; } if (y1 > y + 0.1) wall([p[0], p[2]], [q[0], q[2]], y, y1);
         if (posts && !OLD && !open.some(g => g.y0 < y0)) { const m1 = Math.max(1, Math.round((t - s - 0.5) / 0.75)); for (let j = 0; j <= m1; j++) { const e = at(lerp(s + 0.25, t - 0.25, j / m1)); OBST.push({ x: e[0], z: e[2], r: 0.3 }); } }
         if (foot && !open.some(g => g.y0 < y0)) rb(C.as('stone', 0.5), [m[0], (CURB + y0) / 2, m[2]], 0.34, y0 - CURB + 0.1, t - s, ry, foot, 0.03); } }
-      for (const g of G) if (g.doors) { const w = (g.s1 - g.s0) / 2, H1 = g.y1 - g.y0 - 0.05, m = at((g.s0 + g.s1) / 2), D1 = { x: m[0], z: m[2], u, o, w, open: 0, leaves: [] }, [solid, pane] = leaf(w, H1); for (const e of [-1, 1]) { const L1 = new THREE.Group(), A1 = new THREE.Mesh(solid, leafMat), B1 = new THREE.Mesh(pane, paneMat); A1.castShadow = true; A1.receiveShadow = true; L1.add(A1, B1); L1.rotation.y = ry + (e > 0 ? Math.PI : 0); L1.position.y = g.y0 + 0.02; world.add(L1); D1.leaves.push({ g: L1, e }); } FT.doors.push(D1); slide(D1); }
+      for (const g of G) if (g.doors) { const w = (g.s1 - g.s0) / 2, H1 = g.y1 - g.y0 - 0.05, m = at((g.s0 + g.s1) / 2), D1 = { x: m[0], z: m[2], u, o, w, open: 0, leaves: [] }, [solid, pane] = leaf(w, H1); for (const e of [-1, 1]) { const L1 = new THREE.Group(), A1 = new THREE.Mesh(solid, leafMat), B1 = new THREE.Mesh(pane, paneMat); A1.castShadow = true; A1.receiveShadow = true; L1.add(A1, B1); L1.rotation.y = ry + (e > 0 ? Math.PI : 0); L1.position.y = g.y0 + 0.02; world.add(L1); SQ.parts.push({ m: L1, x: m[0], z: m[2], r: w * 2, top: g.y1, far: 160 }); D1.leaves.push({ g: L1, e }); } FT.doors.push(D1); slide(D1); }
     }
   }
   function slide(D1) { for (const { g, e } of D1.leaves) { const s = e * (D1.w / 2 + D1.open * (D1.w - 0.12)); g.position.x = D1.x + D1.u[0] * s + D1.o[0] * 0.09; g.position.z = D1.z + D1.u[1] * s + D1.o[1] * 0.09; } }
@@ -359,4 +359,4 @@ if (D.rail) {
     }
   };
 }
-RW.done();
+yield* RW.done();

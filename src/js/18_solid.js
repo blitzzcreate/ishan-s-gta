@@ -27,14 +27,16 @@ function wireMat() {
 const CENTROID = renderer.capabilities.isWebGL2 ? 'centroid ' : '';
 // rim (only on batches that have it, 41_fronts.js: the normal, and in its fourth number which way the face looks whose rounded edge this is): once a dot of the picture is wider than the edge, the edge takes the light like that face,
 // or it would break up into dashes.
+// lamps shine when it gets dark, and come on with all others (LIT, 10_core.js)
+const LAMPS = { value: 0 }; NIGHT.hooks.push(t => { LAMPS.value = t.night >= 1 ? 3.6 : t.night > 0 ? 1.8 : 0; });
 // o: std() options, and see: whether it has kinds in it that can be seen through (bars, glass, mesh)
 function solidMat(o = {}) {
   const q = Object.assign({}, o), see = q.see; delete q.see; const m = std(Object.assign({ vertexColors: true, side: THREE.DoubleSide }, q)); if (see) { coverMat(m).defines.SOFT = ''; const how = Object.assign({}, m), f = ms => { m.transparent = !ms; m.depthWrite = ms; m.alphaToCoverage = ms; m.blending = ms ? how.blending : THREE.NormalBlending; }; SOFT.push(f); f(m.alphaToCoverage && GU.uCut.value < 0.1); }      // (without samples to fill it is mixed with what is behind it, which is why nothing solid belongs in the same batch)
-  const U = Object.assign({ tNoise: { value: TX.noise }, tConcM: { value: TX.concrete.map }, tConcN: { value: TX.concrete.nra } }, WALL.U);
+  const U = Object.assign({ uLampS: LAMPS, uLitS: LIT, tNoise: { value: TX.noise }, tConcM: { value: TX.concrete.map }, tConcN: { value: TX.concrete.nra } }, WALL.U);
   m.onBeforeCompile = sh => {
     withGU(sh); Object.assign(sh.uniforms, U); const V = 'varying vec3 vOP; ' + CENTROID + 'varying vec3 vON; varying vec4 vMt;\n', turn = s => s.replace('varying vec3 vNormal;', CENTROID + 'varying vec3 vNormal;');
     sh.vertexShader = turn(sh.vertexShader).replace('#include <common>', '#include <common>\nattribute vec4 mt, rim; uniform vec3 uPx;\n' + V).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n if ( rim.w != 0.0 && dot( rim.xyz, rim.xyz ) > 0.5 ) { float q = max( - ( modelViewMatrix * vec4( position, 1.0 ) ).z, 0.0 ) / ( projectionMatrix[ 1 ][ 1 ] * uPx.y ); objectNormal = mix( objectNormal, vec3( sin( rim.w * PI ), 0.0, cos( rim.w * PI ) ), 0.9 * smoothstep( 0.0012, 0.0055, q ) ); }').replace('#include <begin_vertex>', '#include <begin_vertex>\n vOP = position; vON = normal; vMt = mt;');
-    sh.fragmentShader = '#define LEAF_LIGHT sThru\n#define THRU_TINT vec3( 1.0 )\n' + turn(sh.fragmentShader).replace('#include <common>', '#include <common>\n' + V + 'uniform sampler2D tNoise, tConcM, tConcN; uniform float uWet; float sThru = 0.0, sRo = 0.5, sMe = 0.0; vec2 sB = vec2( 0.0 ), sU;\nfloat sbar( float x, float T, float a, float w ) { float h = max( w, 1e-4 ) * 0.5, p = x + h, q = x - h; return clamp( ( floor( p / T ) * a + min( mod( p, T ), a ) - floor( q / T ) * a - min( mod( q, T ), a ) ) / ( 2.0 * h ), 0.0, 1.0 ); }\n' + WALL.GLSL)
+    sh.fragmentShader = '#define LEAF_LIGHT sThru\n#define THRU_TINT vec3( 1.0 )\n' + turn(sh.fragmentShader).replace('#include <common>', '#include <common>\n' + V + 'uniform sampler2D tNoise, tConcM, tConcN; uniform float uWet, uLampS; uniform vec4 uLitS; float sThru = 0.0, sRo = 0.5, sMe = 0.0; vec2 sB = vec2( 0.0 ), sU;\nfloat sbar( float x, float T, float a, float w ) { float h = max( w, 1e-4 ) * 0.5, p = x + h, q = x - h; return clamp( ( floor( p / T ) * a + min( mod( p, T ), a ) - floor( q / T ) * a - min( mod( q, T ), a ) ) / ( 2.0 * h ), 0.0, 1.0 ); }\n' + WALL.GLSL)
       .replace('#include <color_fragment>', `
 #include <color_fragment>
 {
@@ -59,6 +61,7 @@ function solidMat(o = {}) {
   #endif
  }
  else if ( kd < 8.5 ) { c = c * 0.10 + 0.05; sMe = 1.0; cv = 0.46; }                                                                                                                       // a pane
+ else if ( kd > 22.5 ) totalEmissiveRadiance += c * vec3( 1.0, 0.79, 0.48 ) * uLampS * smoothstep( 0.0, 18.0, uLitS.z - distance( vec2( - vOP.x, vOP.z ), uLitS.xy ) );                                          // a lamp
  else if ( kd > 20.5 ) { c *= 0.85; cv = 0.30 + 0.45 * texture2D( tNoise, sU * vec2( 9.0, 2.2 ) ).g; sThru = 0.8; }                                                                         // water in the air
  else if ( kd < 9.5 || kd > 11.5 ) {                                                                                                                                                 // sheet metal: standing seams 0.42 m apart, or narrow ribs
   float a = ( ax - 1.0 ) / 253.0 * PI, s = an.y > 0.96 || ax > 0.5 ? dot( vOP, ax < 0.5 ? vec3( 1.0, 0.0, 0.0 ) : vec3( sin( a ), 0.0, cos( a ) ) ) : dot( vOP, normalize( cross( vec3( 0.0, 1.0, 0.0 ), vON ) ) ), p = kd < 9.5 ? 0.42 : 0.13, f = fract( s / p ) - 0.5, k = clamp( p * 0.12 / w, 0.0, 1.0 );

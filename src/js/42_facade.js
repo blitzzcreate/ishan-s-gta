@@ -59,7 +59,7 @@ const ROOMS = (() => {              // pictures for the rooms: 16 back walls, an
   cell(30, () => { for (const x of [10, 136]) { R(x, 136, 110, 112, '#e6e6e0'); for (let i = 0; i < 4; i++) { shadow(x + 4, 140 + i * 27, 102, 22, 0.35); goods(x + 6, 142 + i * 27, 98, 20); } } });
   cell(31, () => { plant(40, 248, 1.6); plant(220, 248, 1.6); R(80, 206, 100, 40, '#5c5148'); R(74, 188, 112, 26, '#6a5e53'); });
   // The people painted here are paper figures. In place of these pictures, 16 to 31, come photographs of real ones at real furniture, taken once for everybody (86_rooms.js says how): four to a row, 512 dots each
-  const t = texFrom(c, { aniso: 4 }); t.premultiplyAlpha = true; t.dots = S * K; SHOTS.get('rooms', im => { g.setTransform(1, 0, 0, 1, 0, 0); const D = t.dots; for (let i = 16; i < 32; i++) { const x = (i % 8) * D, y = f(i / 8) * D; g.clearRect(x, y, D, D); g.drawImage(im, (i % 4) * 512, f(i / 4 - 4) * 512, 512, 512, x, y, D, D); } t.needsUpdate = true; }); return t;
+  const t = hold(texFrom(c, { aniso: 4 })); if (PRESS) PRESS.LIST.push(t); t.premultiplyAlpha = true; t.dots = S * K; SHOTS.get('rooms', im => { g.setTransform(1, 0, 0, 1, 0, 0); const D = t.dots; for (let i = 16; i < 32; i++) { const x = (i % 8) * D, y = f(i / 8) * D; g.clearRect(x, y, D, D); g.drawImage(im, (i % 4) * 512, f(i / 4 - 4) * 512, 512, 512, x, y, D, D); } t.needsUpdate = true; }); return t;
 })();
 
 const FACADE = (() => {      // (until the photographed surfaces are there, 13_skins.js, walls are drawn plainly: wallAt)
@@ -107,8 +107,22 @@ const FACADE = (() => {      // (until the photographed surfaces are there, 13_s
   const WN = 64, VN = Math.max(2, (WINDOWS.tau || []).length), winR = new Float32Array(WN * 8); for (const k in WINDOWS.rooms || {}) { const w = WINDOWS.rooms[k]; winR.set([w.w, w.h, w.d, 1, 0, 0, ...w.dusk], w.row * 8); }
   const tWinR = new THREE.DataTexture(winR, 2, WN, THREE.RGBAFormat, THREE.FloatType); tWinR.minFilter = tWinR.magFilter = THREE.NearestFilter; tWinR.generateMipmaps = false; tWinR.needsUpdate = true;
   const tWin = { value: null }, uWin = { value: new THREE.Vector4(0, 0, 1.6, 0) }, uShops = { value: new THREE.Vector4(...['boutique', 'street', WINDOWS.rooms && WINDOWS.rooms.boutique2 ? 'boutique2' : 'cafe', 'scoop'].map(n => (WINDOWS.rooms && WINDOWS.rooms[n] ? WINDOWS.rooms[n].row : 63))) };      // uWin: whether the pictures are there; day 0, sunset 1, night 2; how much brighter than they are they show by day, when the eye is used to the street; how many rows. uShops: which of them stand in for the shops nobody can go into
-  if (WINDOWS.rooms) SHOTS.get('windows', im => { const t = new THREE.Texture(im); t.encoding = THREE.LinearEncoding; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; tWin.value = t; uWin.value.x = 1; uWin.value.w = Math.round(im.height / WINDOWS.tile[1]); });
+  if (WINDOWS.rooms) SHOTS.get('windows', im => { const t = new THREE.Texture(im); t.encoding = THREE.LinearEncoding; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; if (PRESS) PRESS.LIST.push(t); tWin.value = t; uWin.value.x = 1; uWin.value.w = Math.round(im.height / WINDOWS.tile[1]); });
   const U = { tKind: { value: tKind }, tRoom: { value: ROOMS }, tWin, tWinR: { value: tWinR }, uWin, uShops, tNoise: { value: TX.noise }, uRoom: { value: new THREE.Vector4(0, 0, 0, 1) }, uOpen: { value: new THREE.Vector4(1, 1, 1, 0) } };
+  // (the panes of the copied houses, which are no part of the walls, show the same: 87_twin.js)
+  const BEHIND = `// ---- the room behind the front of a place. q: where sight goes through the glass, from the middle of the room and up from its floor; par: how far sideways and up it goes for each meter inward; way: the same, but sideways only and as seen from the middle of the front; row: which room; w: how large a dot is there
+// It is a photograph on a plane some way behind the glass, taken from the direction nearest to that one sees it from: the same over the whole front. From one direction to the next it changes over within a few steps
+float viewAt( float i ) { return ${(WINDOWS.tau || [0, 0]).slice(0, -1).map((v, i) => 'i < ' + i + '.5 ? ' + v.toFixed(3) + ' : ').join('') + (WINDOWS.tau || [0, 0]).slice(-1)[0].toFixed(3)}; }
+vec2 onSheet( float col, float row, vec2 at, vec2 wh ) { float m = 0.025 + 0.95 * ( 1.0 - abs( mod( ( at.x / wh.x + 0.475 ) / 0.95, 2.0 ) - 1.0 ) ); vec2 u = clamp( vec2( m, at.y / wh.y ), vec2( 0.006, 0.012 ), vec2( 0.994, 0.988 ) ); return vec2( ( col + u.x ) / ${2 * VN}.0, 1.0 - ( row + 1.0 - u.y ) / uWin.w ); }
+vec3 behind( vec2 q, vec2 par, float way, float row, float w ) {
+ vec4 R = texture2D( tWinR, vec2( 0.25, ( row + 0.5 ) / ${WN}.0 ) ); vec2 how = uWin.y < 0.5 ? vec2( uWin.z, 0.0 ) : uWin.y > 1.5 ? vec2( 0.0, 1.0 ) : max( texture2D( tWinR, vec2( 0.75, ( row + 0.5 ) / ${WN}.0 ) ).zw, 0.0 ); float lod = clamp( log2( w * 2.0 / ( R.x / ${WINDOWS.tile ? WINDOWS.tile[0] : 256}.0 ) ), 0.0, 3.5 ), a = 0.0, s = 0.0; vec3 o = vec3( 0.0 );
+ for ( int i = 1; i < ${VN - 1}; i ++ ) if ( way > viewAt( float( i ) ) ) a = float( i ); float k = clamp( ( ( way - viewAt( a ) ) / ( viewAt( a + 1.0 ) - viewAt( a ) ) - 0.42 ) / 0.16, 0.0, 1.0 );
+ for ( int i = 0; i < 2; i ++ ) {
+  float v = a + float( i ), e = i == 0 ? 1.0 - k : k; if ( e < 0.01 ) continue; vec2 at = q + ( par - vec2( viewAt( v ) + q.x / 60.0, ( q.y - 1.6 ) / 60.0 ) ) * min( 4.2, R.z * 0.4 );
+  if ( how.x > 0.0 ) { vec3 c1 = textureLod( tWin, onSheet( v, row, at, R.xy ), lod ).rgb; o += e * how.x * 4.0 * c1 * c1; } if ( how.y > 0.0 ) { vec3 c2 = textureLod( tWin, onSheet( ${VN}.0 + v, row, at, R.xy ), lod ).rgb; o += e * how.y * 4.0 * c2 * c2; }
+ }
+ return o;
+}`;
   const PARS = `
 #if __VERSION__ >= 300
  flat varying vec4 vBay; flat varying vec4 vBTint;
@@ -196,19 +210,7 @@ vec3 roomAt( vec2 q, vec2 par, float X, float ty, vec2 sz, vec2 wA, vec2 wB, flo
  if ( bl > 0.0 ) { float dn = bl * ( 0.5 + 0.9 * fract( sd * 61.0 ) ), in1 = smoothstep( 1.0 - dn - 0.004, 1.0 - dn + 0.004, g.y ); float s = fract( q.y / 0.05 ), sl = mix( 0.62 + 0.55 * s, 0.86, clamp( w / 0.03, 0.0, 1.0 ) ), gap = step( 0.86, s ) * clamp( 0.012 / w, 0.0, 1.0 ); o = mix( o, mix( vec3( 0.78, 0.76, 0.70 ) * sl * through, o, gap * 0.7 ), in1 * ( 1.0 - 0.0 ) ); }
  return o;
 }
-// ---- the room behind the front of a place. q: where sight goes through the glass, from the middle of the room and up from its floor; par: how far sideways and up it goes for each meter inward; way: the same, but sideways only and as seen from the middle of the front; row: which room; w: how large a dot is there
-// It is a photograph on a plane some way behind the glass, taken from the direction nearest to that one sees it from: the same over the whole front. From one direction to the next it changes over within a few steps
-float viewAt( float i ) { return ${(WINDOWS.tau || [0, 0]).slice(0, -1).map((v, i) => 'i < ' + i + '.5 ? ' + v.toFixed(3) + ' : ').join('') + (WINDOWS.tau || [0, 0]).slice(-1)[0].toFixed(3)}; }
-vec2 onSheet( float col, float row, vec2 at, vec2 wh ) { float m = 0.025 + 0.95 * ( 1.0 - abs( mod( ( at.x / wh.x + 0.475 ) / 0.95, 2.0 ) - 1.0 ) ); vec2 u = clamp( vec2( m, at.y / wh.y ), vec2( 0.006, 0.012 ), vec2( 0.994, 0.988 ) ); return vec2( ( col + u.x ) / ${2 * VN}.0, 1.0 - ( row + 1.0 - u.y ) / uWin.w ); }
-vec3 behind( vec2 q, vec2 par, float way, float row, float w ) {
- vec4 R = texture2D( tWinR, vec2( 0.25, ( row + 0.5 ) / ${WN}.0 ) ); vec2 how = uWin.y < 0.5 ? vec2( uWin.z, 0.0 ) : uWin.y > 1.5 ? vec2( 0.0, 1.0 ) : max( texture2D( tWinR, vec2( 0.75, ( row + 0.5 ) / ${WN}.0 ) ).zw, 0.0 ); float lod = clamp( log2( w * 2.0 / ( R.x / ${WINDOWS.tile ? WINDOWS.tile[0] : 256}.0 ) ), 0.0, 3.5 ), a = 0.0, s = 0.0; vec3 o = vec3( 0.0 );
- for ( int i = 1; i < ${VN - 1}; i ++ ) if ( way > viewAt( float( i ) ) ) a = float( i ); float k = clamp( ( ( way - viewAt( a ) ) / ( viewAt( a + 1.0 ) - viewAt( a ) ) - 0.42 ) / 0.16, 0.0, 1.0 );
- for ( int i = 0; i < 2; i ++ ) {
-  float v = a + float( i ), e = i == 0 ? 1.0 - k : k; if ( e < 0.01 ) continue; vec2 at = q + ( par - vec2( viewAt( v ) + q.x / 60.0, ( q.y - 1.6 ) / 60.0 ) ) * min( 4.2, R.z * 0.4 );
-  if ( how.x > 0.0 ) { vec3 c1 = textureLod( tWin, onSheet( v, row, at, R.xy ), lod ).rgb; o += e * how.x * 4.0 * c1 * c1; } if ( how.y > 0.0 ) { vec3 c2 = textureLod( tWin, onSheet( ${VN}.0 + v, row, at, R.xy ), lod ).rgb; o += e * how.y * 4.0 * c2 * c2; }
- }
- return o;
-}`).replace('#include <map_fragment>', `
+${BEHIND}`).replace('#include <map_fragment>', `
  {
   vec4 k0 = kd( 0.0 ), k1 = kd( 1.0 ), k2 = kd( 2.0 ), k3 = kd( 3.0 ), k4 = kd( 4.0 ), k5 = kd( 5.0 ), k6 = kd( 6.0 ), k7 = kd( 7.0 ); vec2 sz = vBay.xy, p = vFp, w = fwidth( p ) * 0.5 + 2e-4; float foot = max( w.x, w.y ), sd = floor( vBay.z * 65535.0 + 0.5 ), hue = floor( sd / 8192.0 ); sd = ( sd - hue * 8192.0 ) / 8191.0;
   vec3 tint = vBTint.rgb, NN = normalize( vNormal ), TT = normalize( vFT ), BB = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ), VV = normalize( vViewPosition ), v = vec3( dot( VV, TT ), dot( VV, BB ), dot( VV, NN ) ), L = vec3( 0.0 );
@@ -338,10 +340,10 @@ vec3 behind( vec2 q, vec2 par, float way, float row, float w ) {
   }
   // one piece of a wall that has been made into a mesh, taken out of it or put back (k: the number it has there)
   function show(m, k, on) { const I = m.geometry.index, o = k * 6, keep = m.kept || (m.kept = new Map()); if (on === !keep.has(k)) return; if (on) { I.array.set(keep.get(k), o); keep.delete(k); } else { keep.set(k, I.array.slice(o, o + 6)); I.array.fill(I.array[o], o, o + 6); } const R = I.updateRange, e = Math.max(o + 6, R.count < 0 ? 0 : R.offset + R.count); R.offset = R.count < 0 ? o : Math.min(o, R.offset); R.count = e - R.offset; I.needsUpdate = true; }      // (more than one may be changed before the next picture)
-  // the same piece as a mesh of its own that can be seen through (opacity): it is drawn over what has taken its place, until it has faded
-  function one(m, k) {
+  // the same piece as a mesh of its own that can be seen through (opacity): it is drawn over what has taken its place, until it has faded. solid: as it was in the wall (for the mirrors of the street, 21_around.js)
+  function one(m, k, solid) {
     const g = new THREE.BufferGeometry(), A = m.geometry.attributes, I = (m.kept && m.kept.get(k)) || m.geometry.index.array.slice(k * 6, k * 6 + 6), P = [...new Set(I)]; for (const n in A) { const a = A[n], b = new a.array.constructor(P.length * a.itemSize); P.forEach((v, i) => { for (let c = 0; c < a.itemSize; c++) b[i * a.itemSize + c] = a.array[v * a.itemSize + c]; }); g.setAttribute(n, new THREE.BufferAttribute(b, a.itemSize, a.normalized)); }
-    g.setIndex([...I].map(v => P.indexOf(v))); const q = mat.clone(); q.onBeforeCompile = mat.onBeforeCompile; q.customProgramCacheKey = mat.customProgramCacheKey; Object.assign(q, { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }); const o = new THREE.Mesh(g, q); o.receiveShadow = true; o.renderOrder = 9; m.parent.add(o); return o;
+    g.setIndex([...I].map(v => P.indexOf(v))); if (solid) { g.computeBoundingSphere(); const o = new THREE.Mesh(g, mat); m.parent.add(o); return o; } const q = mat.clone(); q.onBeforeCompile = mat.onBeforeCompile; q.customProgramCacheKey = mat.customProgramCacheKey; Object.assign(q, { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }); const o = new THREE.Mesh(g, q); o.receiveShadow = true; o.renderOrder = 9; m.parent.add(o); return o;
   }
-  return { names, mat, Walls, U, show, one, name: Object.keys(names), half: k => (rows[k][6] - rows[k][4]) / 2 };      // (half: how much of a bay to either side of its middle its window takes up)
+  return { names, mat, Walls, U, BEHIND, show, one, name: Object.keys(names), half: k => (rows[k][6] - rows[k][4]) / 2 };      // (half: how much of a bay to either side of its middle its window takes up)
 })();

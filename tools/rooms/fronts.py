@@ -5,6 +5,7 @@
 #   leaves(A, ...)        a door of one or two leaves; letters(A, 'NAME', ...) a sign in a real typeface; roof(A, ...) a strip of clay tiles; props(K, ...) things of the library that stand outside
 #   slat(A, ...)          a strip or a board on a wall with few points
 #   picture(K, name)      a picture of our own that belongs to this one place (twin_art.py)
+#   dyed(K, lib, want)    a surface of the library that has a color as one sees it in a photograph
 #   understudy(K)         what stands for the room behind the glass as long as the room is not there (pack.py calls it)
 #   finish(K)             at the end of build(K): puts all of it together
 import bpy, json, math, os, random
@@ -75,6 +76,18 @@ def leaves(A, a0, a1, z1, b, mat, mat_in, metal, two=True, stile=0.11, foot=0.30
             for z in (0.24, z1 * 0.5, z1 - 0.24): A.turn('hinge', [[0.0, 0], [0.007, 0], [0.007, 0.1], [0.0, 0.1]], hx, b - thick / 2 - 0.004, z - 0.05, metal, 8)
         K.kept.setdefault('hinges', {})[name] = tuple(A.p(hx, b, 0))
 
+
+# A surface of the library that is to look like that color from some way off: `want` is what one would pick out of a photograph taken in white light. (Its tint is multiplied with a picture that is darker than white, some of them far darker.)
+# Where no tint can make it light enough, it keeps only its relief and its gloss
+def dyed(K, lib, want, **over):
+    import numpy as np
+    from PIL import Image
+    d = kit.LIB / 'mats' / lib; f = next((p for e in ('jpg', 'png', 'webp') if (p := d / ('color.' + e)).exists()), None)
+    if f is None: return K.mat(lib, tint=want, **over)
+    if lib not in MEANS: a = np.asarray(Image.open(f).convert('RGB').resize((64, 64), Image.BOX)).astype('f8') / 255; MEANS[lib] = np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4).mean((0, 1))
+    t = np.array(kit.srgb(want)) / MEANS[lib]; screen = lambda x: 12.92 * x if x < 0.0031308 else 1.055 * x ** (1 / 2.4) - 0.055
+    return K.mat(lib, tint=want, plain=1, **over) if t.max() > 1.12 else K.mat(lib, tint='#%02x%02x%02x' % tuple(int(255 * min(1, screen(v)) + 0.5) for v in t), **over)
+MEANS = {}
 
 def both(K, color, rough=0.5): m = K.paint(color, rough, name='both_' + color[1:]); m['room'] = json.dumps(dict(json.loads(m['room']), two=1)); return m      # a paint that is seen from both sides
 

@@ -4,6 +4,7 @@
 // (40_buildings.js); what stands there instead is put up by 87_twin.js, and the room behind it by 87_inside.js.
 //   TWINS.of(town)   -> [{ kind: 'x_zoka', name, b: the building, cut: [[wall, from, to, how high], ...] }, ...]: wall: which side of its outline (from point i to i + 1); from, to: along it from its left end as seen from the street (m);
 //                       how high: from the ground (99: up to the roof)
+//   TWINS.lit(o)     -> [[a, b], ...]: the sides of the copy in the opening o (37_places.js) that have windows, each from its left end to its right as seen from outside, in the town: there light falls out on the sidewalk
 // =====================================================================================
 const TWINS = (() => {
   const known = {}, on = !TEST.nogate && !TEST.noinside && !!renderer.capabilities.isWebGL2;      // (where no rooms can be drawn, the town keeps its own walls)
@@ -12,5 +13,11 @@ const TWINS = (() => {
     for (const p of D.pois) { const l = LIKENESS.of(town, p), k = l && l.room, f = k && ROOM_OWN[k] && ROOM_OWN[k].front; if (f && f.own && f.at && f.cuts && ids.has(String(f.at.b)) && !L.some(q => q.kind === k)) L.push({ kind: k, name: p.name, b: String(f.at.b), at: f.at, cut: f.cuts }); }
     return L;
   }
-  return { of };
+  function lit(o) {
+    const R = o.room, T = R.front.wall || 0.24, h = o.h * D2R, s = Math.sin(h), c = Math.cos(h), at = (x, y) => [o.x - c * x - s * (y + T), o.z + s * x - c * (y + T)], S = []; for (const q of R.panes || []) {
+      if (!q.a || q.z1 < 1.2) continue; let x = q.b[0] - q.a[0], y = q.b[1] - q.a[1]; const l = Math.hypot(x, y); if (l < 0.2) continue; x /= l; y /= l; if ((q.a[0] + q.b[0]) / 2 * y - ((q.a[1] + q.b[1]) / 2 - R.d / 2) * x < 0) { x = -x; y = -y; }
+      const f = p => p[0] * x + p[1] * y, off = q.a[0] * y - q.a[1] * x, u = [f(q.a), f(q.b)].sort((a, b) => a - b), k = S.find(k => k.x * x + k.y * y > 0.99 && Math.abs(k.off - off) < 0.6); if (k) { k.u[0] = Math.min(k.u[0], u[0]); k.u[1] = Math.max(k.u[1], u[1]); } else S.push({ x, y, off, u }); }
+    return S.map(k => k.u.map(u => at(k.x * u + k.y * k.off, k.y * u - k.x * k.off)));
+  }
+  return { of, lit };
 })();

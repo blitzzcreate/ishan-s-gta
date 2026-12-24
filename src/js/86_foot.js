@@ -14,7 +14,7 @@
 //   FOOT.floor({ town, box: [x0, z0, x1, z1], y(x, z), ground })      a floor that is not the street: how high it is at a point of the box (meters, the street of a town being 0), or null where there is none.
 //                                  Whoever is on foot steps onto any that is up to STEP higher or lower than where they stand, the highest of them, also where the street has no ground. ground: what it sounds like (TREAD)
 //   FOOT.wall({ town, a: [x, z], b: [x, z], y0, y1 })      something that cannot be walked through, from y0 to y1
-//   FOOT.site({ town, box: [x0, z0, x1, z1], y(x, z), ground, walls, blocks, bodies(), holds(x, z), passes(x, y, z), near })      a room that comes and goes (87_inside.js), with a floor (y) and what stands in it: walls: [{ a, b, y0, y1 }, ...],
+//   FOOT.site({ town, box: [x0, z0, x1, z1], y(x, z), ground, walls, blocks, bodies(), holds(x, z), opens(x, z), passes(x, y, z), near })      a room that comes and goes (87_inside.js), with a floor (y) and what stands in it: walls: [{ a, b, y0, y1 }, ...],
 //                                  blocks: [{ x, z, s, c, u, v, y0, y1 }, ...]: boxes, turned by the angle whose sine and cosine are s and c, half as wide and deep as u and v; bodies(): [[x, z, radius], ...]: whoever stands about in it. holds: whether a spot is in it;
 //                                  passes: whether a camera could be at a point: 0 no, 1 yes, in there, 2 yes, out in the street. -> the same, with free(): it is gone. FOOT.room: the one the player is in
 //   FOOT.offer(f)                  something to do close by: f() -> { key: 'E', text, no, go() } or null. It is shown at the foot of the screen and done on its key (no: it is only said, and the key does nothing)
@@ -58,7 +58,7 @@ const FOOT = (() => {
   let NEXT = 0, NOW = null; function free(x, z, y = feet) {
     if (!sole(x, z, y)) return false; const h = FY, f = FL; if (!sole(x + WIDE, z, h) || !sole(x - WIDE, z, h) || !sole(x, z + WIDE, h) || !sole(x, z - WIDE, h)) return false; NEXT = h; NOW = f;
     const W = WALLS[TOWN.id]; if (W) for (const w of W) if (holds(w, h) && wallAt(w, x, z) < WIDE - 0.001) return false;
-    for (const S of SITES) { if (S.town !== TOWN.id || out4(S.box, x, z) || Math.abs(S.up - h) > 1) continue; for (const w of S.walls) if (holds(w, h) && wallAt(w, x, z) < (w.r || WIDE) - 0.001) return false; for (const b of S.blocks) if (holds(b, h) && blockAt(b, x, z) < slim(b, h) - 0.001) return false; for (const b of S.bodies()) if (Math.hypot(b[0] - x, b[1] - z) < b[2] + 0.2) return false; if (S.holds(x, z)) return true; }
+    for (const S of SITES) { if (S.town !== TOWN.id || out4(S.box, x, z) || Math.abs(S.up - h) > 1) continue; for (const w of S.walls) if (holds(w, h) && wallAt(w, x, z) < (w.r || WIDE) - 0.001) return false; for (const b of S.blocks) if (holds(b, h) && blockAt(b, x, z) < slim(b, h) - 0.001) return false; for (const b of S.bodies()) if (Math.hypot(b[0] - x, b[1] - z) < b[2] + 0.2) return false; if ((S.opens || S.holds)(x, z)) return true; }
     return (f && h - street(x, z) > HIGH) || clear(x, z);
   }
   // the nearest place with room for them: away from a wall straight off it, off a post to its side -> whether there is one (OUT); BUMP: it was only a post or a tree that was in the way
@@ -66,7 +66,7 @@ const FOOT = (() => {
     BUMP = false; for (let n = 0; n < 9; n++) {
       if (free(x, z, y)) { OUT[0] = x; OUT[1] = z; return true; } let mx = 0, mz = 0, flat = n > 1; const W = WALLS[TOWN.id], h = sole(x, z, y) ? FY : y;
       if (W) for (const w of W) { if (!holds(w, h)) continue; const d = wallAt(w, x, z); if (d < WIDE && d > 1e-5) { mx += WX / d * (WIDE - d + 0.002); mz += WZ / d * (WIDE - d + 0.002); if (WU > 0 && WU < 1) flat = true; } }      // (the end of a wall is as good as a post)
-      let inn = false; for (const S of SITES) { if (S.town !== TOWN.id || out4(S.box, x, z) || Math.abs(S.up - h) > 1) continue; if (S.holds(x, z)) inn = true;
+      let inn = false; for (const S of SITES) { if (S.town !== TOWN.id || out4(S.box, x, z) || Math.abs(S.up - h) > 1) continue; if ((S.opens || S.holds)(x, z)) inn = true;
         for (const w of S.walls) { if (!holds(w, h)) continue; const d = wallAt(w, x, z), r = w.r || WIDE; if (d < r && d > 1e-5) { mx += WX / d * (r - d + 0.002); mz += WZ / d * (r - d + 0.002); if (WU > 0 && WU < 1) flat = true; } }
         for (const b of S.blocks) { if (!holds(b, h)) continue; const w = slim(b, h), d = blockAt(b, x, z); if (d < w) { mx += WX * (w - d + 0.002); mz += WZ * (w - d + 0.002); if (Math.max(b.u, b.v) > 0.5) flat = true; } }
         for (const b of S.bodies()) { const dx = x - b[0], dz = z - b[1], d = Math.hypot(dx, dz) || 1e-3, q = b[2] + 0.2 - d; if (q > 0) { mx += dx / d * (q + 0.003); mz += dz / d * (q + 0.003); } } }

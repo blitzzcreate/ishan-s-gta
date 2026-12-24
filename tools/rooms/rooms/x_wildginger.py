@@ -18,7 +18,7 @@ def build(K):
     pale = K.mat('plaster_smooth', tint='#c3cbcd', slot='wall'); white = K.mat('plaster_smooth', tint='#eceae4', slot='ceil'); conc = K.mat('concrete_wall', tint='#c9c4ba', slot='wall2'); floor = K.mat('concrete_floor', tint='#aaa8a3', slot='floor', rough=0.8); carpet = K.mat('carpet', tint='#4a4c42', size=0.6)
     teak = K.mat('wood_oak', tint='#cf9350', slot='top', rough=0.75); table = K.mat('wood_oak', tint='#c08040', slot='table', rough=0.8); booth = K.mat('wood_oak', tint='#a78058', slot='wood'); nut = K.mat('wood_walnut', tint='#6f5a4c'); ebony = K.mat('wood_walnut', tint='#4a3c34')
     olive = K.mat('leather', tint='#6f7d43', slot='seat'); sea = K.mat('leather', tint='#1f3f42'); hide = K.mat('leather', tint='#26272b'); wool = K.mat('tweed', tint='#4b4a47'); cane = K.mat('cane', alpha=1, two=1, tint='#e2a45c')
-    black = K.mat('steel_black'); steel = K.mat('steel_brushed'); iron = K.paint('#25272a', 0.5, 0.4); gold = K.paint('#bfa06a', 0.40, 0.62, slot='accent'); rods = K.paint('#6b5a49', 0.42, 0.55); dark = K.paint('#262628', 0.85); ink = K.paint('#17181a', 0.5); toe = K.paint('#3c4552', 0.6); wire = K.paint('#e6e0d2', 0.45); china = K.paint('#f0ede6', 0.22, coat=0.4)
+    black = K.mat('steel_black'); steel = K.mat('steel_brushed'); iron = K.paint('#25272a', 0.5, 0.4); gold = K.paint('#b08c50', 0.38, 0.78, slot='accent'); rods = K.paint('#6b5a49', 0.42, 0.55); dark = K.paint('#262628', 0.85); ink = K.paint('#17181a', 0.5); toe = K.paint('#3c4552', 0.6); wire = K.paint('#e6e0d2', 0.45); china = K.paint('#f0ede6', 0.22, coat=0.4)
     warm = K.glow('#ffc27a', 6); opal = K.glow('#ffe6c4', 2.6); fil = K.glow('#ffcf8c', 16)
     NX, Y0, YF, ZN, RV = -2.55, 2.75, 6.35, 3.05, 1.15; CV = YF - RV      # the shell over the bar: where it begins, its face toward the panes, the foot of its vault, how high it is, the radius of the vault and where that starts
     HB, HE, PY = 6.75, 17.4, 19.45      # the hall from its front wall to its end; the middle of the long table behind it
@@ -50,7 +50,9 @@ def build(K):
     for i in range(N_):
         a = 2 * pi * i / N_; u = (i % 6) / 6; q = CR + 0.024 * math.sqrt(max(0, 1 - (2 * u - 1) ** 2)) - 0.012; V += [(CX + q * cs(a), CY + q * sn(a), z) for z in (0.0, 0.9, 1.9, vz(CY + q * sn(a)) + 0.01)]
     o = K.smooth(K.add('column', V, [(i * 4 + j, ((i + 1) % N_) * 4 + j, ((i + 1) % N_) * 4 + j + 1, i * 4 + j + 1) for i in range(N_) for j in range(3)], rods), 50); K.tone(o, lambda x, y, z: hits[int((math.atan2(y - CY, x - CX) / (2 * pi) % 1) * m + 1e-4) % m] * (0.5 if math.hypot(x - CX, y - CY) < CR - 0.008 else 1))
-    ring = (0.03, 0.07, 0.13, 0.20); o = K.add('halo', [(CX + (CR + d) * cs(pi / 24 * i), CY + (CR + d) * sn(pi / 24 * i), vz(CY + (CR + d) * sn(pi / 24 * i)) - 0.004) for i in range(48) for d in ring], [(i * 4 + j, ((i + 1) % 48) * 4 + j, ((i + 1) % 48) * 4 + j + 1, i * 4 + j + 1) for i in range(48) for j in range(3)], K.glow('#ffd35e', 4.5)); K.tone(o, lambda x, y, z: max(0.0, 1 - (math.hypot(x - CX, y - CY) - CR - 0.03) / 0.17) ** 1.5)
+    ring = (0.02, 0.07, 0.13, 0.20)
+    def on_vault(x, y, o=0.012): z = vz(y); return (x, y, z - o) if y <= CV else (x, y - (y - CV) / RV * o, z - (z - ZN + RV) / RV * o)      # (a little before the vault, square to it)
+    o = K.add('halo', [on_vault(CX + (CR + d) * cs(pi / 24 * i), min(YF - 0.01, CY + (CR + d) * sn(pi / 24 * i))) for i in range(48) for d in ring], [(i * 4 + j, ((i + 1) % 48) * 4 + j, ((i + 1) % 48) * 4 + j + 1, i * 4 + j + 1) for i in range(48) for j in range(3)], K.glow('#ffd35e', 4.5)); K.tone(o, lambda x, y, z: max(0.0, 1 - (math.hypot(x - CX, y - CY) - CR - 0.03) / 0.17) ** 1.5)
     if sum(p.normal.z for p in o.data.polygons) > 0: o.data.flip_normals()
     for i in range(6): a = pi / 3 * i + 0.4; K.lamp('bulb', CX + 0.62 * cs(a), CY + 0.62 * sn(a), vz(CY + 0.62 * sn(a)) - 0.10, lm=85, k=2600, r=0.03)
     K.block(CX - 0.45, CY - 0.45, CX + 0.45, CY + 0.45, 3.0)

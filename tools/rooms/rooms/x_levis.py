@@ -20,7 +20,7 @@ def two(m): q = json.loads(m['room']); q['two'] = 1; m['room'] = json.dumps(q); 
 
 
 def build(K):
-    w, d, h = K.w / 2, K.d, K.h; f = P.fixtures(K); P.ghosts(K, SIZES); T = At(K); K.rows = {'hung_jeans', 'hung_jacket', 'hung_tee', 'hung_shirt', 'hung_flannel', 'hung_hoodie', 'fold_jeans', 'fold_tee'}
+    w, d, h = K.w / 2, K.d, K.h; f = P.fixtures(K); P.ghosts(K, SIZES); T = At(K); K.rows = {'hung_jeans', 'hung_trucker', 'hung_tee', 'hung_shirt', 'hung_flannel', 'hung_hoodie', 'fold_jeans', 'fold_tee'}
     m = dict(K=K, T=T, f=f, w=w, d=d, h=h, r=K.rnd, floor=K.mat('concrete_floor', tint='#d6c4a6', rough=0.62), white=K.paint('#f3f2ee', 0.88), wall=K.paint('#dcd9d2', 0.9), rear=K.paint('#bdb6a8', 0.9), black=K.paint('#17181a', 0.55), steel=K.paint('#1a1b1d', 0.40, 0.6), oak=K.mat('wood_oak', tint='#d9ae78'), ply=K.mat('wood_ply', tint='#e3cba2'), lens=K.glow('#fff4e4', 11.0), panel=K.glow('#fffaf2', 5.2), light=K.glow('#f4f7ff', 3.4), denim=K.mat('denim', tint='#4a6488'), mirror=K.paint('#eef0f0', 0.02, 1.0), dark=K.paint('#232426', 0.7))
     for part in (front, shell, ceiling, sides, pictures, islands, cage, rear_wall, cabins): part(**m)
     ways(K)
@@ -34,10 +34,10 @@ def front(K, T, f, oak, ply, black, steel, **_):
     glow = K.glow('#dfe9ff', 1.6); back = K.paint('#141516', 0.6)
     for x0, x1, z0 in ((FX0, OX0 - 0.05, 0.14), (OX0 - 0.05, OX1 + 0.05, OH + 0.05), (OX1 + 0.05, FX1, 0.14)): T.box('back', x0, y0 - 0.03, z0, x1, y0 + 0.001, FH, back, 0)
     for i in range(n):
-        x = FX0 + 0.03 + i * step; low = 0.14 if x < OX0 - 0.06 or x > OX1 + 0.06 else OH + 0.045; t = i / (n - 1); side = K.paint(tone(t), 0.55); T.box('fin', x - 0.021, y0 - 0.142, low, x + 0.021, y0 - 0.028, FH, ply, 0.0015, 0)
+        x = FX0 + 0.03 + i * step; low = 0.14 if x < OX0 - 0.06 or x > OX1 + 0.06 else OH + 0.045; t = i / (n - 1); side = K.paint(tone(t), 0.55); K.box('fin', x - 0.021, y0 - 0.142, low, x + 0.021, y0 - 0.028, FH, ply)      # (sixty-five of them, seen by whoever drives by: no more corners than they need)
         if i < n - 1:
-            u = x + step; lo = 0.14 if u < OX0 - 0.02 or x > OX1 - 0.02 else OH + 0.045; T.box('field', x + 0.021, y0 - 0.034, lo, u - 0.021, y0 - 0.030, FH, side, 0); T.box('flank', x + 0.0205, y0 - 0.138, lo, x + 0.0225, y0 - 0.032, FH - 0.004, side, 0); T.box('flank', u - 0.0225, y0 - 0.138, max(lo, 0.14 if u < OX0 - 0.06 or u > OX1 + 0.06 else OH + 0.045), u - 0.0205, y0 - 0.032, FH - 0.004, side, 0)
-            if t < 0.68: T.box('led', u - 0.031, y0 - 0.037, lo + 0.01, u - 0.024, y0 - 0.0335, FH - 0.02, glow, 0)
+            u = x + step; lo = 0.14 if u < OX0 - 0.02 or x > OX1 - 0.02 else OH + 0.045; T.face('field', x + 0.021, lo, u - 0.021, FH, y0 - 0.034, side); flank = lambda q, z, turn: T.quad('flank', [(q, y0 - 0.139, z), (q, y0 - 0.032, z), (q, y0 - 0.032, FH - 0.004), (q, y0 - 0.139, FH - 0.004)][::turn], side); flank(x + 0.0220, lo, 1); flank(u - 0.0220, max(lo, 0.14 if u < OX0 - 0.06 or u > OX1 + 0.06 else OH + 0.045), -1)
+            if t < 0.68: T.face('led', u - 0.031, lo + 0.01, u - 0.024, FH - 0.02, y0 - 0.036, glow)
     for x0, x1, z0, z1, q in ((FX0 - 0.012, FX1 + 0.012, FH, FH + 0.022, 0.150), (FX0 - 0.012, OX0 - 0.05, 0, 0.14, 0.150), (OX1 + 0.05, FX1 + 0.012, 0, 0.14, 0.150)): T.box('edge', x0, y0 - q, z0, x1, y0, z1, black, 0.002, 0)
     # the inside of the opening: boards of oak, an edge of black steel before them, a black foot
     for s, x in ((1, OX0), (-1, OX1)):
@@ -47,7 +47,7 @@ def front(K, T, f, oak, ply, black, steel, **_):
     # its name: a dark red plate at the upper right, and a small one that hangs out over the sidewalk on the left
     red = K.paint('#8e1b22', 0.42); x, z = 2.55, 3.05; T.box('plate', x - 0.62, y0 - 0.20, z - 0.27, x + 0.62, y0 - 0.150, z + 0.27, red, 0.004); ink = K.paint('#f6f4ef', 0.5); xkit.letters(T, 'Levi’s', 'inter_700', 0.40, x, y0 - 0.200, z - 0.145, 0.008, ink)
     x, z = FX0 + 0.10, 2.62; T.box('arm', x - 0.018, y0 - 0.72, z + 0.02, x + 0.018, y0 - 0.14, z + 0.05, black, 0.003); [T.box('strap', x - 0.004, y0 + q, z - 0.05, x + 0.004, y0 + q + 0.02, z + 0.02, black, 0.001) for q in (-0.62, -0.28)]; T.box('blade', x - 0.022, y0 - 0.70, z - 0.33, x + 0.022, y0 - 0.20, z - 0.05, red, 0.003)
-    for h in (90, 270): xkit.letters(At(K, x, y0 - 0.45, h), 'Levi’s', 'inter_700', 0.165, 0, -0.022, z - 0.250, 0.004, ink)
+    for h in (90, 270): xkit.letters(At(K, x, y0 - 0.45, h), 'Levi’s', 'inter_700', 0.165, 0, -0.022, z - 0.250, 0.004, ink, fine=2, sides=False)
     for o in K.col['shell'].objects:
         if o not in before: o['part'] = 'front'
 
@@ -76,8 +76,8 @@ BAYS = [1.30 + 1.22 * i for i in range(9)]; X = 0.46      # the frames along the
 
 
 def sides(K, T, w, r, steel, oak, black, dark, **_):
-    G = {-1: [('jeans', BLUE[1], 4), ('shirt', REST[0], 4), ('jacket', BLUE[3], 3), 'stack', ('jeans', BLACK[0], 4), ('tee', REST[1], 4), ('jacket', BLUE[1], 3), ('jeans', BLUE[4], 4)], 1: ['stack', 'stack', ('jacket', BLUE[2], 3), ('flannel', REST[2], 3), ('jeans', BLUE[2], 4), 'stack', ('tee', REST[0], 4), ('jeans', BLACK[2], 4)]}
-    more = {-1: ['tee', 'flannel', 'jeans', None, 'jacket', 'jeans', 'tee', 'jacket'], 1: [None, None, 'jeans', 'tee', 'jacket', None, 'jeans', 'tee']}
+    G = {-1: [('jeans', BLUE[1], 4), ('shirt', REST[0], 4), ('trucker', BLUE[3], 3), 'stack', ('jeans', BLACK[0], 4), ('tee', REST[1], 4), ('trucker', BLUE[1], 3), ('jeans', BLUE[4], 4)], 1: ['stack', 'stack', ('trucker', BLUE[2], 3), ('flannel', REST[2], 3), ('jeans', BLUE[2], 4), 'stack', ('tee', REST[0], 4), ('jeans', BLACK[2], 4)]}
+    more = {-1: ['tee', 'flannel', 'jeans', None, 'trucker', 'jeans', 'tee', 'trucker'], 1: [None, None, 'jeans', 'tee', 'trucker', None, 'jeans', 'tee']}
     for s in (-1, 1):
         A = At(K, s * w, 0, 90 if s < 0 else 270); g = lambda y: y if s < 0 else -y; box = lambda n, a, b0, z0, b, b1, z1, m, e=0.002: A.box(n, min(g(a), g(b)), -b1, z0, max(g(a), g(b)), -b0, z1, m, e, 0)
         for y in BAYS: box('post', y - 0.016, X - 0.032, 0, y + 0.016, X, 2.18, steel); box('post', y - 0.016, 0.004, 0, y + 0.016, 0.03, 2.18, steel); [box('tie', y - 0.012, 0.03, z, y + 0.012, X - 0.032, z + 0.024, steel, 0.001) for z in (0.06, 2.156)]
@@ -126,7 +126,7 @@ def islands(K, T, w, r, steel, black, oak, ply, dark, **_):      # two low cases
         # a rail behind them, both sides of it free
         y2 = 4.62; x0, x1 = (s * 3.30, s * 1.30)[::1 if s < 0 else -1]; z = 1.42
         for px in (x0, x1): T.box('post', px - 0.014, y2 - 0.014, 0, px + 0.014, y2 + 0.014, z, steel, 0.002, 0); T.box('foot', px - 0.018, y2 - 0.24, 0, px + 0.018, y2 + 0.24, 0.018, steel, 0.002, 0)
-        K.pipe('rail', [(x0, y2, z), (x1, y2, z)], 0.013, steel, 10, res=1); K.block(min(x0, x1), y2 - 0.24, max(x0, x1), y2 + 0.24, 1.5); hold = []; n = 26; col = [('jacket', BLUE[4]), ('tee', REST[0]), ('jeans', BLUE[2]), ('hoodie', REST[4]), ('tee', REST[3]), ('jacket', BLUE[1])]; q = x0 + 0.08; t = 0
+        K.pipe('rail', [(x0, y2, z), (x1, y2, z)], 0.013, steel, 10, res=1); K.block(min(x0, x1), y2 - 0.24, max(x0, x1), y2 + 0.24, 1.5); hold = []; n = 26; col = [('trucker', BLUE[4]), ('tee', REST[0]), ('jeans', BLUE[2]), ('hoodie', REST[4]), ('tee', REST[3]), ('trucker', BLUE[1])]; q = x0 + 0.08; t = 0
         for g, (kind, c2) in enumerate(col if s < 0 else col[::-1]):
             xs = []
             for k in range(3 + g % 2): q += r.uniform(0.062, 0.105); xs.append(q); K.put(many(K, 'hung_' + kind), q, y2, z, 90 + r.gauss(0, 4), s=r.uniform(0.96, 1.03), solid=False, tint=shade(c2, r.uniform(0.95, 1.05)), id=f'B{int(s > 0)}_{g}_{k}')
@@ -155,8 +155,8 @@ def cage(K, T, r, steel, oak, black, dark, lens, denim, **_):      # the tailor'
         for i in range(27): K.put(own[(i * 18 // 27 + (j // 3)) % 18], x0 + 0.42 + i * 0.0725, yb, 1.085 + j * 0.066, 180, solid=False)
     T.box('leg', x0 + 0.38, yb - 0.01, 0, x0 + 0.42, yb + 0.03, 1.02, steel, 0.001); T.box('leg', x1 - 0.36, yb - 0.01, 0, x1 - 0.32, yb + 0.03, 1.02, steel, 0.001)
     machine(K, T, -0.86, y0 + 0.27, 0.995, black, steel, oak); K.put('till_shop', 0.62, y0 + 0.30, 0.995, h=4, solid=False); K.put('card_reader', 0.26, y0 + 0.14, 0.995, h=172, solid=False); K.put('bag_paper', 1.10, y0 + 0.32, 0.995, h=168, s=0.86, solid=False); pile(K, 'X9', 0, -0.32, y0 + 0.32, 0.996, 176, 2, BLUE[3]); T.box('mat', -0.72, y0 + 0.02, 0.995, -0.50, y0 + 0.20, 0.998, K.paint('#2f6b52', 0.8), 0.001)
-    for k, (kind, c, x) in enumerate((('jacket', BLUE[3], -0.98), ('jeans', BLUE[2], -0.42), ('jacket', BLUE[1], 0.10), ('jeans', BLUE[4], 0.56), ('jacket', BLACK[0], 1.02))): K.put('hung_' + kind if k == 1 else many(K, 'hung_' + kind), x, y1 - 0.42, 2.42 - 0.03, 180 + r.uniform(-14, 14), s=0.94, solid=False, tint=c, id=f'W_{k}_0')
-    K.pipe('rail', [(x0, y1 - 0.42, 2.39), (x1, y1 - 0.42, 2.39)], 0.012, steel, 10, res=1); K.mark('rack', 0, y1 - 0.2, 2.39, 180, id='W', sort='rail', w=2.5, holds=[[kind, x, round(y1 - 0.42, 3), 2.39, c] for kind, c, x in (('jacket', BLUE[3], -0.98), ('jeans', BLUE[2], -0.42), ('jacket', BLUE[1], 0.10), ('jeans', BLUE[4], 0.56), ('jacket', BLACK[0], 1.02))])
+    for k, (kind, c, x) in enumerate((('trucker', BLUE[3], -0.98), ('jeans', BLUE[2], -0.42), ('trucker', BLUE[1], 0.10), ('jeans', BLUE[4], 0.56), ('trucker', BLACK[0], 1.02))): K.put('hung_' + kind, x, y1 - 0.42, 2.42 - 0.03, 180 + r.uniform(-14, 14), s=0.94, solid=False, tint=c, id=f'W_{k}_0')
+    K.pipe('rail', [(x0, y1 - 0.42, 2.39), (x1, y1 - 0.42, 2.39)], 0.012, steel, 10, res=1); K.mark('rack', 0, y1 - 0.2, 2.39, 180, id='W', sort='rail', w=2.5, holds=[[kind, x, round(y1 - 0.42, 3), 2.39, c] for kind, c, x in (('trucker', BLUE[3], -0.98), ('jeans', BLUE[2], -0.42), ('trucker', BLUE[1], 0.10), ('jeans', BLUE[4], 0.56), ('trucker', BLACK[0], 1.02))])
     # the round sign over it
     B = At(K, -0.90, y0 - 0.03); R = 0.36; B.mesh('disc', [(R * math.cos(t), 0.0, 2.24 + R * math.sin(t)) for t in (math.tau * i / 48 for i in range(48))], [tuple(range(48))], black); B.mesh('disc', [(R * math.cos(t), 0.012, 2.24 + R * math.sin(t)) for t in (math.tau * i / 48 for i in range(48))], [tuple(reversed(range(48)))], black); white = K.glow('#fff8ee', 3.0)
     for a, b2 in ((0.318, 0.342), (0.262, 0.270)): B.mesh('ring', [(q * math.cos(t), -0.004, 2.24 + q * math.sin(t)) for q in (a, b2) for t in (math.tau * i / 48 for i in range(48))], [(i, (i + 1) % 48, 48 + (i + 1) % 48, 48 + i) for i in range(48)], white)
