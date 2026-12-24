@@ -216,7 +216,16 @@ class Bake:
                 cd = bpy.data.cameras.new(n); co = bpy.data.objects.new(n, cd); sc.collection.objects.link(co); cd.lens = c['lens']; cd.clip_start = 0.02; co.location = c['at']; co.rotation_euler = (Vector(c['look']) - Vector(c['at'])).to_track_quat('-Z', 'Y').to_euler(); sc.camera = co; r.filepath = str(out / f'{K.name}_{n}_{tod}.jpg'); bpy.ops.render.render(write_still=True)
 
 
-def denoise(a):      # the denoiser that comes with Blender, by way of its compositor
+def denoise(a, n=256, over=48):      # in strips that run into each other: the denoiser takes half a gigabyte for a million dots
+    h = len(a)
+    if h <= n * 1.5: return calm(a)
+    out, sum_ = np.zeros_like(a), np.zeros((h, 1, 1), 'f4')
+    for y in range(0, h, n):
+        y0, y1 = max(0, y - over), min(h, y + n + over); k = np.arange(y0, y1); w = np.minimum(1, np.minimum(np.where(y0 > 0, (k - y0 + 1) / (2 * over), 1), np.where(y1 < h, (y1 - k) / (2 * over), 1))).astype('f4')[:, None, None]; out[y0:y1] += calm(a[y0:y1]) * w; sum_[y0:y1] += w
+    return out / sum_
+
+
+def calm(a):      # the denoiser that comes with Blender, by way of its compositor
     h, w = a.shape[:2]; sc = bpy.data.scenes.new('dn'); r = sc.render; r.engine = 'CYCLES'; r.compositor_device = 'CPU'; r.resolution_x, r.resolution_y = w, h; r.threads_mode = 'FIXED'; r.threads = THREADS; g = bpy.data.node_groups.new('dn', 'CompositorNodeTree'); sc.compositing_node_group = g; g.interface.new_socket('Image', in_out='OUTPUT', socket_type='NodeSocketColor'); N, L = g.nodes, g.links; im = bpy.data.images.new('dn', w, h, float_buffer=True, alpha=True); im.colorspace_settings.name = 'Non-Color'
     b = np.ones((h, w, 4), 'f4'); b[..., :3] = a; im.pixels.foreach_set(b.ravel()); im.update(); n, d, out = N.new('CompositorNodeImage'), N.new('CompositorNodeDenoise'), N.new('NodeGroupOutput'); n.image = im; L.new(n.outputs[0], d.inputs[0]); L.new(d.outputs[0], out.inputs[0]); sc.view_settings.view_transform = 'Raw'; s = r.image_settings; s.file_format = 'OPEN_EXR'; s.color_depth = '32'; s.exr_codec = 'NONE'
     f = Path(bpy.app.tempdir or '/tmp') / ('dn%d.exr' % os.getpid()); r.filepath = str(f); bpy.ops.render.render(write_still=True, scene=sc.name); q = bpy.data.images.load(str(f)); q.colorspace_settings.name = 'Non-Color'; o = np.empty(w * h * 4, 'f4'); q.pixels.foreach_get(o); [bpy.data.images.remove(i) for i in (im, q)]; bpy.data.scenes.remove(sc); bpy.data.node_groups.remove(g); f.unlink(); give_back(); return np.maximum(0, o.reshape(h, w, 4)[..., :3])

@@ -5,7 +5,7 @@
 //   o.leaf(on)      the shut door of an opening, there or not
 // =====================================================================================
 const FRONTS = (() => {
-  const CELL = 56, cells = new Map(), T4 = new Float32Array(3), ball = new THREE.SphereGeometry(1, 7, 5), disc = new THREE.CircleGeometry(1, 12); let tris = 0; const made = [];
+  const CELL = 80, cells = new Map(), ball = new THREE.SphereGeometry(1, 7, 5), disc = new THREE.CircleGeometry(1, 12); let tris = 0; const made = [];
   // what a batch is made of, the way the graphics card wants it: places in meters, the rest in small whole numbers
   class Part {
     constructor() { this.n = 0; this.t = 0; this.L = []; }
@@ -13,15 +13,15 @@ const FRONTS = (() => {
     geom() {
       const n = this.n, pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), col = new Uint16Array(n * 4), mt = new Uint8Array(n * 4), ix = n < 65536 ? new Uint16Array(this.t) : new Uint32Array(this.t); let v = 0, t = 0; const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
       for (const [P, o] of this.L) {
-        const h = o.h * D2R, s = Math.sin(h), k = Math.cos(h), W = FRONTKIT.WALL, p = P.p.a, q = P.n.a, c = P.c.a, m = new Uint8Array(P.m.a.buffer), N = P.p.length / 3, turned = new Map();
+        const h = o.h * D2R, s = Math.sin(h), k = Math.cos(h), W = FRONTKIT.WALL, p = P.p.a, q = P.n.a, c = P.c.a, m = new Uint8Array(P.m.a.buffer), N = P.p.length / 3, turned = new Map(), way = h => Math.round(((h / 360 + 0.5) % 1 + 1) % 1 * 254 - 127) || 1, ahead = way(o.h), behind = way(o.h + 180);      // (which way the front and the back of it look, for the strips along its edges)
         for (let i = 0; i < N; i++) {
           const a = i * 3, x = p[a], y = p[a + 1], z = p[a + 2] - W, X = o.x - k * x + s * z, Y = o.up + y, Z = o.z + s * x + k * z, j = (v + i) * 3, e = (v + i) * 4; pos[j] = X; pos[j + 1] = Y; pos[j + 2] = Z; if (X < lo[0]) lo[0] = X; if (Y < lo[1]) lo[1] = Y; if (Z < lo[2]) lo[2] = Z; if (X > hi[0]) hi[0] = X; if (Y > hi[1]) hi[1] = Y; if (Z > hi[2]) hi[2] = Z;
-          nor[e] = (-k * q[a] + s * q[a + 2]) * 127; nor[e + 1] = q[a + 1] * 127; nor[e + 2] = (s * q[a] + k * q[a + 2]) * 127; col[e] = c[a] * 65535; col[e + 1] = c[a + 1] * 65535; col[e + 2] = c[a + 2] * 65535; mt[e] = m[i * 4]; mt[e + 1] = m[i * 4 + 1]; mt[e + 2] = m[i * 4 + 2];
+          const u = q[a], w = q[a + 1], d = q[a + 2], l2 = u * u + w * w + d * d, f = l2 < 0.5 ? 127 / Math.sqrt(l2) : 127; nor[e] = (-k * u + s * d) * f; nor[e + 1] = w * f; nor[e + 2] = (s * u + k * d) * f; nor[e + 3] = l2 > 0.5 ? 0 : l2 < 0.3 ? ahead : behind; col[e] = c[a] * 65535; col[e + 1] = c[a + 1] * 65535; col[e + 2] = c[a + 2] * 65535; mt[e] = m[i * 4]; mt[e + 1] = m[i * 4 + 1]; mt[e + 2] = m[i * 4 + 2];
           const g = m[i * 4 + 3]; if (g && m[i * 4] > 31) mt[e + 3] = Math.min(255, g + Math.round(o.up / 0.02)); else if (g) { let w = turned.get(g); if (w === undefined) { const r = (g - 1) / 253 * Math.PI, u = Math.sin(r), d = Math.cos(r); w = 1 + Math.round((((Math.atan2(-k * u + s * d, s * u + k * d) / Math.PI) % 1 + 1) % 1) * 253); turned.set(g, w); } mt[e + 3] = w; }      // (which way the grain runs; on a wall's surface: how high the edge is that the rain comes off, in fiftieths of a meter)
         }
         const I = P.i.a, M = P.i.length; for (let i = 0; i < M; i += 3) { ix[t + i] = v + I[i]; ix[t + i + 1] = v + I[i + 2]; ix[t + i + 2] = v + I[i + 1]; } v += N; t += M;      // (the town is told in mirrored coordinates: every triangle goes round the other way)
       }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); g.setAttribute('color', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(col, 4), 3, 0, true)); g.setAttribute('mt', new THREE.BufferAttribute(mt, 4)); g.setIndex(new THREE.BufferAttribute(ix, 1));
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); g.setAttribute('rim', g.attributes.normal); g.setAttribute('color', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(col, 4), 3, 0, true)); g.setAttribute('mt', new THREE.BufferAttribute(mt, 4)); g.setIndex(new THREE.BufferAttribute(ix, 1));
       g.boundingBox = new THREE.Box3(new THREE.Vector3(...lo), new THREE.Vector3(...hi)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere()); return g;
     }
   }
@@ -57,13 +57,15 @@ const FRONTS = (() => {
     // what glows: discs that shine down or up, bulbs, upright glasses. A lamp on a wall lights the ground before it as well
     const wall = FRONTKIT.WALL + 0.052, ground = (o.up > 0.1 ? CURB : 0) - o.up + 0.008, up = (x, y0, y1, w, uv) => shine.quad(at(x - w, y0, wall), at(x + w, y0, wall), at(x + w, y1, wall), at(x - w, y1, wall), uv, nw), pool = (x, z, r) => shine.quadUp(at(x - r, ground, z + r), at(x + r, ground, z + r), at(x + r, ground, z - r), at(x - r, ground, z - r), [0.502, 0, 0.998, 1]);
     for (const [x, y, z, r, kind, tall] of X.glow) { if (z < 0.5) { if (kind === 0) { up(x, y - 1.7, y + 0.02, 0.62, [0.004, 0, 0.496, 1]); pool(x, z + 0.25, 0.7); } else if (kind === 2) up(x, y + 1.1, y - 0.02, 0.5, [0.004, 0, 0.496, 1]); else if (kind === 1 || kind === 3) { up(x, y - 1.0 + (tall || 0) / 2, y + 1.0 + (tall || 0) / 2, 1.0, [0.502, 0, 0.998, 1]); pool(x, z + 0.4, 0.9); } } else if (kind === 0) pool(x, z, 1.25); const q = at(x, y, z); if (kind === 0 || kind === 2) { const m = new THREE.Matrix4().makeRotationX(kind ? -Math.PI / 2 : Math.PI / 2).scale(new THREE.Vector3(r, r, r)).setPosition(q[0], q[1], q[2]); glow.add(disc, m, WARM); } else if (kind === 1) glow.add(ball, new THREE.Matrix4().makeScale(r, r, r).setPosition(q[0], q[1], q[2]), WARM); else glow.cyl(q[0], q[1], q[2], r, tall, WARM); }
+    // the swan-neck lamps over its name (40_buildings.js) light the board and the wall round it
+    const S = o.sign; if (S && S.lamps) { const z = FRONTKIT.WALL + S.push + 0.012, m = (S.x - o.x) * o.dx + (S.z - o.z) * o.dz; for (const [e, y] of S.lamps) { const x = m + e, t = y - o.up + 0.05; shine.quad(at(x - 0.95, t - 1.7, z), at(x + 0.95, t - 1.7, z), at(x + 0.95, t, z), at(x - 0.95, t, z), [0.004, 0, 0.496, 1], nw); } }
   }
   // The fronts of one square, as they are seen from afar
   function* solid(c) {
     const { NONE } = FRONTKIT, P = new Part(), H = c.has.S; c.doors = c.doors.filter(q => q[1] === 'F'); const B = { see: new PB('glass'), wire: new PB('wire'), glow: new PB(), shine: new QB() }; for (const o of c.list) {
       const S = new PB('paint'), D1 = new PB('paint'), X = { see: new PB('glass'), wire: [], glow: [] }, f = o.room.front, [p, e] = f.door; FRONTKIT.front(o, S, NONE, X); lights(o, X.see, X, B); if (o.look.two) { const L = FRONTKIT.leaf(o, S, NONE, o.look.p0, true); if (!o.look.fixed) { o.look.fixed = 1; o.bars.panes.push(...L); } } FRONTKIT.leaf(o, D1, NONE, f.hinge !== 'l' ? e : p); P.add(S, o); c.doors.push([o, 'S', P.t, D1.i.length]); P.add(D1, o); yield;
     }
-    const M = stuff(); H.push(c.MS = show(P.geom(), mat, { cast: 1, far: 330 })); tris += P.t / 3; if (B.see.p.length) H.push(show(B.see.geom(true), M.see, { far: 180 })); if (B.wire.p.length) H.push(show(B.wire.geom(true), M.wire, { far: 130, order: 1 })); if (B.glow.p.length) H.push(show(B.glow.geom(true), glowMat, { far: 330 })); if (B.shine.count) H.push(show(B.shine.geom(), M.shine, { far: 150, order: 2, dark: 1 })); for (const o of c.list) { o._S = null; if (o.ajar) shut(c, o, false, 'S'); }
+    const M = stuff(); H.push(c.MS = show(P.geom(), mat, { cast: 1, far: 330 })); tris += P.t / 3; if (B.see.p.length) H.push(show(B.see.geom(true), M.see, { far: 180 })); if (B.wire.p.length) H.push(show(B.wire.geom(true), M.wire, { far: 130, order: 1 })); if (B.glow.p.length) H.push(show(B.glow.geom(true), glowMat, { far: bright(TOD), lamps: 1 })); if (B.shine.count) H.push(show(B.shine.geom(), M.shine, { far: 150, order: 2, dark: 1 })); for (const o of c.list) { o._S = null; if (o.ajar) shut(c, o, false, 'S'); }
   }
   // The small things on them: beads of rubber, hinges, handles, seams, weeds, the papers on the glass, the dirt at the foot of the wall
   function* fine(c) {
@@ -75,12 +77,14 @@ const FRONTS = (() => {
     const M = stuff(); if (P.n) { c.MF = show(P.geom(), mat, { cast: 1 }); SMALL.push(c.MF); H.push(c.MF); } if (paper.count) H.push(show(paper.geom(), M.paper, {})); if (dirt.count) H.push(show(dirt.geom(), M.dirt, { order: 1 })); for (const o of c.list) { o._F = null; if (o.ajar) shut(c, o, false, 'F'); }
   }
   const deaf = () => { const n = { push() { } }; return { see: FRONTKIT.NONE, wire: n, glow: n }; };
-  function show(g, m, o) { if (!g.boundingBox) { g.computeBoundingBox(); g.computeBoundingSphere(); } const q = new THREE.Mesh(g, m); q.receiveShadow = !o.dark; q.castShadow = !!o.cast; q.renderOrder = o.order || 0; world.add(q); SQ.part(q, o.far || 60); made.push(q); return q; }
+  function show(g, m, o) { if (!g.boundingBox) { g.computeBoundingBox(); g.computeBoundingSphere(); } const q = new THREE.Mesh(g, m); q.receiveShadow = !o.dark; q.castShadow = !!o.cast; q.renderOrder = o.order || 0; world.add(q); SQ.part(q, o.far || 60); if (o.lamps) SQ.parts[SQ.parts.length - 1].lamps = 1; made.push(q); return q; }
+  const bright = t => (t.night > 0 ? 330 : 90);      // (by day one sees no lamp from far off)
   function away(c, k) { for (const m of c.has[k]) { world.remove(m); m.geometry.dispose(); for (const L of [made, SMALL]) { const i = L.indexOf(m); if (i >= 0) L.splice(i, 1); } const i = SQ.parts.findIndex(q => q.m === m); if (i >= 0) SQ.parts.splice(i, 1); } c.has[k] = []; c['M' + k] = null; c[k] = 0; }
   // what panes, wires, papers, dirt and the light of lamps are made of
   let stuff_ = null; function stuff() {
     if (stuff_) return stuff_; const paper = std({ map: FRONTKIT.PAPER.tex, emissiveMap: FRONTKIT.PAPER.tex, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), lit = t => { paper.emissiveIntensity = t.night >= 1 ? 0.16 : t.night > 0 ? 0.07 : 0; }; NIGHT.hooks.push(lit); lit(TOD);      // (after dark the light of the room comes through them a little)
-    const shine = new THREE.MeshBasicMaterial({ ...ADDED, color: 0x000000, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), glare = t => { const n = t.night; if (n > 0 && !shine.map) { shine.map = FRONTKIT.SHINE(); shine.needsUpdate = true; } shine.color.setRGB(1.0, 0.70, 0.40).multiplyScalar(n >= 1 ? 0.30 : n > 0 ? 0.13 : 0); shine.visible = n > 0; }; NIGHT.hooks.push(glare); glare(TOD);      // (its picture is only made when it gets dark for the first time)
+    // (light on a wall makes what is there brighter, boards, bricks and all: it is multiplied in, not laid over like a fog)
+    const shine = new THREE.MeshBasicMaterial({ ...ADDED, blendSrc: THREE.DstColorFactor, color: 0x000000, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), glare = t => { const n = t.night; if (n > 0 && !shine.map) { shine.map = FRONTKIT.SHINE(); shine.needsUpdate = true; } shine.color.setRGB(1.0, 0.70, 0.40).multiplyScalar(n >= 1 ? 9 : n > 0 ? 1.2 : 0); shine.visible = n > 0; }; NIGHT.hooks.push(glare); glare(TOD);      // (its picture is only made when it gets dark for the first time)
     return stuff_ = { paper, shine, see: solidMat({ see: true }), wire: wireMat(), dirt: std({ map: FRONTKIT.GRIME(), transparent: true, depthWrite: false, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }) };
   }
   // Called before every picture of the town: makes what is wanted next, the nearest first, and no more of it in one go than a picture has time for; more where the player has just been put down. rush: all of it now
@@ -88,16 +92,16 @@ const FRONTS = (() => {
     if (!all) return; const x = -cam.position.x, z = cam.position.z, put = !(Math.hypot(x - eye[0], z - eye[1]) < 60); if (!put && !rush && idle > 0) { idle--; return; } eye[0] = x; eye[1] = z;
     const K = [0.45, 0.6, 0.75, 0.9, 1][clamp(POST.Q.level, 0, 4)], t0 = performance.now(), most = window.TEST ? 150 : put ? 30 : 3; for (; ;) {
       let c = null, k = '', best = 1e9; for (const q of all) { const d = off(q); if (!q.S && d < 330 * K + 60 && d < best) { best = d; c = q; k = 'S'; } if (!q.F && d < 60 * K + 36 && d + 25 < best) { best = d + 25; c = q; k = 'F'; } if (q.F === 2 && d > 220) away(q, 'F'); if (q.S === 2 && d > 330 * K + 320) away(q, 'S'); }
-      if (!c) { idle = 12; return; } if (!c['j' + k]) c['j' + k] = k === 'S' ? solid(c) : fine(c); try { while (!c['j' + k].next().done) if (!rush && performance.now() - t0 > most) return; } catch (e) { console.error('Fronts at ' + Math.round(c.x0) + ', ' + Math.round(c.z0), e); } c['j' + k] = null; c[k] = 2; if (!rush && performance.now() - t0 > most) return;
+      if (!c) { idle = window.TEST ? 0 : 12; return; } if (!c['j' + k]) c['j' + k] = k === 'S' ? solid(c) : fine(c); try { while (!c['j' + k].next().done) if (!rush && performance.now() - t0 > most) return; } catch (e) { console.error('Fronts at ' + Math.round(c.x0) + ', ' + Math.round(c.z0), e); } c['j' + k] = null; c[k] = 2; if (!rush && performance.now() - t0 > most) return;
     }
   }
   // the shut door of one front, taken out of its mesh or put back
   function shut(c, o, on, which) { for (const [q, k, a, n] of c.doors) { const m = q === o && (!which || k === which) && (k === 'S' ? c.MS : c.MF), I = m && m.geometry.index; if (!I || !n) continue; const keep = o['_' + k]; if (on === !keep) continue; if (on) { I.array.set(keep, a); o['_' + k] = null; } else { o['_' + k] = I.array.slice(a, a + n); I.array.fill(I.array[a], a, a + n); } const R = I.updateRange, e = Math.max(a + n, R.count < 0 ? 0 : R.offset + R.count); R.offset = R.count < 0 ? a : Math.min(a, R.offset); R.count = e - R.offset; I.needsUpdate = true; } }
   const WIRE = col(0x141516), WARM = col(0xffe0b0);
   function start() {
-    all = [...cells.values()];
-    const was = SQ.update; SQ.update = function (cam, ...a) { step(cam); return was.call(this, cam, ...a); }; SQ.rush = cam => step(cam, true);
+    all = [...cells.values()]; NIGHT.hooks.push(t => { for (const p of SQ.parts) if (p.lamps) p.far = bright(t); });
+    const was = SQ.update; SQ.update = function (cam, ...a) { step(cam); return was.call(this, cam, ...a); }; SQ.rush = cam => step(cam, true);      // (rush, for tests: everything near by at once)
   }
-  const mat = solidMat(); return { place, start, made, step, green, get tris() { return tris; } };
+  const mat = solidMat(); return { place, start, made, step, green, SQ, get tris() { return tris; } };
 })();
 FRONTS.place([...OPENINGS, ...NAMELESS]); FRONTS.start();

@@ -33,10 +33,10 @@ class House:
 
     # ------------------------------------------------------------------------- the shell
     # mats: {'front': m or (lower, upper, height), ...}; holes: [dict(wall, a0, a1, z0, z1, deep, reveal: what the sides of the opening are made of), ...]
-    def walls(H, mats, holes=(), reveal=None, deep=0.24):
+    def walls(H, mats, holes=(), reveal=None, deep=0.24):      # (every wall runs a little past its neighbors, the floor and the ceiling, behind them: where two only meet, a dot here and there stays open between them and the bright day shines through)
         K = H.K; w, d, h = K.w / 2, K.d, K.h
         for wall, m in mats.items():
-            lo, hi, zs = m if isinstance(m, tuple) else (m, m, None); a0, a1 = (-w, w) if wall in ('front', 'rear') else (0, d); mine = [q for q in holes if q['wall'] == wall]; A = sorted({a0, a1, *[q[k] for q in mine for k in ('a0', 'a1')]}); Z = sorted({0, h, *([zs] if zs else []), *[q[k] for q in mine for k in ('z0', 'z1')]}); V, F, M = [], [], []
+            lo, hi, zs = m if isinstance(m, tuple) else (m, m, None); a0, a1 = (-w - 0.012, w + 0.012) if wall in ('front', 'rear') else (-0.012, d + 0.012); mine = [q for q in holes if q['wall'] == wall]; A = sorted({a0, a1, *[q[k] for q in mine for k in ('a0', 'a1')]}); Z = sorted({-0.012, h + 0.012, *([zs] if zs else []), *[q[k] for q in mine for k in ('z0', 'z1')]}); V, F, M = [], [], []
             for i in range(len(A) - 1):
                 for j in range(len(Z) - 1):
                     u, v = (A[i] + A[i + 1]) / 2, (Z[j] + Z[j + 1]) / 2

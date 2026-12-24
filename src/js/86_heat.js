@@ -44,10 +44,11 @@ const HEAVY = (() => {
     if (H.out) {                   // done here: it climbs away, and is gone
       H.out += dt; const dx = H.x - P.x, dz = H.z - P.z, d = Math.hypot(dx, dz) || 1; H.x += dx / d * 34 * dt; H.z += dz / d * 34 * dt; H.y += 7 * dt; H.lx = H.x; H.lz = H.z; H.on = false; if (H.out > 7) { away(30); return; }
     } else {
-      const knows = far(H.lx, H.lz) < EYE || ground; if (knows) { H.kx = P.x; H.kz = P.z; }   // where it makes for: the player, while it has them or is told where they are; else round where it last had them
+      const roof = AFOOT && !!FOOT.room, knows = !roof && far(H.lx, H.lz) < EYE || ground;      // (whoever has gone into a store or a home is under its roof)
+      if (knows) { H.kx = P.x; H.kz = P.z; }   // where it makes for: the player, while it has them or is told where they are; else round where it last had them
       const tx = knows ? P.x : H.kx + Math.sin(H.age * 0.5) * 18, tz = knows ? P.z : H.kz + Math.cos(H.age * 0.5) * 18, dx = tx - H.lx, dz = tz - H.lz, d = Math.hypot(dx, dz), st = Math.min(d, (knows ? VL : V_SEARCH) * dt);
       if (d > 0.01) { H.lx += dx / d * st; H.lz += dz / d * st; let dh = Math.atan2(dx, dz) - H.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI; H.h += dh * Math.min(1, dt * 1.5); }
-      const on = far(H.lx, H.lz) < EYE; if (on && !H.on) { X.say('The helicopter has its light on you', 2.2, true); chime([233, 196]); } H.on = on; H.lost = on || ground ? 0 : H.lost + dt; if (H.lost > 45) H.out = 0.01;   // (three quarters of a minute with nobody seeing them: it gives up)
+      const on = !roof && far(H.lx, H.lz) < EYE; if (on && !H.on) { X.say('The helicopter has its light on you', 2.2, true); chime([233, 196]); } H.on = on; H.lost = on || ground ? 0 : H.lost + dt; if (H.lost > 45) H.out = 0.01;   // (three quarters of a minute with nobody seeing them: it gives up)
       const bx = H.lx - Math.sin(H.h) * 24, bz = H.lz - Math.cos(H.h) * 24, k = Math.min(1, dt * 1.3); H.x += (bx - H.x) * k; H.z += (bz - H.z) * k; H.y += (38 + LINKS.y(H.lx, H.lz) + Math.sin(H.age * 0.9) * 1.2 - H.y) * Math.min(1, dt * 0.8);
     }
     H.G.position.set(H.x, H.y, H.z); H.G.rotation.set(0.12, H.h, 0); H.rotor.rotation.y += dt * 26;

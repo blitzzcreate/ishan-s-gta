@@ -33,10 +33,10 @@ def strand(A, seed=1, long=0.9, size=0.050):      # one vine: over the rim at 0,
         x += r.uniform(-0.014, 0.014); z = -0.05 - long * (j + 0.5) / m; y = -0.055 - 0.012 * math.sin(j * 0.9); pts.append((x, y, z)); a = (1 if j % 2 else -1) * r.uniform(0.5, 1.35); f = Vector((math.sin(a) * 0.80, -0.30, -math.cos(a) * 0.75)).normalized(); s = Vector((math.cos(a), r.uniform(-0.3, 0.3), math.sin(a))).normalized(); heart(*B[r.randrange(3)], Vector((x, y, z)), f, (s - f * s.dot(f)).normalized(), size * r.uniform(0.75, 1.2) * (1 - 0.40 * j / m), Vector((0, -1, 0.35)))
     A.pipe('vine', pts[::2] + ([pts[-1]] if len(pts) % 2 == 0 else []), 0.0019, G[2], 4, 1); [A.mesh('leaf', V, F, g, smooth=True, sharp=80) for g, (V, F) in zip(G, B) if F]
 
-def snake(A, seed=1, n=17, high=0.36, wide=0.046, spread=0.11, z=0.14):      # stiff broad leaves with a pale edge that lean outward and arch
+def snake(A, seed=1, n=17, high=0.36, wide=0.046, spread=0.11, z=0.14, out_=1.0):      # stiff broad leaves with a pale edge that lean outward and arch (out_: how much; 0.25: a tall one that stands upright)
     K = A.K; r = random.Random(seed); leaf, edge = leafy(K, '#3f6242', 0.40), leafy(K, '#7d9058', 0.45); V, F, G = [], [], []; m = 4
     for i in range(n):
-        t = i * 2.39996 + r.uniform(-0.3, 0.3); q = spread * math.sqrt((i + 0.3) / n); hh = high * r.uniform(0.65, 1.05) * (1.15 - 0.4 * q / spread); lean = r.uniform(0.25, 0.85) * (0.4 + q / spread); w = wide * r.uniform(0.85, 1.15); c, s = math.cos(t), math.sin(t); tw = t + math.pi / 2 + r.uniform(-0.5, 0.5); tx, ty = math.cos(tw), math.sin(tw); k0 = len(V)
+        t = i * 2.39996 + r.uniform(-0.3, 0.3); q = spread * math.sqrt((i + 0.3) / n); hh = high * r.uniform(0.65, 1.05) * (1.15 - 0.4 * q / spread); lean = out_ * r.uniform(0.25, 0.85) * (0.4 + q / spread); w = wide * r.uniform(0.85, 1.15); c, s = math.cos(t), math.sin(t); tw = t + math.pi / 2 + r.uniform(-0.5, 0.5); tx, ty = math.cos(tw), math.sin(tw); k0 = len(V)
         for j in range(m + 1):
             u = j / m; ww = max(w * (0.50 + 1.15 * u) * (1 - u ** 3.0), 0.0006); out = q + lean * hh * u ** 1.7; X, Y, Z = c * out, s * out, z + hh * u * (1 - 0.14 * lean * u); fold = 0.22 * ww
             for k in (-1, -0.80, 0, 0.80, 1): V.append((X + tx * ww * k + c * fold * (1 - abs(k)), Y + ty * ww * k + s * fold * (1 - abs(k)), Z))

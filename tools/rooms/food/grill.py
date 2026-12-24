@@ -133,6 +133,7 @@ def bake(d, n_rays=12, far=45, shade=0.8, gain=1.0, only=None, where=None):     
     c = al * np.clip(many_, 0.14, 1.1) ** (shade * (1 + sss[..., None] * np.array([-0.30, 0.0, 0.25], np.float32))) * gain;      # (the shade in dough, bread, rice is warm: what light is left has gone through them)
     g = max(8, n // 64); tints = {}
     for q in d.L:
+        if q.get('lift', 1) != 1 and 'of' not in q and not q['borrow']: k = fill(q['U'], q['S'][1], n); c[k] = np.minimum(c[k] * q['lift'], 0.92)
         if q['tint'] and 'of' not in q and not q['borrow']: k = fill(q['U'], q['S'][1], n); c[k] = c[k] / np.array(lin(q['tint'][1])); tints[q['tint'][0]] = q['tint'][1]
     d.pics = dict(color=srgb8(spread(c.astype(np.float32), mask, g)), normal=(np.clip(spread((N3 * 0.5 + 0.5).astype(np.float32), mask, g), 0, 1) * 255 + 0.5).astype(np.uint8), rough=(np.clip(spread(np.repeat(rgh[..., None], 3, 2), mask, g), 0.03, 1) * 255 + 0.5).astype(np.uint8)[..., 0]); f = Path(where) if where else LIB / 'props' / d.base; f.mkdir(parents=True, exist_ok=True); d.dir_ = f
     for k, a in d.pics.items(): save8(a, f / f'food_{k}.png')

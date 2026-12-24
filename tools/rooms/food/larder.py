@@ -54,7 +54,7 @@ def ropes(L, rad, n=5, step=8.5):      # light tubes along lines, with picture c
 def loops(r, k, R, wide, length, mid=(0, 0), oval=0.12):      # lines that run round in a nest: R(i / k) how far out, wide: how much that changes on the way
     L = []
     for i in range(k):
-        q = R(i / max(1, k - 1), r); s = r.choice([-1, 1]) if r.random() < 0.12 else 1; m = max(8, int(length / 0.006)); a0 = r.uniform(0, TAU); t = np.linspace(0, 1, m); w = 1 + wide * noise(xyz(t * 2.2 + i * 3.7, 0), 1, 7) + 0.5 * wide * noise(xyz(t * 6 + i * 1.7, 0), 1, 8); a = a0 + s * t * length / max(0.012, q); e, f = r.normal(0, 0.09, 2) * max(q, 0.02) * 2.2; o = 1 + oval * r.normal(); L.append(arc(np.stack([mid[0] + e + q * w * np.cos(a) * o, mid[1] + f + q * w * np.sin(a) / o], 1), 5))
+        q = R(i / max(1, k - 1), r); s = r.choice([-1, 1]) if r.random() < 0.12 else 1; m = max(8, int(length / 0.006)); a0 = r.uniform(0, TAU); t = np.linspace(0, 1, m); w = 1 + wide * noise(xyz(t * 2.2 + i * 3.7, 0), 1, 7) + 0.5 * wide * noise(xyz(t * 6 + i * 1.7, 0), 1, 8); a = a0 + s * t * length / max(0.012, q); e, f = r.normal(0, 0.09, 2) * max(q, 0.02) * 2.2; o = 1 + oval * float(np.clip(r.normal(), -1.2, 1.2)); L.append(arc(np.stack([mid[0] + e + q * w * np.cos(a) * o, mid[1] + f + q * w * np.sin(a) / o], 1), 5))
     return L
 
 def stray(r, k, length, inside, curl=30.0):      # lines that lie about anyhow, in curls about so many mm wide
@@ -174,17 +174,24 @@ def sliced(name, rough=0.3, wet=0.14, sss=0.5, depth=2.0, tint=(1, 0.5, 0.3), bu
     s = Surf(name); n = s.noise(1.2, 3); w = s.attr('wet'); return s.out(s.tone(s.attr('col', 'c'), 0.5, 1.0, n.step(0.2, 0.8, 0.88, 1.12)), s.mix_f(rough + n * 0.15, wet, w), bump=n * bump, sss=sss, depth=depth, tint=tint, coat=coat, coat_rough=0.08)
 
 # ---- bitten off, cut through: takes a volume (V, F) out of a thing; the new face gets the surface mat (its inside)
-def carve(o, S, mat=None):
+def welded(me, out=False):      # points that lie in one place become one (a shape turned on the wheel has those at its axis many times over, a box those of its edges twice: like that nothing can be cut out of it, or with it); out: all faces look outward
+    bm = bmesh.new(); bm.from_mesh(me); k = len(bm.verts); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6); bmesh.ops.recalc_face_normals(bm, faces=bm.faces) if out else None; bm.to_mesh(me) if out or len(bm.verts) != k else None; bm.free(); return me
+
+def carve(o, S, mat=None):      # takes the volume S out of o; mat: the surface of the cut
+    welded(o.data); S = capped(*S[:2])[:2] if len(rimof(*S[:2])) else S[:2]
+    alone = not o.users_collection; bpy.context.scene.collection.objects.link(o) if alone else None      # (what is in no scene is never worked out: nothing would be cut)
     n = len(o.data.polygons); have = [q.name for q in o.data.materials]
     if mat and mat.name not in have: o.data.materials.append(mat)
-    ms = list(o.data.materials); cs = shape('cutter', *S[:2], mats=ms); cs.polygons.foreach_set('material_index', np.full(len(cs.polygons), [q.name for q in ms].index(mat.name) if mat else 0, np.int32)); c = bpy.data.objects.new('cutter', cs); bpy.context.scene.collection.objects.link(c); bpy.context.view_layer.update()      # (the new faces keep their number, so both have the same list of surfaces)
+    ms = list(o.data.materials); cs = welded(shape('cutter', *S[:2], mats=ms), True); cs.polygons.foreach_set('material_index', np.full(len(cs.polygons), [q.name for q in ms].index(mat.name) if mat else 0, np.int32)); c = bpy.data.objects.new('cutter', cs); bpy.context.scene.collection.objects.link(c); bpy.context.view_layer.update()      # (the new faces keep their number, so both have the same list of surfaces)
     for solver in ('MANIFOLD', 'FLOAT', 'EXACT'):      # (the quick ones first; a shape they cannot do comes back whole or empty)
         m = o.modifiers.new('b', 'BOOLEAN'); m.operation = 'DIFFERENCE'; m.object = c; m.solver = solver
         if solver == 'EXACT': m.material_mode = 'INDEX'
         k = o.modifiers.new('t', 'TRIANGULATE'); k.min_vertices = 5; bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg); o.modifiers.clear()
         if len(me.polygons) and len(me.polygons) != n: o.data = me; break
         bpy.data.meshes.remove(me)
-    bpy.data.objects.remove(c); return o
+    else:      # (none of them could, or nothing would be left: what lies inside goes, face by face)
+        V, F = points(o.data), faces(o.data); gone = np.where(inside_of((points(cs), faces(cs)), V[F].mean(1)))[0]; bm = bmesh.new(); bm.from_mesh(o.data); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[bm.faces[i] for i in gone], context='FACES'); bm.to_mesh(o.data); bm.free(); say('cut face by face:', o.name, len(gone), 'of', len(F))
+    bpy.context.scene.collection.objects.unlink(o) if alone else None; bpy.data.objects.remove(c); return o
 
 def bites(mid, along, R=21, k=3, seed=1, step=0.72, tall=0.13, h=1.6, arch=0.25):      # the mark of teeth: k round bites beside each other, across the direction `along` (degrees; what lies on that side of mid is gone). -> (V, F), a closed volume
     a = along * D2R; d, e = np.array([math.cos(a), math.sin(a)]), np.array([-math.sin(a), math.cos(a)]); r = rng(seed); W = (k * R * step + R + 14) * MM; (X, Y, Z), o = space([-W, -W, -0.02], [W, W, tall], h * MM); P = np.stack([X.ravel(), Y.ravel(), Z.ravel()], 1); D = np.full(X.shape, 9.0, np.float32)

@@ -5,9 +5,9 @@
 import math, random, sys, json
 from pathlib import Path
 from mathutils import Vector, Matrix
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent)); import parts as P, xkit as X
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent)); import parts as P, xkit
 from parts import At
-from garments.racks import shade, rail, pile, doll
+from garments.racks import shade, rail, pile, doll, many
 OX0, OX1, OH, WALL = -3.15, 3.05, 2.56, 0.30      # the opening, and how thick the wall is
 FX0, FX1, FH = -4.55, 4.55, 3.52      # the frame of fins round it
 ROOM = dict(w=9.4, d=14.8, h=3.55, front=dict(glass=[OX0, OX1], sill=0.0, head=OH, door=[OX0, OX1], hinge='l', wall=WALL, own=True, leaves=0), seed=17)
@@ -20,7 +20,7 @@ def two(m): q = json.loads(m['room']); q['two'] = 1; m['room'] = json.dumps(q); 
 
 
 def build(K):
-    w, d, h = K.w / 2, K.d, K.h; f = P.fixtures(K); P.ghosts(K, SIZES); T = At(K)
+    w, d, h = K.w / 2, K.d, K.h; f = P.fixtures(K); P.ghosts(K, SIZES); T = At(K); K.rows = {'hung_jeans', 'hung_jacket', 'hung_tee', 'hung_shirt', 'hung_flannel', 'hung_hoodie', 'fold_jeans', 'fold_tee'}
     m = dict(K=K, T=T, f=f, w=w, d=d, h=h, r=K.rnd, floor=K.mat('concrete_floor', tint='#d6c4a6', rough=0.62), white=K.paint('#f3f2ee', 0.88), wall=K.paint('#dcd9d2', 0.9), rear=K.paint('#bdb6a8', 0.9), black=K.paint('#17181a', 0.55), steel=K.paint('#1a1b1d', 0.40, 0.6), oak=K.mat('wood_oak', tint='#d9ae78'), ply=K.mat('wood_ply', tint='#e3cba2'), lens=K.glow('#fff4e4', 11.0), panel=K.glow('#fffaf2', 5.2), light=K.glow('#f4f7ff', 3.4), denim=K.mat('denim', tint='#4a6488'), mirror=K.paint('#eef0f0', 0.02, 1.0), dark=K.paint('#232426', 0.7))
     for part in (front, shell, ceiling, sides, pictures, islands, cage, rear_wall, cabins): part(**m)
     ways(K)
@@ -45,9 +45,9 @@ def front(K, T, f, oak, ply, black, steel, **_):
         for k in range(4): a = y0 - 0.02 + k * 0.155; T.box('board', min(x - s * 0.02, x + s * 0.006), a + 0.001, 0.14, max(x - s * 0.02, x + s * 0.006), min(0.30, a + 0.154), OH, oak, 0.0015, 2)
     T.box('edge', OX0 - 0.05, y0 - 0.150, OH, OX1 + 0.05, y0 - 0.02, OH + 0.045, steel, 0.002, 0); [T.box('board', OX0 + (OX1 - OX0) * i / 5 + 0.001, y0 - 0.02, OH - 0.004, OX0 + (OX1 - OX0) * (i + 1) / 5 - 0.001, 0.30, OH + 0.02, oak, 0.0015, 0) for i in range(5)]
     # its name: a dark red plate at the upper right, and a small one that hangs out over the sidewalk on the left
-    red = K.paint('#8e1b22', 0.42); x, z = 2.55, 3.05; T.box('plate', x - 0.62, y0 - 0.20, z - 0.27, x + 0.62, y0 - 0.150, z + 0.27, red, 0.004); ink = K.paint('#f6f4ef', 0.5); X.letters(T, 'Levi’s', 'inter_700', 0.40, x, y0 - 0.200, z - 0.145, 0.008, ink)
+    red = K.paint('#8e1b22', 0.42); x, z = 2.55, 3.05; T.box('plate', x - 0.62, y0 - 0.20, z - 0.27, x + 0.62, y0 - 0.150, z + 0.27, red, 0.004); ink = K.paint('#f6f4ef', 0.5); xkit.letters(T, 'Levi’s', 'inter_700', 0.40, x, y0 - 0.200, z - 0.145, 0.008, ink)
     x, z = FX0 + 0.10, 2.62; T.box('arm', x - 0.018, y0 - 0.72, z + 0.02, x + 0.018, y0 - 0.14, z + 0.05, black, 0.003); [T.box('strap', x - 0.004, y0 + q, z - 0.05, x + 0.004, y0 + q + 0.02, z + 0.02, black, 0.001) for q in (-0.62, -0.28)]; T.box('blade', x - 0.022, y0 - 0.70, z - 0.33, x + 0.022, y0 - 0.20, z - 0.05, red, 0.003)
-    for h in (90, 270): X.letters(At(K, x, y0 - 0.45, h), 'Levi’s', 'inter_700', 0.165, 0, -0.022, z - 0.250, 0.004, ink)
+    for h in (90, 270): xkit.letters(At(K, x, y0 - 0.45, h), 'Levi’s', 'inter_700', 0.165, 0, -0.022, z - 0.250, 0.004, ink)
     for o in K.col['shell'].objects:
         if o not in before: o['part'] = 'front'
 
@@ -89,11 +89,11 @@ def sides(K, T, w, r, steel, oak, black, dark, **_):
                 hold = []
                 for j, z in enumerate((0.16, 0.50, 0.84, 1.18, 1.52)):
                     box('shelf', y0 - 0.004, 0.01, z - 0.022, y1 + 0.004, X - 0.03, z, black, 0.001); box('lip', y0 - 0.004, X - 0.034, z - 0.030, y1 + 0.004, X - 0.028, z + 0.004, K.mat('wood_oak', tint='#d9ae78'), 0.001)
-                    for k in range(3): q = y0 + 0.205 + k * 0.385; c = (BLUE + BLACK)[(i * 5 + j * 2 + k * (3 if j % 2 else 1)) % 9]; n = r.randint(2, 3); pile(K, id, len(hold), s * (w - 0.215), q, z + 0.001, 90 if s < 0 else 270, n, c, 'fold_jeans', 0.047, fine=j == 2); hold.append(['jeans', round(s * (w - 0.45), 3), round(q, 3), z + 0.15, c])
+                    for k in range(3): q = y0 + 0.205 + k * 0.385; c = (BLUE + BLACK)[(i * 5 + j * 2 + k * (3 if j % 2 else 1)) % 9]; n = r.randint(2, 3); pile(K, id, len(hold), s * (w - 0.215), q, z + 0.001, 90 if s < 0 else 270, n, c, 'fold_jeans', 0.047, fine=j == 2 and k == 1); hold.append(['jeans', round(s * (w - 0.45), 3), round(q, 3), z + 0.15, c])
                 K.mark('rack', s * (w - X), (y0 + y1) / 2, 1.2, 270 if s < 0 else 90, id=id, sort='shelf', w=y1 - y0, holds=hold)
             else:
                 kind, c, n = a; two = more[s][i]; z = 1.78; hold = []
-                K.pipe('rail', [(xr, y0 - 0.01, z), (xr, y1 + 0.01, z)], 0.0125, steel, 10, res=1); L = [(kind, n - 1, c), (two, 3, (BLUE + REST)[(i * 3 + (s > 0)) % 11]), (kind, 2, (BLUE + BLACK)[(i * 2 + 3) % 9])]; hold = rail(K, id, xr, y0, y1, z, L, 0.052, out=(1, 90 if s < 0 else 270) if i == 2 else None, gaps=1, first=i == 0)
+                K.pipe('rail', [(xr, y0 - 0.01, z), (xr, y1 + 0.01, z)], 0.0125, steel, 10, res=1); L = [(kind, n - 1, c), (two, 3, (BLUE + REST)[(i * 3 + (s > 0)) % 11]), (kind, 2, (BLUE + BLACK)[(i * 2 + 3) % 9])]; hold = rail(K, id, xr, y0, y1, z, L, 0.052, out=(1, 90 if s < 0 else 270) if i == 2 else None, gaps=1, first=False)
                 K.mark('rack', s * (w - X), (y0 + y1) / 2, z, 270 if s < 0 else 90, id=id, sort='rail', w=y1 - y0, holds=hold)
                 if i % 2: q, t = (('sneakers', '#f4f2ec'), ('chunky', '#17181b'), ('ankle', '#7a4a2a'))[(i // 2 + (s > 0)) % 3]; K.put('ware_' + q, s * (w - 0.24), y0 + 0.36, 0.09, (90 if s < 0 else 270) + r.uniform(-14, 14), solid=False, tint=t, id=f'Z{id}_0_0'); pile(K, 'Y%s%d' % ('L' if s < 0 else 'Q', i), 0, s * (w - 0.22), y0 + 0.86, 0.09, 90 if s < 0 else 270, 3, BLUE[i % 6], 'fold_jeans', 0.047, fine=False)
                 box('foot', y0 - 0.004, 0.01, 0.06, y1 + 0.004, X - 0.03, 0.088, black, 0.001)
@@ -129,7 +129,7 @@ def islands(K, T, w, r, steel, black, oak, ply, dark, **_):      # two low cases
         K.pipe('rail', [(x0, y2, z), (x1, y2, z)], 0.013, steel, 10, res=1); K.block(min(x0, x1), y2 - 0.24, max(x0, x1), y2 + 0.24, 1.5); hold = []; n = 26; col = [('jacket', BLUE[4]), ('tee', REST[0]), ('jeans', BLUE[2]), ('hoodie', REST[4]), ('tee', REST[3]), ('jacket', BLUE[1])]; q = x0 + 0.08; t = 0
         for g, (kind, c2) in enumerate(col if s < 0 else col[::-1]):
             xs = []
-            for k in range(3 + g % 2): q += r.uniform(0.062, 0.105); xs.append(q); K.put('hung_' + kind + '_side', q, y2, z, 90 + r.gauss(0, 4), s=r.uniform(0.96, 1.03), solid=False, tint=shade(c2, r.uniform(0.95, 1.05)), id=f'B{int(s > 0)}_{g}_{k}')
+            for k in range(3 + g % 2): q += r.uniform(0.062, 0.105); xs.append(q); K.put(many(K, 'hung_' + kind), q, y2, z, 90 + r.gauss(0, 4), s=r.uniform(0.96, 1.03), solid=False, tint=shade(c2, r.uniform(0.95, 1.05)), id=f'B{int(s > 0)}_{g}_{k}')
             hold.append([kind, round(sum(xs) / len(xs), 3), y2, z, c2])
         K.mark('rack', (x0 + x1) / 2, y2, z, 0, id='B%d' % (s > 0), sort='rail', both=1, w=abs(x1 - x0), holds=hold)
     doll(K, 'M1', 'doll_j', -1.20, 2.92, 0.301, 172, (BLUE[2], REST[0], BLUE[1], '#f4f2ec')); doll(K, 'M2', 'doll_k', -0.72, 3.22, 0.301, 196, (WARM[0], BLUE[4], '#17181b')); doll(K, 'M3', 'doll_e', 0.76, 2.90, 0.301, 170, (REST[1], BLACK[0], '#f4f2ec')); doll(K, 'M4', 'doll_l', 1.22, 3.22, 0.301, 192, (BLUE[4], REST[0], BLACK[0], '#4a2e1f'))
@@ -150,17 +150,17 @@ def cage(K, T, r, steel, oak, black, dark, lens, denim, **_):      # the tailor'
     for x in (-1.02, -0.52): stool(K, x, y0 - 0.02, steel, oak)
     # thread by the hundred, in the order of the rainbow, on a slanting board behind the bench
     RAIN = ['#f1ece0', '#e9d9a8', '#e0b13c', '#d9822b', '#c4452c', '#9a1f26', '#7a2a4a', '#5a3a78', '#33427e', '#2f5f9a', '#3f8a9a', '#2f7a5a', '#5d8a3a', '#8b8f3a', '#7b553b', '#4a2e1f', '#8c8d8e', '#2b2c31']
-    yb = y0 + 1.16; T.box('board', x0 + 0.36, yb, 1.02, x1 - 0.30, yb + 0.02, 1.62, K.mat('wood_ply', tint='#d9bd90'), 0.002, 0); K.block(x0 + 0.36, yb - 0.1, x1 - 0.30, yb + 0.1, 1.6); own = [P.own(K, 'spool%d' % i, lambda A, q=q: A.turn('spool', [[0.0, -0.044], [0.0130, -0.044], [0.0145, -0.036], [0.0145, -0.010], [0.0120, -0.003]], 0, 0, 0, K.paint(q, 0.62), 6)) for i, q in enumerate(RAIN)]
+    yb = y0 + 1.32; T.box('board', x0 + 0.36, yb, 1.02, x1 - 0.30, yb + 0.02, 1.62, K.mat('wood_ply', tint='#d9bd90'), 0.002, 0); K.block(x0 + 0.36, yb - 0.1, x1 - 0.30, yb + 0.1, 1.6); own = [P.own(K, 'spool%d' % i, lambda A, q=q: A.turn('spool', [[0.0, -0.044], [0.0130, -0.044], [0.0145, -0.036], [0.0145, -0.010], [0.0120, -0.003]], 0, 0, 0, K.paint(q, 0.62), 6)) for i, q in enumerate(RAIN)]
     for j in range(8):
         for i in range(27): K.put(own[(i * 18 // 27 + (j // 3)) % 18], x0 + 0.42 + i * 0.0725, yb, 1.085 + j * 0.066, 180, solid=False)
     T.box('leg', x0 + 0.38, yb - 0.01, 0, x0 + 0.42, yb + 0.03, 1.02, steel, 0.001); T.box('leg', x1 - 0.36, yb - 0.01, 0, x1 - 0.32, yb + 0.03, 1.02, steel, 0.001)
     machine(K, T, -0.86, y0 + 0.27, 0.995, black, steel, oak); K.put('till_shop', 0.62, y0 + 0.30, 0.995, h=4, solid=False); K.put('card_reader', 0.26, y0 + 0.14, 0.995, h=172, solid=False); K.put('bag_paper', 1.10, y0 + 0.32, 0.995, h=168, s=0.86, solid=False); pile(K, 'X9', 0, -0.32, y0 + 0.32, 0.996, 176, 2, BLUE[3]); T.box('mat', -0.72, y0 + 0.02, 0.995, -0.50, y0 + 0.20, 0.998, K.paint('#2f6b52', 0.8), 0.001)
-    for k, (kind, c, x) in enumerate((('jacket', BLUE[3], -0.98), ('jeans', BLUE[2], -0.42), ('jacket', BLUE[1], 0.10), ('jeans', BLUE[4], 0.56), ('jacket', BLACK[0], 1.02))): K.put('hung_' + kind + ('' if k in (0, 1, 3) else '_side'), x, y1 - 0.42, 2.42 - 0.03, 180 + r.uniform(-14, 14), s=0.94, solid=False, tint=c, id=f'W_{k}_0')
+    for k, (kind, c, x) in enumerate((('jacket', BLUE[3], -0.98), ('jeans', BLUE[2], -0.42), ('jacket', BLUE[1], 0.10), ('jeans', BLUE[4], 0.56), ('jacket', BLACK[0], 1.02))): K.put('hung_' + kind if k == 1 else many(K, 'hung_' + kind), x, y1 - 0.42, 2.42 - 0.03, 180 + r.uniform(-14, 14), s=0.94, solid=False, tint=c, id=f'W_{k}_0')
     K.pipe('rail', [(x0, y1 - 0.42, 2.39), (x1, y1 - 0.42, 2.39)], 0.012, steel, 10, res=1); K.mark('rack', 0, y1 - 0.2, 2.39, 180, id='W', sort='rail', w=2.5, holds=[[kind, x, round(y1 - 0.42, 3), 2.39, c] for kind, c, x in (('jacket', BLUE[3], -0.98), ('jeans', BLUE[2], -0.42), ('jacket', BLUE[1], 0.10), ('jeans', BLUE[4], 0.56), ('jacket', BLACK[0], 1.02))])
     # the round sign over it
     B = At(K, -0.90, y0 - 0.03); R = 0.36; B.mesh('disc', [(R * math.cos(t), 0.0, 2.24 + R * math.sin(t)) for t in (math.tau * i / 48 for i in range(48))], [tuple(range(48))], black); B.mesh('disc', [(R * math.cos(t), 0.012, 2.24 + R * math.sin(t)) for t in (math.tau * i / 48 for i in range(48))], [tuple(reversed(range(48)))], black); white = K.glow('#fff8ee', 3.0)
     for a, b2 in ((0.318, 0.342), (0.262, 0.270)): B.mesh('ring', [(q * math.cos(t), -0.004, 2.24 + q * math.sin(t)) for q in (a, b2) for t in (math.tau * i / 48 for i in range(48))], [(i, (i + 1) % 48, 48 + (i + 1) % 48, 48 + i) for i in range(48)], white)
-    X.letters(B, 'ALTERATIONS', 'inter_700', 0.072, 0, -0.003, 2.215, 0.004, white, space=1.08); X.letters(B, 'and repairs', 'inter_700', 0.046, 0, -0.003, 2.145, 0.004, white); K.mark('order', 0.55, y0 - 0.62, 0.995, 0, at=[0.4, y0 + 0.12]); K.mark('stand', 0.45, y0 + 0.80, 0, 180, role='clerk')
+    xkit.letters(B, 'ALTERATIONS', 'inter_700', 0.072, 0, -0.003, 2.215, 0.004, white, space=1.08); xkit.letters(B, 'and repairs', 'inter_700', 0.046, 0, -0.003, 2.145, 0.004, white); K.mark('order', 0.55, y0 - 0.62, 0.995, 0, at=[0.4, y0 + 0.12]); K.mark('stand', 0.45, y0 + 0.92, 0, 180, role='clerk')
     for x in (-0.7, 0.2, 0.9): K.lamp('spot', x, y0 + 0.3, 2.70, lm=520, k=3300, deg=70, soft=0.7, r=0.03, aim=(x * 0.9, y0 + 0.35, 0.95)); T.turn('can', [[0.0, -0.002], [0.030, -0.002], [0.032, 0.0], [0.032, 0.09], [0.0, 0.092]], x, y0 + 0.3, 2.66, black, 14); T.turn('lens', [[0.0, -0.0035], [0.026, -0.0035]], x, y0 + 0.3, 2.66, lens, 12)
 
 
@@ -190,7 +190,7 @@ def rear_wall(K, T, w, h, rear, oak, black, steel, light, r, f, **_):      # a w
         K.pipe('rail', [(x0, y - 0.327, zr), (x1, y - 0.327, zr)], 0.013, steel, 10, res=1); K.block(x0, y - 0.55, x1, y, 1.3); hold = []; q = x0 + 0.06; id = 'E%d' % (s > 0)
         for g, (kind, c) in enumerate((('jeans', BLUE[1]), ('jeans', BLUE[4]), ('jeans', BLACK[1]), ('jeans', WARM[2]))):
             xs = []
-            for k in range(4): q += r.uniform(0.070, 0.115); xs.append(q); K.put('hung_jeans_side', q, y - 0.327, zr, 90 + r.gauss(0, 4), s=r.uniform(0.97, 1.02), solid=False, tint=shade(c, r.uniform(0.94, 1.06)), id=f'{id}_{g}_{k}')
+            for k in range(4): q += r.uniform(0.070, 0.115); xs.append(q); K.put(many(K, 'hung_jeans'), q, y - 0.327, zr, 90 + r.gauss(0, 4), s=r.uniform(0.97, 1.02), solid=False, tint=shade(c, r.uniform(0.94, 1.06)), id=f'{id}_{g}_{k}')
             hold.append([kind, round(sum(xs) / 4, 3), round(y - 0.327, 3), zr, c])
         K.mark('rack', x, y - 0.55, zr, 0, id=id, sort='rail', w=1.7, holds=hold)
 
@@ -216,6 +216,6 @@ def cabins(K, T, w, d, h, r, wall, white, black, steel, oak, denim, mirror, lens
 
 def ways(K):
     W = lambda *p: K.mark('way', 0, 0, pts=[list(q) for q in p]); a, b, c = (0.0, 1.55), (0.0, 5.6), (0.0, 7.25)
-    W((0.0, 0.0), a, (0.0, 3.8), b, c); W(a, (-3.62, 1.75), (-3.66, 3.8), (-3.62, 5.6), (-3.55, 8.4), (-3.45, 10.4), (-1.95, 10.75)); W(a, (3.62, 1.75), (3.66, 3.8), (3.62, 5.6), (3.55, 8.4), (3.45, 10.4), (1.95, 10.75)); W((-3.62, 5.6), b, (3.62, 5.6)); W((-1.95, 10.75), (0.0, 11.05), (1.95, 10.75)); W((0.0, 11.05), (-0.02, 12.45)); W((-2.9, 12.45), (-0.02, 12.45), (2.86, 12.45)); [W((x, 12.45), (x, 13.85)) for x in (-2.9, -0.02, 2.86)]; W((1.95, 10.75), (1.72, 9.6), (1.72, 8.86), (0.45, 8.86)); W((-1.7, 7.3), c, (1.7, 7.3))
+    W((0.0, 0.0), a, (0.0, 3.8), b, c); W(a, (-3.62, 1.75), (-3.66, 3.8), (-3.62, 5.6), (-3.55, 8.4), (-3.45, 10.4), (-1.95, 10.75)); W(a, (3.62, 1.75), (3.66, 3.8), (3.62, 5.6), (3.55, 8.4), (3.45, 10.4), (1.95, 10.75)); W((-3.62, 5.6), b, (3.62, 5.6)); W((-1.95, 10.75), (0.0, 11.05), (1.95, 10.75)); W((0.0, 11.05), (-0.02, 12.45)); W((-2.9, 12.45), (-0.02, 12.45), (2.86, 12.45)); [W((x, 12.45), (x, 13.85)) for x in (-2.9, -0.02, 2.86)]; W((1.95, 10.75), (1.72, 9.6), (1.72, 8.96), (0.45, 8.96)); W((-1.7, 7.3), c, (1.7, 7.3))
     for x, y, h in ((-3.6, 2.4, 270), (-3.6, 6.8, 270), (3.6, 3.0, 90), (3.6, 7.6, 90), (-2.4, 5.35, 180), (2.4, 2.25, 0), (3.0, 10.75, 0)): K.mark('idle', x, y, 0, h, role='browse')
     K.mark('idle', 0.55, 7.35, 0, 0, role='queue', n=1); K.mark('idle', 0.9, 6.5, 0, 0, role='queue', n=2); K.mark('stand', 0.6, 6.0, 0, 190, role='clerk'); K.mark('seat', -1.02, 8.03, 0.742, 0, sort='stool', at=[-1.02, 7.5]); K.mark('seat', -0.52, 8.03, 0.742, 0, sort='stool', at=[-0.52, 7.5])

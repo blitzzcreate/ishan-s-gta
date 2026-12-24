@@ -52,8 +52,8 @@ void surf( vec2 u, out vec3 col, out float h, out float ro ) {
  vec3 b = mix( vec3( 0.55, 0.53, 0.50 ), vec3( 0.70, 0.67, 0.62 ), t ) * ( 0.86 + 0.28 * n ) + ( g - 0.5 ) * 0.05; b += vec3( 0.05, 0.0, -0.04 ) * ( hs( id + 8.0 ) - 0.5 );
  col = mix( vec3( 0.30, 0.285, 0.26 ) * ( 0.8 + 0.4 * n ), b, in1 ); h = mix( 0.12, 0.62 + 0.14 * ( hs( id + 5.0 ) - 0.5 ) + 0.16 * ( n - 0.5 ), smoothstep( 1.0, 7.0, d ) ); ro = mix( 0.98, 0.84, in1 );
 }`, { aniso: 16 });
-  // ---- bricks: ten to a course, thirty courses to two meters; the height says what is brick and what is mortar
-  surface('brick', 1024, 5.0, `
+  // ---- bricks: ten to a course, thirty courses to two meters; the height says what is brick and what is mortar (for the showroom alone: the walls out in the streets are photographed, 17_walls.js)
+  surface('brick', 512, 2.5, `
 void surf( vec2 u, out vec3 col, out float h, out float ro ) {
  vec2 q = u * vec2( 10.0, 30.0 ); float row = floor( q.y ); q.x += mod( row, 2.0 ) * 0.5; vec2 id = vec2( mod( floor( q.x ), 10.0 ), row ), f = fract( q ), e = min( f, 1.0 - f ) * vec2( 203.0, 67.7 );
  float w = ( fb( u * 70.0, 70.0 ) - 0.5 ) * 7.0, in1 = smoothstep( 3.5, 7.5, min( e.x, e.y ) + w ), t = hs( id + 3.0 ), n = fb( u * 46.0 + id * 0.37, 46.0 ), g = hs( floor( u * 1024.0 ) ), dark = step( 0.90, hs( id + 11.0 ) );

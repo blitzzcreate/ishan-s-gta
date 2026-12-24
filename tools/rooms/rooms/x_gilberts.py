@@ -75,6 +75,11 @@ def case(K, T, slats, steel, chrome, black, dark, glass, inside, strip, rnd, **_
     [F.put('pastry_bagel', a0 + 1.95 + (i % 7) * 0.13, 0.36 + (i // 7) * 0.13, 0.742, rnd.uniform(0, 360), solid=False) for i in range(14)]
     for i, n_ in enumerate(('food_sandwich', 'food_bagel', 'food_sandwich', 'food_sandwich', 'food_bagel', 'food_sandwich', 'food_cheesecake')): F.put(n_, a0 + 0.36 + i * 0.6, 0.5, 1.0, 180 + rnd.uniform(-25, 25), 0.92, solid=False)      # what one can have at once on the upper shelf
     [F.put('food_salad', a0 + x, 0.44, z0 + 0.004, rnd.uniform(0, 360), 1.15, solid=False) for x in (0.81, 2.85)]
+    # on top of it: a second till, bags to take things home in, a small slate with the dish of the day
+    F.put('till', a1 - 0.62, 0.52, z1, 176, solid=False); F.put('card_reader', a1 - 0.98, 0.4, z1, 186, solid=False); [F.put(W_.name(K, 'bag'), a1 - 1.5 - i * 0.24, 0.62, z1, 180 + (6, -12)[i], solid=False) for i in range(2)]; F.put('basket_bread', a0 + 1.7, 0.5, z1, 24, 1.3, solid=False)
+    B = F.at(a0 + 0.62, 0.42, 176, z1); tilt = lambda c, d=0.0: 0.09 * c / 0.32 - d; B.quad('slate', [(-0.2, 0.0, 0.004), (0.2, 0.0, 0.004), (0.2, tilt(0.32), 0.32), (-0.2, tilt(0.32), 0.32)], K.paint('#17191a', 0.8, name='slate')); B.quad('slate', [(0.2, 0.004, 0.004), (-0.2, 0.004, 0.004), (-0.2, tilt(0.32) + 0.004, 0.32), (0.2, tilt(0.32) + 0.004, 0.32)], black); chalk = [K.paint(c, 0.95, name='chalk') for c in ('#efe9da', '#e8b9c4', '#efe9da', '#bfe0c8', '#f0d98a')]
+    for j, (c, l, r_, h_) in enumerate(((0.265, -0.13, 0.12, 0.022), (0.21, -0.16, 0.15, 0.026), (0.155, -0.12, 0.14, 0.026), (0.105, -0.15, 0.05, 0.018), (0.055, -0.03, 0.09, 0.024))):
+        n = 9; [B.quad('chalk', [(l + (r_ - l) * i / n, tilt(c, 0.0015), c + h_ * (0.2 if i % 3 else 0.0)), (l + (r_ - l) * (i + 0.62) / n, tilt(c, 0.0015), c + h_ * (0.0 if i % 2 else 0.25)), (l + (r_ - l) * (i + 0.7) / n, tilt(c + h_, 0.0015), c + h_ * (1.0 if i % 2 else 0.75)), (l + (r_ - l) * (i + 0.1) / n, tilt(c + h_, 0.0015), c + h_ * (0.8 if i % 3 else 1.0))], chalk[j]) for i in range(n) if (i * 7 + j) % 5]
     q = F.p((a0 + a1) / 2 + 0.6, dp + 0.55); K.mark('stand', q.x, q.y, 0, 180, role='cook')
 
 

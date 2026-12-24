@@ -11,7 +11,7 @@ def cook(name):      # dishes/<name>.py has a make(); small things live together
 TMP = HERE.parent.parent.parent.parent / 't' / 'work' / 'pics'      # pictures of what is being tried out
 if __name__ == '__main__':
     name, a = sys.argv[1], sys.argv[2:]; o = dict(q.split('=', 1) for q in a if '=' in q); D = cook(name); say(name, 'built:', sum(len(q.data.polygons) for q in D.C['hi'].objects), 'faces in full,', {s: sum(tris(q['S'][1]) for q in D.L if s in q['stages']) for s in D.stages}, 'light')
-    if name not in HEROES and 'full' not in a: D.size = min(D.size, 768)      # (in the page these have 512 dots: a little more than that is baked, for smooth edges)
+    if name not in HEROES and 'full' not in a: D.size = min(D.size, 768)      # (what is ordered most has 1024 dots for all its stages, the others 768)
     if 'draft' in a: D.draft = 1; D.size //= 2; o.setdefault('rays', 6)      # (half the dots, half the rays: to see whether it is right)
     st = [s if s else '' for s in o['stage'].split(',')] if 'stage' in o else [s for s in ('', '_b', '_c', '_bite') if s in D.stages]; kw = dict(spp=int(o.get('spp', 16)), res=tuple(int(v) for v in o.get('res', '600x450').split('x')), dist=float(o.get('dist', 0.45)), down=float(o.get('down', 40)), side=float(o.get('side', 0)), light=o.get('light', 'table'), expo=float(o.get('expo', 0)))
     if 'aim' in o: kw['aim'] = tuple(float(v) for v in o['aim'].split(','))

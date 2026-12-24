@@ -56,7 +56,16 @@ def one(name, pics=True):
     s.save(d / 'look.png')
 
 
+ROW = {n: 140 if n.startswith('fold') else 330 for n in ('hung_jeans', 'hung_jacket', 'hung_tee', 'hung_shirt', 'hung_flannel', 'hung_hoodie', 'hung_blouse', 'hung_dress', 'hung_slip', 'hung_skirt', 'hung_knit', 'hung_cable', 'fold_jeans', 'fold_tee', 'fold_knit', 'fold_cable')}
+def row(n):      # the one seen from the side once more, with half its triangles: for walls with hundreds of them
+    s = LIB / 'props' / (n + '_side')
+    with bpy.data.libraries.load(str(s / 'prop.blend')) as (a, b): b.objects = list(a.objects)
+    o = b.objects[0]; bpy.context.scene.collection.objects.link(o); o = (cloth.thin if n.startswith('fold') else cloth.lighter)(o, ROW[n]); o.name = 'prop'; o.data.calc_loop_triangles(); d = LIB / 'props' / (n + '_row'); d.mkdir(parents=True, exist_ok=True); m = json.loads((s / 'meta.json').read_text()); m.update(what=m['what'] + ', of hundreds', tris=len(o.data.loop_triangles))
+    bpy.data.libraries.write(str(d / 'prop.blend'), {o}, fake_user=True, compress=True); (d / 'meta.json').write_text(json.dumps(m)); print('%s_row: %d triangles, of %d' % (n, m['tris'], json.loads((s / 'meta.json').read_text())['tris']), flush=True); bpy.data.objects.remove(o)
+
+
 if __name__ == '__main__':
+    if '--rows' in sys.argv: [row(n) for n in ROW]; sys.exit()
     names = [m for a in sys.argv[1:] if not a.startswith('--') for m in (a, a + '_side') if m in MAKE]      # (the one for the rail, seen from the side, is made of the same settled cloth)
     for n in names:
         try: one(n, '--quick' not in sys.argv)

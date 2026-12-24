@@ -621,7 +621,7 @@ poke | Chirashi bowl | Fish over rice | 25
 = To drink
 tea/green | Green tea | A pot | 3.5
 beer | Japanese lager | Cold, tall glass | 8
-wine_white | Cold sake | A glass, dry | 11
+wine_white | Cold sake | Dry, by the cup | 11
 soda | Cola | Cold | 3.5`,
 
     sushi: `
@@ -643,7 +643,7 @@ cup/matcha | Matcha ice cream | Two scoops | 8
 = To drink
 tea/green | Sencha | A pot | 4
 beer | Japanese lager | Tall glass | 8.5
-wine_white | Junmai sake | Cold, in a wine glass | 14
+wine_white | Junmai sake | Cold, in a small cup | 14
 cocktail/clear | Yuzu highball | Whisky, soda, citrus | 14`,
 
     ramen: `
@@ -663,7 +663,7 @@ cup/matcha | Matcha ice cream | Two scoops | 7
 beer | Japanese lager | Cold | 8
 tea/green | Green tea | Hot | 3.5
 soda/green | Melon soda | Very green | 5
-wine_white | Cold sake | A glass | 10`,
+wine_white | Cold sake | By the cup | 10`,
 
     poke: `
 = Bowls

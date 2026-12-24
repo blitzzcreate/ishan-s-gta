@@ -1,9 +1,9 @@
 // =====================================================================================
 // What the buildings of the towns look like in life, read off street photographs, by the number each has on the map. Made by tools/walls/houses.py; whoever finds something wrong may well change it here.
-//   w: what the wall is made of (17_walls.js: WALL.of) and its color in daylight; l: the street floor, where that is another; o: a second material, and where: b every other bay, h bands, t the top floor, c a corner, g the gable;
+//   w: what the wall is made of (17_walls.js: WALL.of) and its color in daylight; l: the street floor, where that is another; o: a second material, and where: b every other bay, h bands, t the top floor (t2, t3: the upper two, three, above a cornice), c a corner, g the gable;
 //   f: a band along the ground and how high it is (m); p: the piers between shop windows and how wide they are (m); n: window frames: w white, d dark, b bronze, o wood; g: what the windows are like: store (shop windows), punched, ribbon,
 //   curtain, bays; c: the top edge: p plain, s stepped, d deep, m metal; k: a canopy of s steel, w wood, g glass; a: awnings: sh slanting, do domed, st striped; r: rails of b bars, g glass, w white; b: balconies, 0 none to 3 many;
-//   s: floors; h: height (m); t: roof: f flat, g gable, h hip, m mansard, s shed, and its color; e: the street floor: s shop windows, w windows, p parking, c closed, a arcade; i: lamps on the wall; q: how sure (left out: sure)
+//   s: floors; h: height (m); t: roof: f flat, g gable, h hip, m mansard, s shed, and its color; e: the street floor: s shop windows, w windows, p parking, c closed, a arcade; i: lamps on the wall; m: 0: no sloping band round its top, whatever the map says; q: how sure (left out: sure)
 // =====================================================================================
 const HOUSES = (() => {
   const T = {
@@ -23,7 +23,7 @@ const HOUSES = (() => {
       '107390587': { w: ['boards', '#4f5f5c'], f: ['conc', '#8d8a84', 0.6], n: 'o', g: 'p', c: ['p', '#b9b6a8'], r: 'b', s: 1, h: 5.5, t: ['g', '#3f3d3a'], e: 'w' },
       '107390683': { w: ['brick', '#9aa0a0'], o: ['conc', '#d8d8d2', 'h'], f: ['conc', '#6a6e70', 1.0], g: 'p', c: ['p', '#d8d8d2'], s: 4, h: 16.0, t: 'f', e: 'c' },
       '182469070': { w: ['brick', '#8a5a44'], p: ['brick', '#8a5a44', 0.6], n: 'b', g: 's', c: ['m', '#2a2624'], s: 1, h: 6.5, t: ['m', '#2f3340'], e: 'w' },
-      '182469400': { w: ['brick', '#5e4038'], o: ['panel', '#b5b2a4', 't'], f: ['conc', '#a8a49c', 0.6], p: ['brick', '#5e4038', 0.8], n: 'd', g: 'p', c: ['m', '#3a302c'], k: ['s', '#222222'], r: 'b', b: 1, s: 5, h: 17.0, t: 'f', e: 's' },
+      '182469400': { w: ['brick', '#5e4038'], o: ['panel', '#a3a39c', 't3'], f: ['conc', '#a8a49c', 0.6], p: ['brick', '#5e4038', 0.8], n: 'd', g: 'p', c: ['m', '#3a302c'], k: ['s', '#222222'], r: 'b', b: 1, s: 5, h: 17.0, t: 'f', e: 's' },
       '294377660': { w: ['boards', '#d9cfa8'], n: 'w', g: 's', c: ['p', '#f0eee6'], a: ['sh', '#1f4fa8'], s: 1, h: 4.2, t: 'f', e: 'w' },
       '296406642': { w: ['panel', '#9a958c'], f: ['conc', '#5f6d78', 1.0], n: 'd', g: 'r', c: ['p', '#4a4844'], k: ['w', '#4a4640'], s: 1, h: 4.0, t: 'f', e: 'w' },
       '300167241': { w: ['painted', '#e4e0d4'], o: ['shingle', '#7a4a30', 't'], n: 'd', g: 's', c: ['p', '#e4e0d4'], s: 1, h: 6.0, t: ['m', '#7a4a30'], e: 'w' },
@@ -74,7 +74,7 @@ const HOUSES = (() => {
       '31928105': { w: ['brick', '#9a5a44'], o: ['stucco', '#c2a98a', 'b'], n: 'd', g: 's', c: ['p', '#6a4034'], a: ['sh', '#d0153c'], s: 1, h: 6.0, t: ['f', '#7a746c'], e: 's' },
       '31928107': { w: ['stucco', '#e8e2d0'], l: ['painted', '#1f2022'], f: ['boards', '#1f2022', 0.8], n: 'd', g: 's', c: ['p', '#e8e2d0'], s: 1, h: 5.0, t: ['h', '#5a5148'], e: 's' },
       '31991800': { w: ['brick', '#9a6650'], n: 'd', g: 's', s: 1, h: 5.5, t: ['m', '#8a8680'], e: 's', q: 0.4 },
-      '33613068': { w: ['stucco', '#cbc7bd'], o: ['ledge', '#77685a', 'b'], f: ['ledge', '#77685a', 0.8], p: ['ledge', '#77685a', 0.8], n: 'd', g: 's', c: ['p', '#3a2a22'], k: ['w', '#3a2a22'], s: 1, h: 6.0, t: ['f', '#8a847c'], e: 's', i: 1 },
+      '33613068': { m: 0, w: ['stucco', '#cbc7bd'], o: ['ledge', '#77685a', 'b'], f: ['ledge', '#77685a', 0.8], p: ['ledge', '#77685a', 0.8], n: 'd', g: 's', c: ['p', '#3a2a22'], k: ['w', '#3a2a22'], s: 1, h: 6.0, t: ['f', '#8a847c'], e: 's', i: 1 },
       '33613070': { w: ['panel', '#9a8a72'], n: 'd', g: 'p', s: 1, h: 3.5, t: ['f', '#d8d6d0'], e: 'w', q: 0.4 },
       '33613083': { w: ['panel', '#c4c3be'], l: ['brick', '#3f3b39'], p: ['brick', '#3f3b39', 0.8], n: 'd', g: 'p', c: ['d', '#6a3a2a'], k: ['s', '#1f1f20'], r: 'b', b: 2, s: 7, h: 23.0, t: ['s', '#6a3a2a'], e: 's' },
       '33967668': { w: ['brick', '#a5563f'], o: ['ribs', '#d6cdb6', 't'], p: ['brick', '#a5563f', 0.8], n: 'd', g: 's', k: ['s', '#d6cdb6'], s: 1, h: 5.0, t: ['m', '#d6cdb6'], e: 's' },
@@ -107,7 +107,7 @@ const HOUSES = (() => {
       '87786710': { w: ['boards', '#b39f78'], n: 'w', g: 'p', c: ['p', '#efe9da'], s: 2, h: 8.0, t: ['g', '#5a5148'], e: 'w' },
       '90045100': { w: ['boards', '#5c5e62'], l: ['boards', '#5c5e62'], f: ['painted', '#6a6c70', 0.6], n: 'd', g: 's', c: ['p', '#6a6c70'], s: 1, h: 5.0, t: ['f', '#6a625c'], e: 's', i: 1 },
       '90045101': { w: ['painted', '#d8d0bc'], n: 'w', g: 's', a: ['sh', '#1f6a4a'], s: 1, h: 4.5, t: ['f', '#7a746c'], e: 's' },
-      '90045102': { w: ['stucco', '#d8d6cc'], o: ['stucco', '#a39a74', 'c'], f: ['stucco', '#8a8268', 0.6], n: 'd', g: 's', c: ['p', '#4a3a34'], k: ['s', '#3a3430'], s: 1, h: 6.0, t: ['g', '#4a4644'], e: 's' },
+      '90045102': { m: 0, w: ['stucco', '#d8d6cc'], o: ['stucco', '#a39a74', 'c'], f: ['stucco', '#8a8268', 0.6], n: 'd', g: 's', c: ['p', '#4a3a34'], k: ['s', '#3a3430'], s: 1, h: 6.0, t: ['g', '#4a4644'], e: 's' },
       '90045105': { w: ['painted', '#e9e7e1'], o: ['boards', '#8a8d90', 't'], n: 'd', g: 's', s: 1, h: 6.0, t: ['g', '#232325'], e: 's' },
       '90082895': { w: ['stucco', '#d9d6ce'], o: ['panel', '#3a3e4a', 't'], n: 'd', g: 's', c: ['p', '#2a2c34'], a: ['sh', '#8c2a26'], s: 1, h: 5.0, t: ['f', '#6a625c'], e: 's' },
       '90082896': { w: ['brick', '#8e5a48'], o: ['stucco', '#c9b48f', 'b'], n: 'd', g: 'p', s: 1, h: 5.0, t: ['g', '#5a5148'], e: 'w' },
@@ -119,7 +119,7 @@ const HOUSES = (() => {
       '90866350': { w: ['boards', '#c4a677'], o: ['boards', '#8a6a48', 'h'], n: 'w', g: 'r', c: ['d', '#5a4432'], s: 2, h: 8.0, t: ['s', '#5a4c3e'], e: 'w' },
       '90866354': { w: ['boards', '#c4a677'], o: ['boards', '#8a6a48', 'h'], n: 'w', g: 'r', c: ['d', '#5a4432'], s: 2, h: 8.0, t: ['s', '#5a4c3e'], e: 'w' },
       '90866346': { w: ['shingle', '#b9894e'], o: ['boards', '#e6ddc4', 'b'], n: 'w', g: 'p', c: ['p', '#efe9da'], r: 'w', b: 1, s: 4, h: 14.0, t: ['g', '#6a8a6c'], e: 'w' },
-      '95188115': { w: ['stucco', '#d9d0bc'], o: ['brick', '#9a5448', 'b'], p: ['brick', '#9a5448', 1.0], n: 'd', g: 'p', c: ['p', '#8a6a58'], s: 1, h: 4.0, t: ['f', '#7a746c'], e: 'w' },
+      '95188115': { m: 0, w: ['stucco', '#d9d0bc'], o: ['brick', '#9a5448', 'b'], p: ['brick', '#9a5448', 1.0], n: 'd', g: 'p', c: ['p', '#8a6a58'], s: 1, h: 4.0, t: ['f', '#7a746c'], e: 'w' },
       '95188127': { w: ['boards', '#bfb6a0'], n: 'w', g: 'p', s: 1, h: 3.8, t: ['h', '#6a6660'], e: 'w' },
       '99048287': { w: ['boards', '#b39f78'], n: 'w', g: 'p', s: 1, h: 3.5, t: ['g', '#5a5148'], e: 'w', q: 0.3 },
       '99048289': { w: ['brick', '#80463a'], o: ['panel', '#e6e2d6', 'h'], f: ['conc', '#9a948a', 0.6], n: 'w', g: 'p', c: ['p', '#e6e2d6'], s: 2, h: 10.0, t: ['g', '#55524e'], e: 'w' },
@@ -168,7 +168,7 @@ const HOUSES = (() => {
       '301434315': { w: ['boards', '#b3a58c'], o: ['boards', '#8a8478', 'b'], n: 'w', g: 'p', c: ['p', '#e9e5da'], r: 'b', b: 1, s: 3, h: 9.5, t: ['g', '#55524e'], e: 'w', q: 0.3 },
       '301434316': { w: ['boards', '#b3a58c'], o: ['boards', '#8a8478', 'b'], n: 'w', g: 'p', c: ['p', '#e9e5da'], r: 'b', b: 1, s: 3, h: 9.5, t: ['g', '#55524e'], e: 'w', q: 0.3 },
       '301434317': { w: ['boards', '#b3a58c'], o: ['boards', '#8a8478', 'b'], n: 'w', g: 'p', c: ['p', '#e9e5da'], r: 'b', b: 1, s: 3, h: 9.5, t: ['g', '#55524e'], e: 'w', q: 0.3 },
-      '296802875': { w: ['block', '#d4d2cc'], o: ['painted', '#9a3a34', 'c'], n: 'd', g: 's', k: ['s', '#4a3a32'], s: 1, h: 5.0, t: ['f', '#8a847c'], e: 's', i: 1 },
+      '296802875': { m: 0, w: ['block', '#d4d2cc'], o: ['painted', '#9a3a34', 'c'], n: 'd', g: 's', k: ['s', '#4a3a32'], s: 1, h: 5.0, t: ['f', '#8a847c'], e: 's', i: 1 },
       '301306599': { w: ['stucco', '#d3c4a8'], n: 'd', g: 's', c: ['p', '#e6dcc8'], k: ['s', '#2f4f8a'], s: 1, h: 7.0, t: ['g', '#8a847c'], e: 's' },
       '309374393': { w: ['stucco', '#d3c4a8'], o: ['stucco', '#b39a7c', 'b'], n: 'd', g: 's', c: ['p', '#e6dcc8'], k: ['s', '#2f4f8a'], s: 1, h: 8.0, t: ['f', '#8a847c'], e: 's' },
       '309374394': { w: ['brick', '#8e4e3c'], o: ['panel', '#cfc3aa', 't'], n: 'd', g: 'c', s: 3, h: 13.0, t: ['f', '#c8c6c0'], e: 'w', q: 0.3 },
@@ -352,7 +352,7 @@ const HOUSES = (() => {
       '192567198': { w: ['boards', '#a89880'], f: ['conc', '#8d877c', 0.3], n: 'w', g: 'p', c: ['p', '#d8cdb8'], a: ['sh', '#2f7a5a'], s: 2, h: 8.0, t: 'f', e: 's' },
       '192567199': { w: ['boards', '#c4bcaa'], l: ['ledge', '#8a7a68'], o: ['boards', '#9a9690', 'b'], p: ['ledge', '#8a7a68', 0.7], n: 'w', g: 'p', c: ['p', '#d8d2c4'], k: ['g', '#5a6064'], r: 'w', b: 2, s: 4, h: 13.0, t: 'f', e: 's', i: 1 },
       '192567201': { w: ['stucco', '#a9aba9'], n: 'd', g: 's', c: ['p', '#d8d8d4'], a: ['sh', '#6a6e74'], s: 1, h: 5.5, t: 'f', e: 's', i: 1 },
-      '192567202': { w: ['painted', '#9a9c9a'], f: ['conc', '#c4b498', 0.6], n: 'd', g: 's', c: ['p', '#e4e2dc'], k: ['s', '#e4e2dc'], a: ['do', '#4a4a4c'], r: 'b', s: 1, h: 5.5, t: 'f', e: 's' },
+      '192567202': { m: 0, w: ['painted', '#9a9c9a'], f: ['conc', '#c4b498', 0.6], n: 'd', g: 's', c: ['p', '#e4e2dc'], k: ['s', '#e4e2dc'], a: ['do', '#4a4a4c'], r: 'b', s: 1, h: 5.5, t: 'f', e: 's' },
       '192567203': { w: ['brick', '#9a5a44'], f: ['conc', '#8d877c', 0.3], p: ['brick', '#9a5a44', 0.6], n: 'd', g: 's', c: ['s', '#6b625c'], k: ['g', '#2c3036'], s: 1, h: 6.0, t: 'f', e: 's', i: 1 },
       '192567204': { w: ['painted', '#e2ded2'], o: ['ledge', '#8a7a68', 'g'], f: ['brick', '#9a5a44', 0.4], n: 'd', g: 's', r: 'b', s: 1, h: 5.5, t: ['g', '#6a3e34'], e: 's' },
       '192568972': { w: ['brick', '#a4a4a0'], f: ['conc', '#8d877c', 0.3], n: 'w', g: 'c', c: ['p', '#a4a4a0'], s: 3, h: 13.0, t: 'f', e: 'p' },

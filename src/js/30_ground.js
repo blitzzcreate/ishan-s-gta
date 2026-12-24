@@ -53,8 +53,9 @@ const SLABS = `{ vec2 z = vec2( 0.61, 0.305 ), sq = vGP.xz / z; sq.x += mod( flo
   vec2 sj = clamp( ( min( sf + sw, 0.0045 ) - max( sf - sw, - 0.0045 ) ) / ( 2.0 * sw ), 0.0, 1.0 ); diffuseColor.rgb *= mix( vec3( 1.0 ), ( 0.86 + 0.24 * h.x ) * mix( vec3( 1.035, 1.0, 0.95 ), vec3( 0.97, 1.0, 1.03 ), h.y ), clamp( 0.25 / sw - 0.2, 0.0, 1.0 ) ) * ( 1.0 - 0.62 * ( 1.0 - ( 1.0 - sj.x ) * ( 1.0 - sj.y ) ) ); }`;
 const MT = {
   asphalt: surfMat('asphalt', { color: 0xdcdce0, far: 0.55, wet: 1, side: DS }), lot: surfMat('asphalt', { color: 0xfffbf4, far: 0.7, wet: 0.9, side: DS }),
-  gutter: surfMat('concrete', { color: 0xaeaca4, far: 0.6, wet: 1.15, side: DS }), paverRoad: surfMat('paver', { color: 0xcf9d86, turn: false, far: 0.4, wet: 0.9, side: DS }),
+  gutter: surfMat('concrete', { color: 0xaeaca4, far: 0.6, wet: 1.15, side: DS }), paverRoad: surfMat('paver', { color: 0xc4a08e, turn: false, far: 0.4, wet: 0.9, side: DS }),
   curb: surfMat('concrete', { color: 0xe4e2da, far: 0.5, wet: 0.45, side: DS }), walk: surfMat('concrete', { color: 0xd9d5cb, far: 0.6, wet: 0.55, side: DS }),
+  brick: surfMat('paver', { color: 0xbe8a76, turn: false, far: 0.5, wet: 0.7, side: DS }),      // (the red sidewalks of Main Street in Old Bellevue)
   paverwalk: surfMat('paver', { color: 0xd9b7a2, turn: false, far: 0.45, wet: 0.55, side: DS }), pave: surfMat('concrete', { color: 0xd3cec3, far: 0.6, wet: 0.55, side: DS, extra: SLABS }),
   gravel: surfMat('gravel', { far: 0.4, side: DS }), sand: surfMat('sand', { far: 0.35, side: DS }), dirt: surfMat('dirt', { far: 0.7, wet: 0.95, side: DS }),
   lawn: surfMat('grass', { color: 0xf2fae0, far: 0.5, tint2: 0xf2e6b0, side: DS }), park: surfMat('grass', { color: 0xe2efd0, far: 0.6, tint2: 0xeadfa8, side: DS }),
@@ -67,7 +68,7 @@ const MT = {
 for (const m of [MT.far, MT.hill]) Object.assign(m.userData.surf, { uHomes: homesU, uHomes2: homes2U, uSide: sideU });
 addFlat(D.road.asphalt, 0, MT.asphalt, 1 / 2.7); addFlat(D.road.lot, 0, MT.lot, 1 / 2.7); addFlat(D.road.gutter, 0, MT.gutter, 1 / 3.2); addFlat(D.road.paver, 0, MT.paverRoad, 1 / 1.7);
 yield;
-const UV = { curb: 1 / 3.2, island: 1 / 3.2, walk: 1 / 3.2, paverwalk: 1 / 1.7, pave: 1 / 4.8, gravel: 1 / 2, sand: 1 / 3, dirt: 1 / 3, lawn: 1 / 2.6, park: 1 / 2.6, grass: 1 / 2.6, median: 1 / 2.6, scrub: 1 / 3, far: 1 / 2.6 };
+const UV = { curb: 1 / 3.2, island: 1 / 3.2, walk: 1 / 3.2, paverwalk: 1 / 1.7, brick: 1 / 1.7, pave: 1 / 4.8, gravel: 1 / 2, sand: 1 / 3, dirt: 1 / 3, lawn: 1 / 2.6, park: 1 / 2.6, grass: 1 / 2.6, median: 1 / 2.6, scrub: 1 / 3, far: 1 / 2.6 };
 for (const k in UV) addFlat(k !== 'far' ? D.surf[k] : FAR_LAKE.length ? D.far.map((p, i) => i ? p : p.concat(FAR_LAKE.map(q => q[0]))) : D.far, CURB, MT[k], UV[k]);
 // round: the upper edge turns over into the top (its normals do), so that a curb catches the light along its lip
 function wallLines(lines, y0, y1, mat, uvs, round) {
@@ -138,7 +139,11 @@ yield; MT.paintW = paintMat(0xf2f2ec); MT.paintY = paintMat(0xe0a512);
   const J = new Ribbon();
   for (const e of D.foot.edges) {
     if (e.k !== 0 || e.s !== 0) continue; const P = pairs(e.pts), cum = cumLen(P), L = cum[cum.length - 1], w = (e.w || 2.2) - 0.25;
-    for (let s = 0.75; s < L; s += 1.52) { const q = pointAt(P, cum, s); if (onRoad(q[0], q[1])) continue; const r = rightOf(q[2]); J.seg([q[0] - r[0] * w / 2, q[1] - r[1] * w / 2], [q[0] + r[0] * w / 2, q[1] + r[1] * w / 2], 0.022, CURB + 0.004); }
+    // (e.j: how far the concrete goes on to the right and to the left of the walk at each joint, in fifths of a meter: there the joints run on, and others along the street make slabs of it)
+    let n = 0, was = null; for (let s = 0.75; s < L; s += 1.52, n += 2) {
+      const q = pointAt(P, cum, s); if (onRoad(q[0], q[1])) { was = null; continue; } const r = rightOf(q[2]), far = i => Math.max(w / 2, (parseInt(e.j && e.j[n + i] || '0', 36) || 0) / 5 - 0.03), at = (A, o) => [A.q[0] + A.r[0] * o, A.q[1] + A.r[1] * o], now = { q, r, a: far(0), b: far(1) };
+      J.seg(at(now, -now.b), at(now, now.a), 0.022, CURB + 0.004); if (was) for (const [k, sd] of [['a', 1], ['b', -1]]) for (let o = w / 2 + 0.1; o < Math.min(was[k], now[k]) - 0.5; o += 1.52) J.seg(at(was, o * sd), at(now, o * sd), 0.022, CURB + 0.004); was = now;
+    }
   }
   J.mesh(lineMat({ color: 0x57544d, roughness: 1 }), -1);
 }

@@ -114,7 +114,7 @@ def windows(K, wall, trim, white, black, f, AE, AC, AN, **_):      # the walls t
     S.leaves(AC, a0 + wd, a1 - wd, 2.60 - wd, 0.15, gold, walnut, K.paint('#2a2724', 0.35, 0.8, name='iron'), True, 0.115, 0.52, 0.12, 0.17, pull='thumb', panel=True)
     g = dict(a=I.xy(-a1 + 0.1, -0.012), b=I.xy(-a0 - 0.1, -0.012), z0=0.55, z1=2.42); K.kept['panes'].append(g)
     [I.box('pilaster', x - 0.13, -0.07, 0, x + 0.13, 0, H - 0.30, trim, 0.006, caps=(0, 0)) for x in (-0.29, -2.96)]; I.prism('bulkhead', 0, [(-0.24, H), (-0.24, H - 0.26), (-0.215, H - 0.29), (-0.03, H - 0.29), (0, H - 0.33), (0.02, H - 0.33), (0.02, H)], -3.25, 0.01, trim, 0.006)
-    P.exit_sign(I, f, -1.64, 2.79); K.put('chalkboard_easel', 0.75, 0.42, h=20, solid=True) if 0 else None; I.box('mat', -a1 - 0.05, -1.25, 0, -a0 + 0.05, -0.08, 0.009, K.paint('#1c1c1d', 0.95, name='mat'), 0.004)
+    P.exit_sign(I, f, -1.64, 2.79); I.box('mat', -a1 - 0.05, -1.25, 0, -a0 + 0.05, -0.08, 0.009, K.paint('#1c1c1d', 0.95, name='mat'), 0.004)
     # a landscape between the first two bays, a small framed sheet at the other pillar (pictures of our own)
     I = S.inner(AN, T); P.board(I, 'art3', -4.075, 1.72, 0.62, 0.50, K.paint('#d8d2c4', 0.6, name='canvas'), b=-0.07, frame=0.012, deep=0.03)
 
@@ -185,7 +185,7 @@ def sign(K, A, cream, f):      # the name in an arch over the door: letters on a
 # ------------------------------------------------------------------------- behind the bar
 PLANK = ('#a08274', '#8d7062', '#b3978a', '#7d6256', '#bfa597', '#8a736a')
 def boards(K, BW, black, wall, oak, white, tile, rnd, **_):      # dark boards, each a little different, up to the ceiling; under them white tiles; the menu stands on them in small letters on rails
-    mats = [K.mat('wood_walnut', tint=c, rough=1.15, turn=90) for c in PLANK]; L = BW.long; hi, foot, A0 = 3.10, 1.70, 2.99; BW.face('behind', 0, foot, L, H, 0.012, black)
+    mats = [K.mat('wood_walnut', tint=c, rough=1.15, turn=90) for c in PLANK]; L = BW.long; hi, foot, A0 = 3.10, 1.70, 2.99; BW.face('behind', A0, foot, L, H, 0.012, black); BW.face('behind', 0, hi - 0.055, A0, H, 0.012, black)
     z = foot; h = 0.0905
     while z < H - 0.01:
         a = 0.0 if z >= hi - 0.05 else A0; z1 = min(H, z + h)
@@ -199,29 +199,32 @@ def boards(K, BW, black, wall, oak, white, tile, rnd, **_):      # dark boards, 
         for i in range(12): z = 3.06 - i * 0.108; S.slat(BW, 'rail', a0, z - 0.012, a1, z, 0.024, rail, 0.0012)
     letter_tiles(K, BW, rows)
 
-def menu():      # what is on the wall: real drinks, set anew in our own words and order
-    return [('Espresso', ['DOPPIO', 'MACCHIATO', 'CORTADO', 'CAPPUCCINO', 'LATTE', 'MOCHA', 'PISTACHIO LATTE', 'LAVENDER LATTE', 'AMERICANO', 'EXTRA SHOT']), ('Coffee + Chai', ['DRIP COFFEE', 'POUR OVER', 'CAFE AU LAIT', 'CHAI LATTE', 'DIRTY CHAI', 'MATCHA', 'HOT CHOCOLATE', 'LOOSE LEAF TEA']), ('Cold', ['COLD BREW', 'ICED LATTE', 'ICED CHAI', 'ICED MATCHA', 'LEMONADE', 'ICED TEA', 'OAT OR ALMOND MILK', 'BEANS BY THE BAG'])]
+def menu():      # what is on the wall: real drinks, set anew in our own words and order, with a price at the far end of the rail
+    return [('Espresso', ['DOPPIO 3.5', 'MACCHIATO 4', 'CORTADO 4.5', 'CAPPUCCINO 4.75', 'LATTE 5.25', 'MOCHA 5.75', 'PISTACHIO LATTE 6.5', 'LAVENDER LATTE 6.5', 'AMERICANO 4', 'EXTRA SHOT 1']), ('Coffee + Chai', ['DRIP COFFEE 3.5', 'POUR OVER 5', 'CAFE AU LAIT 4.25', 'CHAI LATTE 5.5', 'DIRTY CHAI 6.5', 'MATCHA 5.75', 'HOT CHOCOLATE 4.75', 'LOOSE LEAF TEA 4']), ('Cold', ['COLD BREW 5', 'ICED LATTE 5.5', 'ICED CHAI 5.75', 'ICED MATCHA 6', 'LEMONADE 4.5', 'ICED TEA 4', 'OAT OR ALMOND MILK 1', 'BEANS BY THE BAG 19'])]
 
 def letter_tiles(K, BW, rows):      # one picture with all the lines of the menu, white tiles with black letters, cut out round each word
-    m = letter_mat(K, rows);
+    m = letter_mat(K, rows); h = 0.062
     for ci, ((a0, a1), (head, lines)) in enumerate(zip(((3.13, 4.47), (4.72, 6.03), (6.20, 7.50)), rows)):
-        for i, t in enumerate(lines): z = 3.06 - (i + 1 + (i > 5)) * 0.108; u0, v0, u1, v1, w = K.kept['tiles_uv'][ci, i]; h = 0.062; BW.quad('tiles', [(a0 + 0.08, -0.018, z), (a0 + 0.08 + w * h, -0.018, z), (a0 + 0.08 + w * h, -0.013, z + h), (a0 + 0.08, -0.013, z + h)], m, uv=[(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
+        for i, t in enumerate(lines):
+            z = 3.06 - (i + 1 + (i > 5)) * 0.108
+            for q in (0, 1): u0, v0, u1, v1, w = K.kept['tiles_uv'][ci, i, q]; a = a1 - 0.10 - w * h if q else a0 + 0.08; BW.quad('tiles', [(a, -0.028, z), (a + w * h, -0.028, z), (a + w * h, -0.021, z + h), (a, -0.021, z + h)], m, uv=[(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
 
 def letter_mat(K, rows):
     import kit
     from PIL import Image, ImageDraw, ImageFont
     px = 40; W, Hh = 1024, 1024; im = Image.new('RGBA', (W, Hh), (236, 233, 226, 0)); g = ImageDraw.Draw(im); face = ImageFont.truetype(str(kit.LIB / 'src/type/inter_700.ttf'), 30); x = y = 2; uv = {}; step = 25
     for ci, (_, lines) in enumerate(rows):
-        for i, t in enumerate(lines):
-            w = len(t) * step
-            if x + w > W - 4: x, y = 2, y + px + 4
-            for j, ch in enumerate(t):
-                if ch != ' ': g.rectangle([x + j * step, y, x + j * step + step - 2, y + px - 1], fill=(238, 235, 228, 255)); b = g.textbbox((0, 0), ch, font=face); g.text((x + j * step + (step - 2 - b[2] + b[0]) / 2 - b[0], y + (px - b[3] + b[1]) / 2 - b[1]), ch, font=face, fill=(34, 32, 31, 255))
-            uv[ci, i] = (x / W, 1 - (y + px) / Hh, (x + w) / W, 1 - y / Hh, w / px); x += w + 12
-    K.kept['tiles_uv'] = uv; return S.picture(K, 'zoka_letters', im, 0.55, cut=True, fine=(640, 66))
+        for i, line in enumerate(lines):
+            for q, t in enumerate(line.rsplit(' ', 1)):
+                w = len(t) * step
+                if x + w > W - 4: x, y = 2, y + px + 4
+                for j, ch in enumerate(t):
+                    if ch != ' ': g.rectangle([x + j * step, y, x + j * step + step - 2, y + px - 1], fill=(238, 235, 228, 255)); b = g.textbbox((0, 0), ch, font=face); g.text((x + j * step + (step - 2 - b[2] + b[0]) / 2 - b[0], (y + (px - b[3] + b[1]) / 2 - b[1]) if ch != '.' else y - 1), ch, font=face, fill=(34, 32, 31, 255))
+                uv[ci, i, q] = (x / W, 1 - (y + px) / Hh, (x + w) / W, 1 - y / Hh, w / px); x += w + 12
+    im = im.crop((0, 0, W, 512)) if y + px < 510 else im; k = Hh / im.height; K.kept['tiles_uv'] = {n: (a, 1 - (1 - b) * k, c, 1 - (1 - d) * k, w) for n, (a, b, c, d, w) in uv.items()}; return S.picture(K, 'zoka_letters', im, 0.55, cut=True, fine=(720, 66))
 
 def plants(K, m):      # the pots and plants of the house, each made once
-    K.kept['greens'] = G_.Greens(K, m['pot'], 'z'); P.own(K, 'z_snake', lambda A: G_.snake(A, 3)); P.own(K, 'z_fern', lambda A: G_.fronds(A, 11, 40, 0.16, 0.30, 0.016, '#5c8a3c', 4))
+    K.kept['greens'] = G_.Greens(K, m['pot'], 'z'); P.own(K, 'z_snake', lambda A: G_.snake(A, 3)); P.own(K, 'z_snake_tall', lambda A: G_.snake(A, 7, 11, 0.62, 0.036, 0.065, 0.14, 0.26)); P.own(K, 'z_fern', lambda A: G_.fronds(A, 11, 40, 0.16, 0.30, 0.016, '#5c8a3c', 4))
 
 
 def niche(K, BW, wall, white, oak, oak2, oak3, black, rnd, f, **_):      # the white corner between the boards and the window: live-edge shelves with plants, a green board to write on
@@ -297,10 +300,10 @@ def on_bar(K, FA, FB, steel, chrome, black, dark, blue, white, pot_=None, oak=No
     s_blue, s_white = own('stack_blue', lambda A: tumblers(A, blue, 15)), own('stack_white', lambda A: tumblers(A, K.paint('#efece5', 0.6, name='paper_cup'), 18)); [FA.put(s_blue if i else s_white, 2.42 + i * 0.09, 0.30, z + 0.457, 0, 0.72, solid=False) for i in range(2)]
     [FA.put('coffee_grinder', a, 0.40, z, 180 + rnd.uniform(-3, 3), 1.08, solid=False) for a in (1.12, 1.38)]
     gr = K.kept['greens']; green = own('pot_green', lambda A: G_.pot(A, K.paint('#1f4a40', 0.3, coat=0.4, name='pot_green'), 0.11, 0.18)); own('dracaena', lambda A: G_.fronds(A, 7, 32, 0.42, 0.40, 0.024)); own('stem', lambda A: A.pipe('stem', [(0, 0, 0.13), (0.006, 0, 0.3), (0, 0.004, 0.44)], 0.011, K.paint('#6b5a43', 0.8, name='stem'), 8, 3))
-    gr.vines(FA, 0.70, 0.19, z, 0.44, 7, 1.25, 176, 100); gr.vines(FA, 3.52, 0.58, z, 0.12, 4, 0.9, 215); [gr.put(FA, w_, a, b, z, s, h, t) for w_, a, b, s, h, t in (('z_snake', 0.22, 0.42, 1.1, 0, 1.45), ('z_fern', 1.72, 0.10, 0.62, 0, 1.0), ('z_snake', 3.00, 0.50, 0.8, 70, 1.0), ('z_snake', 2.72, 0.20, 0.98, 140, 0.95))]; FB.put(green, 2.62, 0.52, z, 0, solid=False); FB.put('z_dracaena', 2.62, 0.52, z, 0, solid=False); FB.put('z_stem', 2.62, 0.52, z, 0, solid=False)
+    gr.vines(FA, 0.66, 0.20, z, 0.50, 9, 1.5, 178, 105); gr.vines(FA, 3.52, 0.58, z, 0.12, 4, 0.9, 215); [gr.put(FA, w_, a, b, z, s, h, t) for w_, a, b, s, h, t in (('z_snake_tall', 0.20, 0.46, 1.1, 0, 1.0), ('z_fern', 1.72, 0.10, 0.62, 0, 1.0), ('z_snake', 3.00, 0.50, 0.8, 70, 1.0), ('z_snake', 2.72, 0.20, 0.98, 140, 0.95))]; FB.put(green, 2.62, 0.52, z, 0, solid=False); FB.put('z_dracaena', 2.62, 0.52, z, 0, solid=False); FB.put('z_stem', 2.62, 0.52, z, 0, solid=False)
     # the till at the bend, what one reads while one waits, and the pastries behind their glass
     FB.put('till', 3.20, 0.34, z, 0, solid=False); FB.put('card_reader', 3.02, 0.13, z, 176, solid=False); FB.put('tip_jar', 2.80, 0.18, z, 0, solid=False)
-    card = own('stand_card', lambda A: (A.prism('card', 0, [(-0.05, 0), (0.0, 0.16), (0.05, 0)], -0.055, 0.055, K.paint('#f0ede6', 0.7, name='card'), 0.001), A.face('ink', -0.035, 0.03, 0.035, 0.11, -0.0512, K.paint('#4a4a4a', 0.8, name='ink')) if 0 else None)); FB.put(card, 3.50, 0.16, z, 170, solid=False); FA.put(card, 0.46, 0.14, z, 188, solid=False)
+    card = own('stand_card', lambda A: A.prism('card', 0, [(-0.05, 0), (0.0, 0.16), (0.05, 0)], -0.055, 0.055, K.paint('#f0ede6', 0.7, name='card'), 0.001)); FB.put(card, 3.50, 0.16, z, 170, solid=False); FA.put(card, 0.46, 0.14, z, 188, solid=False)
     bd = own('chalk_sign', lambda A: (A.prism('back', 0, [(0.0, 0.0), (0.012, 0.0), (0.112, 0.30), (0.10, 0.304)], -0.11, 0.11, black, 0.002), A.quad('slot_list', [(-0.092, -0.001 + 0.006, 0.02), (0.092, 0.005, 0.02), (0.092, 0.095, 0.29), (-0.092, 0.095, 0.29)], K.slot('list', 0.184, 0.285), uv=[(0, 0), (1, 0), (1, 1), (0, 1)]))); FB.put(bd, 3.62, 0.36, z, 200, solid=False)
     FA.put(own('jug_white', lambda A: (A.turn('jug', [[0.0, 0.0], [0.052, 0.0], [0.055, 0.005], [0.055, 0.17], [0.045, 0.20], [0.046, 0.215], [0.0, 0.22]], 0, 0, 0, white, 20), A.pipe('ear', [(0.05, 0, 0.17), (0.09, 0, 0.165), (0.09, 0, 0.08), (0.053, 0, 0.06)], 0.007, white, 8, 3), A.pipe('spout', [(-0.045, 0, 0.19), (-0.07, 0, 0.215)], 0.014, white, 8, 1))), 3.46, 0.20, z, 20, solid=False)
     box = own('napkin_box', lambda A: (A.box('box', -0.09, -0.07, 0, 0.09, 0.07, 0.15, oak, 0.004, 0), A.box('paper', -0.075, -0.055, 0.15, 0.075, 0.055, 0.162, white, 0.004), A.face('card', -0.05, 0.03, 0.05, 0.12, -0.0712, white))); FA.put(box, 1.28, 0.10, z, 184, solid=False)
@@ -322,8 +325,7 @@ def behind(K, BW, black, steel, chrome, white, f, rnd, dark, wall, **_):      # 
     C = BW.at(0, -0.62); P.cabinet(C, 3.05, 7.45, 0, 0.90, 0.62, black, f['steel'], [(0.7, 'pair'), (0.62, 'drawers'), (0.75, 'pair'), (0.62, 'drawers'), (0.9, 'pair'), (0.7, 'steel')], toe_mat=dark); C.box('top', 3.03, -0.03, 0.90, 7.47, 0.62, 0.93, steel, 0.004, 0); C.block(3.05, 0, 7.45, 0.62, 0.93)
     for n, a, b, h, s in (('coffee_brewer', 3.45, 0.32, 0, 1), ('coffee_brewer', 3.75, 0.32, 0, 1), ('stack_paper_cups', 4.20, 0.34, 0, 1), ('jar_beans', 4.62, 0.40, 0, 1), ('jar_beans', 4.78, 0.40, 0, 1), ('blender', 5.15, 0.34, 0, 1), ('blender', 5.45, 0.34, 0, 1), ('stack_cups', 5.95, 0.36, 0, 1), ('syrup_bottles', 6.45, 0.44, 0, 1), ('containers', 7.05, 0.34, 0, 0.9), ('milk_jug', 6.80, 0.20, 30, 1), ('milk_jug', 6.68, 0.26, 130, 1)): C.put(n, a, b, 0.932, h, s, solid=False)
     BW.box('dispenser', 5.62, -0.10, 1.28, 5.86, 0, 1.62, white, 0.008); P.outlet(BW, f, 4.45, 1.18); P.outlet(BW, f, 6.2, 1.18)
-    K.put('bin_kitchen', -2.55, 6.6, h=60); K.put('fridge_glass', -4.0 + 0.75, 7.55, h=150, s=0.98) if 0 else None
-    at = At(K); at.box('mat', -0.2, 0, 0, 0.2, 0.01, 0.001, dark, 0) if 0 else None
+    K.put('bin_kitchen', -2.55, 6.6, h=60)
 
 
 # ------------------------------------------------------------------------- the big mirrors, the pictures, the shelves on the wall beside the bar
@@ -380,7 +382,7 @@ def slab(K, oak, oak3, black, rnd, blue, f, **m):      # two slabs of one tree, 
         if seam: line([(0.02 + (2 * half - 0.04) * i / 12, seam + 0.004 * math.sin(i)) for i in range(13)], 0.007)
         a = 0.12 * half; y = -0.18 * wide
         for j in range(2): line([(a + 0.07 * i, y + 0.05 * math.sin(i * 0.5 + ph[3] + j) + 0.014 * math.sin(i * 2.1 + ph[4])) for i in range(9 + 3 * j)], 0.012 - 0.004 * j); a += 0.8 * half; y = 0.16 * wide
-        K.block(0, 0, 0, 0) if 0 else A.block(0.06, -wide / 2 + 0.03, 2 * half - 0.06, wide / 2 - 0.03, z); return A
+        A.block(0.06, -wide / 2 + 0.03, 2 * half - 0.06, wide / 2 - 0.03, z); return A
     c1, c2 = Vector((2.70, 5.62)), Vector((3.07, 7.92)); A = one(c1, 1.15, 1.22, 3, 0.10); A2 = one(c2, 0.98, 0.98, 8, 0.0)
     T1_ = At(K, c1.x, c1.y, 180); n, R = 30, 0.33; prof = [(0.0, 1.10), (0.05, 1.04), (0.2, 0.97), (0.45, 0.95), (0.62, 1.0), (z - th, 1.12)]; r = random.Random(6); lob = [r.uniform(0.75, 1.0) for _ in range(9)]; V, F = [], []
     for zz, k in prof:

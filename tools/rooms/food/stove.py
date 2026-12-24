@@ -245,7 +245,7 @@ def rgb(x, n): x = np.asarray(x, np.float32); return np.broadcast_to(x[None], (n
 class Points:      # where a surface is asked for: p: places in mm on the thing itself (n x 3), attr: name -> numbers there, nor, w: normals and places in space; fine: the smallest form that can still be shown, mm
     def __init__(c, p, attr, nor=None, w=None, fine=0.25): c.p, c.attr, c.nor, c.w, c.fine, c.memo, c.n = np.asarray(p, np.float32), attr, nor, w, fine, {}, len(p)
 
-OPS = dict(ADD=lambda a, b: a + b, SUBTRACT=lambda a, b: a - b, MULTIPLY=lambda a, b: a * b, DIVIDE=lambda a, b: a / np.where(np.abs(b) < 1e-9, 1e-9, b), POWER=lambda a, b: np.maximum(a, 0) ** b, ABSOLUTE=lambda a: np.abs(a), MINIMUM=np.minimum, MAXIMUM=np.maximum, SINE=np.sin, EXPONENT=lambda a: np.exp(np.minimum(a, 50)), MULTIPLY_ADD=lambda a, b, c: a * b + c)
+OPS = dict(ADD=lambda a, b: a + b, SUBTRACT=lambda a, b: a - b, MULTIPLY=lambda a, b: a * b, DIVIDE=lambda a, b: a / np.where(np.abs(b) < 1e-9, 1e-9, b), POWER=lambda a, b: np.maximum(a, 0) ** b, ABSOLUTE=lambda a: np.abs(a), FLOOR=np.floor, FRACT=lambda a: a - np.floor(a), MINIMUM=np.minimum, MAXIMUM=np.maximum, SINE=np.sin, EXPONENT=lambda a: np.exp(np.minimum(a, 50)), MULTIPLY_ADD=lambda a, b, c: a * b + c)
 def cloudy(p, size, detail, rough, seed, fine):      # as Blender's noise: 0..1, 0.5 in the middle
     r = 0; a = 1.0; s = 0.0
     for o in range(int(detail) + 1):

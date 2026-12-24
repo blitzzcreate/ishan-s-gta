@@ -43,7 +43,7 @@ GAME = ['74_towns', '75_marks', '76_nav', '78_effects', '80_hud', '85_bigmap', '
 
 # What the town files hand to the rest of the game. Each name here must be defined at the
 # top level of a TOWN file; outside those files it stands for the town in play.
-TOWN_EXPORTS = ['EDGE', 'FLEET', 'GROUNDS', 'MAPIMG', 'OGRID', 'OPENINGS', 'PEDS', 'RAIL', 'OUTER', 'SGN', 'SIDEWALK', 'START', 'STOPS', 'TOWN_NAME',
+TOWN_EXPORTS = ['EDGE', 'FLEET', 'FRONTS', 'GROUNDS', 'MAPIMG', 'OGRID', 'OPENINGS', 'PEDS', 'RAIL', 'OUTER', 'SGN', 'SIDEWALK', 'START', 'STOPS', 'TOWN_NAME',
                 'TRAF', 'WRECK', 'buildingAt', 'cullFar', 'cullTown', 'groundS', 'lidAt', 'ogAdd',
                 'ogDrop', 'onGrass', 'onGround', 'onGroundS', 'onRoad', 'roadAtPoint', 'sigState',
                 'townStats', 'updateRail', 'updateSignals', 'woodsAt']

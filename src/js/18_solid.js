@@ -22,14 +22,19 @@ function wireMat() {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vThin;').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.a /= vThin.x;').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor *= vThin.y;');
   }; m.customProgramCacheKey = () => 'wire'; return m;
 }
+// An edge narrower than a dot (a rounded corner of a frame, 3 mm) is met by one or two of the dot's four samples, but worked out at the dot's middle, which lies beside it: the way it faces then comes out beyond both of its ends, turned
+// away from the eye, and mirrors the whole sky: white sparks along every edge. CENTROID keeps it on the edge itself.
+const CENTROID = renderer.capabilities.isWebGL2 ? 'centroid ' : '';
+// rim (only on batches that have it, 41_fronts.js: the normal, and in its fourth number which way the face looks whose rounded edge this is): once a dot of the picture is wider than the edge, the edge takes the light like that face,
+// or it would break up into dashes.
 // o: std() options, and see: whether it has kinds in it that can be seen through (bars, glass, mesh)
 function solidMat(o = {}) {
   const q = Object.assign({}, o), see = q.see; delete q.see; const m = std(Object.assign({ vertexColors: true, side: THREE.DoubleSide }, q)); if (see) { coverMat(m).defines.SOFT = ''; const how = Object.assign({}, m), f = ms => { m.transparent = !ms; m.depthWrite = ms; m.alphaToCoverage = ms; m.blending = ms ? how.blending : THREE.NormalBlending; }; SOFT.push(f); f(m.alphaToCoverage && GU.uCut.value < 0.1); }      // (without samples to fill it is mixed with what is behind it, which is why nothing solid belongs in the same batch)
   const U = Object.assign({ tNoise: { value: TX.noise }, tConcM: { value: TX.concrete.map }, tConcN: { value: TX.concrete.nra } }, WALL.U);
   m.onBeforeCompile = sh => {
-    withGU(sh); Object.assign(sh.uniforms, U); const V = 'varying vec3 vOP; varying vec3 vON; varying vec4 vMt;\n';
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 mt;\n' + V).replace('#include <begin_vertex>', '#include <begin_vertex>\n vOP = position; vON = normal; vMt = mt;');
-    sh.fragmentShader = '#define LEAF_LIGHT sThru\n#define THRU_TINT vec3( 1.0 )\n' + sh.fragmentShader.replace('#include <common>', '#include <common>\n' + V + 'uniform sampler2D tNoise, tConcM, tConcN; uniform float uWet; float sThru = 0.0, sRo = 0.5, sMe = 0.0; vec2 sB = vec2( 0.0 ), sU;\nfloat sbar( float x, float T, float a, float w ) { float h = max( w, 1e-4 ) * 0.5, p = x + h, q = x - h; return clamp( ( floor( p / T ) * a + min( mod( p, T ), a ) - floor( q / T ) * a - min( mod( q, T ), a ) ) / ( 2.0 * h ), 0.0, 1.0 ); }\n' + WALL.GLSL)
+    withGU(sh); Object.assign(sh.uniforms, U); const V = 'varying vec3 vOP; ' + CENTROID + 'varying vec3 vON; varying vec4 vMt;\n', turn = s => s.replace('varying vec3 vNormal;', CENTROID + 'varying vec3 vNormal;');
+    sh.vertexShader = turn(sh.vertexShader).replace('#include <common>', '#include <common>\nattribute vec4 mt, rim; uniform vec3 uPx;\n' + V).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n if ( rim.w != 0.0 && dot( rim.xyz, rim.xyz ) > 0.5 ) { float q = max( - ( modelViewMatrix * vec4( position, 1.0 ) ).z, 0.0 ) / ( projectionMatrix[ 1 ][ 1 ] * uPx.y ); objectNormal = mix( objectNormal, vec3( sin( rim.w * PI ), 0.0, cos( rim.w * PI ) ), 0.9 * smoothstep( 0.0012, 0.0055, q ) ); }').replace('#include <begin_vertex>', '#include <begin_vertex>\n vOP = position; vON = normal; vMt = mt;');
+    sh.fragmentShader = '#define LEAF_LIGHT sThru\n#define THRU_TINT vec3( 1.0 )\n' + turn(sh.fragmentShader).replace('#include <common>', '#include <common>\n' + V + 'uniform sampler2D tNoise, tConcM, tConcN; uniform float uWet; float sThru = 0.0, sRo = 0.5, sMe = 0.0; vec2 sB = vec2( 0.0 ), sU;\nfloat sbar( float x, float T, float a, float w ) { float h = max( w, 1e-4 ) * 0.5, p = x + h, q = x - h; return clamp( ( floor( p / T ) * a + min( mod( p, T ), a ) - floor( q / T ) * a - min( mod( q, T ), a ) ) / ( 2.0 * h ), 0.0, 1.0 ); }\n' + WALL.GLSL)
       .replace('#include <color_fragment>', `
 #include <color_fragment>
 {

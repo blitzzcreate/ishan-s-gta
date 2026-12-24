@@ -5,6 +5,7 @@
 #   leaves(A, ...)        a door of one or two leaves; letters(A, 'NAME', ...) a sign in a real typeface; roof(A, ...) a strip of clay tiles; props(K, ...) things of the library that stand outside
 #   slat(A, ...)          a strip or a board on a wall with few points
 #   picture(K, name)      a picture of our own that belongs to this one place (twin_art.py)
+#   understudy(K)         what stands for the room behind the glass as long as the room is not there (pack.py calls it)
 #   finish(K)             at the end of build(K): puts all of it together
 import bpy, json, math, os, random
 from pathlib import Path
@@ -144,6 +145,63 @@ def picture(K, name, im=None, rough=0.6, cut=False, glow=0, fine=None):
 
 def props(K, *L):      # things of the library that stand in the street: (name, x, y, heading, z, size, tint)
     for n, x, y, h, *m in L: K.put(n, x, y, m[0] if m else 0.0, h=h, s=m[1] if len(m) > 1 else 1.0, solid=len(m) < 4 or m[3], part='front', **(dict(tint=m[2]) if len(m) > 2 and m[2] else {}))
+
+
+# What one sees of the room through its windows from across the street, where the room itself is not there yet: its walls, floor and counter in plain colors, as bright as its lamps make them, and a spark for every lamp. It goes into the
+# front's pack as the part 'back' (pack.py), and is put away when the room comes. cell: how far apart (m) the points are that have a brightness of their own; bright: what a white wall gives off, on the average
+def understudy(K, least=0.14, cell=1.5, bright=0.17):
+    import numpy as np
+    from PIL import Image
+    means, V, F, C, B = {}, [], [], [], []; lin = lambda c: c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+    def color(m):
+        q = json.loads(m['room']) if m and 'room' in m else {}
+        if 'glass' in q or 'flame' in q: return None
+        if 'glow' in q and 'color' in q: return ('glow', q['color'], min(4.0, q['glow']))
+        t = kit.srgb(q.get('tint') or q.get('color') or '#8a857c') if 'pic' not in q else (0.10, 0.11, 0.13); d = kit.LIB / 'mats' / q['lib'] if 'lib' in q else kit.LIB / 'props' / str(q.get('home')) if 'own' in q and q.get('home') else None
+        if d and not q.get('plain'):
+            if d not in means: p = next((p for e in ('jpg', 'png', 'webp') for p in d.glob('*color.' + e)), None); means[d] = tuple(lin(v / 255) for v in Image.open(p).convert('RGB').resize((1, 1), Image.BOX).getpixel((0, 0))) if p else (0.5, 0.5, 0.5)
+            t = tuple(a * b for a, b in zip(t, means[d]))
+        return tuple(t)
+    def add(P, c):      # a side of a thing, cut into cells if it is wide
+        n = len(P); w, h = (P[1] - P[0]).length, (P[-1] - P[0]).length; i, j = (max(1, round(w / cell)), max(1, round(h / cell))) if n == 4 else (1, 1)
+        if i == j == 1: k = len(V); V.extend(P); F.append(tuple(range(k, k + n))); C.append(c); return
+        g = lambda u, v: P[0].lerp(P[1], u).lerp(P[3].lerp(P[2], u), v); k = len(V); V.extend(g(a / i, b / j) for b in range(j + 1) for a in range(i + 1)); [(F.append((k + b * (i + 1) + a, k + b * (i + 1) + a + 1, k + (b + 1) * (i + 1) + a + 1, k + (b + 1) * (i + 1) + a)), C.append(c)) for b in range(j) for a in range(i)]
+    ground = None
+    for o in K.col['shell'].objects:
+        if o.type != 'MESH' or o.get('part'): continue
+        mats = [color(m) for m in o.data.materials] or [None]; M = o.matrix_world
+        if o.name.startswith('floor'): ground = ground or mats[0]; continue
+        for p in o.data.polygons:
+            c = mats[min(p.material_index, len(mats) - 1)]
+            if c and p.area >= least and len(p.vertices) <= 8: add([M @ o.data.vertices[i].co for i in p.vertices], c)
+    O = K.outline or [[-K.w / 2, 0], [K.w / 2, 0], [K.w / 2, K.d], [-K.w / 2, K.d]]; x0, x1, y0, y1 = min(p[0] for p in O), max(p[0] for p in O), min(p[1] for p in O), max(p[1] for p in O); within = lambda x, y: sum((a[1] > y) != (b[1] > y) and x < (b[0] - a[0]) * (y - a[1]) / ((b[1] - a[1]) or 1e-9) + a[0] for a, b in zip(O, O[1:] + O[:1])) % 2; n, m = max(1, round((x1 - x0) / cell)), max(1, round((y1 - y0) / cell)); dx, dy = (x1 - x0) / n, (y1 - y0) / m
+    for i in range(n):
+        for j in range(m):
+            x, y = x0 + dx * i, y0 + dy * j
+            if within(x + dx / 2, y + dy / 2): add([Vector((x, y, 0.004)), Vector((x + dx, y, 0.004)), Vector((x + dx, y + dy, 0.004)), Vector((x, y + dy, 0.004))], ground or (0.2, 0.17, 0.14))
+    [add([Vector((k['x'] + a, k['y'] + b, k['z'])) for a, b in ((-w, -d), (w, -d), (w, d), (-w, d))], (0.16, 0.10, 0.06)) for k in K.marks if k['kind'] == 'table' for w, d in ((k.get('w', 0.7) / 2, k.get('d', 0.7) / 2),)]
+    # how bright each point is: the lamps without shadows, and a little of all of it from everywhere
+    P = np.array([tuple(v) for v in V]); N = np.zeros((len(V), 3))
+    for f in F: a, b, c = [V[i] for i in f[:3]]; q = (b - a).cross(c - a).normalized(); N[list(f)] = tuple(q)
+    L = np.zeros((len(V), 3))
+    for l in K.lamps: e = np.array(l['at']) - P; d2 = np.maximum((e * e).sum(1), 0.12); u = e / np.sqrt(d2)[:, None]; w = np.maximum((N * u).sum(1), 0) * (np.clip(u[:, 2], 0, 1) * 2.5 if l['kind'] != 'bulb' and not l.get('aim') else 1.0); L += (w / d2 * l['lm'])[:, None] * np.array(kit.kelvin(l['k']))
+    L += L.mean(0) * 0.45; g = L.max(1); g = g / g.mean() * bright; hue = L.mean(0) / L.mean(0).max(); top = 0.75; K.kept['understudy'] = 1; A = At(K); by = {}
+    for f, c in zip(F, C): by.setdefault(c if c[0] == 'glow' else tuple(round(round(v * w, 3) * 40) / 40 if v * w > 0.06 else round(v * w, 2) for v, w in zip(c, hue)), []).append(f)
+    out = []; screen = lambda x: 12.92 * x if x < 0.0031308 else 1.055 * max(x, 0) ** (1 / 2.4) - 0.055
+    for c, fs in by.items():
+        ids = sorted({i for f in fs for i in f}); at = {i: k for k, i in enumerate(ids)}
+        if c[0] == 'glow': mt, tone = K.glow(c[1], round(c[2] * 0.6, 2)), None
+        else: t = max(max(c), 0.004); mt = K.glow('#%02x%02x%02x' % tuple(int(255 * min(1, screen(v / t)) + 0.5) for v in c), round(top * t, 3)); tone = [float(min(1.0, g[i] / top)) for i in ids]
+        o = A.mesh('back', [V[i] for i in ids], [tuple(at[i] for i in f) for f in fs], mt)
+        if tone: val = {tuple(round(q, 4) for q in v.co): t for v, t in zip(o.data.vertices, tone)}; K.tone(o, lambda x, y, z: val.get((round(x, 4), round(y, 4), round(z, 4)), 0.3))
+        out.append(o)
+    S_ = {}
+    for l in K.lamps:
+        if l['kind'] == 'panel': continue
+        x, y, z = l['at']; r = 0.055 if l['kind'] == 'bulb' else 0.03; q = S_.setdefault(round(l['k'] / 300), ([], [])); k = len(q[0]); q[0].extend([(x - r, y, z), (x, y, z - r), (x + r, y, z), (x, y, z + r), (x, y - r, z), (x, y + r, z)]); q[1].extend([(k, k + 1, k + 2, k + 3), (k + 3, k + 2, k + 1, k), (k + 4, k + 1, k + 5, k + 3), (k + 3, k + 5, k + 1, k + 4)])
+    for w, (v, f) in S_.items(): c = kit.kelvin(w * 300); out.append(A.mesh('back', v, f, K.glow('#%02x%02x%02x' % tuple(int(255 * screen(q) + 0.5) for q in c), 5.0)))
+    for o in out: o['part'] = 'back'
+    return out
 
 
 def finish(K, extra=()):      # everything of the street as one mesh for each part, the doors on their hinges; the panes

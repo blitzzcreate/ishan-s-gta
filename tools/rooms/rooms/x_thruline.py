@@ -197,6 +197,12 @@ def before(K, A, coal, trim, darkwood, **_):
                 F += [(k, k + 1 + j, k + 1 + (j + 1) % 5) for j in range(5)]
             for x in (x0, x1): A.face('ribbon', x - 0.012, HEAD - 0.34, x + 0.012, HEAD - 0.06, 0.092, S.both(K, '#f4f1ec', 0.7))
         for m_, (V, F) in zip(pink, B_): A.mesh('blossom', V, F, m_)
+        V, F = [], []      # white daisies stuck on the glass, strewn down the inner edges of both panes
+        for x0, sg in ((WINL[1] - 0.13, -1), (WINR[0] + 0.10, 1)):
+            for i in range(11):
+                q = 0.030 + 0.030 * r.random(); x, z = x0 + sg * abs(r.gauss(0, 0.075)), HEAD - 0.20 - i * 0.145 + r.uniform(-0.05, 0.05); a = r.uniform(0, 1); k = 8
+                for j in range(k): b = a + TAU * j / k; c, d = math.cos(b), math.sin(b); w = q * 0.21; o = len(V); V += [(x + c * q * u - d * w * v, 0.054, z + d * q * u + c * w * v) for u, v in ((0.22, 0), (0.65, -1), (1.0, 0), (0.65, 1))]; F.append((o, o + 1, o + 2, o + 3))
+        A.mesh('daisy', V, F, S.both(K, '#f4f3ee', 0.6))
 
 
 # ------------------------------------------------------------------------- the frames

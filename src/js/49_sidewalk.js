@@ -167,12 +167,12 @@ const SIDEWALK = (() => {
   for (const e of D.foot.edges) for (let i = 0; i + 3 < e.pts.length; i += 2) LINES.push([e.pts[i], e.pts[i + 1], e.pts[i + 2], e.pts[i + 3]]);
   const CARS = []; for (const e of D.graph.edges) for (let i = 0; i + 3 < e.pts.length; i += 2) CARS.push([e.pts[i], e.pts[i + 1], e.pts[i + 2], e.pts[i + 3]]);
   const away = (x, z, [a, b, c, d]) => { const ex = c - a, ez = d - b, t = clamp(((x - a) * ex + (z - b) * ez) / (ex * ex + ez * ez || 1), 0, 1); return Math.hypot(x - a - ex * t, z - b - ez * t); };
-  for (const o of OPENINGS) { const f = o.room.front.door, m = (f[0] + f[1]) / 2, h = o.h * D2R; for (const d of [0.7, 1.9]) STAND.push([o.x - Math.cos(h) * m + Math.sin(h) * d, o.z + Math.sin(h) * m + Math.cos(h) * d, 0.95, o]); }      // (the ways in to all doors)
+  for (const o of [...OPENINGS, ...NAMELESS]) { const f = o.room.front.door, m = (f[0] + f[1]) / 2, h = o.h * D2R; for (const d of [0.7, 1.9]) STAND.push([o.x - Math.cos(h) * m + Math.sin(h) * d, o.z + Math.sin(h) * m + Math.cos(h) * d, 0.95, o]); }      // (the ways in to all doors)
 
   // ----------------------------------------------------------------------------- setting it all out before one place
   function set(o) {
     // what is known to stand there; where the map only says that one can sit outside, a few plain tables; and before one in four of the places to eat a board
-    const F = o.like && o.like.front || {}, hs = hashStr(o.id), L = (F.walk || (o.poi.os && TOWN_ID !== 'kirkland' ? [['tables', hs < 0.5 ? 'metal' : 'slat', hs < 0.5 ? '#2a2c2e' : '#8a6240', '#8a6240', 3]] : [])).slice(); if (o.poi.am && !L.some(q => q[0] === 'board') && hs * 7 % 1 < 0.25) L.push(['board', '#1d1e1f']); if (!L.length) return;
+    const F = o.like && o.like.front || {}, hs = hashStr(o.id), L = (F.walk || (o.poi && o.poi.os && TOWN_ID !== 'kirkland' ? [['tables', hs < 0.5 ? 'metal' : 'slat', hs < 0.5 ? '#2a2c2e' : '#8a6240', '#8a6240', 3]] : [])).slice(); if (o.poi && o.poi.am && !o.mute && !L.some(q => q[0] === 'board') && hs * 7 % 1 < 0.25) L.push(['board', '#1d1e1f']); if (!L.length) return;
     const h = o.h * D2R, s = Math.sin(h), c = Math.cos(h), W = (x, d) => [o.x - c * x + s * d, o.z + s * x + c * d], r = mulberry(Math.floor(hashStr(o.id + 'walk') * 1e9)), R = o.room.front, dm = (R.door[0] + R.door[1]) / 2, half = (R.door[1] - R.door[0]) / 2 + 0.7, P = o.b.P, a0 = P[o.i], b0 = P[(o.i + 1) % P.length], len = Math.hypot(b0[0] - a0[0], b0[1] - a0[1]), span = o.span || [-o.hw, o.hw], T = R.wall, awn = o.awn && o.awn.out || o.twin && R.awn || (F.awning ? 1.15 : 0);      // (awn: how far its awning reaches out; a copied house says it itself)
     // how far to both sides it may reach: not past the end of the wall, and half the way to a neighbor's front
     let x0 = Math.max(0.1 - o.s, span[0] - 1.6), x1 = Math.min(len - o.s - 0.1, span[1] + 1.6); for (const q of o.b.open || []) if (q !== o && q.i === o.i) { if (q.s > o.s) x1 = Math.min(x1, (o.hw + q.s - q.hw - o.s) / 2); else x0 = Math.max(x0, (q.s + q.hw - o.s - o.hw) / 2); }
@@ -239,7 +239,7 @@ const SIDEWALK = (() => {
   function boxOf(A, b, r) { if (FLORA.by.box) { for (const u of [-0.5, 0.5]) { const q = A(u, 0, -0.24); ready('box', spot(q[0], q[2], A.ry), 0.78); } return; } PAINT.as('wood', 0.8); for (const y of [0.1, 0.3]) rbox(PAINT, A, 0, y, 0, 1.06, 0.19, 0.3, col(0x9a7a54), 0.008); for (let i = 0; i < 4; i++) { const p = A((i - 1.5) * 0.26, 0, 0); plant('shrub', p[0], 0.34, p[2], 0.15, 0.24, LEAF[i], r() * 6); blossoms(p[0], 0.34, p[2], 0.23, 0.29, hue(b[1 + (b[2] ? i & 1 : 0)]), 26, r); } }
   // The places that nobody can go into have their things before them all the same. What the setting out has to know of a front is made up for them: the name's spot on the wall is the middle of it, and its door
   function shut() {
-    const by = new Map(BLD.map(b => [b.id, b])), have = new Set(OPENINGS.map(o => o.poi)), L = []; for (const p of D.pois) {
+    const by = new Map(BLD.map(b => [b.id, b])), have = new Set([...OPENINGS, ...NAMELESS].map(o => o.poi)), L = []; for (const p of D.pois) {
       if (p.lv >= 1 || have.has(p)) continue; const like = PLACES.like(TOWN_ID, p), b = by.get(p.b); if (!b || !(like && like.front && like.front.walk || p.os && TOWN_ID !== 'kirkland')) continue;
       const P = b.P; let best = null; P.forEach((a, i) => { const e = P[(i + 1) % P.length], l = Math.hypot(e[0] - a[0], e[1] - a[1]); if (l < 2.4) return; const dx = (e[0] - a[0]) / l, dz = (e[1] - a[1]) / l, h = (Math.atan2(dz, -dx) / D2R + 360) % 360, s = (p.x - a[0]) * dx + (p.z - a[1]) * dz, d = Math.abs((p.x - a[0]) * dz - (p.z - a[1]) * dx); if (angDiff(h, p.h) < 30 && s > -0.5 && s < l + 0.5 && d < 1.5 && (!best || d < best.d)) best = { i, s: clamp(s, 0.6, l - 0.6), h, d, a, dx, dz }; });
       if (!best) continue; const { i, s, h, a, dx, dz } = best; L.push({ id: p.name + '@' + Math.round(p.x) + ',' + Math.round(p.z), poi: p, like, b, i, s, h, hw: 2.4, x: a[0] + dx * s, z: a[1] + dz * s, up: CURB + 0.02, top: 3, room: { front: { door: [-0.5, 0.5], wall: 0.24 } } });
@@ -247,5 +247,11 @@ const SIDEWALK = (() => {
   }
   return { set, shut, lane, green, marks: p => p && p.o && p.o.side || null, chair: () => null };
 })();
-for (const o of OPENINGS.concat(SIDEWALK.shut())) { if (long()) yield; try { SIDEWALK.set(o); } catch (e) { console.error(e); } }
+// before some of the shops that nobody goes into (NAMELESS) a pair of pots or a bench, by chance, always the same
+for (const o of NAMELESS) {
+  const F = o.like.front || {}; if (F.walk) continue; const h = hashStr(o.id + 'set'), of = (k, L) => L[Math.floor(hashStr(o.id + k) * L.length)]; if (h > 0.34) continue;
+  const pots = n => ['pots', of('c', ['#2a2c2e', '#7a4a34', '#b9b2a4', '#3a4a52', '#4a4038']), of('s', ['tall', 'box', 'clay', 'bowl', 'low']), of('p', ['cone', 'ball', 'shrub', 'grass', 'fern', 'flowers']), of('f', ['#c8389a', '#d8402f', '#e8b23a', '#f3f0ea']), n];
+  o.like = { front: { ...F, walk: h < 0.19 ? [pots(2)] : h < 0.28 ? [['bench', of('b', ['plank', 'iron', 'slat'])]] : [['bench', of('b', ['plank', 'iron', 'slat'])], pots(1)] } };
+}
+for (const o of [...OPENINGS, ...NAMELESS, ...SIDEWALK.shut()]) { if (long()) yield; try { SIDEWALK.set(o); } catch (e) { console.error(e); } }
 if (TOWN_ID === 'kirkland') SIDEWALK.lane('Park Ln', 11);
