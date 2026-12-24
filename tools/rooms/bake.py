@@ -37,7 +37,8 @@ def mean_color(d, s=''):      # of a picture, linear
     return MEAN[k]
 
 
-def albedo(m, prop=None):      # how much light a thing throws back, in which color: the mean of its picture will do
+def albedo(m, prop=None):      # how much light a thing throws back, in which color: the mean of its picture will do. (A material may name another one, m['back']: of a floor that lies half under things the room is not built with)
+    if m and m.get('back'): return np.clip(np.array(kit.srgb(m['back'])), 0.015, 0.9)
     q = pack.says(m); tint = np.array(kit.srgb(q.get('tint', '#ffffff'))); d = kit.LIB / 'mats' / str(q.get('lib'))
     if 'lib' in q: c = (1 if q.get('plain') else mean_color(d)) * tint if (d / 'meta.json').exists() else np.array(kit.srgb(q.get('tint', '#9a958c')))
     elif 'own' in q: c = mean_color(kit.LIB / 'props' / str(q.get('from') or q.get('home') or prop), str(q['own']) + '_') * tint

@@ -28,6 +28,15 @@ def side(K, s, i):      # one side of the outline as a place: its middle, a to t
     a, b = s['P'][i], s['P'][(i + 1) % len(s['P'])]; l = math.hypot(b[0] - a[0], b[1] - a[1]); n = (-(b[1] - a[1]) / l, (b[0] - a[0]) / l); return At(K, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, math.degrees(math.atan2(n[0], n[1])) % 360), l
 
 
+def egg(A, name, c, r, mat, n=22, m=11, lean=0.0, out=0.0):      # an egg: its middle, its three half widths; lean: its top toward -y, out: its top toward +x, in degrees
+    a, o = math.radians(lean), math.radians(out); V, F = [], []
+    for j in range(m + 1):
+        for i in range(n): t, u = TAU * i / n, math.pi * j / m; x, y, z = r[0] * math.sin(u) * math.cos(t), r[1] * math.sin(u) * math.sin(t), -r[2] * math.cos(u); y, z = y * math.cos(a) - z * math.sin(a), y * math.sin(a) + z * math.cos(a); x, z = x * math.cos(o) + z * math.sin(o), z * math.cos(o) - x * math.sin(o); V.append((c[0] + x, c[1] + y, c[2] + z))
+    for j in range(m):
+        for i in range(n): k = (i + 1) % n; q = [j * n + i, j * n + k, (j + 1) * n + k, (j + 1) * n + i]; F.append(tuple(q[1:] if j == 0 else q[:3] if j == m - 1 else q))
+    A.mesh(name, V, F, mat, smooth=True, sharp=180)
+
+
 def back_door(A, f, a, mat, frame, w=0.88, z1=2.1, sign=True):      # the door to the rooms behind, in a wall without a hole: its leaf stands a hair before the wall, the frame hides the edge; over it the lit word
     P.door(A, a - w / 2, a + w / 2, z1, mat, f['steel'], b=-0.036, closer=False); P.casing(A, a - w / 2, a + w / 2, z1, frame); sign and P.exit_sign(A, f, a, z1 + 0.36)
 

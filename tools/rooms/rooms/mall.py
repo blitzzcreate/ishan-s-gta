@@ -190,11 +190,18 @@ def build(K):
     S = Shell(K); L1, L2, L3 = [Level(d) for d in DATA['levels']]; cell = lambda n, x, y: '%s.%d' % (arm_of(x, y), n)
     # ------------------------------------------------------------------------- surfaces
     cream = K.mat('tile_jura', tint='#f7f6f3', rough=0.4); golden = K.mat('tile_jura', tint='#a48362', rough=0.4); tan = K.mat('tile_jura', tint='#f5ece4', rough=0.4); plaster = K.paint('#f2ebdc', 0.85, name='plaster_'); frame = K.paint('#e9dcbe', 0.6, name='frame_'); lime = K.paint('#b9ad9a', 0.55, name='lime_'); white = K.paint('#f4efe2', 0.7, name='white_'); deck = K.mat('deck_ribs', tint='#f4eddd')
-    concrete = K.mat('concrete_wall', tint='#ffffff'); beam_ = K.mat('concrete_wall', tint='#ffffff', turn=90); rim = K.paint('#a9c6ba', 0.55, name='rim_'); sea = K.paint('#5d93a6', 0.85, name='sea_'); wood = K.mat('wood_oak', tint='#f0c47e'); maple = K.mat('wood_oak', tint='#ebc49d'); cherry = K.mat('wood_oak', tint='#ce8e59'); foot_ = K.paint('#8c8880', 0.7, name='foot_'); redwood = K.mat('ceiling_wood', tint='#bc6c24'); pipe = K.mat('deck_ribs', tint='#fbf7ee', size=0.42); steel = K.paint('#b9b9b6', 0.32, 1.0, name='steel_'); dark = K.paint('#2a2724', 0.5, name='dark_'); tread = K.mat('tile_gray', tint='#bab5ab'); slate = K.paint('#77736c', 0.7, name='tread_'); rubber = K.paint('#151515', 0.6, name='rubber_'); glass = K.glass('#f2faf7'); bulb = K.glow('#ffe9c8', 4.0)
+    concrete = K.mat('concrete_wall', tint='#ffffff'); beam_ = K.mat('concrete_wall', tint='#ffffff', turn=90); rim = K.paint('#a9c6ba', 0.55, name='rim_'); sea = K.paint('#5d93a6', 0.85, name='sea_'); sea['back'] = '#90a6ab'; wood = K.mat('wood_oak', tint='#f0c47e'); maple = K.mat('wood_oak', tint='#ebc49d'); cherry = K.mat('wood_oak', tint='#ce8e59'); foot_ = K.paint('#8c8880', 0.7, name='foot_'); redwood = K.mat('ceiling_wood', tint='#bc6c24'); pipe = K.mat('deck_ribs', tint='#fbf7ee', size=0.42); steel = K.paint('#b9b9b6', 0.32, 1.0, name='steel_'); dark = K.paint('#2a2724', 0.5, name='dark_'); tread = K.mat('tile_gray', tint='#bab5ab'); slate = K.paint('#77736c', 0.7, name='tread_'); rubber = K.paint('#151515', 0.6, name='rubber_'); glass = K.glass('#f2faf7'); bulb = K.glow('#ffe9c8', 4.0)
 
     # ------------------------------------------------------------------------- where what is
     TA, TB, TC, TD = [tuple(p) for p in TOWER['poly']]; tower = ccw([TA, TB, TC, TD]); shaft = ccw([TA, TB, mix(TB, TC, 0.58), mix(TA, TD, 0.58)])      # the lift tower stands in a notch of level 2; before its long side the two cabins go up and down, behind them the floors reach in
-    cove = next((ccw(s['poly']) for s in L3.stores if s['id'] == 'kids_cove'), []); cover = L3.outer + [ccw(s['poly']) for s in L3.stores if s.get('poly') and within(*mid(s['poly']), rect(-20, -40, 60, 40))]      # level 3 lies over these: its walk, its stores, the playground
+    def snug(p):      # Where a side of level 3 runs a hand's breadth beside a wall of level 2, it is taken to that wall (and a little into it): else a strip of its low underside hangs before the fronts there, or a slit goes up to the roof beside it
+        q = [list(v) for v in p]
+        for i, (a, b) in enumerate(sides(p)):
+            for c, d in L2.edges():
+                u, v = max(min(a[0], b[0]), min(c[0], d[0])), min(max(a[0], b[0]), max(c[0], d[0]))
+                if abs(a[1] - b[1]) < 0.01 and abs(c[1] - d[1]) < 0.01 < abs(c[1] - a[1]) < 0.3 and v - u > 1: q[i][1] = q[(i + 1) % len(p)][1] = c[1] + (-0.05 if L2.floor((u + v) / 2, c[1] + 0.1) else 0.05)
+        return [tuple(v) for v in q]
+    cove = next((ccw(s['poly']) for s in L3.stores if s['id'] == 'kids_cove'), []); cover = [snug(p) for p in L3.outer + [ccw(s['poly']) for s in L3.stores if s.get('poly') and within(*mid(s['poly']), rect(-20, -40, 60, 40))]]      # level 3 lies over these: its walk, its stores, the playground
     over = lambda x, y: any(within(x + e, y + g, p) for p in cover for e, g in ((0, 0), (0.03, 0.03), (-0.03, -0.03))); lift = lambda x, y: within(x, y, shaft); hole2 = lambda x, y: L2.hole(x, y) or lift(x, y); open3 = lambda x, y: (L3.floor(x, y) or bool(cove) and within(x, y, cove)) and not lift(x, y)      # open3: where one stands on level 3 under the roof
     def lid(x, y):      # what one sees over a place of level 2
         if not L2.floor(x, y) and not open3(x, y): return None
@@ -556,7 +563,7 @@ def build(K):
     holes = lambda x, y: sorted((w['z0'], w['z1'] or 99) for w in WINDOWS if abs((x, y)[w['k']] - w['v']) < 0.05 and w['a'] < (x, y)[1 - w['k']] < w['b'])      # the windows in a wall at a place: from, to what height
     def jump(k, q, m, o):      # what closes the gap where the ceiling jumps
         near = [(m.x + e, m.y + g) for e, g in ((0, 0), (0.12, 0), (-0.12, 0), (0, 0.12), (0, -0.12))]
-        if k[0] == 'over' and any(open3(*p) for p in near): return 'gable', plaster, max(ceil(3, *p) for p in near if open3(*p)), holes      # (there level 3 looks out into the court, under its own ceiling)
+        if k[0] == 'over' and any(open3(*p) for p in near): return 'gable', plaster, min(ceil(3, *p) for p in near if open3(*p)), holes      # (there level 3 looks out into the court, under its own ceiling: the lowest near by, or a slit stays open at a corner)
         if k[0] == q[0] and k[0] not in ('flat', 'flat3'): return ('curb', white) if 'sky' in (k[1], q[1]) else ('lip', white)
         return 'gable', plaster, -9, holes
     lay = lambda k, arm, x, y: (y, x) if k[0] not in kinds and not ZONES[k[0]].k else (x, y)      # (the ribs of the deck run down the slope)
@@ -586,11 +593,17 @@ def build(K):
         for i in range(w['rows'] + 1): z = w['z0'] + ((w['z1'] or w['z0']) - w['z0']) * i / w['rows']; (w['z1'] or i == 0) and S.bar(c, 'mullion', white, P_(a, z), P_(b, z), 0.10, 0.07 if 0 < i < w['rows'] else 0.10)
         ends = [at_(w, s) for s in ((a, b) if (k == 1) == (o < 0) else (b, a))]; K.panes.append(dict(a=[round(e, 3) for e in ends[0]], b=[round(e, 3) for e in ends[1]], z0=w['z0'], z1=round(min(head(a), head(b)) if w['z1'] else head(q.mid) - 0.8, 3)))
 
-    for a, b in sides(cove) if cove else []:      # the playground of level 3 ends in a wall toward the east arm, seen from both sides
-        l = math.dist(a, b); o = ((b[1] - a[1]) / l, -(b[0] - a[0]) / l); m = mix(a, b, 0.5); q = (m[0] + o[0] * 0.3, m[1] + o[1] * 0.3)
-        if l < 0.1 or L3.floor(*q): continue
-        store = any(within(*q, ccw(s_['poly'])) for s_ in L3.stores if s_.get('poly'))
-        z = [COURT.deck(COURT.uv(*c)[0]) for c in (a, b)]; [S.face(cell(n, *mix(m, q, e)), 'wall', plaster, [(c[0] + o[0] * g * 0.04, c[1] + o[1] * g * 0.04, h) for c, h in ((a, f), (b, f), (b, z[1]), (a, z[0]))], (o[0] * g, o[1] * g, 0)) for n, e, f, g in ((2, 1, COVER, 1), (3, -0.5, Z[3], -1)) if g < 0 or not store]
+    for (y, a), (a, b), (b, w), (p, q) in zip(sides(cove)[-1:] + sides(cove)[:-1], sides(cove), sides(cove)[1:] + sides(cove)[:1], sides(snug(cove))) if cove else []:      # the playground of level 3 ends in a wall toward the east arm, seen from both sides
+        l = math.dist(a, b)
+        if l < 0.1: continue
+        d = ((b[0] - a[0]) / l, (b[1] - a[1]) / l); o = (d[1], -d[0]); m = mix(a, b, 0.5); out = (m[0] + o[0] * 0.3, m[1] + o[1] * 0.3); up = lambda c: COURT.deck(COURT.uv(*c)[0]); by = lambda c, s, e: (c[0] + d[0] * s + o[0] * e, c[1] + d[1] * s + o[1] * e)
+        if L3.floor(*out): continue
+        turn = lambda u, v, w: (v[0] - u[0]) * (w[1] - v[1]) - (v[1] - u[1]) * (w[0] - v[0]) < -1e-3; opens = lambda u, v: any(L3.floor((u[0] + v[0]) / 2 + g, (u[1] + v[1]) / 2 + f) for g, f in ((0.3, 0), (-0.3, 0), (0, 0.3), (0, -0.3))); ends = [0 if opens(*n_) else -0.04 if t_ else 0.04 for n_, t_ in (((y, a), turn(y, a, b)), ((b, w), turn(a, b, w)))]; i, j = by(a, ends[0], -0.04), by(b, -ends[1], -0.04)      # (inside each piece ends where the next one crosses it: beyond that its light would be that of the hollow behind)
+        S.face(cell(3, *mix(m, out, -0.5)), 'wall', plaster, [(*i, Z[3]), (*j, Z[3]), (*j, up(b)), (*i, up(a))], (-o[0], -o[1], 0))
+        for c, n_, e in ((a, (y, a), -1), (b, (b, w), 1)):      # (where the playground opens to the walk, its end is closed)
+            if opens(*n_): S.face(cell(3, *mix(m, out, -0.5)), 'wall', plaster, [(*c, Z[3]), (*by(c, 0, -0.04), Z[3]), (*by(c, 0, -0.04), up(c)), (*c, up(c))], (d[0] * e, d[1] * e, 0))
+        if any(within(*out, ccw(s_['poly'])) for s_ in L3.stores if s_.get('poly')): continue
+        p, q = by(p, -0.04 * (not turn(y, a, b)), 0), by(q, 0.04 * (not turn(a, b, w)), 0); c = cell(2, *out); S.face(c, 'wall', plaster, [(*by(p, 0, 0.04), COVER), (*by(q, 0, 0.04), COVER), (*by(q, 0, 0.04), up(q)), (*by(p, 0, 0.04), up(p))], (*o, 0)); S.face(c, 'wall', plaster, [(*p, COVER), (*q, COVER), (*by(q, 0, 0.04), COVER), (*by(p, 0, 0.04), COVER)], DOWN)      # (at an outer corner longer than its line by as much as it stands before it, so that two of them meet; and closed underneath)
 
     if cove:      # its round white hood, open to the roof above it
         c = cell(3, 26.0, 0.0); S.face(c, 'hood', plaster, [(*p, HOOD) for p in cove], DOWN); S.face(c, 'hood_top', plaster, [(*p, HOOD + 0.75) for p in cove], UP)
@@ -748,10 +761,11 @@ def build(K):
             for i in range(nx):
                 for j in range(ny):
                     x, y = a0 + (a1 - a0) * (i + 0.5) / nx, b0 + (b1 - b0) * (j + 0.5) / ny
-                    if arm_of(x, y) != arm or not L.floor(x, y) or L.hole(x, y) or n < 3 and hole2(x, y) or n == 3 and not open3(x, y) or within(x, y, tower): continue
-                    k = lid(x, y) if n == 2 else lid3(x, y) if n == 3 else ('flat',)
-                    if k is None or k[0] not in ('flat', 'over') or not all(L.floor(x + e, y + g) for e, g in ((0.3, 0), (-0.3, 0), (0, 0.3), (0, -0.3))): continue
-                    spot(n, x, y, 7600 if i % 2 == j % 2 == 0 else 0, (arm[0] in 'NSV') if n == 1 and bridge(x, y) else None)
+                    play = n == 3 and bool(cove) and within(x, y, cove); on = (lambda u, v: within(u, v, cove)) if play else L.floor      # (the playground of level 3: under its hood)
+                    if arm_of(x, y) != arm or not on(x, y) or L.hole(x, y) or n < 3 and hole2(x, y) or n == 3 and not open3(x, y) or within(x, y, tower): continue
+                    k = lid(x, y) if n == 2 else lid3(x, y) if n == 3 and not play else ('flat',)
+                    if k is None or k[0] not in ('flat', 'over') or not all(on(x + e, y + g) for e, g in ((0.3, 0), (-0.3, 0), (0, 0.3), (0, -0.3))): continue
+                    spot(n, x, y, 1700 if play else 7600 if i % 2 == j % 2 == 0 else 0, (arm[0] in 'NSV') if n == 1 and bridge(x, y) else None)
     for q in ZONES:      # in the smooth panels under the slopes of the roof: three between two frames on each side
         if q.half < q.panel: continue
         for v0, v1 in zip(q.frames, q.frames[1:]):
@@ -775,7 +789,7 @@ def build(K):
             if f['store'] in ('nordstrom', 'macys'): e = shift(L.n, f); m = (m[0] + d[0] * e, m[1] + d[1] * e); l = 8.0 if f['store'] == 'nordstrom' else 4.4; h = 2.5; z -= 0.15      # (of these two only the gate is open)
             K.lamp('panel', m[0] + nx * 0.02, m[1] + ny * 0.02, z + 0.3 + h / 2, lm=130 * l * h, k=3300, w=l * 0.94, d=h, aim=(m[0] + nx * 3, m[1] + ny * 3, z + 0.3 + h / 2))
     # ------------------------------------------------------------------------- there for the light only (the page never sees it): boards behind the stores' openings, so that no light goes through a store from one arm into the next; the steps of the escalators; simple shapes of what stands in the hall, if somebody gives them (MALLSHADE: a folder with standins.json and spots.json)
-    inner = K.paint('#a59a8c', 0.9, name='shade_store'); thing, leaf = K.paint('#5b4a3b', 0.8, name='shade_thing'), K.paint('#4c5a34', 0.9, name='shade_leaf')
+    inner = K.paint('#a59a8c', 0.9, name='shade_store'); thing, leaf = K.paint('#5b4a3b', 0.8, name='shade_thing'), K.paint('#4c5a34', 0.9, name='shade_leaf'); soft = K.paint('#a5a8a6', 0.9, name='shade_soft')      # (soft: the padded things of the playground, white, light blue and all colors)
     for L in (L1, L2, L3):
         for f in L.fronts:
             a, b = (f['x0'], f['y0']), (f['x1'], f['y1']); l = math.dist(a, b)
@@ -786,7 +800,7 @@ def build(K):
         q = Path(os.environ['MALLSHADE']); shapes = json.loads((q / 'standins.json').read_text())['kinds']
         for t in json.loads((q / 'spots.json').read_text())['things']:
             if t['k'] not in shapes: continue
-            g = shapes[t['k']]; r = math.pi - math.radians(t.get('h', 0)); u, w = math.cos(r), math.sin(r); green = any(k in t['k'] for k in ('fig', 'pot', 'trough')); S.add(cell(t.get('n', 1), t['x'], t['y']), 'shade_thing', leaf if green else thing, [(t['x'] + x * u - y * w, t['y'] + x * w + y * u, t['z'] + z) for x, y, z in g['v']], [tuple(f) for f in g['f']], [(0.0, 0.0)] * len(g['v']))
+            g = shapes[t['k']]; r = math.pi - math.radians(t.get('h', 0)); u, w = math.cos(r), math.sin(r); green = any(k in t['k'] for k in ('fig', 'pot', 'trough')); S.add(cell(t.get('n', 1), t['x'], t['y']), 'shade_thing', soft if '_cove_' in t['k'] else leaf if green else thing, [(t['x'] + x * u - y * w, t['y'] + x * w + y * u, t['z'] + z) for x, y, z in g['v']], [tuple(f) for f in g['f']], [(0.0, 0.0)] * len(g['v']))
     S.done()
 
     # ------------------------------------------------------------------------- what the page has to know of the arms: their boxes, a place in each of them to look from which of the others one sees from there (worked out by rays)
@@ -799,7 +813,7 @@ def see(K, levels, hole2, open3):      # rays from every place one can stand on 
     from mathutils.bvhtree import BVHTree; import random; V, F, own = [], [], {}; r = random.Random(3)
     for o in K.col['shell'].objects:
         if o.type != 'MESH': continue
-        k = len(V); V += [v.co.copy() for v in o.data.vertices]; own.setdefault(o['cell'], []).extend(p.center + p.normal * 0.03 for p in o.data.polygons if p.area > 0.02)
+        k = len(V); V += [v.co.copy() for v in o.data.vertices]; own.setdefault(o['cell'], []).extend((p.area, p.center + p.normal * 0.03, [o.data.vertices[v].co + p.normal * 0.03 for v in p.vertices]) for p in o.data.polygons if p.area > 0.02 and not o.get('shade'))
         if o.data.materials[0].name.split('.')[0] not in ('glass', 'glow'): F += [[k + i for i in p.vertices] for p in o.data.polygons]
     for L in levels:      # (where a store is, one looks into the store, not through it)
         for f in L.fronts: z = f.get('z', L.g((f['x0'] + f['x1']) / 2, (f['y0'] + f['y1']) / 2)); k = len(V); V += [Vector((f[a], f[b], z + h)) for a, b, h in (('x0', 'y0', -0.1), ('x1', 'y1', -0.1), ('x1', 'y1', HEAD[L.n] + 0.1), ('x0', 'y0', HEAD[L.n] + 0.1))]; F.append([k, k + 1, k + 2, k + 3])
@@ -811,14 +825,17 @@ def see(K, levels, hole2, open3):      # rays from every place one can stand on 
                 for j in range(int((y1 - y0) / 3) + 1):
                     x, y = x0 + 1 + 3 * i, y0 + 1 + 3 * j
                     if arm_of(x, y) == arm and (L.floor(x, y) and not (L.n > 1 and hole2(x, y)) and not L.hole(x, y) if L.n < 3 else open3(x, y)): stand.setdefault('%s.%d' % (arm, L.n), []).append((x, y, L.g(x, y) + 1.6, min((p - Vector((x, y))).length for a, b in lines for w in [max(0, min(1, (Vector((x, y)) - a).dot(b - a) / max(1e-9, (b - a).length_squared)))] for p in [a + (b - a) * w])))
-    out = []; look = {c: r.sample(q, min(len(q), 80)) for c, q in own.items()}; next_ = lambda a, b: all(ARMS[a][i] <= ARMS[b][i + 2] + 0.1 and ARMS[b][i] <= ARMS[a][i + 2] + 0.1 for i in (0, 1))
+    def points(q):      # where to look at in an arm: at pieces picked by chance, at its largest, and at places spread over all of its area. (By chance alone, most are bits of railing, and an arm one sees only the roof of is missed: then the sky stands in its place)
+        big = sorted(q, key=lambda e: -e[0]); pick = r.sample(q, min(len(q), 200)); wide = r.choices(q, [e[0] for e in q], k=320); return [e[1] for e in pick + big[:80]] + [e[1].lerp(r.choice(e[2]), r.random() * 0.9) for e in wide]
+    out = []; look = {c: points(q) for c, q in own.items()}; next_ = lambda a, b: all(ARMS[a][i] <= ARMS[b][i + 2] + 0.1 and ARMS[b][i] <= ARMS[a][i + 2] + 0.1 for i in (0, 1))
     for c, q in sorted(stand.items()):
-        x0, y0, x1, y1 = ARMS[c[:-2]]; m = Vector(((x0 + x1) / 2, (y0 + y1) / 2)); best = max(q, key=lambda p: min(p[3], 2.2) * 20 - (Vector(p[:2]) - m).length); eyes = [Vector(p[:3]) + Vector((0, 0, h)) for p in r.sample(q, min(len(q), 24)) for h in (0.0, 0.7)]; sees = [c]
+        x0, y0, x1, y1 = ARMS[c[:-2]]; m = Vector(((x0 + x1) / 2, (y0 + y1) / 2)); best = max(q, key=lambda p: min(p[3], 2.2) * 20 - (Vector(p[:2]) - m).length); eyes = [Vector(p[:3]) + Vector((0, 0, h)) for p in r.sample(q, min(len(q), 20)) for h in (0.0, 0.7)]; sees = [c]
         for d, w in sorted(look.items()):
             if d == c: continue
             if d[:-2] == c[:-2] or d[-1] == c[-1] and next_(d[:-2], c[:-2]): sees.append(d); continue      # (what lies beside it is always drawn)
-            for e, g in ((e, g) for g in w for e in eyes[::2] if (g - e).length < 190):
+            for e, g in ((e, g) for g in w for e in eyes if (g - e).length < 190):
                 v = g - e; p, _, _, l = t.ray_cast(e, v.normalized(), v.length - 0.02)
                 if p is None: sees.append(d); break
         n = int(c[-1]); lo = 4.2 if x0 < 34 and y1 <= -43 else 4.8; out.append(dict(id=c, box=[x0, y0, -7.0 if n == 1 else lo if n == 2 else 9.9, x1, y1, lo if n == 1 else 9.9 if n == 2 and '%s.3' % c[:-2] in stand else 22.0], sees=sees, mid=[round(v, 2) for v in best[:3]]))
+    for a in out: a['sees'] += [b['id'] for b in out if a['id'] in b['sees'] and b['id'] not in a['sees']]      # (who is seen sees back)
     return out
