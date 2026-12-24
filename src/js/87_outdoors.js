@@ -50,7 +50,8 @@ const OUTDOORS = (() => {
     }
     ground(o) { const [gx, gz] = this.of.toWorld(o.x, o.y); return (onRoad(gx, gz) ? 0 : CURB) + LINKS.y(gx, gz) - this.up; }
     * filling() {
-      const r = this.r, L = LIFE[group(this.kind)], h = hour(); if (!this.p.poi) return; for (const T of this.tables) if (count() < MOST + 8 && r() < (T.bare ? [0.35, 0.3, 0.08] : [0.55, 0.6, 0.18])[h]) yield * this.party(T, Math.min(T.seats.length, r() < 0.25 ? 1 : r() < 0.85 ? 2 : 3));
+      const r = this.r, L = LIFE[group(this.kind)], h = hour(); if (!this.p.poi) return; if (far(this.of) < 34 && this.seen([...this.door, 1.2])) { this.quick = 2; this.nextT = 1 + 2 * r(); return; }      // (nobody comes out of nothing before somebody's eyes, say when a car stops there: they come along the sidewalk)
+      for (const T of this.tables) if (count() < MOST + 8 && r() < (T.bare ? [0.35, 0.3, 0.08] : [0.55, 0.6, 0.18])[h]) yield * this.party(T, Math.min(T.seats.length, r() < 0.25 ? 1 : r() < 0.85 ? 2 : 3));
       for (const [i, k] of ['waiting', 'talking', 'looking'].entries()) if (r() < L[i][h]) yield * this.begin(k, false);
     }
     come() { const r = this.r, L = LIFE[group(this.kind)], h = hour(), free = this.tables.filter(T => !T.party && T.seats.every(s => !s.who)); if (free.length && r() < 0.5 && count() < MOST + 8) return super.come(); const k = r() < 0.4 ? 0 : r() < 0.6 ? 1 : 2; return r() < L[k][h] * 1.4 && !this.folk.some(o => o.what === k) ? this.todo.push(this.begin(['waiting', 'talking', 'looking'][k], true)) : 0; }
@@ -136,6 +137,6 @@ const OUTDOORS = (() => {
       const on = world.visible && MODE !== 'race' && MODE !== 'garage'; if (TOWN !== town) { clear(); town = TOWN; wait = 0; } if (!on) { if (ALL.size) clear(); return; } if ((wait -= dt) < 0) { wait = 0.15; look(); }
       for (const S of [...ALL.values()]) safe(S, () => S.update(dt));
     },
-    frame() { }, now() { for (let n = 0; n < 40; n++) { const k = ALL.size; for (const p of INSIDE.of(TOWN.id)) if (p.stoop !== -1 && !ALL.has(p) && far(p) < COME) { const S = new Stoop(p); ALL.set(p, S); S.fill(); } for (const S of ALL.values()) S.all(); if (ALL.size === k) break; } }
+    frame() { }, now() { for (let n = 0; n < 40; n++) { const k = ALL.size; for (const p of INSIDE.of(TOWN.id)) if (p.stoop !== -1 && !ALL.has(p) && far(p) < COME) { const S = new Stoop(p); ALL.set(p, S); S.fill(); } for (const S of ALL.values()) { S.all(); for (const o of S.folk) o.c.born = 0; } if (ALL.size === k) break; } }
   };
 })();

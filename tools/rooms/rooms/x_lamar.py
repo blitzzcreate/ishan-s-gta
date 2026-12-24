@@ -175,7 +175,7 @@ def build(K):
     K.mark('stand', 3.75, 4.45, h=200, role='host'); [K.mark('stand', x, y, h=h, role=q) for x, y, h, q in ((-5.35, 8.3, 90, 'bartender'), (-5.35, 9.5, 270, 'bartender'), (4.5, 6.2, 90, 'cook'), (4.3, 7.6, 270, 'cook'), (5.1, 8.7, 90, 'cook'), (2.75, 11.15, 180, 'server'), (-2.0, 11.3, 60, 'server'))]
     K.mark('order', 2.6, 2.75, 1.10, 20, at=[3.0, 3.6]); K.mark('idle', 1.9, 2.3, h=20, role='queue', n=2); K.mark('idle', -1.6, 7.0, h=270, role='bar'); K.mark('steam', 5.95, 5.4, 1.1); K.mark('steam', 5.95, 7.1, 1.1)
 
-    K.cam('a', (0.75, 0.55, 1.62), (0.35, 8.0, 1.55), 19); K.cam('b', (-0.4, 14.4, 1.6), (0.4, 2.0, 1.6), 19); K.cam('c', (-1.2, 13.6, 1.35), (-3.7, 17.4, 1.45), 22); K.cam('d', (-0.6, 5.4, 1.6), (4.6, 5.2, 1.35), 22); K.cam('e', (-0.7, 9.2, 1.6), (-6.4, 8.4, 1.5), 22)
+    K.cam('a', (0.75, 0.55, 1.62), (0.35, 8.0, 1.55), 19); K.cam('b', (-0.4, 14.4, 1.6), (0.4, 2.0, 1.6), 19); K.cam('c', (-1.2, 13.6, 1.35), (-3.7, 17.4, 1.45), 22); K.cam('d', (-0.6, 5.4, 1.6), (4.6, 5.2, 1.35), 22); K.cam('e', (-0.7, 9.2, 1.6), (-6.4, 8.4, 1.5), 22); K.cam('street', (-0.8, -11.5, 1.65), (0.2, 0.0, 2.4), 22)
     outside(K, wall)
 
 
@@ -193,11 +193,11 @@ def outside(K, wall):
         for i in range(k + 1): p = 0.06 + (2 * HALF - 0.12) * i / k; A.box('rib', p - 0.04, B0 + 0.05, Z + 0.0, p + 0.04, -0.05, Z + 0.16, metal, 0.004, 1)
         for i in range(k): p0, p1 = [0.06 + (2 * HALF - 0.12) * j / k for j in (i, i + 1)]; A.pipe('tube', [(p0 + 0.35, B0 + 0.25, Z + 0.10), (p0 + 1.25, -0.35, Z + 0.10)], 0.022, tube, 8, 1)
         A.quad('cglass', [(0.05, B0 + 0.05, Z + 0.17), (2 * HALF - 0.05, B0 + 0.05, Z + 0.17), (2 * HALF - 0.05, -0.02, Z + 0.175), (0.05, -0.02, Z + 0.175)], K.glass('#d6e6e6', 0.0)); A.quad('aqua', [(a(DX[0]) - 0.5, B0 + 0.06, Z + 0.166), (a(DX[1]) + 1.0, B0 + 0.06, Z + 0.166), (a(DX[1]) + 1.0, -0.05, Z + 0.171), (a(DX[0]) - 0.5, -0.05, Z + 0.171)][::-1], aqua)
-        x = a(DX[1]) + 0.55; S.letters(A, 'la', x - 0.62, Z + 0.22, 0.52, sea, 'mont_400', 0.07, 0.03, b=B0 + 0.02, res=4); S.letters(A, 'mar', x + 0.42, Z + 0.22, 0.52, sea, 'mont_700', 0.07, 0.02, b=B0 + 0.02, res=4); S.letters(A, 'cocina peruana', x + 0.1, Z + 0.065, 0.075, K.paint('#e6ecec', 0.5, name='lm_white'), 'mont_400', 0.006, 0.12, b=B0 - 0.052, res=2)
+        x = a(DX[0]) - 2.15; S.letters(A, 'la', x - 0.62, Z + 0.22, 0.52, sea, 'mont_400', 0.07, 0.03, b=B0 + 0.02, res=4); S.letters(A, 'mar', x + 0.42, Z + 0.22, 0.52, sea, 'mont_700', 0.07, 0.02, b=B0 + 0.02, res=4); S.letters(A, 'cocina peruana', x + 0.1, Z + 0.065, 0.075, K.paint('#e6ecec', 0.5, name='lm_white'), 'mont_400', 0.006, 0.12, b=B0 - 0.052, res=2)
         # the box at right angles: turquoise, the name in white on both sides
-        bx = a(DX[1]) + 0.42; A.box('box', bx - 0.07, B0 + 0.10, 2.72, bx + 0.07, B0 + 1.30, 3.24, metal, 0.004)
+        bx = a(DX[0]) - 0.45; A.box('box', bx - 0.07, B0 + 0.10, 2.72, bx + 0.07, B0 + 1.30, 3.24, metal, 0.004)
         for s_ in (-1, 1): Q = A.at(bx + s_ * 0.071, B0 + 0.70, 270 if s_ < 0 else 90, 2.98); Q.box('lit', -0.575, -0.004, -0.235, 0.575, 0.0, 0.235, K.glow('#2bb5bd', 2.6), 0.0); S.letters(Q, 'la', -0.30, -0.10, 0.20, K.glow('#ffffff', 4), 'mont_400', 0.006, 0.02, b=-0.005, res=3); S.letters(Q, 'mar', 0.14, -0.10, 0.20, K.glow('#ffffff', 4), 'mont_700', 0.006, 0.02, b=-0.005, res=3)
         for x0, x1, z0, z1 in ((a(DX[0]), a(DX[0]) + 0.05, 0, 2.44), (a(DX[1]) - 0.05, a(DX[1]), 0, 2.44), (a(DX[0]), a(DX[1]), 2.40, 2.52)): A.box('jamb', x0, 0.02, z0, x1, 0.17, z1, metal, 0.004)
         A.box('saddle', a(DX[0]), -0.02, -0.03, a(DX[1]), T, 0.012, K.paint('#9b9d9e', 0.4, 1.0, name='saddle'), 0.003)
     S.leaves(A, a(DX[0]) + 0.05, a(DX[1]) - 0.05, 2.40, 0.10, metal, metal, K.paint('#c4c6c8', 0.25, 1.0, name='lm_chrome'), True, 0.10, 0.24, 0.10, pull='bar', lock=1.02)
-    pots = [q for q in ('plant_small_c', 'plant_rubber', 'plant_big') if D.have(q)]; S.props(K, *[(pots[0], -5.6 + i * 0.75, -T - 2.55 + 0.12 * ((i * 7) % 3), 40 * i, -0.16, 2.4) for i in range(5)]); S.finish(K)
+    S.finish(K)

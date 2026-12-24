@@ -8,7 +8,7 @@ A three.js driving game that ships as a single `index.html`. The source is in `s
 python3 tools/build.py
 ```
 
-This writes `index.html` in the project root (about 47 MB: the rooms one can walk into, map data and the game itself). Don't edit that file by hand, because the next build overwrites it. Pass a path to write somewhere else: `python3 tools/build.py /tmp/test.html`.
+This writes `index.html` in the project root (about 50 MB: the rooms one can walk into, map data and the game itself). Don't edit that file by hand, because the next build overwrites it. Pass a path to write somewhere else: `python3 tools/build.py /tmp/test.html`.
 
 ## Run
 
@@ -72,7 +72,7 @@ How a room gets into the street:
 
 - `37_places` (`PLACES`): which place has which room, and where in its wall the front goes. The few places that find no spot for a front stay pictures. To give a place another room, change its entry in `37_likeness`, or `NAMED` and `CLOTHES` here.
 - `40_buildings` leaves the wall out there (`OPENINGS`, one list for each town). From afar a flat pane hangs in the gap, with photographs of our own rooms on it (`shot_windows.webp`). When a shared room has changed, take them again: `tools/rooms/windows.js`, then `windows.py`.
-- `87_inside` (`INSIDE`): fetches a room when the player comes within 38 m, and lets it go again, at most three at a time. `INSIDE.at` is the place the player is in. Other files take part through `INSIDE.on('open' | 'enter' | 'leave' | 'close', f)`.
+- `87_inside` (`INSIDE`): fetches a room when the player comes within 38 m on foot, and lets it go again. A second and a third one stand at the same time only if they are within 20 m. For a car there is one room, and only while it stands or crawls; whoever drives past sees the photographs in the panes. `INSIDE.at` is the place the player is in. Other files take part through `INSIDE.on('open' | 'enter' | 'leave' | 'close', f)`.
 - `87_inside_front` (`SHOPFRONT`): what a front has only close by: glass that mirrors the street, stickers, the door that opens. It has to match the still front of `41_fronts` to the millimeter, or the door jumps when somebody walks up to it.
 - `86_foot` keeps the walls and furniture of a room as a `FOOT.site`.
 - A room lies in the scene, not in the town's group, because that is mirrored and a room isn't. `place.toWorld` and `place.toRoom` go from one to the other.

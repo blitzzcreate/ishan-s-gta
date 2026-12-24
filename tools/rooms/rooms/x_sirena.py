@@ -14,7 +14,7 @@ LOOKS = [dict(id='house', suits=['gelato'], art1='gull', art2='one_cone', art3='
 
 def build(K):
     W, r = K.w / 2, K.rnd; P_ = D.plank; pi, cs, sn = math.pi, math.cos, math.sin; f = P.fixtures(K)
-    white = K.mat('plaster_smooth', tint='#f4f2ee', slot='wall'); ceil = K.paint('#8d8a87', 0.85, slot='ceil'); tiles = K.mat('tile_gray', tint='#a3988b', slot='floor'); mahog = K.mat('wood_mahogany', tint='#c49a90', slot='wood'); dark = K.mat('wood_walnut', tint='#3c312c'); trim = K.paint('#eeece6', 0.5); olive = K.paint('#7f8f55', 0.55, slot='accent')
+    white = K.mat('plaster_smooth', tint='#fbf9f5', slot='wall', bump=0.3); ceil = K.paint('#8d8a87', 0.85, slot='ceil'); tiles = K.mat('tile_gray', tint='#a3988b', slot='floor'); mahog = K.mat('wood_mahogany', tint='#c49a90', slot='wood'); dark = K.mat('wood_walnut', tint='#3c312c'); trim = K.paint('#eeece6', 0.5); olive = K.paint('#7f8f55', 0.55, slot='accent')
     black = K.mat('steel_black'); steel = K.mat('steel_brushed'); ink = K.paint('#1b1a19', 0.45, slot='panel'); subway = K.mat('tile_glazed', tint='#f5f3ee'); chrome = K.paint('#c4c6c8', 0.25, 1.0); green = K.paint('#2aa383', 0.4, 0.2, slot='seat'); glass = K.glass(); warm = K.glow('#ffd9a0', 7); cool = K.glow('#f4f6ff', 6)
     RY = 6.35      # the wall with the boards
 
@@ -61,7 +61,7 @@ def build(K):
             K.put('si_tag', x + r.uniform(-0.05, 0.05), y - 0.112, 0.895, h=180 + r.uniform(-12, 12), solid=False)
     # beside it the till on a dark cupboard with a steel top
     K.box('tkick', C1 + 0.02, CY + 0.07, 0, 2.2, CY + 0.62, 0.10, ink); K.box('tbody', C1 + 0.005, CY, 0.10, 2.22, CY + 0.66, 0.98, dark, 0.004); K.box('ttop', C1 + 0.002, CY - 0.03, 0.98, 2.25, CY + 0.70, 1.02, steel, 0.005); K.block(C1, CY - 0.03, 2.25, CY + 0.7, 1.02); K.put('till', 1.72, CY + 0.34, 1.02, h=0, solid=False); K.put('card_reader', 1.70, CY + 0.08, 1.02, h=180, solid=False); K.put('tip_jar', 1.36, CY + 0.12, 1.02, solid=False); K.put('napkin_dispenser', 2.08, CY + 0.14, 1.02, h=180, solid=False)
-    K.box('flap', W - 0.035, CY + 0.06, 1.02, W, CY + 0.62, 1.74, steel, 0.004); K.put('si_cones', 1.42, CY + 0.42, 1.02, solid=False); K.put('spoons_jar' if D.have('spoons_jar') else 'straws', 2.06, CY + 0.42, 1.02, solid=False)
+    K.put('si_cones', 1.42, CY + 0.42, 1.02, solid=False); K.put('spoons_jar' if D.have('spoons_jar') else 'straws', 2.06, CY + 0.42, 1.02, solid=False)
 
     # ================================================================= by the door a freezer: a lit cupboard with a glass door, wire shelves, what one takes home
     def freezer(K):
@@ -107,7 +107,7 @@ def build(K):
 
     # ================================================================= light: a black track before the boards, white panels, the kitchen
     for y, xs in ((3.05, (-2.2, -1.2, -0.2, 0.8, 1.8)),): K.box('track', -2.6, y - 0.018, H - 0.03, 2.4, y + 0.018, H, black, 0.002); [(K.put('track_lamp', x, y, H - 0.02, h=0, solid=False), K.lamp('spot', x, y + 0.08, H - 0.14, lm=1050, k=3000, deg=46, soft=0.6, r=0.03, aim=(x, CY + 0.5 if i % 2 else RY - 0.3, 0.9 if i % 2 else 2.5))) for i, x in enumerate(xs)]
-    for x, y in ((-1.2, 1.2), (1.4, 1.5), (-0.9, 5.2), (1.4, 5.2)): K.box('panel', x - 0.3, y - 0.3, H - 0.022, x + 0.3, y + 0.3, H - 0.001, trim, 0.003); K.box('panelg', x - 0.28, y - 0.28, H - 0.024, x + 0.28, y + 0.28, H - 0.0215, K.glow('#fff6ea', 3.2)); K.lamp('panel', x, y, H - 0.03, lm=1500, k=3600, w=0.56, d=0.56)
+    for x, y in ((-1.2, 1.2), (1.4, 1.5), (-0.9, 5.2), (1.4, 5.2)): K.box('panel', x - 0.3, y - 0.3, H - 0.022, x + 0.3, y + 0.3, H - 0.001, trim, 0.003); K.box('panelg', x - 0.28, y - 0.28, H - 0.024, x + 0.28, y + 0.28, H - 0.0215, K.glow('#fff6ea', 3.2)); K.lamp('panel', x, y, H - 0.03, lm=2300, k=3700, w=0.56, d=0.56)
     K.put('fridge_steel', -2.1, 8.55, h=180); K.put('prep_table', 0.35, 8.62, h=180); K.put('shelf_wall_steel', 0.35, 8.985, 1.5, h=180, solid=False); K.put('stack_cups', 0.0, 8.8, 1.53, h=180, solid=False); K.put('shelf_wire', 1.9, 8.6, h=180); K.put('extinguisher', -0.95, 8.99, 1.0, h=180, solid=False); K.put('containers', 0.6, 8.6, 0.9, h=180, solid=False); K.lamp('panel', -0.2, 7.7, H - 0.04, lm=2300, k=4000, w=1.1, d=0.25); K.box('kl', -0.75, 7.58, H - 0.02, 0.35, 7.82, H - 0.004, K.glow('#f6f6ff', 6))
 
     D.fittings(K, [('exit', u((DA + DB) / 2), 0.0, 0, 2.62), ('switch', u(DA) - 0.14, 0.0, 0, 1.14, 2), ('thermostat', u(DA) - 0.14, 0.0, 0, 1.5), ('notice', u(DA) - 0.62, 0.0, 0, 1.35, 0.21, 0.28), ('outlet', W, 1.2, 270), ('outlet', -W, 2.6, 90), ('speaker', -W, 3.85, 90, 2.6), ('speaker', W, 3.85, 270, 2.6), ('vent', -W, 0.75, 90, 2.7, 0.5, 0.18)],
@@ -118,7 +118,7 @@ def build(K):
     way((xd, 0), (xd, 1.0), (-0.75, 2.2), (-0.6, 3.45), (1.7, 3.45), (1.75, 1.95), (0.3, 1.8), (-0.75, 2.2)); way((xd, 1.0), (-1.75, 2.3), (-1.9, 3.45), (-0.6, 3.45)); way((1.7, 3.45), (2.2, 3.62)); way((-0.6, 7.6), (-0.15, 6.5), (-0.15, 5.32), (1.7, 5.3)); way((-0.15, 5.32), (-2.2, 5.3), staff=1); way((2.2, 3.62), (2.62, 3.9), (2.62, 5.1), (1.7, 5.3), staff=1)
     K.mark('order', 1.70, 3.6, 1.02, 0, at=[1.70, CY + 0.05]); K.mark('order', -0.7, 3.6, 1.1, 0, at=[-0.7, CY]); K.mark('idle', 0.5, 3.3, h=20, role='queue', n=3); K.mark('idle', -1.9, 3.5, h=0, role='browse')
     K.mark('stand', 1.70, 5.12, h=180, role='cashier'); K.mark('stand', -0.7, 5.3, h=180, role='server'); K.mark('stand', -1.65, 5.32, h=0, role='barista')
-    K.cam('a', (xd, 0.45, 1.6), (-0.1, 5.6, 1.55), 18); K.cam('b', (-0.2, 5.6, 1.6), (0.3, 0.2, 1.35), 19); K.cam('c', (2.1, 2.3, 1.15), (-1.4, 4.6, 1.35), 20); K.cam('d', (-0.9, 3.2, 1.55), (0.3, 4.4, 0.95), 26)
+    K.cam('a', (xd, 0.45, 1.6), (-0.1, 5.6, 1.55), 18); K.cam('b', (-0.2, 5.6, 1.6), (0.3, 0.2, 1.35), 19); K.cam('c', (2.1, 2.3, 1.15), (-1.4, 4.6, 1.35), 20); K.cam('d', (-0.9, 3.2, 1.55), (0.3, 4.4, 0.95), 26); K.cam('street', (-1.6, -9.0, 1.65), (0.2, 0.0, 1.7), 22)
 
     outside(K, f, dict(white=trim, mahog=mahog, green=green, ink=ink, chrome=chrome, olive=olive))
 
@@ -170,7 +170,7 @@ def outside(K, f, m):
 def sign(A, K):      # a board with round ends and a stepped rim: the name in blue-gray, a cone with three scoops
     w, h, n = 0.66, 0.36, 10; E = lambda g: [(s * (w - h + (h + g) * math.cos(t)) if True else 0, (h + g) * math.sin(t)) for s, T in ((1, range(-n, n + 1)), (-1, range(n, -n - 1, -1))) for t in [math.pi / 2 * i / n for i in T]]
     for g, d, c, nm in ((0.045, 0.030, '#8a6a50', 'si_rim'), (0.022, 0.044, '#e9c7b0', 'si_step'), (0.0, 0.050, '#efd3bd', 'si_face')): P_ = E(g); A.prism('board', 1, [(x, z) for x, z in P_], -d, 0.0, K.paint(c, 0.5, name=nm), 0.004)
-    blue = K.paint('#4a6480', 0.45, name='si_blue'); S.letters(A, 'S', -0.265, -0.13, 0.36, blue, 'cinzel_600', 0.012, 0.0, b=-0.050, res=4); S.letters(A, 'IRENA', 0.165, -0.015, 0.205, blue, 'cinzel_600', 0.012, 0.06, b=-0.050, res=4); S.letters(A, 'GELATO', 0.17, -0.195, 0.115, K.paint('#8a6a50', 0.45, name='si_rim'), 'cinzel_600', 0.010, 0.10, b=-0.050, res=3)
+    blue = K.paint('#4a6480', 0.45, name='si_blue'); S.letters(A, 'S', -0.285, -0.12, 0.33, blue, 'cinzel_600', 0.012, 0.0, b=-0.050, res=4); S.letters(A, 'IRENA', 0.19, -0.015, 0.19, blue, 'cinzel_600', 0.012, 0.06, b=-0.050, res=4); S.letters(A, 'GELATO', 0.17, -0.195, 0.115, K.paint('#8a6a50', 0.45, name='si_rim'), 'cinzel_600', 0.010, 0.10, b=-0.050, res=3)
     A.prism('wafer', 1, [(-0.555, 0.02), (-0.475, -0.24), (-0.395, 0.02)], -0.072, -0.05, K.paint('#d49a55', 0.6), 0.004)
     for x, z, q, c in ((-0.515, 0.055, 0.062, '#f3ead8'), (-0.435, 0.055, 0.062, '#8a4a34'), (-0.475, 0.135, 0.064, '#e9a0a8')): A.turn('scoop', [[0.0, 0.052], [q * 0.55, 0.045], [q * 0.88, 0.025], [q, 0.0]], x, -0.05, z, K.paint(c, 0.6), 18, 1)
     for x in (-0.45, 0.45): A.box('hang', x - 0.012, -0.03, 0.34, x + 0.012, 0.0, 0.62, K.paint('#8f9391', 0.4, 0.7, name='si_alu'), 0.002)

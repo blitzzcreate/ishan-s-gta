@@ -16,7 +16,7 @@ def build(K):
     def two(m): q = json.loads(m['room']); q['two'] = 1; m['room'] = json.dumps(q); return m      # (seen from both sides)
     def B_(name, x0, y0, z0, x1, y1, z1, *a): return K.box(name, min(x0, x1), min(y0, y1), z0, max(x0, x1), max(y0, y1), z1, *a)      # (a box that does not mind which side comes first)
     pale = K.mat('plaster_smooth', tint='#c3cbcd', slot='wall'); white = K.mat('plaster_smooth', tint='#eceae4', slot='ceil'); conc = K.mat('concrete_wall', tint='#c9c4ba', slot='wall2'); floor = K.mat('concrete_floor', tint='#aaa8a3', slot='floor', rough=0.8); carpet = K.mat('carpet', tint='#4a4c42', size=0.6)
-    teak = K.mat('wood_oak', tint='#cf9350', slot='top', rough=0.75); table = K.mat('wood_oak', tint='#c08040', slot='table', rough=0.8); booth = K.mat('wood_oak', tint='#a78058', slot='wood'); nut = K.mat('wood_walnut', tint='#6f5a4c'); ebony = K.mat('wood_walnut', tint='#4a3c34')
+    teak = K.mat('wood_oak', tint='#c99254', slot='top', rough=0.75); table = K.mat('wood_oak', tint='#b47a45', slot='table', rough=0.8); booth = K.mat('wood_oak', tint='#a78058', slot='wood'); nut = K.mat('wood_walnut', tint='#6f5a4c'); ebony = K.mat('wood_walnut', tint='#4a3c34')
     olive = K.mat('leather', tint='#6f7d43', slot='seat'); sea = K.mat('leather', tint='#1f3f42'); hide = K.mat('leather', tint='#26272b'); wool = K.mat('tweed', tint='#4b4a47'); cane = K.mat('cane', alpha=1, two=1, tint='#e2a45c')
     black = K.mat('steel_black'); steel = K.mat('steel_brushed'); iron = K.paint('#25272a', 0.5, 0.4); gold = K.paint('#b08c50', 0.38, 0.78, slot='accent'); rods = K.paint('#6b5a49', 0.42, 0.55); dark = K.paint('#262628', 0.85); ink = K.paint('#17181a', 0.5); toe = K.paint('#3c4552', 0.6); wire = K.paint('#e6e0d2', 0.45); china = K.paint('#f0ede6', 0.22, coat=0.4)
     warm = K.glow('#ffc27a', 6); opal = K.glow('#ffe6c4', 2.6); fil = K.glow('#ffcf8c', 16)
@@ -137,6 +137,7 @@ def build(K):
     K.own('wg_dome', dome)
     for x, z in ((-1.75, 2.62), (0.85, 2.50), (3.4, 2.66)):
         K.put('wg_dome', x, 1.45, z, solid=False); K.pipe('cord', [(x, 1.45, z + 0.3), (x, 1.45, 3.52)], 0.004, wire, 6, res=1); K.turn('can', [[0.001, 3.52], [0.085, 3.52], [0.095, 3.53], [0.095, 3.82], [0.001, 3.82]], x, 1.45, 0, black, 22); K.pipe('cable', [(x, 1.45, 3.82), (x, 1.45, H)], 0.012, black, 8, res=1); K.lamp('bulb', x, 1.45, z - 0.07, lm=2300, k=2900, r=0.16)
+    for x in (-2.9, -0.6, 1.9, 4.2): K.lamp('spot', x, 1.72, H - 0.06, lm=900, k=2900, deg=50, soft=0.8, r=0.03, aim=(x, 2.35, 0.3)); K.put('downlight', x, 1.72, H - 0.012, solid=False)      # (on the floor before the bar and the backs of the stools)
     # a fat duct in gray cloth under the ceiling, tied up every so often; tall panels of dark bars between teak posts where the wall stands between the panes
     V, nx, na = [], 90, 18; ph = [r.random() * 6 for _ in range(3)]
     for i in range(nx + 1):
@@ -195,7 +196,7 @@ def build(K):
     def place(K):      # what lies ready: a white plate that is not quite round, a gray napkin rolled up, chopsticks on it
         m = 22; q = lambda k, a: k * (1 + 0.10 * cs(2 * a + 0.5) + 0.035 * cs(3 * a)); L = ((0.085, 0.003), (0.118, 0.016), (0.121, 0.0175), (0.117, 0.0185), (0.086, 0.0085)); V = [(q(k, 2 * pi * i / m) * cs(2 * pi * i / m), q(k, 2 * pi * i / m) * sn(2 * pi * i / m), z) for k, z in L for i in range(m)]
         K.add('plate', V, [(j * m + i, j * m + (i + 1) % m, (j + 1) * m + (i + 1) % m, (j + 1) * m + i) for j in range(len(L) - 1) for i in range(m)] + [tuple(range(4 * m, 5 * m)), tuple(range(m))[::-1]], china, smooth=True)
-        D.soft(K, 'roll', -0.105, -0.024, 0.010, 0.105, 0.024, 0.040, K.mat('linen', tint='#8f9294'), 0.014, (0.002, 0.004, 0.004), n=(4, 1, 1), s=1, wob=0.006); [K.pipe('stick', [(-0.13, y, 0.043), (0.115, y * 0.6, 0.0445)], 0.0032, K.paint('#1b1412', 0.35), 6, res=1) for y in (-0.007, 0.006)]
+        D.soft(K, 'roll', -0.105, -0.026, 0.010, 0.105, 0.026, 0.036, K.paint('#a3a6a8', 0.9), 0.012, (0.002, 0.004, 0.004), n=(4, 1, 1), s=1, wob=0.006); [K.pipe('stick', [(-0.13, y, 0.043), (0.115, y * 0.6, 0.0445)], 0.0032, K.paint('#1b1412', 0.35), 6, res=1) for y in (-0.007, 0.006)]
     K.own('wg_place', place); lay = lambda x, y, z, h, t: K.put('wg_place', x, y, z, h=h + 180 + 62 + r.uniform(-7, 7), solid=False, id='set_' + t)
 
     for s_ in (-1, 1):
@@ -261,13 +262,13 @@ def build(K):
     for x, h in ((-0.9, 180), (2.4, 180), (3.4, 0)): K.mark('stand', x, 4.87, h=h, role='bartender')
     K.mark('stand', 3.05, 7.45, h=20, role='server'); K.mark('stand', -2.2, 7.3, h=60, role='server'); K.mark('order', -3.35, 3.55, 1.09, 0, at=[-3.35, 4.3]); K.mark('idle', -4.45, 3.2, h=60, role='queue', n=2); K.mark('idle', 4.75, 2.55, h=330, role='bar')
 
-    K.cam('a', (-4.3, 0.6, 1.62), (1.2, 4.6, 1.55), 20); K.cam('b', (4.9, 2.35, 1.6), (-3.0, 3.6, 1.5), 22); K.cam('c', (0.0, 7.5, 1.6), (0.0, 17.0, 1.5), 22); K.cam('d', (-4.3, 3.0, 1.55), (3.0, 4.3, 1.75), 26); K.cam('e', (-2.4, 17.9, 1.6), (1.6, 19.9, 1.6), 20); K.cam('f', (0.0, 17.0, 1.6), (0.0, 6.0, 1.5), 22)
+    K.cam('a', (-4.3, 0.6, 1.62), (1.2, 4.6, 1.55), 20); K.cam('b', (4.9, 2.35, 1.6), (-3.0, 3.6, 1.5), 22); K.cam('c', (0.0, 7.5, 1.6), (0.0, 17.0, 1.5), 22); K.cam('d', (-4.3, 3.0, 1.55), (3.0, 4.3, 1.75), 26); K.cam('e', (-2.4, 17.9, 1.6), (1.6, 19.9, 1.6), 20); K.cam('f', (0.0, 17.0, 1.6), (0.0, 6.0, 1.5), 22); K.cam('street', (1.2, -11.0, 1.65), (0.6, 0.0, 2.3), 22)
     outside(K, pale, black)
 
 
 # ------------------------------------------------------------------------- the front: piers of rough blocks on a gray stone foot, bands of panes in blue-gray metal, a canopy of steel and glass with the name on its edge
 def outside(K, pale, black):
-    A = S.wall_at(K, (-HALF, -T), (HALF, -T)); I = S.inner(A, T); a = lambda x: x + HALF; metal = K.paint('#59626b', 0.45, 0.5, name='wg_frame'); beam = K.paint('#4a5258', 0.5, 0.5, name='wg_steel'); block = K.mat('stone_blocks', tint='#cf9d79'); foot = K.mat('concrete_wall', tint='#b4b7b8'); red = K.mat('wood_mahogany', tint='#d08a6a', rough=0.6); clear = K.glass('#dfe9ea', 0.0); r = K.rnd
+    A = S.wall_at(K, (-HALF, -T), (HALF, -T)); I = S.inner(A, T); a = lambda x: x + HALF; metal = K.paint('#59626b', 0.45, 0.5, name='wg_frame'); beam = K.paint('#4a5258', 0.5, 0.5, name='wg_steel'); block = K.mat('stone_blocks', tint='#c2997d'); foot = K.mat('concrete_wall', tint='#b4b7b8'); red = K.mat('wood_mahogany', tint='#d08a6a', rough=0.6); clear = K.glass('#dfe9ea', 0.0); r = K.rnd
     for i, (x0, x1) in enumerate(BAYS):
         n = (2, 2, 3)[i]; S.bay(A, a(x0), a(x1), SILL, HEAD, T, 0.09, n, 1, metal, metal, metal, pale, frame=0.06, bar=0.09, deep=0.06, case=0.0); S.bay(A, a(x0), a(x1), T0, T1, T, 0.09, n, 1, metal, metal, metal, pale, frame=0.05, bar=0.07, deep=0.06, case=0.0)
     S.bay(A, a(DX[0]), a(DX[1]), 2.42, T1, T, 0.09, 1, 1, metal, metal, metal, pale, frame=0.05, deep=0.06, case=0.0)

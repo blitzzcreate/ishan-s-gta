@@ -28,7 +28,7 @@ const AROUND = (() => {
   function frame() {
     tick++; const lv = POST.on ? POST.Q.level : 0; if (lv < 3 || !world.visible) { k = have = 0; return; } sort(); if (INTERIOR.inside || tick < next) return;      // (from within a room it is not renewed)
     const free = !!TEST.eye, x = free ? camera.position.x : -P.x, z = free ? camera.position.z : P.z, y = (free ? camera.position.y : P.y || 0) + (free ? 0 : 1.6), far = Math.hypot(x - at.x, z - at.z); if (!rt) rt = cube(S, true); const town = TOWN ? TOWN.id : ''; if (far > 25 || seen !== town) { have = 0; seen = town; } next = tick + (have < 6 ? 1 : far < 0.02 ? 10 : lv > 3 ? 3 : 4); at.set(x, y, z); if (lv < 4 && tick >= looked) { looked = tick + 24; look(x, y, z); } if (lv < 4 && !glass) { have = 0; k = Math.max(0, k - 0.15); return; }      // (somewhere else all of a sudden: begin anew)
-    if (have < 6) { side(have++, x, y, z); k = 0; return; } k = Math.min(1, k + 0.15); K.set(0, 60, Math.log2(S / 256), 0); side(ORDER[n = (n + 1) % ORDER.length], x, y, z);
+    if (have < 6) { side(have++, x, y, z); k = 0; return; } k = Math.min(1, k + 0.15); K.set(0, 46, Math.log2(S / 256), 0); side(ORDER[n = (n + 1) % ORDER.length], x, y, z);
   }
   return { on, frame, but: (...L) => { for (const o of L) not.add(o); }, again: () => { have = 0; }, get rt() { return rt; }, LAY };
 })();

@@ -24,6 +24,8 @@ for i, n in enumerate(names):
     p = next((q for d in DIRS if (q := d / f"room_{n.rstrip('2')}.bin").exists()), None)
     if not p: sys.exit(f"windows: there is no room_{n.rstrip('2')}.bin")
     h = head(p); D, N = load(f'{n}_day'), load(f'{n}_night'); S = load(f'{n}_sunset') if (IN / f'{n}_sunset.png').exists() else np.sqrt(D ** 2 * 0.65 + N ** 2 * 0.58);      # (without one: as it is in most rooms)
+    if n in ('x_zoka', 'x_ladro'):      # (they have windows on a second street, which is not in the pictures: something as bright as it would be there)
+        for T, c in ((D, (0.235, 0.25, 0.265)), (N, (0.045, 0.05, 0.065)), (S, (0.17, 0.165, 0.18))): T[T.max(axis=2) < 0.006] = c
     y = i * TH; sheet[y:y + TH, :TW * VN] = D; sheet[y:y + TH, TW * VN:] = N
     A = np.stack([(D ** 2).mean(axis=2).ravel(), (N ** 2).mean(axis=2).ravel()], 1); k = np.linalg.lstsq(A, (S ** 2).mean(axis=2).ravel(), rcond=None)[0]; fits.append(k); look = (h.get('looks') or [{}])[LOOK if n.endswith('2') else 0]; slots = {}
     for m in h['mats']:

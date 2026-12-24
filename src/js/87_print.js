@@ -204,7 +204,7 @@ const PRINT = (() => {
   }
 
   // ---- on the walls. The boards of a counter hang over it and are read from three meters away; a menu in a frame or a list on the wall is smaller. Chalk where it suits, light boxes over the grills
-  const CHALK = new Set(['cafe', 'pub', 'bistro', 'trattoria', 'taverna']);
+  const CHALK = new Set(['cafe', 'pub', 'bistro', 'trattoria', 'taverna', 'steak']);
   function slot(kind, p, w, h, px = 500, as = null) {      // as: { back, ink }: a printed or a lit board in these colors, where it is known that it is not chalk
     p = p ? KITCHEN.poiOf(p) : { name: 'Corner Table', am: 'cafe' };
     const m = KITCHEN.menu(p), id = styleOf(m), st = ST[id], P0 = colors(p), W = Math.max(64, Math.round(w * px)), H = Math.max(64, Math.round(h * px)), c = mkCanvas(W, H), g = c.getContext('2d'), r = mulberry(1 + Math.floor(hashStr(kind + p.name) * 1e9)), chalk = kind !== 'menu' && !as && CHALK.has(id), dark = kind === 'board' && (id === 'grill' || id === 'diner' || id === 'izakaya' || id === 'lotus' || id === 'spice'); g.textBaseline = 'alphabetic'; own(p, m);

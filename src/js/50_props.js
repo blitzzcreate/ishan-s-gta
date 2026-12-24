@@ -240,7 +240,7 @@ function* merged(more = {}) {
   const put = (B, L) => { for (const b of L || []) B.take(b); return B; };
   put(TRIM, [PAINT, METAL, ...more.solid || []]).mesh(solidMat(), { sq: SQ, cell: 128, far: 560 }); yield; put(FINE, more.fine).mesh(solidMat(), { sq: SQ, far: 110, small: true, dull: true }); yield;
   put(SEE, more.see).mesh(solidMat({ see: true }), { sq: SQ, cell: 192, far: 340, cast: false, dull: true }); put(THREAD, more.wires).mesh(wireMat(), { sq: SQ, cell: 192, far: 170, cast: false, order: 1, dull: true });
-  const n = SQ.parts.length; put(GLOW, more.lamps).mesh(glowMat, { sq: SQ, cell: 192, cast: false, far: 700 }); const P = SQ.parts.slice(n); NIGHT.hooks.push(t => { for (const p of P) p.far = t.night > 0 ? 700 : 170; });
+  const n = SQ.parts.length; put(GLOW, more.lamps).mesh(glowMat, { sq: SQ, cell: 192, cast: false, far: 700 }); const P = SQ.parts.slice(n), seen = t => { for (const p of P) p.far = t.night > 0 ? 700 : 170; }; NIGHT.hooks.push(seen); seen(TOD);
 }
 const glowMat = std({ vertexColors: true, roughness: 0.35, emissive: 0xffe6b8, emissiveIntensity: 0, side: DS });     // lit in its own color; the red lamps on tall buildings breathe
 glowMat.onBeforeCompile = sh => { withGU(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance *= vColor * 1.12; if ( vColor.g < 0.05 && vColor.r > 0.8 ) totalEmissiveRadiance *= 0.25 + 2.0 * smoothstep( 0.2, 0.9, 0.5 + 0.5 * sin( uTime * 2.4 ) );'); }; glowMat.customProgramCacheKey = () => 'glow';

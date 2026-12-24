@@ -104,7 +104,7 @@ const FOOT = (() => {
     if (!AFOOT) return; if (ME.p) PEDS.uncast(ME.p); ME.p = null; AFOOT = riding = false; unlend(); ME.act = null; ME.down = ME.hold = ME.sits = false; onto = room = null; up = 0; led = null; document.body.classList.remove('afoot', 'looking'); view.drag = null; keys.run = false; fig.show(false); spot.visible = false; prompts(''); how(''); camLabel();
   }
   TOWN_HOOKS.push((town, was) => { if (!AFOOT) return; if (ME.p) was.x.PEDS.uncast(ME.p); ME.p = null; world.add(fig.root); });      // (whoever has brought them to another town puts them down there: put, alight)
-  function site(o) { SITES.push(o); o.free = () => { const i = SITES.indexOf(o); if (i >= 0) SITES.splice(i, 1); if (room === o) room = null; if (onto === o) onto = null; }; return o; }
+  function site(o) { SITES.push(o); o.free = () => { const i = SITES.indexOf(o); if (i >= 0) SITES.splice(i, 1); if (room === o) room = null; if (onto === o) onto = null; if (NOW === o) NOW = null; if (FL === o) FL = null; if (gate === o) gate = null; }; return o; }
   const inside = () => { room = AFOOT && !riding ? SITES.find(S => S.town === TOWN.id && Math.abs(S.up - feet) < 1 && !out4(S.box, P.x, P.z) && S.holds(P.x, P.z)) || null : null; };
   function put(x, z, h, u = 0) { start(x, z, h, u); inside(); LINKS.track(x, z); camInit = false; }
   function board() { if (riding) return; if (CITY.on()) { riding = true; CITY.board(); return; } if (!AFOOT) return; riding = ME.hold = true; ME.v = ME.real = P.v = 0; if (ME.p) PEDS.uncast(ME.p); ME.p = null; fig.show(false); spot.visible = false; prompts(''); how(''); }
