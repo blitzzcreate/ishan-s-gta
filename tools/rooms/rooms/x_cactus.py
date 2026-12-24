@@ -8,7 +8,7 @@ from mathutils import Vector, noise
 
 SX = 33.4      # where the middle of the room is along the side of the house (3: the one on Park Lane), from its left end as seen from the street
 DX = 0.95; WALL = 0.24      # the middle of the door
-ROOM = dict(w=13.4, d=13.2, h=3.75, front=dict(glass=[-6.15, 6.15], sill=0.0, head=3.02, door=[DX - 0.52, DX + 0.52], hinge='r', wall=WALL, own=True, at=dict(b='107363945', wall=3, s=SX), cuts=[[3, SX - 6.9, SX + 6.9, 5.35]]),
+ROOM = dict(w=13.4, d=13.2, h=3.75, front=dict(glass=[-6.15, 6.15], sill=0.0, head=3.02, door=[DX - 0.52, DX + 0.52], hinge='r', wall=WALL, own=True, awn=1.3, at=dict(b='107363945', wall=3, s=SX), cuts=[[3, SX - 6.9, SX + 6.9, 5.35]]),
             panes=[dict(a=[a, 0.0], b=[b, 0.0], z0=0.80, z1=2.92) for a, b in ((-6.06, -4.60), (-4.52, -3.06), (-2.98, -1.52), (-1.44, 0.02), (1.88, 3.24), (3.32, 4.66), (4.74, 6.08))] + [dict(a=[0.10, 0.0], b=[1.80, 0.0], z0=2.30, z1=2.92)])
 GAIN = 2.7
 LOOKS = [dict(id='house', suits=['mexican'])]
@@ -17,8 +17,8 @@ LOOKS = [dict(id='house', suits=['mexican'])]
 def build(K):
     W, H, r = K.w / 2, K.h, K.rnd; A0 = At(K); K.kept['front'] = 1; cs, sn = math.cos, math.sin; lamp0 = K.lamp
     K.lamp = lambda kind, x, y, z, lm=800, k=2900, **q: lamp0(kind, x, y, z, lm=lm * GAIN, k=2650 + (k - 2300) * 0.7, **q)      # (the numbers below say how the lamps are to each other; how bright all of it is was set by the photographs)
-    nut = K.mat('wood_walnut', tint='#9a6c4c'); nutd = K.mat('wood_walnut', tint='#6e4a34'); carve = K.mat('wall_pressed', tint='#6e4830', plain=1, size=0.34, rough=0.9, bump=1.5); staves = K.mat('butcher_block', tint='#b5683c', coat=0.7, rough=0.5); lant = K.mat('wood_lanterns', tint='#c9b6a8'); red = K.mat('leather', tint='#9c3a35'); redb = K.mat('leather_buttoned', tint='#a8423b'); brick = K.mat('leather', tint='#b24a3e'); brickb = K.mat('leather_buttoned', tint='#ba5042'); blk = K.mat('leather', tint='#1d1b1b'); blkb = K.mat('leather_buttoned', tint='#262323')
-    black = K.paint('#151516', 0.42, name='black'); iron = K.paint('#1b1a1a', 0.5, 0.6, name='iron'); brass = K.paint('#b08a4c', 0.28, 1.0, name='brass_'); steel = K.mat('steel_brushed'); stars = K.mat('tile_stars'); floor = K.mat('tile_black'); press = K.mat('wall_pressed', size=0.42); copper = K.mat('copper', tint='#d98a62', rough=1.2); pierced = K.mat('metal_pierced', tint='#e8b49c', alpha=1, two=1); piercedk = K.mat('metal_pierced', tint='#cfc9be', metal=0.45, alpha=1, two=1, id='pierced_k'); white = K.paint('#e9e6df', 0.75); stone = K.mat('marble_dark'); warm = K.glow('#ffb765', 4); cream = K.glow('#ffd9a0', 2.0); glass = K.glass(); ochre = K.mat('plaster_lime', tint='#d08a34')
+    nut = K.mat('wood_walnut', tint='#ad8664'); nutd = K.mat('wood_walnut', tint='#7f5d47'); carve = K.mat('wall_pressed', tint='#55392a', plain=1, size=0.34, rough=0.9, bump=1.5); staves = K.mat('butcher_block', tint='#b5683c', coat=0.7, rough=0.5); lant = K.mat('wood_lanterns', tint='#bbb4b4'); red = K.mat('leather', tint='#9c3a35'); redb = K.mat('leather_buttoned', tint='#a8423b', size=0.54, bump=1.3); brick = K.mat('leather', tint='#b24a3e'); brickb = K.mat('leather_buttoned', tint='#ba5042', bump=1.5); blk = K.mat('leather', tint='#1d1b1b'); blkb = K.mat('leather_buttoned', tint='#262323')
+    black = K.paint('#151516', 0.42, name='black'); iron = K.paint('#1b1a1a', 0.5, 0.6, name='iron'); brass = K.paint('#b08a4c', 0.28, 1.0, name='brass_'); steel = K.mat('steel_brushed'); stars = K.mat('tile_stars'); floor = K.mat('tile_black'); press = K.mat('wall_pressed', size=0.42); copper = K.mat('copper', tint='#a5603f', rough=1.4); pierced = K.mat('metal_pierced', tint='#c29180', metal=0.6, alpha=1, two=1); piercedk = K.mat('metal_pierced', tint='#cfc9be', metal=0.45, alpha=1, two=1, id='pierced_k'); white = K.paint('#e9e6df', 0.75); stone = K.mat('marble_dark'); warm = K.glow('#ffb765', 4); cream = K.glow('#ffd9a0', 2.0); glass = K.glass(); ochre = K.mat('plaster_lime', tint='#d08a34')
 
     # ============================================================= the outside: taupe paint, a gray awning, black windows that fold away, red lights on a string
     YO = -WALL; taupe = K.mat('plaster', tint='#82786c'); trim = K.mat('plaster', tint='#756b60'); canvas = K.mat('canvas', tint='#5b5f69'); boards = K.mat('wood_black', tint='#6f6d6c')
@@ -36,7 +36,7 @@ def build(K):
             for i in range(6): x = a + 0.05 + (b - a - 0.1) * i / 5; A.pipe('stay', [(x, 0, z0 + 0.36), (x, y1 + 0.03, z0 + 0.06)], 0.014, iron, 6, 1); A.pipe('stay', [(x, 0, z1 - 0.04), (x, y1 + 0.03, z0 + 0.07)], 0.014, iron, 6, 1)
             A.pipe('bar', [(a, y1 + 0.03, z0 + 0.07), (b, y1 + 0.03, z0 + 0.07)], 0.015, iron, 6, 1)
         # the name over it, and once more on a board that hangs out under the awning
-        ivory = K.paint('#efe7d6', 0.45); X.letters(A, 'CACTUS', 'bebas_neue', 0.86, 0.0, -0.05, 4.02, 0.06, ivory, K.paint('#8d8578', 0.6), 0.012, 3, 1.08); [A.box('pin', x - 0.008, -0.05, 4.2, x + 0.008, 0, 4.216, iron, 0) for x in (-0.95, 0.0, 0.95)]
+        ivory = K.paint('#efe7d6', 0.45); X.letters(A, 'CACTUS', 'bebas_neue', 0.86, 0.0, -0.05, 4.02, 0.06, K.glow('#fff3dd', 1.0), K.paint('#8d8578', 0.6), 0.012, 3, 1.08); [A.box('pin', x - 0.008, -0.05, 4.2, x + 0.008, 0, 4.216, iron, 0) for x in (-0.95, 0.0, 0.95)]
         Q = At(K, DX + 1.35, YO); Q.box('blade', -0.02, -0.98, 2.42, 0.02, -0.16, 2.78, ivory, 0.004); Q.pipe('hang', [(0, 0, 2.86), (0, -1.02, 2.86)], 0.012, iron, 6, 1); [Q.pipe('chain', [(0, y, 2.86), (0, y, 2.78)], 0.005, iron, 4, 1) for y in (-0.85, -0.3)]
         for sd in (90, 270): X.letters(At(K, DX + 1.35 + (0.021 if sd == 90 else -0.021), YO - 0.57, sd), 'CACTUS', 'bebas_neue', 0.27, 0.0, 0.0, 2.51, 0.002, K.paint('#5a2a20', 0.5), None, 0.002, 2)
         # windows: black steel, each leaf with a bar across; black boards under them; a door with glass
@@ -73,16 +73,15 @@ def build(K):
     J_ = H - 0.24; S1, S2 = (-4.9, 5.6, -2.9, 9.8), (4.4, 4.2, 5.7, 7.4)
     for nm, x0, x1, (a0, b0, a1, b1), m in (('ceil_b', -W, SPLIT, S1, black), ('ceil_w', SPLIT, W, S2, white)): dn(nm, x0, 0, x1, b0, H, m); dn(nm, x0, b1, x1, D_, H, m); dn(nm, x0, b0, a0, b1, H, m); dn(nm, a1, b0, x1, b1, H, m)      # (what is left open there is open: one sees the sky, by day and by night)
     J = H - 0.24
-    def joists(x0, x1, m, hole, pitch, w):
-        y = 0.12
-        while y < D_ - 0.05:
-            for a, b in ([(x0, x1)] if not (hole[1] - 0.05 < y < hole[3] + 0.05) else [(x0, hole[0]), (hole[2], x1)]):
-                if b - a > 0.05: A0.box('joist', a, y, J, b, y + w, H, m, 0.004, 0, (1, 0))
-            y += pitch
-    joists(-W, SPLIT, K.mat('wood_black', tint='#8a7a70'), S1, 0.27, 0.075); joists(SPLIT, W, K.mat('planks_white', tint='#e4e0d8'), S2, 0.40, 0.09)
+    def joists(x0, x1, m, hole, pitch, w):      # they run from the street to the back, and stop at the skylight
+        x = x0 + 0.10
+        while x < x1 - 0.05:
+            for a, b in ([(0.0, D_)] if not (hole[0] - w - 0.02 < x < hole[2] + 0.02) else [(0.0, hole[1] - 0.025), (hole[3] + 0.025, D_)]): A0.box('joist', x, a, J, x + w, b, H, m, 0.004, 1, (1, 0))
+            x += pitch
+    joists(-W, SPLIT, K.mat('wood_black', tint='#8a7a70'), S1, 0.27, 0.075); joists(SPLIT, W, K.mat('planks_white', tint='#e4e0d8'), S2, 0.30, 0.06)
     for (x0, y0, x1, y1), m in ((S1, K.paint('#d9d9d6', 0.8)), (S2, white)):
         up_ = [((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))]
-        for a, b in up_: K.add('shaft', [(a[0], a[1], J - 0.02), (b[0], b[1], J - 0.02), (b[0], b[1], H + 0.30), (a[0], a[1], H + 0.30)], [(3, 2, 1, 0)], m); K.add('shaft_o', [(p[0] + 0.02 * (b[1] - a[1] > 0) - 0.02 * (b[1] - a[1] < 0), p[1] - 0.02 * (b[0] - a[0] > 0) + 0.02 * (b[0] - a[0] < 0), z) for p, z in ((a, J - 0.02), (b, J - 0.02), (b, H), (a, H))], [(0, 1, 2, 3)], m)
+        for a, b in up_: K.add('shaft', [(a[0], a[1], J - 0.02), (b[0], b[1], J - 0.02), (b[0], b[1], H + 0.30), (a[0], a[1], H + 0.30)], [(3, 2, 1, 0)], m); K.add('shaft_o', [(p[0] + 0.02 * (b[1] - a[1] > 0) - 0.02 * (b[1] - a[1] < 0), p[1] - 0.02 * (b[0] - a[0] > 0) + 0.02 * (b[0] - a[0] < 0), z) for p, z in ((a, J - 0.02), (b, J - 0.02), (b, H), (a, H))], [(0, 1, 2, 3)], m); u_ = 0.02 * (b[1] - a[1]) / math.dist(a, b); v_ = -0.02 * (b[0] - a[0]) / math.dist(a, b); K.add('shaft_b', [(a[0], a[1], J - 0.02), (b[0], b[1], J - 0.02), (b[0] + u_, b[1] + v_, J - 0.02), (a[0] + u_, a[1] + v_, J - 0.02)], [(0, 1, 2, 3)], m)
         dn('sky', x0, y0, x1, y1, H + 0.30, glass); n = 3
         for i in range(1, n): A0.box('skybar', x0, y0 + (y1 - y0) * i / n - 0.02, H + 0.24, x1, y0 + (y1 - y0) * i / n + 0.02, H + 0.296, black, 0.002)
     P.beam(K, SPLIT - 0.12, 0, SPLIT + 0.12, D_, J - 0.22, H, nutd); [K.box('post', SPLIT - 0.07, y - 0.07, 0, SPLIT + 0.07, y + 0.07, J - 0.2, black, 0.006) for y in (4.35, 8.75)]; [K.block(SPLIT - 0.08, y - 0.08, SPLIT + 0.08, y + 0.08, 3.0) for y in (4.35, 8.75)]; P.beam(K, -W, 4.42, SPLIT - 0.12, 4.60, J - 0.16, J + 0.02, nutd); P.beam(K, -W, 11.0, SPLIT - 0.12, 11.18, J - 0.16, J + 0.02, nutd)
@@ -175,7 +174,7 @@ def build(K):
     SXR = 5.72; BC = 4.55
     for i, y in enumerate((3.05, 5.95, 8.85)):
         t = 'r%d' % i; hw = 1.28; P0 = [(BC - 0.62, y - hw), (SXR - 0.16, y - hw), (SXR - 0.16, y + hw), (BC - 0.62, y + hw)]; X.bench(A0, P0, 1.05, brickb, brick, nutd, black, high=1.12, every=1.0, n=8, deep=0.62, ends=(True, True)); K.block(BC + 0.55, y - hw, SXR - 0.1, y + hw, 1.1); [K.block(BC - 0.62, y + s * hw - (0.0 if s < 0 else 0.55), BC + 0.6, y + s * hw + (0.55 if s < 0 else 0.0), 1.1) for s in (-1, 1)]
-        K.put('cx_booth', BC - 0.10, y, h=90); K.mark('table', BC - 0.10, y, 0.75, id=t, r=0.55); middle(BC - 0.10, y)
+        K.put('cx_booth', BC - 0.10, y, h=180); K.mark('table', BC - 0.10, y, 0.75, id=t, r=0.55); middle(BC - 0.10, y)
         for dx, dy, h, px, py in ((-0.25, -0.88, 0, -0.22, -0.30), (0.42, -0.72, 324, 0.12, -0.24), (0.80, 0.0, 270, 0.26, 0.0), (0.42, 0.72, 216, 0.12, 0.24), (-0.25, 0.88, 180, -0.22, 0.30)): K.mark('seat', BC + dx, y + dy, 0.47, h, table=t, sort='booth', at=[round(BC - 0.95, 3), round(y + (0.62 if dy > 0 else -0.62), 3)], plate=[round(BC - 0.10 + px, 3), round(y + py, 3)]); laid(BC - 0.10 + px * 1.05, y + py * 1.05, 0.751, h, dy != 0)
         def shade(A): prof = [[0.045, 0.10], [0.05, 0.03], [0.09, 0.0], [0.165, -0.035], [0.170, -0.045]]; A.turn('shade', prof[::-1], 0, 0, 0, K.paint('#6f8796', 0.35, coat=0.5), 20); A.turn('shade_in', [[0.046, 0.02], [0.088, -0.006], [0.168, -0.046]], 0, 0, 0, K.paint('#e8e4da', 0.4), 20); A.turn('neck', [[0.03, 0.09], [0.034, 0.15], [0.02, 0.17]], 0, 0, 0, iron, 12); A.turn('jar', [[0.0, -0.17], [0.035, -0.165], [0.048, -0.12], [0.040, -0.05], [0.03, -0.02]], 0, 0, 0, glass, 12); A.turn('bulb', [[0.0, -0.125], [0.016, -0.115], [0.022, -0.09], [0.012, -0.05]], 0, 0, 0, bulb, 10)
         own(K, 'cx_shade', shade); K.put('cx_shade', BC, y, 2.02, solid=False); K.pipe('chain', [(BC, y, 2.18), (BC, y, J)], 0.006, iron, 5, res=1); K.lamp('bulb', BC, y, 1.93, lm=420, k=2500, r=0.05)
@@ -231,7 +230,7 @@ def build(K):
         for k in range(9):
             q = 0.54 - k * 0.064; z = -0.02 - k * 0.066; n = max(6, round(q * 92)); A.pipe('ring', [(q * cs(math.tau * i / 24), q * sn(math.tau * i / 24), z + 0.03) for i in range(24)], 0.004, iron, 4, 1, cyclic=True) if k % 2 == 0 else None
             for i in range(n):
-                a = math.tau * (i + 0.5 * (k % 2)) / n; x, y = q * cs(a), q * sn(a); A.mesh('bead', [(x + dx * 0.013, y + dy * 0.013, z + dz * 0.030) for dx, dy, dz in oct_], F8, dark, smooth=True, sharp=180)
+                a = math.tau * (i + 0.5 * (k % 2)) / n; x, y = q * cs(a), q * sn(a); A.mesh('bead', [(x + dx * 0.0165, y + dy * 0.0165, z + dz * 0.035) for dx, dy, dz in oct_], F8, dark, smooth=True, sharp=180)
                 if i % 4 == 0: A.mesh('flame', [(x + dx * 0.008, y + dy * 0.008, z - 0.042 + dz * 0.016) for dx, dy, dz in oct_], F8, bulb, smooth=True, sharp=180)
         for c, s in ((1, 0), (-1, 0), (0, 1), (0, -1)): A.pipe('strut', [(0.555 * c, 0.555 * s, 0.11), (0, 0, 0.46)], 0.010, iron, 5, 1)
     own(K, 'cx_beads', beads); K.put('cx_beads', -3.9, 7.7, 2.62, s=1.12, solid=False).visible_shadow = False; K.pipe('rod', [(-3.9, 7.7, 3.10), (-3.9, 7.7, H - 0.02)], 0.009, iron, 6, res=1); [K.lamp('bulb', -3.9 + 0.3 * cs(a), 7.7 + 0.3 * sn(a), 2.42, lm=330, k=2400, r=0.06) for a in (0.5, 2.6, 4.7)]
@@ -252,7 +251,7 @@ def build(K):
 
     # ---- who stands and walks where
     K.wall([(DX + 0.52, 0), (W, 0), (W, D_), (-W, D_), (-W, 0), (DX - 0.52, 0)]); way = lambda *p, **k: K.mark('way', 0, 0, pts=[list(q) for q in p], **k)
-    way((DX, 0.4), (0.75, 1.9), (-0.55, 3.6), (-1.05, 5.2), (-0.75, 6.6), (-0.75, 8.6), (-0.75, 10.6), (-1.6, 11.75), (-4.6, 11.9), (-6.1, 11.9)); way((0.75, 1.9), (2.55, 2.35), (2.85, 3.4), (2.85, 5.9), (2.85, 8.8), (2.85, 10.6), (4.4, 10.95), (6.2, 11.2)); way((2.85, 10.6), (0.6, 10.7), (-0.75, 10.6)); way((-0.55, 3.6), (-2.4, 3.42), (-4.4, 3.40), (-4.45, 2.0), (-4.45, 0.85)); way((-4.4, 3.40), (-5.75, 3.45)); way((0.75, 1.9), (-0.85, 2.75), (-2.4, 3.42)); way((0.75, 1.9), (2.6, 1.0), (4.4, 0.9)); way((-0.75, 10.6), (-0.55, 12.4)); way((2.85, 10.6), (3.4, 11.4)); way((-0.75, 6.6), (0.15, 6.55)); way((-1.05, 5.2), (-0.1, 5.42)); way((-0.75, 7.6), (0.0, 7.65)); way((2.72, 3.0), (3.3, 2.6)); way((0.6, 10.7), (1.7, 11.35)); way((-0.85, 2.75), (-0.86, 2.2)); way((-1.3, 2.9), (-1.62, 2.45))
+    way((DX, 0.4), (0.75, 1.9), (-0.55, 3.6), (-1.05, 5.2), (-0.75, 6.6), (-0.75, 7.6), (-0.75, 8.6), (-0.75, 10.6), (-1.6, 11.75), (-4.6, 11.9), (-6.1, 11.9)); way((0.75, 1.9), (2.55, 2.35), (2.85, 3.4), (2.85, 5.9), (2.85, 8.8), (2.85, 10.6), (4.4, 10.95), (6.2, 11.2)); way((2.85, 10.6), (0.6, 10.7), (-0.75, 10.6)); way((-0.55, 3.6), (-2.4, 3.42), (-4.4, 3.40), (-4.45, 2.0), (-4.45, 0.85)); way((-4.4, 3.40), (-5.75, 3.45)); way((0.75, 1.9), (-0.85, 2.75), (-2.4, 3.42)); way((0.75, 1.9), (2.6, 1.0), (4.4, 0.9)); way((-0.75, 10.6), (-0.55, 12.4)); way((2.85, 10.6), (3.4, 11.4)); way((-0.75, 6.6), (0.15, 6.55)); way((-1.05, 5.2), (-0.1, 5.42)); way((-0.75, 7.6), (0.0, 7.65)); way((2.55, 2.35), (3.3, 2.5)); way((0.6, 10.7), (1.7, 11.35)); way((-0.85, 2.75), (-0.86, 2.2)); way((-0.85, 2.75), (-1.62, 2.42))
     way((-4.4, 3.40), (-5.6, 5.0), (-5.6, 6.0), (-5.6, 7.7), (-5.6, 9.4), (-3.55, 9.4), (-3.5, 7.7), (-3.55, 6.0), (-5.6, 6.0), staff=1)
     K.mark('stand', -0.85, 1.95, h=180, role='host'); K.mark('stand', -3.55, 6.6, h=90, role='bartender'); K.mark('stand', -3.55, 8.9, h=90, role='bartender'); K.mark('stand', -5.6, 7.2, h=270, role='bartender'); K.mark('stand', -0.55, 12.0, h=180, role='server'); K.mark('order', -0.10, 1.35, 1.085, 270, at=[-0.75, 1.35]); K.mark('idle', 1.6, 0.75, h=300, role='queue', n=3); K.mark('idle', -1.35, 5.3, h=270, role='bar')
 

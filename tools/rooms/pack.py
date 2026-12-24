@@ -316,9 +316,9 @@ def layout(K, px=22, wide=1024):      # where everything lies in the room's ligh
     return dict(shell=S, outer=X, copies=C, cubes=k, w=wide, h=int(H), fill=float(wh.prod(1).sum() / wide / H))
 
 
-def pack_room(K, LOOKS=(), plan=None, light=None, out=OUT, front=False):      # light: a function that puts the light into the file (bake.py), or None. front: only what stands in the street, as a pack of its own (room_<name>_front), so that it can be there long before the room
-    F = File('room', K.name + '_front' * front); J = F.J; J.update(w=K.w, d=K.d, h=K.h, front=K.front, mats=[]); extra = {s for L in LOOKS for s, v in L.items() if isinstance(v, dict) and 'lib' in v}; plan = plan or layout(K); names, made = [], {}; copies = [c for c in plan['copies'] if not front or c['t']['how'] == 'street']; props = [c['o'] for c in copies]; K.outline and J.update(outline=[R3(q) for q in K.outline])
-    J['meshes'] = meshes(F, [(dict(a, co=a['co'] - a['pivot']) if a.get('part') else a, s['o'].data.materials) for s in ([] if front else plan['shell']) + plan['outer'] for a in [s['a']]], 0.00025, extra)
+def pack_room(K, LOOKS=(), plan=None, light=None, out=OUT, front=False):      # light: a function that puts the light into the file (bake.py), or None. front: only what stands in the street, as a pack of its own (room_<name>_front), so that it can be there long before the room (and stays when the room comes: a front that is said to be `own` is not in the room's pack as well)
+    F = File('room', K.name + '_front' * front); J = F.J; J.update(w=K.w, d=K.d, h=K.h, front=K.front, mats=[]); extra = {s for L in LOOKS for s, v in L.items() if isinstance(v, dict) and 'lib' in v}; plan = plan or layout(K); names, made = [], {}; own = not front and bool((K.front or {}).get('own')); copies = [c for c in plan['copies'] if (c['t']['how'] == 'street' if front else not own or c['t']['how'] != 'street')]; props = [c['o'] for c in copies]; K.outline and J.update(outline=[R3(q) for q in K.outline])
+    J['meshes'] = meshes(F, [(dict(a, co=a['co'] - a['pivot']) if a.get('part') else a, s['o'].data.materials) for s in ([] if front else plan['shell']) + ([] if own else plan['outer']) for a in [s['a']]], 0.00025, extra)
     shell = list(F.rects); [names.append(o['prop']) for o in props if o['prop'] not in names]
     for n in names:
         me, meta = K.kept['prop:' + n]

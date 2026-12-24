@@ -34,8 +34,8 @@ def tempura():
     for st, sc in (('', 1.0), ('_b', 0.66)): o = D.hi('daikon' + st, (hv * sc + dq, hp[1]), dk, stages=st); D.lo('daikon' + st, (lambda T: (T[0] * sc + dq, T[1]))(thin(hp, 90)), src=o, stages=st, out=1.6, deep=4)
     for st, k in (('', 12), ('_b', 34), ('_c', 60)): leftovers(D, r, P, st, 0.078, None, bits_=k, crumb=('#d9a24a', '#f8e2a6'), host=UV[0], clear=lambda x, y: math.hypot(x - c0[0], y - c0[1]) > 0.044, size=(1.0, 4.2))
     for st, ps in (('_c', [(-0.030, 0.010, 30), (0.004, 0.022, 120), (0.022, -0.012, 200)]),):      # (the tails are left)
-        T = merge(st_, *fans); T0 = T[0].mean(0); lT = [((lambda q: (q[0] @ euler(0, 0, t).T * MM, q[1]))((np.array([[-3, 0, 0], [6, -4.4, 0.6], [16, -1.0, 1.8], [16, 1.0, 1.8], [6, 4.4, 0.6]], float), np.array([[0, 1, 4, 4], [1, 2, 3, 4]])))) for t in (-0.42, 0.42)]; UT = D.unit('tail', [((T[0] - T0, T[1]), PK, dict(red=np.full(len(T[0]), 0.92)))], (merge(*lT)[0] - [0.005, 0, 0], merge(*lT)[1]), out=2.5, deep=5, weight=1.1); [lay_on(D, UT, fl0, *at(x, y), h, st) for x, y, h in ps]
-    cv = bites((-0.010, 0), 180, 13, 2, 4, 0.8, 0.09, 1.0); cv = (cv[0] + [0, 0, -0.03], cv[1]); s = Surf('meat'); n = s.noise(3, 4); me = s.out(s.mix('#fdf0e2', '#f7cdb4', n.step(0.45, 0.8)), 0.24, bump=n * 0.2, sss=0.8, depth=2.0, tint=(1, 0.75, 0.6), coat=0.3); G = gnawed(D, 'bitten', US[0], cv, {'shrimp0_0': me}, 420); D.again(G, [(euler(0, 0, -math.pi / 2), (0, 0.010, 0), 1.0)], '_bite', dark=0.0); D.meta = dict(eat='sticks', plate=0.134, steam=[-0.014, 0.006, 0.05]); return D
+        T = merge(st_, *fans); T0 = T[0].mean(0); lT = [((lambda q: (q[0] @ euler(0, 0, t).T * MM, q[1]))((np.array([[-3, 0, 0], [6, -4.4, 0.6], [16, -1.0, 1.8], [16, 1.0, 1.8], [6, 4.4, 0.6]], float), np.array([[0, 1, 4, 4], [1, 2, 3, 4]])))) for t in (-0.42, 0.42)]; UT = D.unit('tail', [((T[0] - T0, T[1]), PK, dict(red=np.full(len(T[0]), 0.92)))], (merge(*lT)[0] - [0.005, 0, 0], merge(*lT)[1]), out=2.5, deep=5, weight=1.1); [lay_on(D, UT, fl0, *at(x, y), h, st, sink=-0.0004, part_=1.0) for x, y, h in ps]
+    cv = bites((-0.040, 0), 180, 13, 2, 4, 0.8, 0.09, 1.0); cv = (cv[0] + [0, 0, -0.03], cv[1]); s = Surf('meat'); n = s.noise(3, 4); me = s.out(s.mix('#fdf0e2', '#f7cdb4', n.step(0.45, 0.8)), 0.24, bump=n * 0.2, sss=0.8, depth=2.0, tint=(1, 0.75, 0.6), coat=0.3); G = gnawed(D, 'bitten', US[0], cv, {'shrimp0_0': me}, 420); D.again(G, [(euler(0, 0, -math.pi / 2), (0, 0.010, 0), 1.0)], '_bite', dark=0.0); D.meta = dict(eat='sticks', plate=0.134, steam=[-0.014, 0.006, 0.05]); return D
 
 # ---- a board with ham, cheese, olives, bread
 def tapas():
@@ -54,7 +54,7 @@ def tapas():
         for i, (x, y, h) in enumerate(brs): lay_on(D, UT[0], g, x, y, h, st, rx=0.0, ry=-0.30 if i else 0.0)
         for i, (x, y, h) in enumerate(chs): lay_on(D, UC[0], g, x, y, h, st, ry=-0.16 * (i > 0), rx=0.0)
         for i, (x, y, h) in enumerate(chos): lay_on(D, UZ[0], g, x, y, h, st, rx=0.10 * (i > 0), ry=-0.22 * (i > 0))
-        for i, (x, y, h) in enumerate(hams): lay_on(D, UH[i % 3], g, x, y, h, st, sink=0.004, part_=0.7)
+        for i, (x, y, h) in enumerate(hams): lay_on(D, UH[i % 3], g, x, y, h, st, sink=0.0008, part_=0.97)
         for i in range(ols): a, w = r.uniform(0, TAU), 0.021 * math.sqrt(r.random()); lay_on(D, UO[0], fd, c0[0] + w * math.cos(a), c0[1] + w * math.sin(a), r.uniform(0, 360), st, ry=r.uniform(-0.5, 0.5))
         for x, y in alm: lay_on(D, UA[0], g, x, y, r.uniform(0, 360), st)
         return g
@@ -101,7 +101,7 @@ def mango():
     UM = [D.unit('mango%d' % i, [(slice_(66 - 5 * i, 27, 9.5, 3 + i)[:2], mg, slice_(66 - 5 * i, 27, 9.5, 3 + i)[2])], slice_(66 - 5 * i, 27, 9.5, 3 + i, (7, 8))[:2], out=1.6, deep=3.5) for i in range(2)]; B = of('bowls'); SE = Surf('sesame'); se = SE.out(SE.mix('#1d1a18', '#38322c', SE.attr('rnd')), 0.35, sss=0.1, coat=0.3); mt = green('mint', '#5c9a3a', '#35702a', '#9cc870', coat=0.25)
     # the milk stands in the bowl; over it the rice, the fruit against it
     for st, lv, R, h, k, sl in (('', 14.0, 0.044, 0.036, 1200, 7), ('_b', 11.0, 0.030, 0.020, 560, 3), ('_c', 8.2, 0, 0, 0, 0)):
-        f = Floor(0.102, 280); q = np.hypot(f.X, f.Y); H = lv * MM + 0.0009 * smooth(0, 1, 1 - np.abs(q - np.interp(lv, P.P[:, 1] / MM, P.P[:, 0])) / 0.004); p = np.stack([f.X.ravel(), f.Y.ravel(), 0 * q.ravel()], 1); thinly = noise(p, 24 * MM, 5).reshape(q.shape) * 1.2 * MM * (st == '_c'); keep = H + np.minimum(thinly, 0) > P.z(f.X, f.Y) + 0.0002; o = D.hi('milk' + st, f.sheet(H, keep), cc, stages=st); P.film(o, st)
+        f = Floor(0.102, 280); q = np.hypot(f.X, f.Y); H = lv * MM + 0.0009 * smooth(0, 1, 1 - np.abs(q - np.interp(lv, P.P[:, 1] / MM, P.P[:, 0])) / 0.004); p = np.stack([f.X.ravel(), f.Y.ravel(), 0 * q.ravel()], 1); thinly = noise(p, 24 * MM, 5).reshape(q.shape) * 1.2 * MM * (st == '_c'); keep = H + np.minimum(thinly, 0) > P.z(f.X, f.Y) + 0.0002; o = D.hi('milk' + st, f.sheet(H, keep), cc, stages=st); pool(D, P, o, st, lv * MM)
         if not k: continue
         mid = (0.026, 0.014) if not st else (0.020, 0.016); fl = W.ricedome(D, r, P, st, mid, R, h, rice, k, one, 5 + len(st), 420, p=2.6, half=0.102); fl.H = np.maximum(fl.H, H * keep); B.fan(D, r, fl, UM, (-0.030, 0.004) if not st else (-0.020, 0.004), 78, sl, 11.0, st, 34); p_ = scatter_on(fl, r, 46 if not st else 16, lambda r: (mid[0] + r.normal(0, R * 0.42), mid[1] + r.normal(0, R * 0.42)), 0.4, 1.5); S = many(sesame(6), np.stack([euler(r.normal(0, 0.3), r.normal(0, 0.3), r.uniform(0, 6)) for _ in p_]), np.array(p_), 0.95); o = D.hi('sesame' + st, S[:2], se, stages=st, rnd=r.random(len(p_))[S[2]]); [q_['src'].append(o) for q_ in D.L if q_['name'] == 'rice' + st]
         if not st:      # coconut cream over the top of the rice
@@ -126,7 +126,7 @@ def hotpot():
         return merge(*S)[:2]
     UE = [D.unit('enoki%d' % i, [(enokis(26, 3 + i), en)], enokis(low=True), out=3.0, deep=6) for i in range(2)]
     def pot(st, lv, tof, shi, bee, eno, nap_, sca, seed):
-        r = rng(seed); fl = Floor(0.094, 320); q = np.hypot(fl.X, fl.Y); L = 0.0144 + lv * MM; bed = lambda x, y: L - 0.009; fl.H = np.where(q < 0.092, L - 0.0085 + 0.002 * noise(np.stack([fl.X.ravel(), fl.Y.ravel(), 0 * q.ravel()], 1), 22 * MM, seed).reshape(q.shape), L + 0.01)
+        r = rng(seed); fl = Floor(0.094, 320); q = np.hypot(fl.X, fl.Y); L = 0.0144 + lv * MM; bed = lambda x, y: L - 0.009; fl.H = np.where(q < 0.092, L - 0.0040 + 0.002 * noise(np.stack([fl.X.ravel(), fl.Y.ravel(), 0 * q.ravel()], 1), 22 * MM, seed).reshape(q.shape), L + 0.01)
         for i, (x, y, h, tl) in enumerate(nap_): f_ = lambda n, us=None: (lambda S: (S[0] @ euler(tl * D2R, 0, h * D2R).T, S[1], S[2]))(frill(64, 58, 31 + i, n, 0.8, 0.35 if us is None else 0, 0.9, 0.2, us)); (V, F, a), (v, f, _) = f_((50, 90)), f_((4, 12), (0.1, 0.5, 0.8, 1.0)); w = float(np.quantile(fl.at(V[:, 0] + x, V[:, 1] + y) - V[:, 2], 0.75)); V, v = V + [x, y, w], v + [x, y, w]; fl.lay(V[np.hypot(V[:, 0], V[:, 1]) < 0.09]); o = D.hi('napa%s%d' % (st, i), (V, F), nap, stages=st, **a); D.lo('napa%s%d' % (st, i), (v, f), src=o, stages=st, out=2.4, deep=5, weight=0.7, back=True)
         for i, (x, y, h) in enumerate(eno): lay_on(D, UE[i % 2], fl, x, y, h, st, sink=0.004)
         for i, (x, y, h) in enumerate(tof): lay_on(D, UT[i % 2], fl, x, y, h, st, rx=r.normal(0, 0.12), ry=r.normal(0, 0.12), sink=0.003)

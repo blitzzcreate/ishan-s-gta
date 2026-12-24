@@ -20,28 +20,31 @@ SIZES = dict(P.LAID, till=(0.34, 0.19, 0.23), card_reader=(0.07, 0.15, 0.04), ti
 
 def build(K):
     w, d, h = K.w / 2, K.d, K.h; f = P.fixtures(K); oak = lambda c, **k: K.mat('wood_oak', tint=c, **k)
-    m = dict(K=K, T=At(K), f=f, w=w, d=d, h=h, rnd=K.rnd, yolk=K.mat('plaster_smooth', tint='#f7ac24'), cream=K.paint('#ecebe0', 0.45, coat=0.2), floor=K.mat('concrete_floor', tint='#7a7570', rough=1.05), beam=oak('#b77c4a', rough=1.1, bump=1.3), slats=oak('#c08e63', coat=0.25), beech=oak('#d9a469', coat=0.3), wine=K.paint('#5a1f22', 0.4, coat=0.25), black=K.paint('#141416', 0.35, 0.5), steel=K.paint('#b9bbbd', 0.28, 1.0), chrome=K.paint('#d6d9dc', 0.1, 1.0), red=oak('#b3492d', coat=0.45, rough=0.7), dark=K.paint('#0e0d0d', 0.75), white=K.paint('#f2f0ea', 0.5), gold=K.paint('#c79a3e', 0.3, 0.95), glass=K.glass('#eef6f3', 0.0), strip=K.glow('#fff2dc', 7), enamel=K.paint('#121213', 0.16, coat=0.7), inside=K.paint('#f3efe6', 0.4), tile=K.mat('tile_white'))
+    m = dict(K=K, T=At(K), f=f, w=w, d=d, h=h, rnd=K.rnd, yolk=K.mat('plaster_smooth', tint='#f7ac24'), cream=K.paint('#ecebe0', 0.45, coat=0.2), floor=K.mat('concrete_floor', tint='#7a7570', rough=1.05), beam=oak('#b77c4a', rough=1.1, bump=1.3), slats=oak('#c08e63', coat=0.25), beech=oak('#d9a469', coat=0.3), wine=K.paint('#5a1f22', 0.4, coat=0.25), black=K.paint('#141416', 0.35, 0.5), steel=K.paint('#b9bbbd', 0.28, 1.0), chrome=K.paint('#d6d9dc', 0.1, 1.0), red=oak('#b3492d', coat=0.45, rough=0.7), dark=K.paint('#0e0d0d', 0.75), white=K.paint('#f2f0ea', 0.5), gold=K.paint('#9a7430', 0.34, 0.9), glass=K.glass('#eef6f3', 0.0), strip=K.glow('#fff2dc', 7), enamel=K.paint('#121213', 0.16, coat=0.7), inside=K.paint('#f3efe6', 0.4), tile=K.mat('tile_white'))
     P.ghosts(K, SIZES)
     for part in (shell, sky, counter, case, over, cook, end, tables, rack, overhead, street): part(**m)
     ways(K); P.wear(K, much=0.10); S.finish(K, [dict(a=[DOOR[1] - 0.14, 0], b=[DOOR[0] + 0.14, 0], z0=0.3, z1=2.05)]); P.tidy(K)
-    K.cam('a', (2.9, 1.75, 1.45), (-3.4, 3.15, 1.5), 20); K.cam('b', (3.7, 0.6, 1.6), (-1.4, 5.4, 1.5), 18); K.cam('c', (-4.6, 0.75, 1.2), (3.2, 5.2, 1.6), 20); K.cam('d', (0.4, 3.2, 1.5), (1.4, 5.4, 1.1), 28); K.cam('e', (-1.0, 2.3, 1.5), (-6.4, 2.3, 1.5), 24); K.cam('f', (-2.4, 1.2, 1.6), (4.8, 7.4, 1.8), 19); K.cam('s', (0.0, -10.5, 1.7), (0.0, 0, 2.3), 24); K.cam('t', (6.2, -1.9, 1.6), (-3.0, -0.9, 1.95), 20)
+    K.cam('a', (3.05, 1.2, 1.5), (-3.4, 2.85, 1.55), 19); K.cam('b', (3.7, 0.6, 1.6), (-1.4, 5.4, 1.5), 18); K.cam('c', (-4.6, 0.75, 1.2), (3.2, 5.2, 1.6), 20); K.cam('d', (0.4, 3.2, 1.5), (1.4, 5.4, 1.1), 28); K.cam('e', (-1.0, 2.3, 1.5), (-6.4, 2.3, 1.5), 24); K.cam('f', (-2.4, 1.2, 1.6), (4.8, 7.4, 1.8), 19); K.cam('s', (0.0, -10.5, 1.7), (0.0, 0, 2.3), 24); K.cam('t', (6.2, -1.9, 1.6), (-3.0, -0.9, 1.95), 20)
 
 
 def shell(K, T, w, d, h, yolk, cream, floor, dark, white, tile, black, **_):
     P.sheet(K, 'floor', -w, 0, w, d, 0, floor); G, L, R, A = At(K, 0, 0, 0), At(K, -w, 0, 90), At(K, w, 0, 270), At(K, 0, d); p, q = DOOR
     P.wall(G, 'front', -w, w, h, yolk, [(-q, -p, 0, 2.15), (-q, -p, *LIGHTS)] + [(-b, -a, s, e) for a, b, s, e, *_ in BAYS] + [(-b, -a, *LIGHTS) for a, b, *_ in BAYS], solid=False); L.face('left', 0, 0, d, h, 0, yolk); R.face('right', -d, 0, 0, h, 0, yolk); A.face('rear', -w, 0, w, 2.0, 0, tile); A.face('rear', -w, 2.0, w, h, 0, yolk)
-    K.wall([(p, 0), (-w, 0), (-w, d), (w, d), (w, 0), (q, 0)]); [q_.box('skirt', a, -0.014, 0, b, 0, 0.13, black, 0.003, 0) for q_, a, b in ((G, -w, -q), (G, -p, w), (L, 0, d), (R, -d, 0))]; T.box('mat', DOOR[0] - 0.15, 0.1, 0, DOOR[1] + 0.15, 1.05, 0.01, K.paint('#1b1a19', 0.95), 0.004)
+    K.wall([(p, 0), (-w, 0), (-w, d), (w, d), (w, 0), (q, 0)]); [T.quad('joint', [(x0 - 0.004, y0, 0.0008), (x0 + 0.004, y0, 0.0008), (x1 + 0.004, y1, 0.0008), (x1 - 0.004, y1, 0.0008)], dark) for x0, y0, x1, y1 in [(q, 0.02, q + 4.4, 4.42) for q in (-6.4, -3.6, -0.8, 2.0)] + [(q, 0.02, q - 4.4, 4.42) for q in (-2.0, 0.8, 3.6, 6.4)]]; [q_.box('skirt', a, -0.014, 0, b, 0, 0.13, black, 0.003, 0) for q_, a, b in ((G, -w, -q), (G, -p, w), (L, 0, d), (R, -d, 0))]; T.box('mat', DOOR[0] - 0.15, 0.1, 0, DOOR[1] + 0.15, 1.05, 0.01, K.paint('#1b1a19', 0.95), 0.004)
 
 
-def sky(K, T, w, d, h, beam, black, gold, dark, **_):      # the open ceiling: foil over everything, beams both ways, on the left black trusses
-    r = random.Random(9); n, m = 52, 38; V = [(-w + 2 * w * i / n, d * j / m, h - r.uniform(0.0, 0.07)) for j in range(m + 1) for i in range(n + 1)]; F = [q for j in range(m) for i in range(n) for a in [j * (n + 1) + i] for q in ((a, a + n + 1, a + n + 2), (a, a + n + 2, a + 1))]; T.mesh('foil', V, F, gold, tone=[r.uniform(0.35, 1.0) for _ in V])
-    for i in range(10): y = 0.55 + i * 0.95; T.box('joist', -2.6, y - 0.045, h - 0.36, w, y + 0.045, h - 0.12, beam, 0.006, 0, caps=(1, 0))
-    for x in (-2.55, 1.9): T.box('beam', x - 0.09, 0, h - 0.68, x + 0.09, d, h - 0.36, beam, 0.01, 1)
-    for y in (1.1, 3.0, 4.9, 6.8):      # trusses of round bar between two chords
-        for z in (h - 0.72, h - 0.2): T.box('chord', -w, y - 0.025, z - 0.02, -2.6, y + 0.025, z + 0.02, black, 0.002, 0)
-        for i in range(9): x = -w + 0.05 + i * 0.43; T.pipe('web', [(x, y, h - 0.72), (x + 0.215, y, h - 0.2), (x + 0.43, y, h - 0.72)], 0.012, black, 5, 1)
-    for x in (-5.6, -4.3): T.box('purlin', x - 0.03, 0, h - 0.18, x + 0.03, 7.6, h - 0.1, black, 0.002, 1)
-    P.duct(T, [(-5.2, 0.62, 3.42), (-5.2, 8.6, 3.42)], 0.17, K.paint('#a9a59b', 0.45, 0.8), black, hang=h - 0.1, grilles=[(1.4, 'r'), (3.4, 'r'), (5.4, 'r')])
+YM = 4.15      # where the great beam lies: behind it joists and foil, before it, along the windows, black trusses under a dark roof
+
+
+def sky(K, T, w, d, h, beam, black, gold, dark, **_):      # the open ceiling
+    r = random.Random(9); n, m = 52, 26; V = [(-w + 2 * w * i / n, YM + (d - YM) * j / m, h - r.uniform(0.0, 0.07)) for j in range(m + 1) for i in range(n + 1)]; F = [q for j in range(m) for i in range(n) for a in [j * (n + 1) + i] for q in ((a, a + n + 1, a + n + 2), (a, a + n + 2, a + 1))]; T.mesh('foil', V, F, gold, tone=[r.uniform(0.3, 1.0) for _ in V])
+    T.quad('deck', [(-w, 0, h), (-w, YM, h), (w, YM, h), (w, 0, h)], K.paint('#1a1613', 0.85, name='deck')); T.box('beam', -4.2, YM - 0.1, h - 0.72, w, YM + 0.1, h - 0.38, beam, 0.012, 0); T.box('strap', -4.12, YM - 0.11, h - 0.78, -3.98, YM + 0.11, h - 0.2, black, 0.004, 2)
+    for i in range(13): x = -3.4 + i * 0.79; T.box('joist', x - 0.045, YM - 0.42, h - 0.38, x + 0.045, d, h - 0.12, beam, 0.006, 1, caps=(1, 0))
+    for i in range(12):      # trusses of round bar between two chords, from the front to the beam
+        x = -5.95 + i * 1.08; z0, z1 = h - 0.66, h - 0.12; [T.box('chord', x - 0.022, 0, z - 0.02, x + 0.022, YM + (0.0 if x > -3.7 else 1.6), z + 0.02, black, 0.002, 1) for z in (z0, z1)]; k = 8 if x > -3.7 else 11; s = (YM - 0.1 if x > -3.7 else YM + 1.5) / k
+        for q in range(k): T.pipe('web', [(x, 0.05 + q * s, z0), (x, 0.05 + (q + 0.5) * s, z1), (x, 0.05 + (q + 1) * s, z0)], 0.0105, black, 5, 1)
+    for y in (0.9, 2.3): T.box('bridge', -w, y - 0.02, h - 0.4, w, y + 0.02, h - 0.37, black, 0.002, 0)
+    tin = K.paint('#a39d90', 0.5, 0.75, name='tin'); T.box('duct', -w, 0.32, 3.18, -5.35, 0.82, 3.62, tin, 0.012, 0); T.mesh('flare', [(-5.35, 0.32, 3.18), (-5.35, 0.82, 3.18), (-5.35, 0.82, 3.62), (-5.35, 0.32, 3.62), (-4.85, 0.17, 3.02), (-4.85, 0.97, 3.02), (-4.85, 0.97, 3.62), (-4.85, 0.17, 3.62)], [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], tin); T.quad('mouth', [(-4.86, 0.18, 3.03), (-4.86, 0.96, 3.03), (-4.86, 0.96, 3.61), (-4.86, 0.18, 3.61)], dark)
 
 
 def tambour(A, a0, a1, c0, c1, mat, back, pitch=0.041):      # thin upright slats with a gap between them
@@ -66,13 +69,12 @@ def case(K, T, slats, steel, chrome, black, dark, glass, inside, strip, rnd, **_
     for z in (0.74, 1.0): F.box('shelf', a0 + 0.03, sl(z) + 0.03, z - 0.008, a1 - 0.03, dp - 0.05, z, K.paint('#dfeeea', 0.08, coat=0.5, name='shelf_glass'), 0.002, 0)
     F.box('tube', a0 + 0.05, 0.30, z1 - 0.045, a1 - 0.05, 0.325, z1 - 0.032, strip, 0); K.lamp('panel', (a0 + a1) / 2, YC + 0.34, z1 - 0.05, lm=1500, k=3600, w=a1 - a0 - 0.2, d=0.05, aim=((a0 + a1) / 2, YC + 0.42, z0))
     salads = [K.paint(c, 0.5, coat=0.3, name='salad') for c in ('#d9c069', '#7a9a3e', '#e6dcc0', '#b8472e', '#c98a3a', '#5d7a34', '#efe4cc', '#8e3a4a')]
-    for i in range(9):      # bowls below: a heap in each
+    for i in (0, 2, 3, 4, 6, 7, 8):      # bowls below: a heap in each
         x = a0 + 0.3 + i * (a1 - a0 - 0.6) / 8; F.turn('bowl', [[0.06, 0.0], [0.105, 0.012], [0.145, 0.075], [0.15, 0.085], [0.14, 0.078], [0.1, 0.02]], x, 0.42, z0 + 0.002, inside, 18); o = F.turn('heap', [[0.142, 0.06], [0.12, 0.09], [0.07, 0.118], [0.0, 0.126]], x, 0.42, z0, salads[i % 8], 14, smooth=20); K.tone(o, lambda X, Y, Z: 0.72 + 0.28 * math.sin(X * 95 + Y * 40) * math.sin(Y * 88 - X * 31))
     for n_, x, z, s in (('pastry_cake', a0 + 0.35, 0.74, 1), ('pastry_cake_carrot', a0 + 0.75, 0.74, 1), ('pastry_loaf', a0 + 1.2, 0.74, 1), ('pastry_loaf', a0 + 1.5, 0.74, 1), ('pastry_cake_carrot', a1 - 0.45, 0.74, 1)): F.put(n_, x, 0.46, z, rnd.uniform(0, 360), s, solid=False)
     [F.put('pastry_bagel', a0 + 1.95 + (i % 7) * 0.13, 0.36 + (i // 7) * 0.13, 0.742, rnd.uniform(0, 360), solid=False) for i in range(14)]
-    for i in range(8):      # sandwiches on the upper shelf, halved, a pick in each
-        x = a0 + 0.35 + i * 0.52; c, meat, leaf = K.paint('#c99a5c', 0.75, name='crust'), K.paint('#9a4a44', 0.6, name='meat'), K.paint('#6f9a3a', 0.6, name='leaf'); F.turn('plate', [[0.08, 0.0], [0.122, 0.012], [0.12, 0.016], [0.08, 0.004], [0.0, 0.004]], x, 0.5, 1.0, inside, 18)
-        for s in (-1, 1): B = F.at(x + s * 0.045, 0.5, 180 + s * 12, 1.012); [B.prism('slice', 2, [(-0.04, -0.055), (0.04, -0.055), (0.04, 0.05), (0.0, 0.062), (-0.04, 0.05)], q0, q1, mt, 0.003) for q0, q1, mt in ((0, 0.014, c), (0.015, 0.045, meat), (0.046, 0.052, leaf), (0.053, 0.067, c))]
+    for i, n_ in enumerate(('food_sandwich', 'food_bagel', 'food_sandwich', 'food_sandwich', 'food_bagel', 'food_sandwich', 'food_cheesecake')): F.put(n_, a0 + 0.36 + i * 0.6, 0.5, 1.0, 180 + rnd.uniform(-25, 25), 0.92, solid=False)      # what one can have at once on the upper shelf
+    [F.put('food_salad', a0 + x, 0.44, z0 + 0.004, rnd.uniform(0, 360), 1.15, solid=False) for x in (0.81, 2.85)]
     q = F.p((a0 + a1) / 2 + 0.6, dp + 0.55); K.mark('stand', q.x, q.y, 0, 180, role='cook')
 
 
@@ -93,7 +95,7 @@ def scrolls(A, a0, a1, c0, c1, b, ink, line):      # our own running scroll: a w
 
 def over(K, T, w, yolk, white, black, enamel, gold, d, **_):      # the beam over the counter with its scrolls, the wall it ends in, the blackboards
     y0, y1 = YC - 0.28, YC + 0.3; z1 = ZB + 0.52; T.box('beam', X0 - 0.35, y0, ZB, w, y1, z1, yolk, 0.004); F = At(K, 0, y0); F.box('band', X0 - 0.3, -0.012, ZB + 0.07, w, 0, z1 - 0.03, white, 0.002, 0); scrolls(F, X0 - 0.25, w - 0.05, ZB + 0.1, z1 - 0.06, -0.012, K.paint('#c38a2c', 0.5, name='scroll'), K.paint('#3a2a14', 0.6, name='scroll_line'))
-    T.box('pier', X0 - 0.55, y0 - 0.15, 0, X0 - 0.33, y1 + 0.35, 3.9, yolk, 0.006, 2); T.box('foot', X0 - 0.555, y0 - 0.155, 0, X0 - 0.325, y1 + 0.355, 0.13, black, 0.004, 2); T.block(X0 - 0.55, y0 - 0.15, X0 - 0.33, y1 + 0.35, 3)
+    T.box('pier', X0 - 0.55, y0 - 0.25, 0, X0 - 0.33, y1 + 0.35, K.h - 0.72, yolk, 0.006, 1); T.box('foot', X0 - 0.555, y0 - 0.255, 0, X0 - 0.325, y1 + 0.355, 0.13, black, 0.004, 2); T.block(X0 - 0.55, y0 - 0.15, X0 - 0.33, y1 + 0.35, 3)
     shade = lambda A: (A.turn('shade', [[0.165, 0.0], [0.17, 0.006], [0.15, 0.045], [0.10, 0.085], [0.055, 0.115], [0.05, 0.17], [0.03, 0.19], [0.022, 0.24]], 0, 0, 0, enamel, 28), A.turn('in', [[0.165, 0.0], [0.146, 0.043], [0.096, 0.082], [0.0, 0.11]][::-1], 0, 0, 0, white, 28), A.turn('bulb', [[0.0, 0.0], [0.03, 0.012], [0.038, 0.04], [0.026, 0.075], [0.014, 0.1]], 0, 0, 0, K.glow('#ffe9c4', 11), 12))
     for x in (-3.0, -1.7, -0.4, 0.9, 2.2, 3.4): y = YC - 0.05; P.own(K, 'gil_lamp', lambda A: (shade(A), A.pipe('rod', [(0, 0, 0.2), (0, 0, 0.62)], 0.006, black, 6, 1), A.turn('rose', [[0.0, 0.62], [0.05, 0.62], [0.12, 0.64], [0.125, 0.645], [0.0, 0.645]], 0, 0, 0, black, 20))); K.put('gil_lamp', x, y, ZB - 0.645, solid=False); K.lamp('spot', x, y, ZB - 0.6, lm=1000, k=3000, deg=130, soft=0.6, r=0.05)
     B = At(K, 0, d); [P.board(B, 'board', x, 3.05, 1.3, 1.45, black, frame=0.03, deep=0.03, rough=0.75) for x in (-0.6, 0.85, 2.3, 3.75)]; P.board(B, 'name', -2.75, 3.1, 2.1, 0.5, black, frame=0.03, deep=0.03); P.board(B, 'art2', -4.75, 2.85, 1.3, 0.95, black, frame=0.035)
@@ -113,7 +115,7 @@ def beech_chair(A, beech, wine):      # a plain chair of bent beech: a round sea
     for s in (-1, 1): A.pipe('leg', [(s * 0.135, -0.14, 0.43), (s * 0.165, -0.19, 0.2), (s * 0.18, -0.215, 0.0)], 0.0145, beech, 8, 2); A.pipe('post', [(s * 0.2, 0.25, 0.0), (s * 0.182, 0.19, 0.25), (s * 0.176, 0.165, 0.44), (s * 0.178, 0.2, 0.66), (s * 0.172, 0.255, 0.86)], 0.0145, beech, 8, 2)
     A.pipe('hoop', [(0.158 * math.cos(t), -0.01 + 0.158 * math.sin(t), 0.225) for t in [math.pi * 2 * i / 20 for i in range(20)]], 0.0085, beech, 6, 1, cyclic=True)
     for z, y, hh in ((0.56, 0.182, 0.045), (0.685, 0.206, 0.045), (0.815, 0.24, 0.062)):      # (a slat: hollow toward the back that leans on it)
-        n = 6; V = [(-0.176 + 0.352 * i / n, y + t + 0.03 * (1 - (2 * i / n - 1) ** 2), z + q) for i in range(n + 1) for t, q in ((-0.007, -hh / 2), (0.007, -hh / 2), (0.007, hh / 2), (-0.007, hh / 2))]; A.mesh('slat', V, [(4 * i + k, 4 * i + 4 + k, 4 * i + 4 + (k + 1) % 4, 4 * i + (k + 1) % 4) for i in range(n) for k in range(4)], beech, smooth=True, sharp=50)
+        n = 6; V = [(-0.176 + 0.352 * i / n, y + t + 0.03 * (1 - (2 * i / n - 1) ** 2), z + q) for i in range(n + 1) for t, q in ((-0.007, -hh / 2), (0.007, -hh / 2), (0.007, hh / 2), (-0.007, hh / 2))]; A.mesh('slat', V, [(4 * i + k, 4 * i + (k + 1) % 4, 4 * i + 4 + (k + 1) % 4, 4 * i + 4 + k) for i in range(n) for k in range(4)], beech, smooth=True, sharp=50)
 
 
 def beech_of(K, beech, wine): return P.own(K, 'gil_chair', lambda A: beech_chair(A, beech, wine), seat=dict(x=0, y=-0.02, z=0.47, h=180), solid=[[-0.21, -0.23, 0.21, 0.28, 0.88]])
@@ -144,10 +146,10 @@ def tables(K, T, w, red, black, beech, wine, **_):      # small tables with worn
     ch = beech_of(K, beech, wine); leg = K.mat('wood_oak', tint='#8a3f26'); top = lambda n, a, b: P.own(K, n, lambda A: (A.box('top', -a, -b, 0.715, a, b, 0.75, red, 0.006, 0), A.box('apron', -a + 0.06, -b + 0.06, 0.62, a - 0.06, b - 0.06, 0.715, leg, 0.004, 0), [A.prism('leg', 0, [(q * (b - 0.05) - 0.026, 0.66), (q * (b - 0.05) + 0.026, 0.66), (q * (b - 0.05) + 0.017, 0), (q * (b - 0.05) - 0.017, 0)], s * (a - 0.05) - 0.024, s * (a - 0.05) + 0.024, leg, 0.004, 2) for s in (-1, 1) for q in (-1, 1)]), solid=[[-a, -b, a, b, 0.75]]); two, four = top('gil_two', 0.36, 0.36), top('gil_four', 0.6, 0.38)
     for i, x in enumerate((-4.35, -2.45, -0.55, 5.4)):
         t = 'w%d' % (i + 1); y = 0.68; K.put(two, x, y, h=0); K.mark('table', x, y, 0.75, 0, id=t, w=0.72, d=0.72); [P.seat(K, ch, x + s * 0.6, y, 270 if s > 0 else 90, t, [x + s * 0.19, y], [x + s * 0.62, y + 0.62], loose=(0.035, 9)) for s in (-1, 1)]; P.scatter(K, x, y, 0.75, [('napkin_dispenser', 0.02, -0.22, 180), ('salt_pepper_glass', 0.16, -0.2, 30)])
-    for i, (x, y) in enumerate(((-3.15, 2.92), (5.35, 2.3), (5.3, 4.35))):
+    for i, (x, y) in enumerate(((-3.15, 2.92), (5.35, 2.72), (5.3, 4.74))):
         t = 'm%d' % (i + 1); K.put(four, x, y, h=0); K.mark('table', x, y, 0.75, 0, id=t, w=1.2, d=0.76); P.scatter(K, x, y, 0.75, [('napkin_dispenser', 0.05, 0.02, 90), ('salt_pepper_glass', -0.12, 0.04, 70), ('sauce_hot', -0.05, -0.08)])
         for s in (-1, 1): [P.seat(K, ch, x + q, y + s * 0.62, 180 if s > 0 else 0, t, [x + q, y + s * 0.19], [x + (-0.95 if q < 0 or i else 0.95), y + s * 0.62], loose=(0.03, 7)) for q in (-0.29, 0.29)]
-    K.put('used_plate', -2.36, 0.78, 0.75, h=50, solid=False); K.put('used_cup', -2.1, 0.6, 0.75, h=120, solid=False); W_.put(K, 'newspaper', 5.05, 2.36, 0.751, 176); W_.put(K, 'cup', -0.42, 0.74, 0.75, 200)
+    K.put('used_plate', -2.36, 0.78, 0.75, h=50, solid=False); K.put('used_cup', -2.1, 0.6, 0.75, h=120, solid=False); W_.put(K, 'newspaper', 5.05, 2.78, 0.751, 176); W_.put(K, 'cup', -0.42, 0.74, 0.75, 200)
 
 
 def rack(K, w, black, rnd, **_):      # by the window near the door: a black wire shelf with baskets, bread and straw hats
@@ -158,9 +160,10 @@ def rack(K, w, black, rnd, **_):      # by the window near the door: a black wir
 
 def overhead(K, T, w, d, h, black, f, yolk, **_):
     lens = K.glow('#ffe6c4', 15)
-    P.track(K, [-5.8, 1.25], [2.6, 1.25], 3.25, [(0.04, [-w, 1.95, 2.0], 1.0), (0.2, [-4.2, 0.7, 0.75], 0.9), (0.36, [-3.5, 2.6, 0.75], 1.0), (0.44, [-2.2, 0.7, 0.75], 0.9), (0.62, [-0.3, 0.7, 0.75], 0.9), (0.8, [0.2, 2.6, 0.0], 0.8), (0.95, [1.7, 0.7, 0.75], 0.9)], black, lens, lm=1500, k=3100, deg=50, top=h - 0.12)
-    P.track(K, [4.4, 1.2], [4.4, 5.6], 3.25, [(0.05, [5.4, 0.3, 1.2], 0.9), (0.3, [5.35, 2.3, 0.75], 1.0), (0.55, [w, 3.2, 2.0], 0.9), (0.75, [5.3, 4.35, 0.75], 1.0)], black, lens, lm=1500, k=3100, deg=50, top=h - 0.12)
+    P.track(K, [-5.8, 1.25], [2.6, 1.25], 3.25, [(0.04, [-w, 1.95, 2.0], 1.0), (0.2, [-4.2, 0.7, 0.75], 0.9), (0.36, [-3.5, 2.6, 0.75], 1.0), (0.44, [-2.2, 0.7, 0.75], 0.9), (0.62, [-0.3, 0.7, 0.75], 0.9), (0.8, [0.2, 2.6, 0.0], 0.8), (0.95, [1.7, 0.7, 0.75], 0.9)], black, lens, lm=2100, k=3100, deg=54, top=h - 0.12)
+    P.track(K, [4.4, 1.2], [4.4, 5.6], 3.25, [(0.05, [5.4, 0.3, 1.2], 0.9), (0.3, [5.35, 2.72, 0.75], 1.0), (0.55, [w, 3.2, 2.0], 0.9), (0.75, [5.3, 4.74, 0.75], 1.0)], black, lens, lm=2100, k=3100, deg=54, top=h - 0.12)
     P.track(K, [-0.8, 7.6], [4.0, 7.6], 3.45, [(q, [-0.6 + i * 1.45, d, 3.0], 1.0) for i, q in enumerate((0.05, 0.35, 0.65, 0.95))], black, lens, lm=1400, k=3100, deg=54, top=h - 0.12); [K.lamp('panel', x, 6.6, 3.3, lm=2600, k=3900, w=1.2, d=0.3) for x in (-1.2, 2.2)]; [T.box('panel', x - 0.6, 6.45, 3.31, x + 0.6, 6.75, 3.36, K.glow('#f6f6ff', 4), 0.004) for x in (-1.2, 2.2)]; [T.pipe('wire', [(x + q, 6.6, 3.36), (x + q, 6.6, h - 0.1)], 0.003, black, 4, 1) for x in (-1.2, 2.2) for q in (-0.5, 0.5)]
+    [K.lamp('spot', x, 2.75, 3.55, lm=1300, k=3300, deg=64, soft=0.7, r=0.06, aim=(x, YC - 0.28, 2.98)) for x in (-3.0, -0.6, 1.8, 4.2)]      # what falls on the painted band from the front
     R = At(K, w, 0, 270); [P.board(R, sl, a, c, pw, ph, black, frame=0.03, deep=0.03, passe=0.05, tilt=tl) for sl, a, c, pw, ph, tl in (('art3', -2.35, 1.95, 0.7, 0.9, 0.3), ('art4', -4.3, 1.9, 1.0, 0.7, -0.4))]; P.exit_sign(At(K, 0, 0, 0), f, -(DOOR[0] + DOOR[1]) / 2, 2.45); R.put('extinguisher', -6.2, 0, 0.92, 180, solid=False); P.thermostat(R, f, -5.6, 1.5); P.switch(R, f, -5.6, 1.2, 2); P.outlet(At(K, 0, 0, 0), f, 1.75, 0.3); [P.sprinkler(K, f, x, y, h - 0.12) for x, y in ((-3.8, 2.2), (0.4, 2.2), (4.4, 3.2), (0.6, 7.0))]; P.speaker(At(K, -w, 0, 90), f, 4.6, 3.0)
 
 
@@ -193,5 +196,5 @@ def street(K, cream, black, white, rnd, **_):      # the shop from outside: crea
 
 def ways(K):
     W = lambda *p, **k: K.mark('way', 0, 0, pts=[list(q) for q in p], **k); y = 1.62
-    W((3.68, 0.4), (3.65, 1.4), (3.2, y), (1.0, y), (-0.95, y), (-2.0, y), (-2.6, y), (-4.35, 1.62), (-4.3, 2.6), (-4.28, 3.3), (-4.5, 4.3)); W((3.2, y), (3.2, 3.3), (1.0, 3.4), (-0.75, 3.35), (-1.75, 3.62)); W((-0.75, 3.35), (-0.95, y)); W((-1.75, 3.62), (-1.98, 2.6), (-2.0, y)); W((3.65, 1.4), (4.2, 1.75), (4.25, 3.0), (4.2, 4.9)); W((3.2, 3.3), (4.25, 3.0))
+    W((3.68, 0.4), (3.65, 1.4), (3.2, y), (1.0, y), (-0.95, y), (-2.0, y), (-2.6, y), (-4.35, 1.62), (-4.3, 2.6), (-4.28, 3.3), (-4.5, 4.3)); W((3.2, y), (3.2, 3.3), (1.0, 3.4), (-0.75, 3.35), (-1.75, 3.62)); W((-0.75, 3.35), (-0.95, y)); W((-1.75, 3.62), (-1.98, 2.6), (-2.0, y)); W((3.65, 1.4), (4.2, 1.75), (4.25, 3.0), (4.2, 4.9)); W((3.2, 3.3), (4.25, 3.0)); W((4.2, 1.75), (4.75, 1.45), (5.95, 1.42))
     W((4.2, 4.9), (4.1, 5.9), (2.0, 5.95), (-1.0, 5.95), (-1.9, 5.8), staff=1); W((2.0, 5.95), (3.3, 6.9), (1.5, 7.8), (0.4, 8.05), staff=1)

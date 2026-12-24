@@ -134,6 +134,12 @@ def leftovers(D, r, P, st, R, film=None, cover=0.42, ground='#f1eee6', bits_=0, 
     s = Surf('crumb' + st); cm = s.out(s.mix(crumb[0], crumb[1], s.noise(2, 3)), 0.6); c = scatter(r, bits_, ring(0.0, R * 1.05, mid), 0.004); c = c[[clear is None or clear(*q[:2]) for q in c]]
     if len(c): c[:, 2] = P.z(c[:, 0], c[:, 1]); s0 = r.bit_generator.state; D.hi('crumbs' + st, crumbs(r, c, size, n=4), cm, stages=st); r.bit_generator.state = s0; D.lo('crumbs' + st, crumbs(r, c, size, n=1)[:2], stages=st, borrow=host)
 
+def sheet_low(W, keep, n=(170, 110), m=(18, 13), t=5.0):      # the light mesh of a bread or the like of which a part is gone: W: its upper side as n x n points, keep: which of them are left. (Melting or thinning such a sheet eats it up)
+    j = (np.linspace(0, n[0] - 1, m[0]).astype(int)[:, None] * n[1] + np.linspace(0, n[1] - 1, m[1]).astype(int)[None]).ravel(); V, F = part(W[j], grid(*m), keep[j]); return thick(V, F, t * MM)
+
+def pool(D, P, o, st, level, tint=None, n=26, weight=0.8):      # the light mesh of something that stands in a bowl, up to that height (m): deeper than a film, so it needs a face of its own
+    L = level - P.at[2]; k = int(np.argmin(np.abs(P.P[:, 1] - L))); R = float(np.interp(L, P.P[k // 2:, 1], P.P[k // 2:, 0])) + 0.0006; S = lathe(np.array([[0, level], [R * 0.45, level], [R - 0.0022, level], [R, level + 0.0008]])[::-1], n); D.lo(o.name + '_p', (S[0] + [P.at[0], P.at[1], 0], S[1]), src=o, stages=st, out=1.4, deep=2.4, U=S[0][S[1]][..., :2], back=True, tint=tint, weight=weight)
+
 def put(S, at=(0, 0, 0), rx=0.0, ry=0.0, rz=0.0, s=1.0):      # a shape sized, turned (degrees: about x, then y, then z) and moved
     return ((S[0] * s) @ euler(rx * D2R, ry * D2R, rz * D2R).T + np.asarray(at, float), *S[1:])
 
@@ -184,6 +190,11 @@ def bites(mid, along, R=21, k=3, seed=1, step=0.72, tall=0.13, h=1.6, arch=0.25)
     a = along * D2R; d, e = np.array([math.cos(a), math.sin(a)]), np.array([-math.sin(a), math.cos(a)]); r = rng(seed); W = (k * R * step + R + 14) * MM; (X, Y, Z), o = space([-W, -W, -0.02], [W, W, tall], h * MM); P = np.stack([X.ravel(), Y.ravel(), Z.ravel()], 1); D = np.full(X.shape, 9.0, np.float32)
     for i in range(k): s = (i - (k - 1) / 2) * 2 * R * step * MM; t = (R * 0.9 + 6 * abs(i - (k - 1) / 2) ** 1.5 * arch * 2) * MM + r.normal(0, 1.2) * MM; q = e * s + d * t; D = smin(D, np.sqrt((X - q[0]) ** 2 + (Y - q[1]) ** 2 + (0.35 * (Z - 0.045)) ** 2) - R * MM * r.uniform(0.95, 1.08), 1.5 * MM)
     D = np.minimum(D, (R * 0.9 * MM) - (X * d[0] + Y * d[1])); D = D + (0.8 * fbm(P, 7 * MM, 3, seed=seed) + 0.35 * noise(P, 2.6 * MM, seed + 5)).reshape(X.shape) * MM; D[0], D[-1], D[:, 0], D[:, -1], D[:, :, 0], D[:, :, -1] = [1.0] * 6; V, F = nets(D, o, h * MM); return V + [mid[0], mid[1], 0], F
+
+def capped(V, F):      # closes every open rim of a shape with a fan, so that it can be cut. -> (V, F), the new points at the end, one for each rim
+    e = rimof(V, F)
+    if not len(e): return V, F
+    g = islands(len(V), np.column_stack([e, e[:, 1:], e[:, 1:]]))[e[:, 0]]; u, g = np.unique(g, return_inverse=True); C = np.stack([V[np.unique(e[g == i])].mean(0) for i in range(len(u))]); k = len(V) + g; return np.concatenate([V, C]), np.concatenate([F, np.column_stack([e[:, 1], e[:, 0], k, k])])
 
 def trimmed(o, S):      # leaves out the faces of an open sheet that lie in the volume S
     V, F = points(o.data), faces(o.data); gone = inside_of(S, V[F].mean(1))
@@ -339,7 +350,7 @@ def chips(D, r, fl, st, U, n, where, keep_off=(), edge=0.118, tries=16, piece=0)
         if best is None: continue
         _, R, p = best; R = R @ euler(r.integers(4) * math.pi / 2 + r.normal(0, 0.12), 0, 0) @ (np.eye(3) if r.random() < 0.5 else euler(0, 0, math.pi)); T[k].append((R, p, 1.0)); fl.lay((U[k]['V'] @ R.T) + p)
     for q, t in zip(U, T): (D.again(q['lo'], t, st, piece) if t else None)
-def about(x, y, sx, sy): f = lambda r: np.array([x, y]) + next(v for v in iter(lambda: r.normal(0, 1, 2), None) if v @ v < 4.0) * [sx, sy]; f.mid = (x, y); return f      # places round a middle
+def about(x, y, sx, sy): f = lambda r: np.array([x, y]) + next(v for v in (r.normal(0, 1, 2) for _ in range(99)) if v @ v < 4.0) * [sx, sy]; f.mid = (x, y); return f      # places round a middle
 
 def potatoes(D, k=8):      # so many different chips
     M = [crisped('fry%d' % i, by=b) for i, b in enumerate((0, 0.10, -0.06))]; U = []

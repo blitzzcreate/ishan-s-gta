@@ -58,7 +58,7 @@ def look(K, out):
             if math.hypot(s['plate'][0] - s['x'], s['plate'][1] - s['y']) > 0.75: say(n + ': its plate is %.2f m away' % math.hypot(s['plate'][0] - s['x'], s['plate'][1] - s['y']))
     for k in ('order', 'idle', 'mirror', 'rack', 'fridge', 'bed', 'sofa', 'closet', 'desk', 'window'):
         for s in M.get(k, []):
-            if 'at' in s:      # (where one stands for it is what counts: a bed is wide)
+            if 'at' in s and k != 'order':      # (where one stands for it is what counts: a bed is wide. At a counter it is where things are put down)
                 if not near(*s['at'], can, 0.15): say('%s: where one stands for it, (%.2f, %.2f), cannot be reached' % (k, *s['at']))
                 continue
             if not near(s['x'], s['y'], can, 0.15 if k in ('order', 'idle') else 0.9): say('%s %s (%.2f, %.2f) cannot be reached' % (k, s.get('role', s.get('id', '')), s['x'], s['y']))
@@ -132,7 +132,7 @@ def behind(K, rays=2600):      # the page draws one side of every surface only, 
     for c in ('shell', 'props'):
         for o in K.col[c].objects:
             if o.type != 'MESH' or not len(o.data.polygons): continue
-            me = o.data; M = o.matrix_world if c == 'shell' else o.matrix_basis; k = len(V); V += [M @ v.co for v in me.vertices]; says = [__import__('json').loads(m['room']) if m and 'room' in m else {} for m in me.materials]; clear = [bool(q.get('glass') is not None or q.get('two') or q.get('alpha')) for q in says]; n = o.get('prop') or o.name.split('.')[0]
+            me = o.data; M = o.matrix_basis; k = len(V); V += [M @ v.co for v in me.vertices]; says = [__import__('json').loads(m['room']) if m and 'room' in m else {} for m in me.materials]; clear = [bool(q.get('glass') is not None or q.get('two') or q.get('alpha')) for q in says]; n = o.get('prop') or o.name.split('.')[0]
             for p in me.polygons:
                 if clear and clear[min(p.material_index, len(clear) - 1)]: continue
                 F.append([k + i for i in p.vertices]); who.append((n, me.materials[min(p.material_index, len(me.materials) - 1)].name.split('.')[0] if me.materials else ''))

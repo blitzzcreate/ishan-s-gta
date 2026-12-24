@@ -13,7 +13,7 @@ def need(p):      # the other packs a pack asks for (the head of its JSON: READM
     f = p.read_bytes(); z = struct.unpack('<I', f[4:8])[0]; raw = zlib.decompressobj(-15).decompress(f[8:8 + z]); return json.loads(raw[4:4 + struct.unpack('<I', raw[:4])[0]]).get('need', [])
 
 
-rooms, out = sys.argv[1].split(','), Path(sys.argv[2]); room = rooms[0]; L, todo, more = {}, ['room_' + n for n in rooms], sys.argv[3:]      # (several with commas between: BENCH.go('pub') goes to another of them)
+rooms, out = sys.argv[1].split(','), Path(sys.argv[2]); room = rooms[0]; L, todo, more = {}, ['room_' + n for n in rooms] + ['room_%s_front' % n for n in rooms if find('room_%s_front' % n)], sys.argv[3:]      # (several with commas between: BENCH.go('pub') goes to another of them)
 if not find(todo[0]): sys.exit(f'bench: no {todo[0]}.bin in ' + ', '.join(str(d) for d in DIRS))
 todo += [p.stem for d in DIRS for p in d.glob('*.bin') if p.stem.startswith(('prop_', 'mat_'))] if 'all' in more else more
 while todo:

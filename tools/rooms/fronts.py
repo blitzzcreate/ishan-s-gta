@@ -3,8 +3,10 @@
 #   wall_at(K, p, q)      a place along a wall whose outer face runs from p to q (as seen from the street, left to right): a along it, b from the outer face inward, z up, like every At of parts.py
 #   bay(A, ...)           one window with its bars and glass, its sill and its reveal, the casing inside. It is also one of the panes the sky and the sun come in by
 #   leaves(A, ...)        a door of one or two leaves; letters(A, 'NAME', ...) a sign in a real typeface; roof(A, ...) a strip of clay tiles; props(K, ...) things of the library that stand outside
+#   slat(A, ...)          a strip or a board on a wall with few points
+#   picture(K, name)      a picture of our own that belongs to this one place (twin_art.py)
 #   finish(K)             at the end of build(K): puts all of it together
-import bpy, math, os, random
+import bpy, json, math, os, random
 from pathlib import Path
 from mathutils import Vector, Matrix
 import kit, parts as P
@@ -29,9 +31,9 @@ def bay(A, a0, a1, z0, z1, T=0.3, set=0.12, cols=1, rows=1, mat=None, mat_in=Non
     def half(B, s, m, w):      # s: 1 the outer half (b from the glass outward), -1 the inner one
         x0, x1 = (a0, a1) if s > 0 else (-a1, -a0); y = set if s > 0 else g; f0, f1 = y - deep, y - 0.002      # (b of its front, b of its back)
         q = [(x0, 0, z0), (x0, y, z0), (x0, y, z1), (x0, 0, z1)]; B.quad('reveal', q, w); B.quad('reveal', [(x1, b, z) for _, b, z in q][::-1], w); B.quad('reveal', [(x0, 0, z1), (x0, y, z1), (x1, y, z1), (x1, 0, z1)], w); B.quad('reveal', [(x0, 0, z0), (x0, y, z0), (x1, y, z0), (x1, 0, z0)][::-1], w)
-        for u0, v0, u1, v1 in ((x0, z0, x1, z0 + frame), (x0, z1 - frame, x1, z1), (x0, z0 + frame, x0 + frame, z1 - frame), (x1 - frame, z0 + frame, x1, z1 - frame)): B.box('frame', u0, f0, v0, u1, f1, v1, m, 0.004, caps=(1, 1))
+        for u0, v0, u1, v1 in ((x0, z0, x1, z0 + frame), (x0, z1 - frame, x1, z1), (x0, z0 + frame, x0 + frame, z1 - frame), (x1 - frame, z0 + frame, x1, z1 - frame)): B.box('frame', u0, f0, v0, u1, f1, v1, m, 0.004, 2 if v1 - v0 > u1 - u0 else 0, caps=(0, 0)) if v1 - v0 > u1 - u0 else B.prism('frame', 0, [(f0, v0), (f1, v0), (f1, v1), (f0, v1)], u0, u1, m, 0.004, 0, caps=(0, 0))
         for u in c(cols): x = x0 + (x1 - x0) * (u if s > 0 else 1 - u); B.box('bar', x - bar / 2, f0 + 0.004, z0 + frame, x + bar / 2, f1, z1 - frame, m, 0.004, caps=(0, 0))
-        for v in c(rows): z = z0 + (z1 - z0) * v; B.box('bar', x0 + frame, f0 + 0.006, z - bar / 2, x1 - frame, f1, z + bar / 2, m, 0.004)
+        for v in c(rows): z = z0 + (z1 - z0) * v; B.prism('bar', 0, [(f0 + 0.006, z - bar / 2), (f1, z - bar / 2), (f1, z + bar / 2), (f0 + 0.006, z + bar / 2)], x0 + frame, x1 - frame, m, 0.004, 0, caps=(0, 0))
     with Out(K):
         half(A, 1, mat, wall); A.face('pane', a0 + frame * 0.6, z0 + frame * 0.6, a1 - frame * 0.6, z1 - frame * 0.6, set, glass)
         if sill: out, high, ms = sill; A.prism('sill', 0, [(-out, z0 - high), (-out, z0 - high * 0.35), (set - deep, z0 + 0.004), (set - deep, z0 - high)], a0 - 0.05, a1 + 0.05, ms, 0.006)
@@ -50,7 +52,7 @@ def thins(A, a0, a1, z0, z1, at, T, set, mat, mat_in=None, thin=0.024, frame=0.0
 
 
 # A door of one leaf ('door') or two ('door_l', 'door_r' as seen from the street), its glass with a round top if rise: how much higher its middle is than its sides. a0, a1: from post to post, z1: its head; b: how far behind the outer face its middle lies
-def leaves(A, a0, a1, z1, b, mat, mat_in, metal, two=True, stile=0.11, foot=0.30, top=0.14, rise=0.0, thick=0.046, glass=None, pull='bar', lock=0.0, panel=None):
+def leaves(A, a0, a1, z1, b, mat, mat_in, metal, two=True, stile=0.11, foot=0.30, top=0.14, rise=0.0, thick=0.046, glass=None, pull='bar', lock=0.0, panel=None, hinge='r'):      # (hinge: on which side a single leaf hangs, as seen from the street)
     K = A.K; glass = glass or K.glass('#eef4f2', 0.0); w = (a1 - a0) / (2 if two else 1); g = 0.004; m = (a0 + a1) / 2; full = (a1 - a0) / 2 - stile
     arch = lambda x: z1 - top - rise * min(1.0, abs(x - m) / full) ** 2      # the lower edge of the top rail
     for side in ((-1, 1) if two else (1,)):
@@ -64,26 +66,28 @@ def leaves(A, a0, a1, z1, b, mat, mat_in, metal, two=True, stile=0.11, foot=0.30
                 V = [(X(x), 0, arch(x)) for x in xs] + [(X(x), 0, z1 - g) for x in xs]; F = [(i, i + 1, n + 2 + i, n + 1 + i) for i in range(n)]; B.mesh('leaf', V, F if s > 0 else [f[::-1] for f in F], mt, grain=0)
                 V = [(X(x), d, arch(x)) for x in xs for d in (0, thick / 2)]; F = [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(n)]; B.mesh('leaf', V, F if s > 0 else [f[::-1] for f in F], mt)
                 for x0, x1, z0, z2 in ((l + stile, l + stile + 0.012, foot, arch(l + stile)), (r - stile - 0.012, r - stile, foot, arch(r - stile)), (l + stile, r - stile, foot, foot + 0.012)): bx(x0, z0, x1, z2, 0.009, mt, 0.002)      # the bead that holds the glass
-                h = (r - stile / 2) if side < 0 else (l + stile / 2)      # the handle by the edge that opens
+                left = side < 0 or not two and hinge == 'l'; h = (r - stile / 2) if left else (l + stile / 2)      # the handle by the edge that opens
                 if pull == 'bar': B.pipe('pull', [(X(h), -0.052, 0.92), (X(h), -0.052, 1.38)], 0.0125, metal, 10, 1); [B.pipe('arm', [(X(h), 0, z), (X(h), -0.052, z)], 0.008, metal, 8, 1) for z in (0.98, 1.32)]
                 elif pull == 'thumb': B.box('plate', X(h) - 0.03, -0.004, 0.92, X(h) + 0.03, 0, 1.26, metal, 0.0015); B.pipe('pull', [(X(h), -0.002, 0.95), (X(h), -0.05, 0.98), (X(h), -0.056, 1.07), (X(h), -0.05, 1.16), (X(h), -0.002, 1.19)], 0.010, metal, 8, 4)
                 if s > 0 and side > 0: B.turn('lock', [[0.0, 0.007], [0.014, 0.006], [0.0165, 0.003], [0.0165, 0]], X(h), 0, 0.86, metal, 16, 1)
-            V = [(x, b, foot) for x in xs] + [(x, b, arch(x)) for x in xs]; A.mesh('pane', V, [(i, i + 1, n + 2 + i, n + 1 + i) for i in range(n)], glass); hx = l - g if side < 0 or not two else r + g
+            V = [(x, b, foot) for x in xs] + [(x, b, arch(x)) for x in xs]; A.mesh('pane', V, [(i, i + 1, n + 2 + i, n + 1 + i) for i in range(n)], glass); hx = l - g if left else r + g
             for z in (0.24, z1 * 0.5, z1 - 0.24): A.turn('hinge', [[0.0, 0], [0.007, 0], [0.007, 0.1], [0.0, 0.1]], hx, b - thick / 2 - 0.004, z - 0.05, metal, 8)
         K.kept.setdefault('hinges', {})[name] = tuple(A.p(hx, b, 0))
 
 
+def both(K, color, rough=0.5): m = K.paint(color, rough, name='both_' + color[1:]); m['room'] = json.dumps(dict(json.loads(m['room']), two=1)); return m      # a paint that is seen from both sides
+
 FACES = {}
 def face_of(name):      # a typeface of the game (src/data/rooms/font_*.bin) or a file, as Blender takes it
-    if name in FACES and FACES[name].name in bpy.data.fonts: return FACES[name]
+    if (q := bpy.data.fonts.get(FACES.get(name, ''))): return q
     f = Path(name)
     if not f.exists():
         f = kit.LIB / 'src' / 'type' / (name + '.ttf')
         if not f.exists(): from fontTools.ttLib import TTFont; f.parent.mkdir(parents=True, exist_ok=True); t = TTFont(str(Path(__file__).resolve().parents[2] / 'src/data/rooms' / ('font_%s.bin' % name))); t.flavor = None; t.save(str(f))
-    FACES[name] = bpy.data.fonts.load(str(f)); return FACES[name]
+    q = bpy.data.fonts.load(str(f)); FACES[name] = q.name; return q
 
 
-# Letters that stand on a wall: text, a, c: the middle of the line and its foot; high: of the capitals; deep: how thick; face: a name of fonts.py; k: how far apart; arc: the radius of the circle they stand on (over it), if they do; b: where their back is; side: another material for their edges
+# Letters that stand on a wall: text, a, c: the middle of the line and its foot; high: of the capitals; deep: how thick; face: a name of fonts.py; k: how far apart; arc: the radius of the circle they stand on (over it), if they do; b: where their back is; side: another material for their edges. deep=0: only their faces, as they stick on glass (take a color of both(K, ...) for these: one sees them from inside too)
 def letters(A, text, a, c, high, mat, face='mont_700', deep=0.03, k=0.0, arc=None, b=0.0, side=None, res=3, bevel=0.0, wide=None, fill=True):
     K = A.K; f = face_of(face); size = high / 0.7; glyphs, x = [], 0.0
     def body(s, extrude=0.0):
@@ -99,29 +103,43 @@ def letters(A, text, a, c, high, mat, face='mont_700', deep=0.03, k=0.0, arc=Non
         me = body(ch, deep / 2); mid = (lone[ch][0] + lone[ch][1]) / 2; V, F = [], []; at = (x + (lone[ch][1] - lone[ch][0]) / 2 - total / 2) * s
         t = -at / arc if arc else 0; ox, oz = (arc * math.sin(-t), arc * math.cos(t) - arc) if arc else (at, 0); cs, sn = math.cos(t), math.sin(t)
         for v in me.vertices: u, w = (v.co.x - mid) * s, v.co.y * s; V.append((a + ox + u * cs - w * sn, b - deep / 2 - v.co.z, c + oz + u * sn + w * cs))
-        F = [tuple(p.vertices) for p in me.polygons]; front = [abs(p.normal.z) > 0.5 for p in me.polygons]; bpy.data.meshes.remove(me); q = A.mesh('letter', V, F, [mat, side or mat])
+        keep = [p for p in me.polygons if deep or p.normal.z > 0.5]; F = [tuple(p.vertices) for p in keep]; front = [abs(p.normal.z) > 0.5 for p in keep]; bpy.data.meshes.remove(me); q = A.mesh('letter', V, F, [mat, side or mat])
         for p, fr in zip(q.data.polygons, front): p.material_index = 0 if fr else 1
     return total * s
 
 
 # A strip of clay barrel tiles that leans back: from the foot (b0, z0) to the top (b1, z1) of the slope, a0 to a1. mats: a few colors of clay; step: how far apart the rows of barrels are; skew: (left, right) how far the ends run in where the strip turns a corner (tangent of half the angle)
 def roof(A, a0, a1, b0, z0, b1, z1, mats, step=0.225, rows=4, r=0.078, rnd=None, skew=(0, 0)):
-    rnd = rnd or random.Random(4); n = max(2, round((a1 - a0) / step)); w = (a1 - a0) / n; L = math.hypot(b1 - b0, z1 - z0); ub, uz = (b1 - b0) / L, (z1 - z0) / L; nb, nz = -uz, ub; seg = 5; parts_ = {i: ([], []) for i in range(len(mats))}
-    def tile(x, s0, s1, rad, up, lift, m, dx=0.0):      # a half round tile along the slope: up 1: a cap (round side out), -1: a pan (hollow side out)
-        V, F = parts_[m]; k = len(V)
-        for s, rr, h in ((s0, rad * 1.06, lift), (s1, rad * 0.9, lift - 0.012)):
-            for j in range(seg + 1): t = math.pi * j / seg; u = -math.cos(t) * rr; d = math.sin(t) * rr * up * (1 if up > 0 else 0.55) + h; xx = x + u + dx; lim = (a0 + skew[0] * (s * abs(ub)), a1 - skew[1] * (s * abs(ub))); xx = min(max(xx, lim[0]), lim[1]); V.append((xx, b0 + ub * s + nb * d, z0 + uz * s + nz * d))
-        for j in range(seg): F.append((k + j, k + j + 1, k + seg + 2 + j, k + seg + 1 + j) if up > 0 else (k + j + 1, k + j, k + seg + 1 + j, k + seg + 2 + j))
-        if up > 0: k2 = len(V); [V.append((x + -math.cos(math.pi * j / seg) * rad * 0.86 + dx, *[(b0 + ub * s0 + nb * q, z0 + uz * s0 + nz * q) for q in [math.sin(math.pi * j / seg) * rad * 0.86 + lift]][0])) for j in range(seg + 1)]; F.extend((k + j + 1, k + j, k2 + j, k2 + j + 1) for j in range(seg))      # its thickness at the lower end
+    rnd = rnd or random.Random(4); n = max(2, round((a1 - a0) / step)); w = (a1 - a0) / n; L = math.hypot(b1 - b0, z1 - z0); ub, uz = (b1 - b0) / L, (z1 - z0) / L; nb, nz = -uz, ub; parts_ = {i: ([], []) for i in range(len(mats))}
+    def tile(x, s0, s1, rad, up, lift, m, seg, thick=0, dx=0.0):      # a half round tile along the slope: up 1: a cap (round side out), -1: a pan (hollow side out)
+        V, F = parts_[m]; k = len(V); at = lambda s, u, d: (min(max(x + u + dx, a0 + skew[0] * s * abs(ub)), a1 - skew[1] * s * abs(ub)), b0 + ub * s + nb * d, z0 + uz * s + nz * d)
+        for s, rr, h in ((s0, rad * 1.06, lift), (s1, rad * 0.9, lift - 0.012)): V.extend(at(s, -math.cos(math.pi * j / seg) * rr, math.sin(math.pi * j / seg) * rr * up * (1 if up > 0 else 0.55) + h) for j in range(seg + 1))
+        F.extend((k + j, k + j + 1, k + seg + 2 + j, k + seg + 1 + j) if up > 0 else (k + j + 1, k + j, k + seg + 1 + j, k + seg + 2 + j) for j in range(seg))
+        if thick: q = len(V); V.extend(at(s0, -math.cos(math.pi * j / seg) * rad * 0.86, math.sin(math.pi * j / seg) * rad * 0.86 + lift) for j in range(seg + 1)); F.extend((k + j + 1, k + j, q + j, q + j + 1) for j in range(seg))      # its thickness at the lower end
     h = L / rows
     for i in range(n + 1):
         x = a0 + w * i
         for j in range(rows):
-            s0, s1 = h * j - (0.05 if j == 0 else 0.03) + rnd.uniform(-0.012, 0.012), h * (j + 1) + 0.03; m = rnd.choices(range(len(mats)), [5, 4, 3, 2, 1.4, 1][:len(mats)])[0]
-            if i < n: tile(x + w / 2, s0 + 0.02, s1, w * 0.5, -1, 0.012 + 0.012, m)
-            tile(x, s0, s1, r, 1, 0.022, rnd.choices(range(len(mats)), [5, 4, 3, 2, 1.4, 1][:len(mats)])[0], rnd.uniform(-0.004, 0.004))
+            s0, s1 = h * j - (0.05 if j == 0 else 0.03) + rnd.uniform(-0.012, 0.012), h * (j + 1) + 0.03; pick = lambda: rnd.choices(range(len(mats)), [5, 4, 3, 2, 1.4, 1][:len(mats)])[0]
+            if i < n: tile(x + w / 2, s0 + 0.02, s1, w * 0.5, -1, 0.024, pick(), 2)
+            tile(x, s0, s1, r, 1, 0.022, pick(), 4, j == 0, rnd.uniform(-0.004, 0.004))
     for i, (V, F) in parts_.items():
-        if F: A.mesh('tiles', V, F, mats[i], smooth=True, sharp=50)
+        if F: A.mesh('tiles', V, F, mats[i], smooth=True, sharp=62)
+
+
+def slat(A, name, a0, c0, a1, c1, out, mat, e=0.0015, b=0.0, grain=0):      # a flat strip or board on a wall: its face and four narrow sides, nothing of its back. out: how far it stands out
+    V = [(a0, b, c0), (a1, b, c0), (a1, b, c1), (a0, b, c1), (a0 + e, b - out, c0 + e), (a1 - e, b - out, c0 + e), (a1 - e, b - out, c1 - e), (a0 + e, b - out, c1 - e)]; return A.mesh(name, V, [(4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], mat, grain=grain)
+
+
+# A picture of the room's own as a material, laid out by the corners given (0..1): one of twin_art.py, or im, a PIL image the script has just drawn. It lies in $ROOMLIB/props/twins/<name>/. cut: where it is clear, nothing is; fine: how many dots of it the page gets, and how good
+def picture(K, name, im=None, rough=0.6, cut=False, glow=0, fine=None):
+    d = kit.LIB / 'props' / 'twins' / name; f = d / 'pic_color.png'
+    if im is not None: d.mkdir(parents=True, exist_ok=True); im.save(f)
+    if fine: (d / 'meta.json').write_text(json.dumps(dict(pics=dict(color=list(fine)))))
+    m = bpy.data.materials.new(name); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links; b = N['Principled BSDF']; t = N.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(str(f), check_existing=False); u = N.new('ShaderNodeUVMap'); u.uv_map = 'uv'; L.new(u.outputs[0], t.inputs[0]); L.new(t.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = rough
+    if cut: L.new(t.outputs['Alpha'], b.inputs['Alpha'])
+    if glow: L.new(t.outputs[0], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = glow
+    m['room'] = json.dumps(dict(own='pic', home='twins/' + name, rough=rough, size=1, **(dict(alpha=1) if cut else {}), **(dict(glow=glow) if glow else {}))); return m
 
 
 def props(K, *L):      # things of the library that stand in the street: (name, x, y, heading, z, size, tint)

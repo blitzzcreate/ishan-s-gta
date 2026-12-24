@@ -115,7 +115,7 @@ const OUTDOORS = (() => {
   }
 
   // ----------------------------------------------------------------------------- the whole
-  let wait = 0, town = null; const far = p => { const [x, z] = p.at0 || (p.at0 = p.toWorld((p.o.room.front.door[0] + p.o.room.front.door[1]) / 2, 0)); return Math.hypot(x - P.x, z - P.z); };
+  let wait = 0, town = null; const far = p => { const [x, z] = p.at0 || (p.at0 = p.toWorld((p.o.room.front.door[0] + p.o.room.front.door[1]) / 2, 0)); return Math.hypot(x + camera.position.x, z - camera.position.z); };      // (from where one looks: the scene's x runs the other way)
   const safe = (S, f) => { try { f(); } catch (e) { console.error('The people before ' + S.of.name + ' have been sent home', e); shut(S); S.of.stoop = -1; } };
   function shut(S) { ALL.delete(S.of); try { S.free(); } catch (e) { } scene.remove(S.p.G); }
   function clear() { for (const S of [...ALL.values()]) shut(S); for (const q of DOWN) q.p.man.who = null; DOWN.length = 0; }

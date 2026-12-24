@@ -100,12 +100,12 @@ const FLORA = (() => {
   const GROWN = new Map();
   function leafy(o, seed, lod) {
     let G = GROWN.get(seed); if (!G) { G = grow(o, seed); G.see = air(G.T, o.R, o.low - 0.05, o.cover); GROWN.set(seed, G); } else GROWN.delete(seed);
-    const r = mulberry(seed + 5), t = new TG(), sw = p => clamp((p[1] - 0.15) * 0.8 + Math.hypot(p[0], p[2]) * 0.9, 0, 1), still = p => p[1] < 0.2 ? 0 : sw(p) * 0.9, wao = p => { const q = G.see(p); return 0.25 + 0.75 * q[1]; }, tile = o.tile / o.H, Y = lod ? [0, o.f0, lerp(o.f0, o.top, 0.5), o.top] : [0, 0.007, 0.018, 0.035, 0.07, ...G.trunk.filter(p => p[1] > 0.09).map(p => p[1])], ph = seed;
-    t.limb(Y.map(G.stem), Y.map(y => G.thick(y) * (1 + 0.60 * Math.pow(clamp(1 - y / 0.06, 0, 1), 2))), lod ? 5 : 14, o.bark, wao, still, tile, lod ? null : (i, a) => 1 + 0.16 * clamp(1 - Y[i] / 0.10, 0, 1) * Math.sin(a * 4 + ph) + 0.035 * Math.sin(a * 3 + Y[i] * 22 + ph)); if (!lod) t.torn(o.tr * 1.6, 9);
-    for (const b of G.B) { if (lod && b.lv > 1) continue; const L = lod ? [b.L[0], b.L[b.L.length >> 1], b.L[b.L.length - 1]] : b.lv > 1 ? b.L.filter((_, i) => i % 2 === 0 || i === b.L.length - 1) : b.L; t.limb(L, L.map((_, i) => lerp(b.w0 * (i || b.lv > 1 ? 1 : 1.25), b.w1, i / (L.length - 1))), lod || b.lv > 1 ? 3 : 7, o.bark, wao, sw, tile); }
+    const r = mulberry(seed + 5), t = new TG(), sw = p => clamp((p[1] - 0.15) * 0.8 + Math.hypot(p[0], p[2]) * 0.9, 0, 1), still = p => p[1] < 0.2 ? 0 : sw(p) * 0.9, wao = p => { const q = G.see(p); return 0.25 + 0.75 * q[1]; }, tile = o.tile / o.H, Y = lod ? [0, o.f0, lerp(o.f0, o.top, 0.5), o.top] : [0, 0.007, 0.018, 0.035, 0.07, ...G.trunk.filter((p, i) => p[1] > 0.09 && (i % 2 || i === G.trunk.length - 1)).map(p => p[1])], ph = seed;
+    t.limb(Y.map(G.stem), Y.map(y => G.thick(y) * (1 + 0.60 * Math.pow(clamp(1 - y / 0.06, 0, 1), 2))), lod ? 5 : 11, o.bark, wao, still, tile, lod ? null : (i, a) => 1 + 0.16 * clamp(1 - Y[i] / 0.10, 0, 1) * Math.sin(a * 4 + ph) + 0.035 * Math.sin(a * 3 + Y[i] * 22 + ph)); if (!lod) t.torn(o.tr * 1.6, 9);
+    for (const b of G.B) { if (lod && b.lv > 1) continue; const L = lod ? [b.L[0], b.L[b.L.length >> 1], b.L[b.L.length - 1]] : b.L.filter((_, i) => i % (b.lv > 1 ? 3 : 2) === 0 || i === b.L.length - 1); t.limb(L, L.map((_, i) => lerp(b.w0 * (i || b.lv > 1 ? 1 : 1.25), b.w1, i / (L.length - 1))), lod || b.lv > 1 ? 3 : 6, o.bark, wao, sw, tile); }
     const step = lod ? G.T.length / o.n1 : 1, big = lod ? Math.sqrt(step) * 0.95 : 1; for (let q = 0; q < G.T.length; q += step) {
       const k = G.T[Math.floor(q)], s = k.s * big, foot = lod ? add(k.p, k.d, -s * 0.25) : k.p, a = G.see(add(foot, k.d, s * 0.15)), b = G.see(add(foot, k.d, s * 0.85)), hd = Math.hypot(k.p[0], k.p[2]) || 1, f0 = nor(add(add([0, 0.45, 0], [k.p[0] / hd, 0, k.p[2] / hd], 0.75), [(r() - 0.5) * 1.9, (r() - 0.5) * 1.5, (r() - 0.5) * 1.9])), f = nor(add(f0, k.d, -dot(f0, k.d))), own = n => nor(add(n, f, 0.16));
-      t.twig(foot, k.d, f, s, s, lod ? o.cell2 : o.cell, own(a[0]), own(b[0]), a[1], b[1], k.v, sw, lod || b[1] < 0.42 ? 2 : 3, o.hang * (0.6 + 0.8 * r()));
+      t.twig(foot, k.d, f, s, s, lod ? o.cell2 : o.cell, own(a[0]), own(b[0]), a[1], b[1], k.v, sw, lod || b[1] < 0.42 || Math.floor(q) % 3 ? 2 : 3, o.hang * (0.6 + 0.8 * r()));
     }
     return t.geom();
   }
@@ -311,7 +311,7 @@ vec4 leafAt( sampler2D m, vec2 uv, out float a ) { vec4 t = texture2D( m, uv ); 
   })(); setTimeout(ready.start, 0);
 
   // Puts trees where they belong. list: [{ x, z, k, c, m }] (k: one of KINDS, c: its color, m: where it stands, how tall), sq: the Squares that draw no more than can be seen from where the camera is
-  const FULL = 34, LITE = 120, SHADE = 105, form = it => { const F = it.k.forms; return F.length > 1 && it.k === it.k.base ? F[Math.floor(hashStr('f' + it.x.toFixed(1) + it.z.toFixed(1)) * F.length)] : it.k; };
+  const FULL = 26, LITE = 120, SHADE = 105, form = it => { const F = it.k.forms; return F.length > 1 && it.k === it.k.base ? F[Math.floor(hashStr('f' + it.x.toFixed(1) + it.z.toFixed(1)) * F.length)] : it.k; };
   function plant(list, sq, parent, away) {        // (away: nobody gets near them)
     const of = new Map(), put = (M, k, it) => (M.get(k) || M.set(k, []).get(k)).push(it), base = new Map(), gone = new Map(); for (const it of list) { if (!away) it.k = form(it); put(of, it.k, it); put(base, it.k.base, it); }
     const set = (geo, m, inst, far, near, shade) => { const o = new THREE.InstancedMesh(geo, m, inst.length); o.receiveShadow = !shade; o.castShadow = !!shade; if (shade) o.customDepthMaterial = depth; parent.add(o); sq.add([o], inst, shade ? null : o, far, near); }, dist = k => k.lod || (k.size > 2 ? [24, 80, 240] : [FULL, LITE, 1e9]);

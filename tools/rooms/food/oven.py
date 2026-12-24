@@ -292,7 +292,7 @@ class Dish:
         if len(Q1) > 1: bpy.ops.object.join()
         for q in [q for q in bpy.data.objects if q.name == 'prop']: q.name = 'laid by'      # (cutlery out of the library has that name too)
         o = Q1[0]; o.name = 'prop'; me = o.data; me.name = full; me.calc_loop_triangles(); V = points(me); lo, hi = V.min(0), V.max(0); M = dict(size=[round(float(v), 4) for v in hi - lo], solid=[], tris=len(me.loop_triangles), source=sorted(getattr(d, 'srcs', {}).get(st if st not in ('_b', '_c', '_bite') else '', ())) or 'own', **{k: v for k, v in {**d.meta, **meta}.items() if v is not None})
-        if full == d.base and d.L: M['pics'] = getattr(d, 'dots', None) or {'color': [min(d.size, 768), 64], 'nr': [min(512, d.size), 62]} if d.name in HEROES else {'color': [min(d.size, 512), 66], 'nr': [256, 64]}      # (dots and quality in the pack: all food together is to stay under 4 MB; those that are ordered most get more)
+        if full == d.base and d.L: M['pics'] = getattr(d, 'dots', None) or ({'color': [min(d.size, 768), 58], 'nr': [min(448, d.size), 56]} if d.name in HEROES else {'color': [min(d.size, 512), 60], 'nr': [256, 58]})      # (dots and quality in the pack: all food together is to stay under 4 MB; those that are ordered most get more)
         (f / 'meta.json').write_text(json.dumps(called(full, M), default=lambda a: np.round(np.asarray(a, float), 4).tolist())); bpy.data.libraries.write(str(f / 'prop.blend'), {o}, compress=True); o.name = 'saved'; bpy.data.objects.remove(o); say('%s: %d triangles, %d points, %s' % (full, M['tris'], len(V), M['size'])); return M
 
     # a photograph: from the eater's eye unless told otherwise. what: 'hi', 'lo' or 'both' (side by side)

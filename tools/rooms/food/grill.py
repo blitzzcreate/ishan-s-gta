@@ -69,6 +69,11 @@ def surface(m, S={}):
     if m.name not in S: S[m.name] = SURF[m.name] if m.name in SURF and SURF[m.name].rec else Scanned(m) if any(n.type == 'TEX_IMAGE' for n in m.node_tree.nodes) else Plain(m)
     return S[m.name]
 
+def slivers(U, n, y, x, tri, w):      # triangles so narrow that no dot of the picture has its middle in them get a few dots all the same, along their longest side, where nobody else has one: or they would show the color of whatever lies beside them
+    m = np.setdiff1d(np.arange(len(U)), tri)
+    if not len(m): return y, x, tri, w
+    q = U[m]; e = np.argmax(np.stack([np.linalg.norm(q[:, (i + 1) % 3] - q[:, i], axis=1) for i in range(3)], 1), 1); t = np.linspace(0.04, 0.96, 12); W = np.zeros((len(m), 12, 3), np.float32); k = np.arange(len(m)); W[k, :, e] = 0.92 * (1 - t); W[k, :, (e + 1) % 3] = 0.92 * t; W[k, :, (e + 2) % 3] = 0.08; p = np.einsum('ijk,ikl->ijl', W, q).reshape(-1, 2); X, Y = np.clip(p[:, 0].astype(int), 0, n - 1), np.clip(p[:, 1].astype(int), 0, n - 1); y, x, tri, w = np.concatenate([y, Y]), np.concatenate([x, X]), np.concatenate([tri, np.repeat(m, 12)]), np.concatenate([w, W.reshape(-1, 3)]); first = np.sort(np.unique(y.astype(np.int64) * n + x, return_index=True)[1]); return y[first], x[first], tri[first], w[first]
+
 def bake(d, n_rays=12, far=45, shade=0.8, gain=1.0, only=None, where=None):      # only: these stages (while one tries things out); where: a folder for the pictures, if they are not for the library yet
     t0 = time.time()
     if not d.L: return      # (nothing but plain things)
@@ -79,7 +84,7 @@ def bake(d, n_rays=12, far=45, shade=0.8, gain=1.0, only=None, where=None):     
         if not L or (only is not None and st not in only and st != '_x' and not any(z in only for q in L for z in q['stages'])): continue
         hi = [o for o in d.C['hi'].objects if on(o, st)]; full = {}
         for q in L:
-            me = d.mesh([q], 'raster'); c = corners(me); bpy.data.meshes.remove(me); fi = 1 if q.get('flat') or getattr(d, 'draft', 0) else int(q.get('aa', 1)); y, x, tri, w = raster(c['U'] * n * fi, n * fi, n * fi); tot += len(y)      # (fi: so many looks each way for one dot, where a lot happens within it)
+            me = d.mesh([q], 'raster'); c = corners(me); bpy.data.meshes.remove(me); fi = 1 if q.get('flat') or getattr(d, 'draft', 0) else int(q.get('aa', 1)); y, x, tri, w = slivers(c['U'] * n * fi, n * fi, *raster(c['U'] * n * fi, n * fi, n * fi)); tot += len(y)      # (fi: so many looks each way for one dot, where a lot happens within it)
             if not len(y): continue
             P = np.einsum('ij,ijk->ik', w, c['P'][tri]); N = unit(np.einsum('ij,ijk->ik', w, c['N'][tri])).astype(np.float32); e1, e2, u1, u2 = c['P'][:, 1] - c['P'][:, 0], c['P'][:, 2] - c['P'][:, 0], c['U'][:, 1] - c['U'][:, 0], c['U'][:, 2] - c['U'][:, 0]; D = u1[:, 0] * u2[:, 1] - u1[:, 1] * u2[:, 0]; k = (1 / np.where(np.abs(D) < 1e-14, 1e-14, D))[:, None]; Tt, Bt = (e1 * u2[:, 1:] - e2 * u1[:, 1:]) * k, (e2 * u1[:, :1] - e1 * u2[:, :1]) * k; size = np.sqrt(np.linalg.norm(np.cross(e1, e2), axis=1) / np.maximum(np.abs(D), 1e-14)) / n / MM
             T = Tt[tri]; T = unit(T - N * (T * N).sum(1, keepdims=True)); B = np.cross(N, T) * np.sign((np.cross(N, T) * Bt[tri]).sum(1, keepdims=True) + 1e-12)

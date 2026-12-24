@@ -18,7 +18,7 @@ def build(K):
     pale = K.mat('plaster_smooth', tint='#c3cbcd', slot='wall'); white = K.mat('plaster_smooth', tint='#eceae4', slot='ceil'); conc = K.mat('concrete_wall', tint='#c9c4ba', slot='wall2'); floor = K.mat('concrete_floor', tint='#aaa8a3', slot='floor', rough=0.8); carpet = K.mat('carpet', tint='#4a4c42', size=0.6)
     teak = K.mat('wood_oak', tint='#cf9350', slot='top', rough=0.75); table = K.mat('wood_oak', tint='#c08040', slot='table', rough=0.8); booth = K.mat('wood_oak', tint='#a78058', slot='wood'); nut = K.mat('wood_walnut', tint='#6f5a4c'); ebony = K.mat('wood_walnut', tint='#4a3c34')
     olive = K.mat('leather', tint='#6f7d43', slot='seat'); sea = K.mat('leather', tint='#1f3f42'); hide = K.mat('leather', tint='#26272b'); wool = K.mat('tweed', tint='#4b4a47'); cane = K.mat('cane', alpha=1, two=1, tint='#e2a45c')
-    black = K.mat('steel_black'); steel = K.mat('steel_brushed'); iron = K.paint('#25272a', 0.5, 0.4); gold = K.paint('#c79a55', 0.42, 0.62, slot='accent'); rods = K.paint('#6b5a49', 0.42, 0.55); dark = K.paint('#262628', 0.85); ink = K.paint('#17181a', 0.5); toe = K.paint('#3c4552', 0.6); wire = K.paint('#e6e0d2', 0.45); china = K.paint('#f0ede6', 0.22, coat=0.4)
+    black = K.mat('steel_black'); steel = K.mat('steel_brushed'); iron = K.paint('#25272a', 0.5, 0.4); gold = K.paint('#bfa06a', 0.40, 0.62, slot='accent'); rods = K.paint('#6b5a49', 0.42, 0.55); dark = K.paint('#262628', 0.85); ink = K.paint('#17181a', 0.5); toe = K.paint('#3c4552', 0.6); wire = K.paint('#e6e0d2', 0.45); china = K.paint('#f0ede6', 0.22, coat=0.4)
     warm = K.glow('#ffc27a', 6); opal = K.glow('#ffe6c4', 2.6); fil = K.glow('#ffcf8c', 16)
     NX, Y0, YF, ZN, RV = -2.55, 2.75, 6.35, 3.05, 1.15; CV = YF - RV      # the shell over the bar: where it begins, its face toward the panes, the foot of its vault, how high it is, the radius of the vault and where that starts
     HB, HE, PY = 6.75, 17.4, 19.45      # the hall from its front wall to its end; the middle of the long table behind it
@@ -52,7 +52,7 @@ def build(K):
     o = K.smooth(K.add('column', V, [(i * 4 + j, ((i + 1) % N_) * 4 + j, ((i + 1) % N_) * 4 + j + 1, i * 4 + j + 1) for i in range(N_) for j in range(3)], rods), 50); K.tone(o, lambda x, y, z: hits[int((math.atan2(y - CY, x - CX) / (2 * pi) % 1) * m + 1e-4) % m] * (0.5 if math.hypot(x - CX, y - CY) < CR - 0.008 else 1))
     ring = (0.03, 0.07, 0.13, 0.20); o = K.add('halo', [(CX + (CR + d) * cs(pi / 24 * i), CY + (CR + d) * sn(pi / 24 * i), vz(CY + (CR + d) * sn(pi / 24 * i)) - 0.004) for i in range(48) for d in ring], [(i * 4 + j, ((i + 1) % 48) * 4 + j, ((i + 1) % 48) * 4 + j + 1, i * 4 + j + 1) for i in range(48) for j in range(3)], K.glow('#ffd35e', 4.5)); K.tone(o, lambda x, y, z: max(0.0, 1 - (math.hypot(x - CX, y - CY) - CR - 0.03) / 0.17) ** 1.5)
     if sum(p.normal.z for p in o.data.polygons) > 0: o.data.flip_normals()
-    for i in range(6): a = pi / 3 * i + 0.4; K.lamp('bulb', CX + 0.62 * cs(a), CY + 0.62 * sn(a), vz(CY + 0.62 * sn(a)) - 0.10, lm=95, k=2500, r=0.03)
+    for i in range(6): a = pi / 3 * i + 0.4; K.lamp('bulb', CX + 0.62 * cs(a), CY + 0.62 * sn(a), vz(CY + 0.62 * sn(a)) - 0.10, lm=85, k=2600, r=0.03)
     K.block(CX - 0.45, CY - 0.45, CX + 0.45, CY + 0.45, 3.0)
 
     # ================================================================= the bar
@@ -84,8 +84,8 @@ def build(K):
     for i in range(11): x = NX + 0.12 + (i + 1) * 0.66; K.box('gap', x - 0.002, 5.676, 0.1, x + 0.002, 5.682, 0.88, ink); K.box('pull', x + 0.05, 5.655, 0.30, x + 0.062, 5.667, 0.72, steel, 0.002) if i < 10 else None
     for x0, x1 in ((NX + 0.18, CX - 0.60), (CX + 0.60, W - 0.05)):
         for z in (1.36, 1.78):
-            P_(K, 'shelf', x0, YF - 0.30, z, x1, YF, z + 0.05, ebony, 0.004); K.box('sled', x0 + 0.03, YF - 0.06, z - 0.006, x1 - 0.03, YF - 0.045, z - 0.0005, warm); K.lamp('panel', (x0 + x1) / 2, YF - 0.09, z - 0.012, lm=330 * (x1 - x0), k=2500, w=x1 - x0 - 0.1, d=0.03, aim=((x0 + x1) / 2, YF, z - 0.32))
-        K.box('sled', x0 + 0.03, YF - 0.30, 1.832, x1 - 0.03, YF - 0.285, 1.838, warm); K.lamp('panel', (x0 + x1) / 2, YF - 0.27, 1.85, lm=520 * (x1 - x0), k=2500, w=x1 - x0 - 0.1, d=0.03, aim=((x0 + x1) / 2, CV - 0.1, ZN))      # (it runs up the vault)
+            P_(K, 'shelf', x0, YF - 0.30, z, x1, YF, z + 0.05, ebony, 0.004); K.box('sled', x0 + 0.03, YF - 0.06, z - 0.006, x1 - 0.03, YF - 0.045, z - 0.0005, warm); K.lamp('panel', (x0 + x1) / 2, YF - 0.09, z - 0.012, lm=230 * (x1 - x0), k=2800, w=x1 - x0 - 0.1, d=0.03, aim=((x0 + x1) / 2, YF, z - 0.32))
+        K.box('sled', x0 + 0.03, YF - 0.30, 1.832, x1 - 0.03, YF - 0.285, 1.838, warm); K.lamp('panel', (x0 + x1) / 2, YF - 0.27, 1.85, lm=360 * (x1 - x0), k=2800, w=x1 - x0 - 0.1, d=0.03, aim=((x0 + x1) / 2, CV - 0.1, ZN))      # (it runs up the vault)
         n = int((x1 - x0) / 0.99); g = (x1 - x0 - n * 0.955) / (n + 1)
         for i in range(n): x = x0 + g + 0.478 + i * (0.955 + g); K.put('liquor_row', x, YF - 0.14, 1.83, h=180 + r.uniform(-1, 1), solid=False); K.put('wine_row' if i == 1 else 'liquor_row', x + r.uniform(-0.02, 0.02), YF - 0.15, 1.41, h=180, solid=False)
     def tumblers(K):      # glasses upside down on a cloth, close together
@@ -134,7 +134,7 @@ def build(K):
         for i in range(3): a = 2 * pi * i / 3; K.pipe('w', [(0.42 * cs(a), 0.42 * sn(a), 0.15), (0.0, 0.0, 0.62)], 0.0022, black, 4, res=1)
     K.own('wg_dome', dome)
     for x, z in ((-1.75, 2.62), (0.85, 2.50), (3.4, 2.66)):
-        K.put('wg_dome', x, 1.45, z, solid=False); K.pipe('cord', [(x, 1.45, z + 0.3), (x, 1.45, 3.52)], 0.004, wire, 6, res=1); K.turn('can', [[0.001, 3.52], [0.085, 3.52], [0.095, 3.53], [0.095, 3.82], [0.001, 3.82]], x, 1.45, 0, black, 22); K.pipe('cable', [(x, 1.45, 3.82), (x, 1.45, H)], 0.012, black, 8, res=1); K.lamp('bulb', x, 1.45, z - 0.07, lm=1900, k=2800, r=0.16)
+        K.put('wg_dome', x, 1.45, z, solid=False); K.pipe('cord', [(x, 1.45, z + 0.3), (x, 1.45, 3.52)], 0.004, wire, 6, res=1); K.turn('can', [[0.001, 3.52], [0.085, 3.52], [0.095, 3.53], [0.095, 3.82], [0.001, 3.82]], x, 1.45, 0, black, 22); K.pipe('cable', [(x, 1.45, 3.82), (x, 1.45, H)], 0.012, black, 8, res=1); K.lamp('bulb', x, 1.45, z - 0.07, lm=2300, k=2900, r=0.16)
     # a fat duct in gray cloth under the ceiling, tied up every so often; tall panels of dark bars between teak posts where the wall stands between the panes
     V, nx, na = [], 90, 18; ph = [r.random() * 6 for _ in range(3)]
     for i in range(nx + 1):
@@ -157,7 +157,7 @@ def build(K):
     K.own('wg_host', host, solid=[[-0.62, -0.3, 0.62, 0.28, 1.1]]); K.put('wg_host', -3.35, 4.25, h=180); K.mark('stand', -3.35, 4.85, h=180, role='host'); D.on(K, -3.05, 4.2, 1.09, 0, ('candle_lamp', 0, 0)); K.put('menu_stack', -3.75, 4.22, 1.09, h=175, solid=False); K.put('vase_branch', -2.92, 4.32, 1.09, solid=False)
     D.picture(K, 'art1', 'art1', (-W, 2.55), (-W, 3.75), 1.18, 2.72, 0.02, frame=ebony, wide=0.03, deep=0.035); K.lamp('spot', -3.9, 3.15, H - 0.2, lm=900, k=2900, deg=38, soft=0.7, r=0.03, aim=(-W, 3.15, 1.9)); D.picture(K, 'art2', 'art2', (-W, 4.65), (-W, 5.55), 1.25, 2.45, 0.02, frame=ebony, wide=0.03, deep=0.035); K.lamp('spot', -3.9, 5.1, H - 0.2, lm=700, k=2900, deg=36, soft=0.7, r=0.03, aim=(-W, 5.1, 1.8))
     P_(K, 'wait', -W, 2.45, 0.38, -4.98, 4.0, 0.44, teak, 0.006, 2); [K.box('wl', -W, y, 0, -5.02, y + 0.05, 0.38, black, 0.003) for y in (2.55, 3.85)]; K.block(-W, 2.4, -4.96, 4.05, 0.46); K.put('plant_big', -4.95, 6.25); K.put('umbrella_stand', -3.25, 0.34)
-    for x, y, a in ((-4.1, 1.3, (-4.1, 1.8, 0)), (-3.35, 3.4, (-3.35, 4.2, 1.0)), (-4.1, 6.2, (-4.1, 6.6, 0))): K.lamp('spot', x, y, H - 0.15, lm=950, k=2900, deg=62, soft=0.7, r=0.03, aim=a); K.put('downlight', x, y, H - 0.012, solid=False)
+    for x, y, a in ((-4.1, 1.3, (-4.1, 1.8, 0)), (-3.35, 3.4, (-3.35, 4.2, 1.0)), (-4.1, 6.2, (-4.1, 6.6, 0))): K.lamp('spot', x, y, H - 0.15, lm=1400, k=3000, deg=64, soft=0.7, r=0.03, aim=a); K.put('downlight', x, y, H - 0.012, solid=False)
 
     # ================================================================= the hall
     YA, PB, N = 7.55, 1.88, 5      # the middle of the first back, how far apart the backs are, how many booths there are on each side
@@ -207,20 +207,20 @@ def build(K):
             y = YA + (i + 0.5) * PB; t = '%s%d' % ('l' if s_ < 0 else 'r', i); tx = s_ * (W - 0.72); K.put('wg_table', tx, y); K.mark('table', tx, y, 0.743, id=t, w=1.3, d=0.74)
             for h, q in ((0, -1), (180, 1)):
                 for j, x in enumerate((s_ * (W - 0.40), s_ * (W - 1.05))): K.mark('seat', x, y + q * 0.60, 0.46, h, table=t, sort='booth', at=[round(s_ * 3.28, 3), round(y + q * 0.28, 3)], plate=[round(x, 3), round(y + q * 0.17, 3)]); j == (q > 0) and i != 3 and lay(x, y + q * 0.19, 0.743, h, '%s_%d%d' % (t, j, q > 0))
-            K.lamp('spot', s_ * 4.45, y, CH - 0.03, lm=760, k=2800, deg=64, soft=0.75, r=0.03, aim=(s_ * 4.6, y, 0.74)); K.put('downlight', s_ * 4.45, y, CH, solid=False)
+            K.lamp('spot', s_ * 4.45, y, CH - 0.03, lm=1500, k=3000, deg=68, soft=0.75, r=0.03, aim=(s_ * 4.6, y, 0.74)); K.put('downlight', s_ * 4.45, y, CH, solid=False)
             z = 1.98 + (0.05 if i % 2 else 0); K.put('wg_pear', s_ * 4.02, y, z, solid=False); D.strand(K, 'hw', [([(s_ * 4.02 + 0.045 * cs(a), y + 0.045 * sn(a), z + 0.15), (s_ * 4.02 + 0.03 * cs(a), y + 0.03 * sn(a), CH)], False) for a in (0.5, 2.6, 4.7)], 0.0014, wire)
         # small tables along the carpet
         for i in range(5):
             x, y = s_ * 1.30, 8.92 + i * 1.72; t = '%s%d' % ('m' if s_ < 0 else 'n', i); K.put('wg_table_s', x, y); K.mark('table', x, y, 0.743, id=t, w=0.76, d=0.74)
             for h, q in ((0, -1), (180, 1)): D.seat(K, 'chair_wg', x, y + q * 0.37, h, t, 0.21, at=[round(s_ * 1.98, 3), round(y + q * 0.60, 3)], by=0.02, deg=5, out={(-1, 1, -1): (0.06, 14), (1, 3, 1): (0.05, -16), (1, 0, -1): (0.12, 15)}.get((s_, i, q))); (s_, i) != (1, 3) and lay(x, y + q * 0.20, 0.743, h, '%s_%d' % (t, q > 0))
-            K.lamp('spot', x, y, H - 0.35, lm=620, k=2800, deg=34, soft=0.7, r=0.03, aim=(x, y, 0.74)); K.pipe('cs', [(x, y, H - 0.33), (x, y, H - 0.20)], 0.032, black, 12, res=1); K.pipe('csr', [(x, y, H - 0.2), (x, y, H)], 0.006, black, 6, res=1)
+            K.lamp('spot', x, y, H - 0.35, lm=1250, k=3000, deg=40, soft=0.7, r=0.03, aim=(x, y, 0.74)); K.pipe('cs', [(x, y, H - 0.33), (x, y, H - 0.20)], 0.032, black, 12, res=1); K.pipe('csr', [(x, y, H - 0.2), (x, y, H)], 0.006, black, 6, res=1)
 
     # ---- over it: black pipes and ducts, globes of amber glass at different heights
     for x, z, q in ((-1.9, 4.05, 0.045), (-1.6, 4.12, 0.03), (0.35, 4.16, 0.055), (2.5, 4.08, 0.04)): K.pipe('pp', [(x, HB, z), (x, HE, z)], q, dark, 10, res=1)
     K.box('dct', 0.9, HB, 3.86, 1.75, HE, 4.2, dark, 0.004); [K.box('cr', -3.16, y, 4.02, 3.16, y + 0.06, 4.10, dark) for y in (8.4, 10.9, 13.4, 15.9)]
     def amber(K): K.turn('glass', [[0.001, -0.14], [0.045, -0.133], [0.09, -0.107], [0.127, -0.06], [0.14, 0.0], [0.127, 0.06], [0.09, 0.105], [0.042, 0.115]], 0, 0, 0, K.glass('#d6963f'), 26); K.turn('bulb', [[0.001, -0.085], [0.030, -0.082], [0.036, -0.07], [0.036, 0.055], [0.03, 0.07], [0.001, 0.07]], 0, 0, 0, fil, 14); K.turn('cap', [[0.044, 0.112], [0.05, 0.112], [0.05, 0.14], [0.03, 0.155], [0.03, 0.20], [0.012, 0.21], [0.001, 0.21]], 0, 0, 0, black, 20)
     K.own('wg_amber', amber)
-    for x, y, z in ((-0.55, 7.9, 3.18), (0.55, 8.55, 2.82), (-0.3, 9.3, 2.55), (0.75, 9.95, 3.05), (-0.75, 10.5, 2.92), (0.2, 11.15, 2.62), (0.7, 12.0, 2.88), (-0.5, 12.4, 3.10), (-0.15, 13.2, 2.66), (0.6, 13.9, 3.0), (-0.7, 14.45, 2.78), (0.25, 15.2, 2.94), (-0.35, 16.0, 2.62), (0.65, 16.55, 3.05)): K.put('wg_amber', x, y, z, solid=False); K.pipe('ac', [(x, y, z + 0.2), (x, y, H)], 0.004, black, 5, res=1); K.lamp('bulb', x, y, z - 0.01, lm=300, k=2300, r=0.035)
+    for x, y, z in ((-0.55, 7.9, 3.18), (0.55, 8.55, 2.82), (-0.3, 9.3, 2.55), (0.75, 9.95, 3.05), (-0.75, 10.5, 2.92), (0.2, 11.15, 2.62), (0.7, 12.0, 2.88), (-0.5, 12.4, 3.10), (-0.15, 13.2, 2.66), (0.6, 13.9, 3.0), (-0.7, 14.45, 2.78), (0.25, 15.2, 2.94), (-0.35, 16.0, 2.62), (0.65, 16.55, 3.05)): K.put('wg_amber', x, y, z, solid=False); K.pipe('ac', [(x, y, z + 0.2), (x, y, H)], 0.004, black, 5, res=1); K.lamp('bulb', x, y, z - 0.01, lm=560, k=2500, r=0.035)
 
     # ---- its front wall, behind the bar: walnut boards, a case with glasses, a picture, the staff's door
     FY = HB + 0.075; P_(K, 'case', -1.85, FY, 0, -0.35, FY + 0.33, 0.86, ebony, 0.005, 2); K.block(-1.85, HB, -0.35, FY + 0.34, 0.9); [P_(K, 'csh', -1.85, FY, z, -0.35, FY + 0.30, z + 0.03, ebony, 0.003) for z in (1.22, 1.62, 2.02)]; [P_(K, 'cp', x - 0.02, FY, 0.86, x + 0.02, FY + 0.30, 2.05, ebony, 0.003) for x in (-1.83, -1.10, -0.37)]
@@ -245,7 +245,7 @@ def build(K):
     for h, q in ((0, -1), (180, 1)):
         for i in range(5): x = -1.36 + i * 0.68; D.seat(K, 'chair_wg', x, PY + q * 0.52, h, 'party', 0.22, at=[x, PY + q * 1.36], by=0.02, deg=6, plate=0.2, out=(0.13, 17) if (q, i) == (-1, 3) else None); lay(x, PY + q * 0.32, 0.745, h, 'party_%d%d' % (i, q > 0))
     for x, y, z, k in ((-1.9, 18.6, 3.3, 1.2), (-1.05, 19.2, 3.0, 0.95), (-1.45, 20.0, 3.45, 1.35), (-0.35, 18.7, 3.5, 1.3), (-0.2, 19.7, 2.95, 0.8), (0.5, 19.25, 3.25, 1.15), (0.95, 20.05, 3.0, 0.9), (1.25, 18.65, 3.05, 0.75), (1.75, 19.45, 3.4, 1.3), (-2.45, 19.45, 2.85, 0.6), (2.4, 18.85, 2.9, 0.62), (2.55, 19.9, 3.2, 1.0), (0.15, 20.25, 3.6, 0.7), (-0.75, 20.35, 2.8, 0.5), (-2.7, 20.3, 3.4, 0.9), (3.1, 19.4, 3.5, 0.7)): K.put('wg_ball', x, y, z, h=r.uniform(0, 360), s=k, solid=False); D.strand(K, 'bw', [([(x, y, z + 0.3 * k), (x, y, H)], False)], 0.0014, wire)
-    for x, y, a in ((-1.3, PY, (-1.0, PY, 0.7)), (0.0, PY, (0.0, PY, 0.7)), (1.3, PY, (1.0, PY, 0.7)), (-3.6, 19.1, (-3.6, K.d, 1.5)), (3.0, 19.1, (3.0, K.d, 1.6)), (0.0, 18.9, (0.0, K.d, 1.7))): K.lamp('spot', x, y, H - 0.05, lm=900, k=2800, deg=58, soft=0.75, r=0.03, aim=a); K.put('downlight', x, y, H, solid=False)
+    for x, y, a in ((-1.3, PY, (-1.0, PY, 0.7)), (0.0, PY, (0.0, PY, 0.7)), (1.3, PY, (1.0, PY, 0.7)), (-3.6, 19.1, (-3.6, K.d, 1.5)), (3.0, 19.1, (3.0, K.d, 1.6)), (0.0, 18.9, (0.0, K.d, 1.7))): K.lamp('spot', x, y, H - 0.05, lm=1500, k=3000, deg=60, soft=0.75, r=0.03, aim=a); K.put('downlight', x, y, H, solid=False)
     D.picture(K, 'art3b', 'art3', (-1.0, K.d), (1.0, K.d), 1.15, 2.55, 0.02, frame=ebony, wide=0.04, deep=0.04); P_(K, 'psb', 2.3, K.d - 0.42, 0.08, 4.1, K.d, 0.88, ebony, 0.005, 2); K.block(2.3, K.d - 0.42, 4.1, K.d, 0.9); K.put('vase_branch', 2.55, K.d - 0.2, 0.88, solid=False); K.put('tw_plates', 3.6, K.d - 0.2, 0.88, solid=False); K.put('wg_tumblers', 3.05, K.d - 0.2, 0.88, s=0.9, solid=False); K.put('plant_big', -4.6, 20.5); D.door(K, W - 0.01, 18.6, 270, leaf=iron, frame=black, sign=K.slot('art5', 0.15, 0.15))
 
     # ================================================================= the small things

@@ -1,9 +1,10 @@
-# twin_art.py [name ...]      pictures of our own that hang or stand in true copies where the real place has some (rooms/x_*.py): in the same spot and the same spirit, never a copy. Into $ROOMLIB/src/twins/<name>.png
+# twin_art.py [name ...]      pictures of our own that hang or stand in true copies where the real place has some (rooms/x_*.py): in the same spot and the same spirit, never a copy. Into $ROOMLIB/props/twins/<name>/pic_color.png (fronts.py: picture)
 import math, random, sys, os
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-OUT = Path(os.environ.get('ROOMLIB', 'room_library/lib')) / 'src' / 'twins'
+LIB = Path(os.environ['ROOMLIB'])
+def save(im, name): d = LIB / 'props' / 'twins' / name; d.mkdir(parents=True, exist_ok=True); im.convert('RGB').save(d / 'pic_color.png'); print(name, im.size)
 
 
 def spline(P, n=14):      # a smooth line through points
@@ -19,13 +20,13 @@ class Chalk:      # colored chalk on black: everything is drawn on a layer of it
         m = Image.new('L', (C.w, C.h), 0); f(ImageDraw.Draw(m)); a = np.asarray(m).astype(float)[..., None] / 255 * (C.grain * much)[..., None]; C.im = Image.fromarray(np.clip(np.asarray(C.im) * (1 - a) + np.array(col) * a, 0, 255).astype('u1'))
     def line(C, P, col, w=5, much=0.95): C.put(lambda g: (g.line([(x * C.s, y * C.s) for x, y in P], fill=255, width=int(w * C.s), joint='curve')), col, much)
     def fill(C, P, col, much=0.75): C.put(lambda g: g.polygon([(x * C.s, y * C.s) for x, y in P], fill=255), col, much)
-    def done(C, name): OUT.mkdir(parents=True, exist_ok=True); im = C.im.resize((C.w // C.s, C.h // C.s), Image.LANCZOS); im.save(OUT / (name + '.png')); print(name, im.size)
+    def done(C, name): save(C.im.resize((C.w // C.s, C.h // C.s), Image.LANCZOS), name)
 
 
-def leaf(C, x, y, L, a, col, rim, wide=0.36):      # from its stalk at x, y, so long, pointing to a (degrees, 0: right, 90: up); a wavy edge, ribs
-    c, s = math.cos(math.radians(a)), -math.sin(math.radians(a)); at = lambda u, v: (x + c * u * L - s * v * L * -1, y + s * u * L + c * v * L * -1); n = 16; side = lambda q: [at(i / n, q * wide * math.sin(math.pi * (i / n) ** 0.8) * (1 + 0.10 * math.sin(i * 2.6))) for i in range(n + 1)]
-    A, B = side(0.5), side(-0.5); C.fill(A + B[::-1], col, 0.80); C.line(A, rim, 2.6); C.line(B, rim, 2.6); C.line([at(0, 0), at(0.97, 0)], rim, 2.2)
-    for i in range(2, n - 1, 2): u = i / n; k = wide * 0.40 * math.sin(math.pi * u ** 0.8); [C.line([at(u, 0), at(min(1, u + 0.10), q * k)], rim, 1.4, 0.7) for q in (-1, 1)]
+def leaf(C, x, y, L, a, col, rim, wide=0.46):      # from its stalk at x, y, so long, pointing to a (degrees, 0: right, 90: up); a deep wavy edge, ribs
+    c, s = math.cos(math.radians(a)), -math.sin(math.radians(a)); at = lambda u, v: (x + c * u * L + s * v * L, y + s * u * L - c * v * L); n = 28; side = lambda q: [at(i / n, q * wide * math.sin(math.pi * (i / n) ** 0.75) * (1 + 0.20 * math.sin(i * 1.75 + (q > 0)))) for i in range(n + 1)]
+    A, B = side(0.5), side(-0.5); C.fill(A + B[::-1], col, 0.86); C.line(A, rim, 3.0); C.line(B, rim, 3.0); C.line([at(0, 0), at(0.97, 0)], rim, 2.6)
+    for i in range(4, n - 2, 4): u = i / n; k = wide * 0.42 * math.sin(math.pi * u ** 0.75); [C.line([at(u, 0), at(min(1, u + 0.12), q * k)], rim, 1.8, 0.75) for q in (-1, 1)]
 
 def bean(C, x, y, R, a, col=(170, 116, 84)):
     c, s = math.cos(math.radians(a)), math.sin(math.radians(a)); P = [(x + c * R * math.cos(t) - s * R * 0.68 * math.sin(t), y + s * R * math.cos(t) + c * R * 0.68 * math.sin(t)) for t in [2 * math.pi * i / 30 for i in range(30)]]; C.fill(P, col, 0.88); C.line(P + P[:1], (112, 70, 48), 3); C.line([(x + c * R * u - s * R * 0.16 * math.sin(u * 3.0), y + s * R * u + c * R * 0.16 * math.sin(u * 3.0)) for u in [i / 10 - 0.95 for i in range(20)]], (70, 40, 28), 5)
@@ -33,7 +34,7 @@ def bean(C, x, y, R, a, col=(170, 116, 84)):
 
 def ladro_front(w=1024, h=300):      # along the bar: a branch of a coffee tree with leaves and berries, beans, a small pot, a cup
     C = Chalk(w, h, 3); G, R = (62, 128, 104), (150, 208, 178); stem = spline([(18, 286), (90, 226), (170, 186), (260, 150), (350, 110), (430, 60)]); C.line(stem, (142, 96, 70), 7)
-    for x, y, L, a in ((92, 224, 92, 128), (120, 210, 88, 62), (150, 196, 96, -12), (196, 176, 104, 118), (214, 170, 96, -34), (262, 150, 104, 88), (286, 140, 96, 8), (330, 120, 92, 122), (352, 108, 88, -22), (398, 82, 84, 96), (420, 66, 80, 30), (432, 60, 74, -30)): leaf(C, x, y, L, a, G, R)
+    for x, y, L, a in ((92, 224, 118, 132), (128, 206, 122, 74), (150, 198, 120, -22), (200, 176, 132, 116), (222, 168, 122, -46), (270, 146, 128, 82), (290, 140, 116, -8), (338, 116, 112, 124), (356, 106, 112, -36), (404, 80, 96, 70), (428, 64, 92, 12)): leaf(C, x, y, L, a, G, R)
     for x, y in ((168, 190), (180, 200), (176, 182), (246, 160), (258, 166), (250, 172), (338, 118), (348, 124), (342, 132)): C.put(lambda g, x=x, y=y: g.ellipse([(x - 8) * 2, (y - 8) * 2, (x + 8) * 2, (y + 8) * 2], fill=255), C.r.choice([(188, 66, 58), (204, 92, 70), (222, 190, 170)]), 0.9)
     for x, y, R_, a in ((520, 70, 30, 20), (566, 118, 32, -30), (508, 146, 30, 70), (572, 196, 33, 10), (520, 232, 30, -50), (604, 54, 26, 80)): bean(C, x, y, R_, a)
     W = (190, 192, 196); C.line(spline([(690, 250), (676, 150), (700, 142), (694, 92), (742, 92), (738, 142), (764, 150), (752, 250), (690, 250)], 1), W, 4); C.line([(690, 146), (752, 146)], W, 4); C.line(spline([(742, 100), (782, 108), (784, 160), (762, 176)]), W, 7); C.line([(694, 92), (718, 66), (742, 92)], W, 4); C.line([(718, 66), (718, 54)], W, 8); [C.line([(700 + i * 12, 246), (697 + i * 13, 156)], (120, 122, 128), 2, 0.6) for i in range(1, 5)]
@@ -53,5 +54,41 @@ def ladro_end(w=640, h=300):      # round the corner: big drops in many colors, 
     C.done('ladro_end')
 
 
-ALL = dict(ladro_front=ladro_front, ladro_end=ladro_end)
+def thru_faces(cols=8, rows=4, w=128, h=160):      # small portraits in black and white: people of the game, drawn by the game itself (our_faces.png), each cut, turned and lit a little differently
+    S = Image.open(LIB / 'src' / 'twins' / 'our_faces.png').convert('RGB'); r = random.Random(4); g = np.random.default_rng(4); A = Image.new('L', (cols * w, rows * h)); order = list(range(31)); r.shuffle(order); order += [order[5]]
+    for n, k in enumerate(order):
+        x, y = k % 8 * 250, k // 8 * 300; a = np.asarray(S.crop((x, y, x + 250, y + 300))).astype(float) / 255; row = np.median(np.concatenate([a[:, 2:7], a[:, -7:-2]], 1), 1)[:, None]; d = np.abs(a - row).sum(2); m = np.asarray(Image.fromarray((np.clip((d - 0.05) / 0.10, 0, 1) * 255).astype('u1')).filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.GaussianBlur(1.0))).astype(float) / 255
+        low = np.maximum.accumulate(m, 0) * (np.arange(300)[:, None] > 225); m = np.maximum(m, low); lum = (a * (0.36, 0.52, 0.12)).sum(2); lum = np.clip((lum - 0.03) * r.uniform(1.0, 1.22), 0, 1) ** r.uniform(0.88, 1.05); u, v = np.meshgrid(np.linspace(-1, 1, 250), np.linspace(-1, 1, 300)); back = r.choice((0.10, 0.16, 0.32, 0.62, 0.78)); bg = np.clip(back + 0.10 * (1 - (u - r.uniform(-0.6, 0.6)) ** 2 - (v + 0.2) ** 2), 0, 1)
+        for _ in range(r.choice((0, 0, 7))): cx, cy, q = r.uniform(-1, 1), r.uniform(-1, 0.4), r.uniform(0.10, 0.24); bg = bg + np.clip((q - np.hypot(u - cx, (v - cy) * 1.2)) * 14, 0, 1) * 0.16
+        a = lum * m + bg * (1 - m); a = a * (1 - 0.30 * np.clip(u * u + v * v - 0.5, 0, 1)); im = Image.fromarray((np.clip(a, 0, 1) * 255).astype('u1')); im = im.transpose(Image.FLIP_LEFT_RIGHT) if r.random() < 0.5 else im; z = r.uniform(0.66, 0.88); cw, ch = 250 * z, 250 * z * h / w; cy = 128 + r.uniform(-8, 14); cx = 125 + r.uniform(-10, 10); top = max(0, min(292 - ch, cy - ch / 2)); im = im.rotate(r.uniform(-4, 4), Image.BICUBIC, center=(125, 140), fillcolor=int(back * 255)).crop((cx - cw / 2, top, cx + cw / 2, top + ch)).resize((w, h), Image.LANCZOS)
+        b = np.asarray(im).astype(float) + g.standard_normal((h, w)) * 4; A.paste(Image.fromarray(np.clip(b, 0, 255).astype('u1')), (n % cols * w, n // cols * h))
+    save(A, 'thru_faces')
+
+
+def flower(g, x, y, R, n, petal, rim, heart, seed, k=1.0, s=2):      # a sunflower or a daisy as one paints it on a panel: black outlines, petals in two rows
+    r = random.Random(seed)
+    for ring, (rr, off) in enumerate(((1.0, 0.0), (0.86, 0.5))):
+        for i in range(n):
+            t = 2 * math.pi * (i + off) / n + r.uniform(-0.06, 0.06); L = R * rr * r.uniform(0.92, 1.06); w = R * 0.95 * math.pi / n * k; c, d = math.cos(t), math.sin(t); P = [(x + c * (L * u) - d * (w * v), y + d * (L * u) + c * (w * v)) for u, v in ((0.30, -0.5), (0.55, -0.95), (0.80, -0.70), (1.0, 0), (0.80, 0.70), (0.55, 0.95), (0.30, 0.5))]
+            g.polygon([(a * s, b * s) for a, b in P], fill=petal if ring or i % 2 else tuple(int(v * 0.90) for v in petal)); g.line([(a * s, b * s) for a, b in P], fill=rim, width=int(2.3 * s), joint='curve')
+    q = R * 0.42
+    if heart: g.ellipse([(x - q) * s, (y - q) * s, (x + q) * s, (y + q) * s], fill=heart[0], outline=rim, width=int(2.6 * s)); g.ellipse([(x - q * 0.6) * s, (y - q * 0.6) * s, (x + q * 0.6) * s, (y + q * 0.6) * s], fill=heart[1])
+
+def thru_sun(w=1024, h=270):      # the painted boards under the windows: big sunflowers and daisies on deep teal with dots like bubbles, and small birds between them (ours)
+    s = 2; im = Image.new('RGB', (w * s, h * s), (22, 92, 98)); g = ImageDraw.Draw(im); r = random.Random(9); ink = (18, 16, 18)
+    for _ in range(26): x, y, q = r.uniform(0, w), r.uniform(0, h), r.uniform(40, 110); g.ellipse([(x - q) * s, (y - q * 0.7) * s, (x + q) * s, (y + q * 0.7) * s], fill=r.choice([(26, 106, 110), (18, 82, 90), (34, 122, 122)]))
+    im = im.filter(ImageFilter.GaussianBlur(26 * s)); g = ImageDraw.Draw(im)
+    for _ in range(60): x, y, q = r.uniform(0, w), r.uniform(0, h), r.choice((3, 5, 8, 12)); g.ellipse([(x - q) * s, (y - q) * s, (x + q) * s, (y + q) * s], fill=r.choice([(128, 208, 204), (206, 236, 230), (84, 178, 176)]))
+    for x, y, L, a in ((60, 262, 70, 65), (180, 268, 60, 120), (330, 266, 76, 60), (452, 270, 66, 118), (610, 268, 72, 64), (742, 268, 60, 122), (905, 268, 70, 60)):
+        c, d = math.cos(math.radians(a)), -math.sin(math.radians(a)); P = spline([(x, y), (x + c * L * 0.5 - d * L * 0.28, y + d * L * 0.5 + c * L * 0.28), (x + c * L, y + d * L), (x + c * L * 0.5 + d * L * 0.28, y + d * L * 0.5 - c * L * 0.28), (x, y)]); g.polygon([(p * s, q * s) for p, q in P], fill=(96, 158, 62)); g.line([(p * s, q * s) for p, q in P], fill=ink, width=5); g.line([(x * s, y * s), ((x + c * L * 0.9) * s, (y + d * L * 0.9) * s)], fill=ink, width=4)
+    for x, y, R, n, k in ((112, 128, 108, 15, 0), (392, 138, 112, 16, 0), (676, 126, 106, 15, 0), (962, 140, 110, 16, 0)): flower(g, x, y, R, n, (246, 206, 66), ink, ((58, 34, 22), (92, 52, 28)), int(x), s=s)
+    for x, y, R, n in ((236, 62, 50, 10), (270, 200, 58, 11), (520, 212, 52, 10), (828, 196, 60, 11), (806, 58, 44, 10)): flower(g, x, y, R, n, (246, 244, 236), ink, ((238, 184, 52), (246, 206, 80)), int(x * 3), 1.0, s)
+    for x, y, q, f in ((536, 84, 44, 1), (240, 128, 0, 1), (884, 60, 36, -1)):      # a small round bird
+        if not q: continue
+        B = spline([(x - f * q * 1.5, y - q * 0.15), (x - f * q * 0.6, y - q * 0.62), (x + f * q * 0.35, y - q * 0.95), (x + f * q * 0.95, y - q * 0.60), (x + f * q * 1.0, y + q * 0.05), (x + f * q * 0.35, y + q * 0.80), (x - f * q * 0.55, y + q * 0.62), (x - f * q * 1.5, y - q * 0.15)]); g.polygon([(p * s, z * s) for p, z in B], fill=(226, 112, 62)); g.line([(p * s, z * s) for p, z in B], fill=ink, width=7); W = spline([(x - f * q * 0.75, y), (x, y - q * 0.25), (x + f * q * 0.35, y + q * 0.1), (x - f * q * 0.1, y + q * 0.45), (x - f * q * 0.75, y)]); g.polygon([(p * s, z * s) for p, z in W], fill=(176, 74, 44)); g.line([(p * s, z * s) for p, z in W], fill=ink, width=5)
+        g.polygon([((x + f * q * 0.98) * s, (y - q * 0.50) * s), ((x + f * q * 1.42) * s, (y - q * 0.30) * s), ((x + f * q * 0.98) * s, (y - q * 0.15) * s)], fill=(246, 206, 66), outline=ink); e = q * 0.17; ex, ey = x + f * q * 0.52, y - q * 0.50; g.ellipse([(ex - e) * s, (ey - e) * s, (ex + e) * s, (ey + e) * s], fill=(250, 250, 246), outline=ink, width=4); e *= 0.45; g.ellipse([(ex - e) * s, (ey - e) * s, (ex + e) * s, (ey + e) * s], fill=ink)
+    save(im.resize((w, h), Image.LANCZOS), 'thru_sun')
+
+
+ALL = dict(ladro_front=ladro_front, ladro_end=ladro_end, thru_faces=thru_faces, thru_sun=thru_sun)
 if __name__ == '__main__': [ALL[q]() for q in (sys.argv[1:] or ALL)]

@@ -26,7 +26,7 @@ class At:
             for li in p.loop_indices: i = me.loops[li].vertex_index; u.data[li].uv = uv[i] if uv else flat(V[i], base[i] or p.normal)
         if nor: me.polygons.foreach_set('use_smooth', [True] * len(me.polygons)); me.normals_split_custom_set_from_vertices([tuple(n) for n in nor])
         elif smooth: me.polygons.foreach_set('use_smooth', [True] * len(me.polygons)); me.set_sharp_from_angle(angle=sharp * D2R)
-        if tone: t = me.attributes.new('tone', 'FLOAT', 'POINT'); t.data.foreach_set('value', tone)
+        if tone: t = me.attributes.new('tone', 'FLOAT', 'POINT'); t.data.foreach_set('value', [min(1.0, max(0.0, v)) for v in tone])      # (0 to 1: a byte in the page)
         me.transform(A.M); me.update(); return o
 
     def prism(A, name, axis, poly, t0, t1, mat, e=0.003, grain=None, caps=(1, 1)):      # an outline pulled along an axis (0, 1, 2), its edges taken off by e. The outline is in the two other axes, in the order y z, x z, x y
@@ -335,7 +335,7 @@ def pendant(K, name, make, x, y, z, h, cord, r=0.004):      # a lamp on its cord
 def planks(A, name, u0, v0, u1, v1, b, mats, wide=0.11, long=(0.45, 1.5), up=False, look='front', holes=(), tones=(0.62, 1.08), back=None, seed=1, gap=0.001):
     # boards laid one by one, each with a tone and a piece of grain of its own, joints here and there: a wall that looks to the front (u aside, v up, b how deep), or look 'down' (a ceiling) or 'up' (a floor): u aside, v into the room, b its height.
     # gap: half the joint between two rows (boards outside overlap and throw a line of shade: 0.004). up: they run along v instead of u. holes: [(u0, v0, u1, v1), ...] left open. mats: one of them for each board
-    r = __import__('random').Random(seed); s0, s1, t0, t1 = (v0, v1, u0, u1) if up else (u0, u1, v0, v1); n = max(1, round((t1 - t0) / wide)); w = (t1 - t0) / n; G = [([], [], [], []) for _ in mats]; H = [(q[1], q[0], q[3], q[2]) if up else q for q in holes]
+    r = __import__('random').Random(seed); tones = [v / max(1.0, *tones) for v in tones]; s0, s1, t0, t1 = (v0, v1, u0, u1) if up else (u0, u1, v0, v1); n = max(1, round((t1 - t0) / wide)); w = (t1 - t0) / n; G = [([], [], [], []) for _ in mats]; H = [(q[1], q[0], q[3], q[2]) if up else q for q in holes]
     put = (lambda s, t: (t, b, s) if up else (s, b, t)) if look == 'front' else (lambda s, t: (t, s, b) if up else (s, t, b)); flip = up != (look == 'down')
     for i in range(n):
         a, z = t0 + i * w + gap, t0 + (i + 1) * w - gap; m = (a + z) / 2; s = s0 - r.uniform(0, long[1])

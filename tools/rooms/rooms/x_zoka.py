@@ -4,8 +4,8 @@
 # The measures come from four photographs that agree within a few centimeters; only the far end (from y = 8.5 on) is shorter than in life, so that the neighbors in Central Way keep their places.
 import math, random, sys
 from pathlib import Path
-from mathutils import Vector
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent)); import parts as P, wares as W_, fronts as S
+from mathutils import Matrix, Vector
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent)); import parts as P, wares as W_, fronts as S, greens as G_
 from parts import At
 
 T, H = 0.30, 4.45      # how thick the walls to the streets are; the ceiling
@@ -13,6 +13,8 @@ CX = 1.60      # the corner of the house in the room's x: Lake Street's wall end
 N0, ND, NN = Vector((2.725 + CX, 1.818 - T)), Vector((0.17117, 0.98524)), Vector((-0.98524, 0.17117))      # the wall to Central Way: where it begins (outer face), which way it runs, which way is in
 C0 = Vector((CX, -T)); CD = (N0 - C0).normalized(); CN = Vector((-CD.y, CD.x))      # the cut corner between the two
 cw = lambda n, b=0.0: N0 + ND * n + NN * b      # n meters along Central Way, b behind the outer face
+TAU_ = math.pi * 2
+VINES = dict(z_vines_long=(1.20, 9), z_vines=(0.80, 7), z_vines_short=(0.42, 6))      # how far they hang down, how many
 def cross(p, u, q, v): d = u.x * v.y - u.y * v.x; t = ((q.x - p.x) * v.y - (q.y - p.y) * v.x) / d; return p + u * t
 K1, K2, K3 = cross(C0 + CN * T, CD, Vector((0, 0)), Vector((1, 0))), cross(C0 + CN * T, CD, cw(0, T), ND), cw(11.0, T); K4 = Vector((0.60, K3.y + (K3.x - 0.60) * 0.17374))      # the inner corners
 B0, B1 = Vector((-5.72, 0.0)), Vector((-3.95, 7.34))      # the boards behind the bar
@@ -32,7 +34,9 @@ LOOKS = [dict(id='zoka', suits=['coffee_shop'], art1='mountain', art2='arcs', ar
 SIZES = dict(plant_strelitzia=(1.2, 1.2, 1.2), plant_trail=(0.33, 0.3, 0.62), plant_small_a=(0.22, 0.25, 0.21), plant_snake=(0.34, 0.33, 0.85), elephant_wood=(0.11, 0.06, 0.1), bust=(0.27, 0.3, 0.52), drip_stand=(0.46, 0.15, 0.3), kettle=(0.3, 0.16, 0.17), till=(0.34, 0.19, 0.23), card_reader=(0.07, 0.15, 0.04), coffee_grinder=(0.2, 0.25, 0.55))
 
 
+GAIN = 2.6      # how much brighter all lamps are than the numbers below say: these only tell what they are to each other. Set beside the photographs: turn this first if the room is too dark or too bright
 def build(K):
+    lamp = K.lamp; K.lamp = lambda kind, x, y, z, lm=800, k=2900, **q: lamp(kind, x, y, z, lm=lm * GAIN, k=2750 + (k - 2300) * 0.6, **q)
     f = P.fixtures(K); wood = lambda t, r=1.0: K.mat('wood_oak', tint=t, rough=r)
     m = dict(K=K, f=f, rnd=K.rnd, wall=K.mat('plaster_smooth', tint='#f4f2ee', slot='wall'), trim=K.paint('#f1efea', 0.40, name='trim'), brown=K.paint('#33291f', 0.72, name='ceiling'), black=K.paint('#17171a', 0.45, name='black'), blackwood=K.mat('wood_oak', plain=1, tint='#19191b', rough=0.95, bump=0.7), oak=wood('#cf9455'), oak2=wood('#c08142'), oak3=wood('#dba76a'), rough=wood('#b98149', 1.15), steel=K.paint('#bcbfc1', 0.27, 1.0, name='steel_satin'), chrome=K.paint('#c9ccce', 0.16, 1.0, name='chrome'),
         slate=K.mat('tile_slate_rust', slot='floor'), tile=K.mat('tile_white'), white=K.paint('#eceae4', 0.35, name='white'), pot=K.paint('#efece4', 0.55, name='pot_white'), blue=K.paint('#1d5fa6', 0.22, coat=0.5, name='blue'), dark=K.paint('#101011', 0.8, name='dark'), brass=K.paint('#b58a45', 0.28, 1.0, name='brass'), gray=K.paint('#4b4d4f', 0.6, name='gray'), glass=K.glass('#f3f9f7', 0.0))
@@ -130,8 +134,8 @@ def street(K, AE, AC, AN, f, black, rnd, **_):
                 if r - l > 0.3: A.box('pier', l + (0.05 if l > a0 else 0), -0.045, 0.24, r - (0.05 if r < a1 else 0), 0, Z1 - 0.30, tan, 0.012, caps=(0, 0)); A.box('foot', l + (0.03 if l > a0 else 0), -0.07, 0, r - (0.03 if r < a1 else 0), 0, 0.30, base, 0.012); A.box('neck', l + (0.03 if l > a0 else 0), -0.075, Z1 - 0.62, r - (0.03 if r < a1 else 0), 0, Z1 - 0.54, ledge, 0.012)
             A.box('beam', a0, -0.03, 2.71, a1, 0, 2.86, cream, 0.008) if bays else None
         # the ledge the tiles stand on, all round the corner, the strip of clay tiles, and what closes it above
-        L = [(-6.03, -T), tuple(C0), tuple(N0), tuple(cw(LONG))]; way = [(x, y, 0) for x, y in L][::-1]; Z = At(K); prof = [(0, -0.34), (0.05, -0.34), (0.06, -0.30), (0.06, -0.20), (0.12, -0.13), (0.20, -0.09), (0.30, -0.06), (0.34, -0.05), (0.34, 0.0), (0.30, 0.02), (-0.10, 0.06)]
-        Z.mold('ledge', [(x, y, Z1) for x, y, _ in way], (0, 0, 1), [(-o, u) for o, u in prof], ledge, smooth=25)
+        L = [(-6.03, -T), tuple(C0), tuple(N0), tuple(cw(LONG))]; Z = At(K); prof = [(0, -0.34), (0.05, -0.34), (0.06, -0.30), (0.06, -0.20), (0.12, -0.13), (0.20, -0.09), (0.30, -0.06), (0.34, -0.05), (0.34, 0.0), (0.30, 0.02), (-0.10, 0.06)]
+        Z.mold('ledge', [(x, y, Z1) for x, y in L], (0, 0, 1), [(-o, u) for o, u in prof], ledge, smooth=25)
         t1, t2 = math.tan(math.acos(max(-1, min(1, Vector((1, 0)).dot(CD)))) / 2), math.tan(math.acos(max(-1, min(1, CD.dot(ND)))) / 2); e, back, zt = 0.32, 0.62, TOP - 0.12      # (the tangents of half the turns at the two corners)
         for A, a0, a1, s0, s1 in ((AE, -6.03, CX, 0, t1), (AC, 0, AC.long, t1, t2), (AN, 0, LONG, t2, 0)): S.roof(A, a0 - e * s0, a1 + e * s1, -e, Z1 + 0.05, back, zt, clay, rows=4, rnd=rnd, skew=(s0, s1)); A.quad('under', [(a0 - e * s0, -e, Z1 + 0.035), (a1 + e * s1, -e, Z1 + 0.035), (a1 - back * s1, back, zt - 0.02), (a0 + back * s0, back, zt - 0.02)], K.paint('#3c2a24', 0.9, name='under_tiles'))
         inn = lambda d: [(-6.03, -T + d), tuple(cross(C0 + CN * d, CD, Vector((0, -T + d)), Vector((1, 0)))), tuple(cross(C0 + CN * d, CD, cw(0, d), ND)), tuple(cw(LONG, d))]
@@ -139,28 +143,37 @@ def street(K, AE, AC, AN, f, black, rnd, **_):
             for p, q in ((0, 1), (1, 2)):
                 lo, hi = [Vector((*inn(v)[p + 1], z)) for v, z in ((-e + 0.02, Z1 + 0.12), (back, zt + 0.07))]; n = 5
                 for i in range(n): a, b = lo.lerp(hi, i / n), lo.lerp(hi, (i + 1.12) / n); Z.pipe('hip', [a, b], [0.095, 0.08], clay[(i * 2 + p) % 5], 10, 1)
-        Z.mold('coping', [(x, y, TOP) for x, y in inn(back)[::-1]], (0, 0, 1), [(-o, u) for o, u in ((0.06, -0.16), (0.08, -0.14), (0.08, 0.0), (0.05, 0.03), (-0.30, 0.03), (-0.30, -0.16))], cap, smooth=20)
+        Z.mold('coping', [(x, y, TOP) for x, y in inn(back)], (0, 0, 1), [(-o, u) for o, u in ((0.06, -0.16), (0.08, -0.14), (0.08, 0.0), (0.05, 0.03), (-0.30, 0.03), (-0.30, -0.16))], cap, smooth=20)
         for p, n in (((-6.03, -T), 1), (tuple(cw(LONG)), 0)):      # its two ends: a plain wall in the shape of the strip
             v = Vector(p); w = Vector((0, 1)) if n else NN; q = [(-0.30, Z1), (0.9, Z1), (0.9, TOP + 0.03), (back - 0.02, TOP + 0.03), (-0.30, Z1 + 0.12)]; V = [(*(v + w * o), z) for o, z in q]; Z.mesh('end', V, [tuple(range(5))[::1 if n else -1]], tan); Z.mesh('end', [(*(v + w * o), z) for o, z in ((-0.3, Z1), (0.9, Z1), (0.9, TOP + 0.03), (back - 0.02, TOP + 0.03), (-0.3, Z1 + 0.12))], [tuple(range(5))[::-1 if n else 1]], tan)
+            q = [(0.0, TOP - 0.3), (4.5, TOP - 0.3), (4.5, 7.33), (0.0, 7.33)]; [Z.mesh('party', [(*(v + w * o), z) for o, z in q], [f_], K.paint('#5b5a5a', 0.8, name='party')) for f_ in ((0, 1, 2, 3), (3, 2, 1, 0))]      # (the neighbors' part of the house is higher)
         # cast iron ornaments on the piers
-        orn = K.paint('#3d3631', 0.55, 0.6, name='iron_old')
-        for A, a in ((AE, -2.11), (AE, -5.82), (AN, 4.075), (AN, 8.525), (AN, 11.03)): ornament(A.at(a, -0.045, 180, 3.42), orn)
+        orn = P.own(K, 'z_ornament', lambda A: ornament(A, K.paint('#3d3631', 0.55, 0.6, name='iron_old')))
+        for A, a in ((AE, -2.11), (AE, -5.82), (AN, 4.075), (AN, 8.525), (AN, 11.03)): A.put(orn, a, -0.045, 3.42, 180, solid=False, part='front')
         sign(K, AC, cream, f)
         # small lamps that light the name
         for a in (0.62, 2.656): AC.pipe('arm', [(a, 0, 4.92), (a, -0.18, 5.0), (a, -0.40, 4.98), (a, -0.46, 4.88)], 0.012, black, 8, 4); AC.turn('hood', [[0.085, -0.10], [0.075, -0.06], [0.04, -0.01], [0.014, 0.02]], a, -0.46, 4.90, black, 16); AC.turn('bulb', [[0.0, -0.085], [0.03, -0.075], [0.03, -0.04]], a, -0.46, 4.90, K.glow('#ffe2b4', 5), 10)
         # the house number over the door
         AC.box('plate', 1.50, -0.012, 2.655, 1.776, 0, 2.785, black, 0.003); S.letters(AC, '129', 1.638, 2.69, 0.065, cream, 'mont_700', 0.006, 0.05, b=-0.012, res=2)
-    # tables along Central Way, a bowl for the dogs, two pots at the door
+    # a folding board with chalk on it beside the door, tables along Central Way, two pots at the door
+    def folding(A):
+        oak_ = K.mat('wood_oak', tint='#b98a58'); slate = K.paint('#202224', 0.8, name='slate_board')
+        for s in (-1, 1):
+            B = A.at(0, 0, 180 if s > 0 else 0); u = lambda a, z, o=0.0: (a, -0.235 + z * 0.215 - o, z); B.quad('slate', [u(-0.27, 0.13), u(0.27, 0.13), u(0.27, 0.93), u(-0.27, 0.93)], slate)
+            for a0, z0, a1, z1 in ((-0.31, 0.0, -0.265, 0.98), (0.265, 0.0, 0.31, 0.98), (-0.265, 0.09, 0.265, 0.135), (-0.265, 0.925, 0.265, 0.98)): B.prism('frame', 0, [(-0.235 + z0 * 0.215 - 0.014, z0), (-0.235 + z0 * 0.215 + 0.012, z0), (-0.235 + z1 * 0.215 + 0.012, z1), (-0.235 + z1 * 0.215 - 0.014, z1)], a0, a1, oak_, 0.003, 2 if z1 - z0 > 0.5 else 0)
+            chalk = K.paint('#e9e7df', 0.9, name='chalk'); C = B.at(0, -0.238 + 0.53 * 0.215, 180, 0.53); C.M = C.M @ Matrix.Rotation(-math.atan(0.215), 4, 'X')
+            for t, z, h_, f_ in (('fresh', 0.24, 0.085, 'caveat_600'), ('COFFEE', 0.10, 0.075, 'josefin_600'), ('+ pastries', -0.02, 0.070, 'caveat_600'), ('come on in', -0.21, 0.055, 'caveat_600')): S.letters(C, t, 0, z, h_, chalk, f_, 0, 0.02, b=-0.004, res=1, wide=0.46)
+    P.own(K, 'z_folding', folding, solid=[[-0.32, -0.25, 0.32, 0.25, 1.0]]); q = C0 + CD * 0.10 - CN * 1.05; K.put('z_folding', q.x, q.y, -0.02, h=math.degrees(math.atan2(-CN.x, -CN.y)) + 14, part='front')
     for n, k in ((2.2, 1), (6.0, 2), (9.9, 3)):
-        p = cw(n, -0.62); hh = 68 + 10 + rnd.uniform(-6, 6); K.put('table_bistro', p.x, p.y, -0.16 + 0.0, h=hh, part='front', s=0.74); [K.put('chair_bistro', *(cw(n + s * 0.62, -0.62 + rnd.uniform(-0.05, 0.05))), -0.16, h=math.degrees(math.atan2(ND.x, ND.y)) + (180 if s > 0 else 0) + rnd.uniform(-12, 12), part='front') for s in (-1, 1)]
-    for a in (0.30, 2.98): q = C0 + CD * a - CN * 0.30; K.put('plant_rubber' if a < 1 else 'plant_olive', q.x, q.y, -0.16, h=rnd.uniform(0, 360), s=0.95, part='front')
+        p = cw(n, -0.62); hh = 68 + 10 + rnd.uniform(-6, 6); K.put('table_bistro', p.x, p.y, -0.02, h=hh, part='front', s=0.74); [K.put('chair_bistro', *(cw(n + s * 0.62, -0.62 + rnd.uniform(-0.05, 0.05))), -0.02, h=math.degrees(math.atan2(ND.x, ND.y)) + (180 if s > 0 else 0) + rnd.uniform(-12, 12), part='front') for s in (-1, 1)]
+    for a in (0.30, 2.98): q = C0 + CD * a - CN * 0.30; K.put('plant_rubber' if a < 1 else 'plant_olive', q.x, q.y, -0.02, h=rnd.uniform(0, 360), s=0.95, part='front')
 
 def ornament(A, m):      # a small cartouche, .28 x .5 m
-    A.turn('rose', [[0.0, 0.055], [0.022, 0.05], [0.03, 0.034], [0.05, 0.036], [0.062, 0.026], [0.066, 0.012], [0.095, 0.016], [0.105, 0.0]], 0, 0, 0, m, 20, 1)
+    A.turn('rose', [[0.105, 0.0], [0.095, 0.016], [0.066, 0.012], [0.062, 0.026], [0.050, 0.036], [0.030, 0.034], [0.022, 0.050], [0.0, 0.055]], 0, 0, 0, m, 14, 1)
     for s in (1, -1):
-        A.turn('tip', [[0.0, 0.03], [0.02, 0.026], [0.036, 0.012], [0.042, 0.0]], 0, 0, s * 0.135, m, 12, 1); A.turn('tip', [[0.0, 0.022], [0.014, 0.018], [0.024, 0.0]], 0, 0, s * 0.205, m, 10, 1)
-        for d in (1, -1): A.pipe('leaf', [(d * 0.04, -0.012, s * 0.20), (d * 0.085, -0.02, s * 0.165), (d * 0.10, -0.018, s * 0.11), (d * 0.075, -0.014, s * 0.085)], [0.008, 0.016, 0.014, 0.006], m, 6, 3); A.pipe('leaf', [(d * 0.10, -0.012, s * 0.05), (d * 0.135, -0.016, s * 0.03), (d * 0.128, -0.012, 0)], [0.012, 0.014, 0.006], m, 6, 3)
-    A.pipe('drop', [(0, -0.01, -0.22), (0, -0.012, -0.27), (0, -0.004, -0.31)], [0.012, 0.008, 0.002], m, 6, 2)
+        A.turn('tip', [[0.042, 0.0], [0.036, 0.012], [0.020, 0.026], [0.0, 0.030]], 0, 0, s * 0.135, m, 8, 1); A.turn('tip', [[0.024, 0.0], [0.014, 0.018], [0.0, 0.022]], 0, 0, s * 0.205, m, 7, 1)
+        for d in (1, -1): A.pipe('leaf', [(d * 0.04, -0.012, s * 0.20), (d * 0.085, -0.02, s * 0.165), (d * 0.10, -0.018, s * 0.11), (d * 0.075, -0.014, s * 0.085)], [0.008, 0.016, 0.014, 0.006], m, 5, 2); A.pipe('leaf', [(d * 0.10, -0.012, s * 0.05), (d * 0.135, -0.016, s * 0.03), (d * 0.128, -0.012, 0)], [0.012, 0.014, 0.006], m, 5, 2)
+    A.pipe('drop', [(0, -0.01, -0.22), (0, -0.012, -0.27), (0, -0.004, -0.31)], [0.012, 0.008, 0.002], m, 5, 1)
 
 def sign(K, A, cream, f):      # the name in an arch over the door: letters on a board that is cut round the same way
     blue, edge = K.paint('#2a5b84', 0.42, coat=0.2, name='sign_blue'), K.paint('#1c3d59', 0.45, name='sign_edge'); a, r, th, y, n = 1.638, 2.35, 0.62, 4.07, 28; R = r; w = 1.18; c = y + 0.10 - math.sqrt(R * R - w * w)      # (a, c): the middle of the circles
@@ -176,14 +189,14 @@ def boards(K, BW, black, wall, oak, white, tile, rnd, **_):      # dark boards, 
     z = foot; h = 0.0905
     while z < H - 0.01:
         a = 0.0 if z >= hi - 0.05 else A0; z1 = min(H, z + h)
-        while a < L - 0.01: w = rnd.choice((0.45, 0.6, 0.75, 0.9, 1.2)) * rnd.uniform(0.9, 1.1); a1 = L if L - a - w < 0.25 else a + w; BW.box('board', a + 0.0008, rnd.uniform(-0.004, 0.0), z + 0.0008, a1 - 0.0008, 0.012, z1 - 0.0008, rnd.choice(mats), 0.0012, 0, caps=(0, 0)); a = a1
+        while a < L - 0.01: w = rnd.choice((0.45, 0.6, 0.75, 0.9, 1.2)) * rnd.uniform(0.9, 1.1); a1 = L if L - a - w < 0.25 else a + w; S.slat(BW, 'board', a + 0.0006, z + 0.0006, a1 - 0.0006, z1 - 0.0006, 0.012 + rnd.uniform(0.0, 0.004), rnd.choice(mats), 0.0014, 0.012); a = a1
         z = z1
     for q in ((0, hi - 0.06, A0, hi - 0.05), (A0 - 0.012, foot, A0, hi - 0.05), (A0, foot - 0.012, L, foot)): BW.box('edge', q[0], -0.004, q[1], q[2], 0.16, q[3], black, 0.002)
     BW.face('tiles', A0, 0.9, L, foot, 0.0, tile); BW.box('end', L - 0.004, -0.004, foot, L + 0.004, 0.014, H, black, 0.001)
     rows = menu(); lamp = K.paint('#efece6', 0.5, name='letters'); rail = K.mat('wood_oak', tint='#c08a58')
     for (a0, a1), (head, lines) in zip(((3.13, 4.47), (4.72, 6.03), (6.20, 7.50)), rows):
-        S.letters(BW, head, a0 + 0.01 + 0.30 * len(head) / 8, 3.215, 0.105, lamp, 'inter_700', 0.012, 0.0, b=-0.004, res=2)
-        for i in range(12): z = 3.06 - i * 0.108; BW.box('rail', a0, -0.024, z - 0.012, a1, 0, z, rail, 0.0015, 0)
+        S.letters(BW, head, a0 + 0.01 + 0.30 * len(head) / 8, 3.215, 0.105, lamp, 'inter_700', 0.008, 0.0, b=-0.004, res=1)
+        for i in range(12): z = 3.06 - i * 0.108; S.slat(BW, 'rail', a0, z - 0.012, a1, z, 0.024, rail, 0.0012)
     letter_tiles(K, BW, rows)
 
 def menu():      # what is on the wall: real drinks, set anew in our own words and order
@@ -195,9 +208,9 @@ def letter_tiles(K, BW, rows):      # one picture with all the lines of the menu
         for i, t in enumerate(lines): z = 3.06 - (i + 1 + (i > 5)) * 0.108; u0, v0, u1, v1, w = K.kept['tiles_uv'][ci, i]; h = 0.062; BW.quad('tiles', [(a0 + 0.08, -0.018, z), (a0 + 0.08 + w * h, -0.018, z), (a0 + 0.08 + w * h, -0.013, z + h), (a0 + 0.08, -0.013, z + h)], m, uv=[(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
 
 def letter_mat(K, rows):
-    import bpy, json, kit
+    import kit
     from PIL import Image, ImageDraw, ImageFont
-    d = kit.LIB / 'src' / 'twins'; d.mkdir(parents=True, exist_ok=True); f = d / 'zoka_letters.png'; px = 40; W, Hh = 1024, 1024; im = Image.new('RGBA', (W, Hh), (236, 233, 226, 0)); g = ImageDraw.Draw(im); face = ImageFont.truetype(str(kit.LIB / 'src/type/inter_700.ttf'), 30); x = y = 2; uv = {}; step = 25
+    px = 40; W, Hh = 1024, 1024; im = Image.new('RGBA', (W, Hh), (236, 233, 226, 0)); g = ImageDraw.Draw(im); face = ImageFont.truetype(str(kit.LIB / 'src/type/inter_700.ttf'), 30); x = y = 2; uv = {}; step = 25
     for ci, (_, lines) in enumerate(rows):
         for i, t in enumerate(lines):
             w = len(t) * step
@@ -205,17 +218,10 @@ def letter_mat(K, rows):
             for j, ch in enumerate(t):
                 if ch != ' ': g.rectangle([x + j * step, y, x + j * step + step - 2, y + px - 1], fill=(238, 235, 228, 255)); b = g.textbbox((0, 0), ch, font=face); g.text((x + j * step + (step - 2 - b[2] + b[0]) / 2 - b[0], y + (px - b[3] + b[1]) / 2 - b[1]), ch, font=face, fill=(34, 32, 31, 255))
             uv[ci, i] = (x / W, 1 - (y + px) / Hh, (x + w) / W, 1 - y / Hh, w / px); x += w + 12
-    im.save(f); K.kept['tiles_uv'] = uv; return own_picture(K, 'letters', f, 0.55, cut=True)
-
-def own_picture(K, name, file, rough=0.6, cut=False):      # a picture of the room's own as a material, laid out by the given corners (0..1)
-    import bpy, json
-    m = bpy.data.materials.new(name); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links; b = N['Principled BSDF']; t = N.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(str(file), check_existing=False); u = N.new('ShaderNodeUVMap'); u.uv_map = 'uv'; L.new(u.outputs[0], t.inputs[0]); L.new(t.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = rough
-    if cut: L.new(t.outputs['Alpha'], b.inputs['Alpha'])
-    m['room'] = json.dumps(dict(own=str(file), rough=rough, size=1, **(dict(cut=1) if cut else {}))); return m
-
+    K.kept['tiles_uv'] = uv; return S.picture(K, 'zoka_letters', im, 0.55, cut=True, fine=(640, 66))
 
 def plants(K, m):      # the pots and plants of the house, each made once
-    potw = m['pot']; P.own(K, 'z_pot_white', lambda A: pot(A, potw)); P.own(K, 'z_vines', lambda A: vines(A, 5)); P.own(K, 'z_vines_long', lambda A: vines(A, 9, 11, 1.25)); P.own(K, 'z_vines_short', lambda A: vines(A, 14, 9, 0.42)); P.own(K, 'z_snake', lambda A: snake(A, 3)); P.own(K, 'z_pothos', lambda A: pothos(A, 5)); P.own(K, 'z_fern', lambda A: fronds(A, 11, 46, 0.16, 0.30, 0.016, '#5c8a3c'))
+    K.kept['greens'] = G_.Greens(K, m['pot'], 'z'); P.own(K, 'z_snake', lambda A: G_.snake(A, 3)); P.own(K, 'z_fern', lambda A: G_.fronds(A, 11, 40, 0.16, 0.30, 0.016, '#5c8a3c', 4))
 
 
 def niche(K, BW, wall, white, oak, oak2, oak3, black, rnd, f, **_):      # the white corner between the boards and the window: live-edge shelves with plants, a green board to write on
@@ -228,7 +234,7 @@ def niche(K, BW, wall, white, oak, oak2, oak3, black, rnd, f, **_):      # the w
     y = b - 0.11; w = lambda n, a, z, h=0, s=1.0, **t: BW.put(n, a, y + rnd.uniform(-0.015, 0.02), z, h, s, solid=False, **t)
     for n, a, z, h, s in (('plant_small_b', 0.62, 2.73, 20, 0.8), ('elephant_wood', 1.05, 2.73, 30, 1.9), ('plant_small_e', 1.42, 2.73, 60, 0.9), ('elephant_wood', 1.98, 2.76, 330, 2.5), ('plant_small_d', 2.35, 2.76, 100, 0.8), ('w_jar_b', 2.62, 2.76, 0, 1.0), ('w_jar', 2.80, 2.76, 0, 0.9), ('z_vines', 0.66, 2.31, 176, 0.78), ('plant_small_e', 1.02, 2.31, 40, 0.9), ('z_vines_short', 0.98, 1.94, 190, 0.7), ('plant_small_c', 0.58, 1.94, 0, 0.9), ('z_vines_short', 0.62, 1.57, 170, 0.75), ('plant_small_a', 1.02, 1.57, 90, 1.0),
         ('z_vines_long', 2.70, 2.31, 184, 0.80), ('books_stack', 2.55, 1.94, 170, 0.9), ('z_vines_short', 2.84, 1.94, 178, 0.7), ('z_vines_short', 2.48, 1.57, 182, 0.7), ('w_mug', 2.76, 1.57, 60, 1.0), ('w_mug', 2.86, 1.57, 100, 1.0)):
-        if n[:7] == 'z_vines': w('z_pot_white', a, z, 0, s)
+        if n[:7] == 'z_vines': K.kept['greens'].vines(BW, a, y, z, VINES[n][0] * s, VINES[n][1], s, h); continue
         if n[:2] == 'w_': n = W_.name(K, n[2:])
         w(n, a, z, h, s)
     # a low cupboard under it, with the brewers and the bins for beans
@@ -239,11 +245,11 @@ def niche(K, BW, wall, white, oak, oak2, oak3, black, rnd, f, **_):      # the w
 def strip_front(K, A, L, mats, rnd, first=True, whole=False):      # strips of oak on black, staggered like the lines of a letter
     for i in range(7):
         z1 = 0.876 - i * 0.095; a = 0.0 if first and i in (0, 3) else rnd.uniform(0.0, 0.5)
-        if whole and i == 0: A.box('strip', 0, -0.022, z1 - 0.07, L * 0.62, 0, z1, mats[0], 0.003, 0); A.box('strip', L * 0.62 + 0.001, -0.022, z1 - 0.07, L, 0, z1, mats[2], 0.003, 0); continue
+        if whole and i == 0: S.slat(A, 'strip', 0, z1 - 0.07, L * 0.62, z1, 0.022, mats[0], 0.002); S.slat(A, 'strip', L * 0.62 + 0.001, z1 - 0.07, L, z1, 0.022, mats[2], 0.002); continue
         while a < L - 0.12:
             w = rnd.choice((0.38, 0.7, 1.05, 1.5, 2.0, 2.6)) * rnd.uniform(0.85, 1.15); a1 = min(L - (0 if rnd.random() < 0.6 else 0.05), a + w)
             if L - a1 < 0.2: a1 = L
-            A.box('strip', a, -0.022, z1 - 0.07, a1, 0, z1, rnd.choice(mats), 0.003, 0); a = a1 + rnd.choice((0.12, 0.2, 0.34, 0.5)) * rnd.uniform(0.9, 1.2)
+            S.slat(A, 'strip', a, z1 - 0.07, a1, z1, 0.022, rnd.choice(mats), 0.002); a = a1 + rnd.choice((0.12, 0.2, 0.34, 0.5)) * rnd.uniform(0.9, 1.2)
 
 def bar(K, FA, FB, black, steel, chrome, oak, oak2, oak3, white, dark, wall, rnd, **_):
     import mathutils
@@ -266,7 +272,7 @@ def machine(A, steel, chrome, black, dark, blue, white):      # a big machine wi
     w, d = 0.46, 0.27; prof = [(-d + 0.05, 0.10), (-d - 0.005, 0.15), (-d - 0.03, 0.22), (-d - 0.032, 0.29), (-d - 0.01, 0.36), (-d + 0.04, 0.42), (-d + 0.10, 0.45), (0.16, 0.45), (0.22, 0.42), (0.24, 0.36), (0.20, 0.30), (0.10, 0.26), (0.10, 0.10)]
     A.prism('body', 0, prof, -w, w, steel, 0.004, None)
     for s in (-1, 1):
-        q = [(y * 1.10 - 0.005, 0.085 + (z - 0.10) * 1.10) for y, z in prof[:11]] + [(0.24, 0.24), (0.21, 0.085)]; A.prism('side', 0, q, s * w, s * (w + 0.055), chrome, 0.010); A.turn('boss', [[0.0, 0.0], [0.05, 0.0], [0.06, 0.008], [0.055, 0.02], [0.0, 0.026]] if s > 0 else [[0.0, -0.026], [0.055, -0.02], [0.06, -0.008], [0.05, 0.0], [0.0, 0.0]], s * (w + 0.055), -0.02, 0.27, black, 18, 0)
+        q = [(y * 1.10 - 0.005, 0.085 + (z - 0.10) * 1.10) for y, z in prof[:11]] + [(0.24, 0.24), (0.21, 0.085)]; A.prism('side', 0, q, *sorted((s * w, s * (w + 0.055))), chrome, 0.010); A.turn('boss', [[0.0, 0.0], [0.05, 0.0], [0.06, 0.008], [0.055, 0.02], [0.0, 0.026]] if s > 0 else [[0.0, -0.026], [0.055, -0.02], [0.06, -0.008], [0.05, 0.0], [0.0, 0.0]], s * (w + 0.055), -0.02, 0.27, black, 18, 0)
         for y in (-0.19, 0.20): A.turn('foot', [[0.03, 0], [0.034, 0.01], [0.022, 0.03], [0.022, 0.10]], s * (w - 0.05), y, 0, black, 12)
     A.box('tray', -w + 0.01, -0.22, 0.055, w - 0.01, 0.30, 0.10, steel, 0.006, 0); A.box('grate', -w + 0.03, 0.08, 0.10, w - 0.03, 0.29, 0.106, dark, 0.001); A.box('lip', -w, -0.325, 0.070, w, -0.30, 0.095, chrome, 0.005)
     for y in (-0.215, 0.19): A.pipe('rail', [(-w + 0.01, y, 0.452), (-w + 0.01, y, 0.51), (w - 0.01, y, 0.51), (w - 0.01, y, 0.452)], 0.006, chrome, 8, 1)
@@ -283,53 +289,6 @@ def cup_blue(A, m, drink=None, saucer=True):      # the wide blue cups of the ho
     A.turn('cup', [[0.0, 0.0], [0.022, 0.0], [0.024, 0.004], [0.036, 0.018], [0.045, 0.040], [0.0475, 0.060], [0.0462, 0.0605], [0.043, 0.042], [0.034, 0.021], [0.0, 0.012]], 0, 0, z, m, 20); A.pipe('ear', [(0.044, 0, z + 0.050), (0.066, 0, z + 0.052), (0.071, 0, z + 0.034), (0.042, 0, z + 0.024)], 0.0045, m, 6, 3)
     if drink: A.turn('coffee', [[0.0, 0.0515], [0.0448, 0.0510]][::-1], 0, 0, z, drink, 18); A.turn('leaf', [[0.0, 0.0519], [0.022, 0.0517]][::-1], 0.002, 0.004, z, A.K.paint('#e9d3ae', 0.5, name='milk'), 12)
 
-def pot(A, m, r=0.10, h=0.17, dish=None):      # a pot a little wider above, with earth in it
-    A.turn('pot', [[0.0, 0.0], [r * 0.72, 0.0], [r * 0.75, 0.005], [r, h * 0.86], [r * 1.07, h * 0.87], [r * 1.09, h], [r * 0.98, h], [r * 0.94, h * 0.86]], 0, 0, 0, m, 24); A.turn('earth', [[0.0, h * 0.87], [r * 0.95, h * 0.86]][::-1], 0, 0, 0, A.K.paint('#2e231b', 0.95, name='earth'), 16)
-    if dish: A.turn('dish', [[0.0, 0.0], [r * 1.1, 0.0], [r * 1.35, 0.018], [r * 1.38, 0.026], [r * 1.28, 0.026], [r * 1.05, 0.008], [0.0, 0.008]], 0, 0, -0.008, dish, 24)
-
-def snake(A, seed=1, n=17, high=0.36, wide=0.042, spread=0.11, z=0.14):      # sansevieria: stiff leaves, dark bands and a pale edge, leaning out a little
-    K = A.K; r = random.Random(seed); leaf, edge = K.paint('#3f6242', 0.40, name='leaf_snake'), K.paint('#7d9058', 0.45, name='leaf_edge')
-    for i in range(n):
-        t = TAU_ * i / n + r.uniform(-0.3, 0.3); q = spread * math.sqrt(r.uniform(0.02, 1)) ; hh = high * r.uniform(0.55, 1.05) * (1.15 - 0.4 * q / spread); lean = r.uniform(0.15, 0.85) * (0.4 + q / spread); w = wide * r.uniform(0.8, 1.15); c, s = math.cos(t), math.sin(t); tw = t + math.pi / 2 + r.uniform(-0.6, 0.6); tx, ty = math.cos(tw), math.sin(tw); V, F, G = [], [], []; m = 6
-        for j in range(m + 1):
-            u = j / m; ww = w * (0.55 + 1.1 * u) * (1 - u ** 3.2) if u < 1 else 0.0006; ww = max(ww, 0.0006) * (0.9 if u < 0.2 else 1); out = q + lean * hh * u ** 1.7; X, Y, Z_ = c * out, s * out, z + hh * u * (1 - 0.12 * lean * u); fold = 0.22 * ww
-            for k in (-1, -0.82, 0, 0.82, 1): V.append((X + tx * ww * k - c * fold * (1 - abs(k)) * -1, Y + ty * ww * k + s * fold * (1 - abs(k)), Z_))
-        for j in range(m):
-            for k in range(4): (G if k in (0, 3) else F).append((j * 5 + k, j * 5 + k + 1, j * 5 + 6 + k, j * 5 + 5 + k))
-        two = lambda L: L + [f[::-1] for f in L]; A.mesh('leaf', V, two(F), leaf, smooth=True, sharp=80); A.mesh('leaf', V, two(G), edge, smooth=True, sharp=80)
-TAU_ = math.pi * 2
-
-def pothos(A, seed=1, n=46, r0=0.11, z=0.17, trail=0.16, size=0.052):      # a bushy pot plant: heart-shaped leaves on thin stalks, some hanging over the rim
-    K = A.K; r = random.Random(seed); greens = [K.paint(c, 0.34, name='leaf_pothos') for c in ('#4f8a33', '#6aa43e', '#3f7430', '#83b94e')]; B = {i: ([], []) for i in range(4)}
-    for i in range(n):
-        t = r.uniform(0, TAU_); u = i / n; q = r0 * (0.35 + 1.25 * math.sqrt(r.random())); up = z + 0.20 * (1 - (q / (r0 * 1.7)) ** 2) * r.uniform(0.5, 1.15) + 0.02;
-        if u > 0.72: q = r0 * r.uniform(1.15, 1.6); up = z - trail * r.uniform(0.0, 1.0)
-        s = size * r.uniform(0.7, 1.25); c, d = math.cos(t), math.sin(t); tilt = r.uniform(-0.2, 0.9) + (0.7 if u > 0.72 else 0); turn = r.uniform(-0.7, 0.7); f = Vector((c * math.cos(tilt), d * math.cos(tilt), -math.sin(tilt))); side = Vector((-d, c, 0)); side = (side + Vector((0, 0, turn * 0.5))).normalized(); nn = side.cross(f).normalized(); nn = nn if nn.z > 0 else -nn; o = Vector((c * q, d * q, up)); V, F = B[r.randrange(4)]; k = len(V)
-        for a, b, h in ((0, 0, 0), (-0.55, 0.30, 0.10), (-0.62, 0.75, 0.06), (-0.36, 1.25, -0.02), (0, 1.75, -0.16), (0.36, 1.25, -0.02), (0.62, 0.75, 0.06), (0.55, 0.30, 0.10), (0, 0.72, -0.04)): p = o + side * (a * s) + f * (b * s) + nn * (h * s); V.append(tuple(p))
-        F += [(k + 8, k + j, k + j % 8 + 1) if j < 8 else (k + 8, k + 7, k) for j in range(0, 0)] + [(k + 8, k + j, k + (j + 1) % 8) for j in range(8)] + [(k + 8, k + (j + 1) % 8, k + j) for j in range(8)]
-        if i % 3 == 0: A.pipe('stalk', [(c * r0 * 0.3, d * r0 * 0.3, z - 0.02), (c * q * 0.75, d * q * 0.75, max(up, z) + 0.02), tuple(o)], 0.0018, greens[2], 4, 2)
-    for i, (V, F) in B.items(): F and A.mesh('leaf', V, F, greens[i], smooth=True, sharp=80)
-
-def vines(A, seed=1, n=9, long=0.9, z=0.17, r0=0.10, size=0.050, side=True):      # an old pothos: a thick head of leaves, and vines that hang down in front (toward -y) and to the sides, leaf after leaf
-    pothos(A, seed, 40, r0, z, 0.08, size * 1.05); K = A.K; r = random.Random(seed + 50); greens = [K.paint(c, 0.34, name='leaf_pothos') for c in ('#4f8a33', '#6aa43e', '#3f7430', '#83b94e')]; B = {i: ([], []) for i in range(4)}
-    for i in range(n):
-        t = -math.pi / 2 + (r.uniform(-1.25, 1.25) if side else r.uniform(-0.6, 0.6)); c, d = math.cos(t), math.sin(t); L = long * r.uniform(0.35, 1.05); q0 = r0 * r.uniform(1.15, 1.6); pts = [(c * r0 * 0.5, d * r0 * 0.5, z + 0.02), (c * r0 * 1.05, d * r0 * 1.05, z + 0.035), (c * q0, d * q0, z - 0.05)]; x, y, k = c * q0, d * q0, z - 0.05; m = max(3, round(L / 0.055))
-        for j in range(m):
-            x += r.uniform(-0.012, 0.012); y += r.uniform(-0.007, 0.005); k -= L / m; pts.append((x, y, k)); s = size * r.uniform(0.75, 1.2) * (1 - 0.35 * j / m); a = -math.pi / 2 + r.uniform(-1.3, 1.3) + (0.5 if j % 2 else -0.5); f = Vector((math.cos(a) * 0.75, math.sin(a) * 0.75, -0.62)).normalized(); w = Vector((-math.sin(a), math.cos(a), r.uniform(-0.25, 0.25))).normalized(); nn = w.cross(f).normalized(); nn = nn if nn.y < 0 else -nn; o = Vector((x, y, k)); V, F = B[r.randrange(4)]; e = len(V)
-            for u, v, h in ((0, 0.12, 0), (-0.55, 0.30, 0.10), (-0.62, 0.75, 0.06), (-0.36, 1.25, -0.02), (0, 1.75, -0.16), (0.36, 1.25, -0.02), (0.62, 0.75, 0.06), (0.55, 0.30, 0.10), (0, 0.72, -0.04)): p = o + w * (u * s) + f * (v * s) + nn * (h * s); V.append((p.x, min(p.y, -r0 * 0.75) if side else p.y, p.z))
-            F += [(e + 8, e + g, e + (g + 1) % 8) for g in range(8)] + [(e + 8, e + (g + 1) % 8, e + g) for g in range(8)]
-        A.pipe('vine', pts[::2] + ([pts[-1]] if len(pts) % 2 == 0 else []), 0.0019, greens[2], 4, 1)
-    for i, (V, F) in B.items(): F and A.mesh('leaf', V, F, greens[i], smooth=True, sharp=80)
-
-def fronds(A, seed=1, n=26, z=0.15, long=0.34, wide=0.021, green='#3c6d35'):      # long narrow leaves in a fountain (dracaena, spider plant)
-    K = A.K; r = random.Random(seed); m1, V, F = K.paint(green, 0.4, name='leaf_frond'), [], []
-    for i in range(n):
-        t = TAU_ * i / n * 2.4 + r.uniform(-0.3, 0.3); L = long * r.uniform(0.7, 1.1); rise = r.uniform(0.25, 1.15); c, s = math.cos(t), math.sin(t); k = len(V); m = 6
-        for j in range(m + 1): u = j / m; x = L * u * math.cos(rise) * (1 + 0.15 * u); y = z + L * (math.sin(rise) * u - 0.85 * u * u * math.cos(rise) * 0.9); w = wide * (0.4 + 1.2 * u) * (1 - u) ** 0.5 + 0.0008; V += [(c * x - s * w, s * x + c * w, y), (c * x, s * x, y - w * 0.35), (c * x + s * w, s * x - c * w, y)]
-        for j in range(m): a = k + 3 * j; F += [(a, a + 1, a + 4, a + 3), (a + 1, a + 2, a + 5, a + 4), (a + 3, a + 4, a + 1, a), (a + 4, a + 5, a + 2, a + 1)]
-    A.mesh('leaf', V, F, m1, smooth=True, sharp=80)
-
-
 def on_bar(K, FA, FB, steel, chrome, black, dark, blue, white, pot_=None, oak=None, oak2=None, glass=None, rnd=None, brass=None, gray=None, f=None, **m):
     potw, clay = m['pot'], K.paint('#a8573a', 0.75, name='clay_pot'); z = 0.9225; own = lambda n, g: P.own(K, 'z_' + n, g)
     mach = own('machine', lambda A: machine(A, steel, chrome, black, dark, blue, white)); FA.put(mach, 2.02, 0.36, z, 180, solid=False); K.mark('steam', *FA.xy(2.2, 0.6), z + 0.25)
@@ -337,9 +296,8 @@ def on_bar(K, FA, FB, steel, chrome, black, dark, blue, white, pot_=None, oak=No
     for i in range(7): FA.put(b_dry if i % 3 else w_dry, 1.64 + i * 0.125, 0.22 + rnd.uniform(-0.02, 0.02), z + 0.457, rnd.uniform(0, 360), 1.0 if i % 3 else 1.1, solid=False); FA.put(w_dry if i % 2 else b_dry, 1.67 + i * 0.118, 0.40, z + 0.457, rnd.uniform(0, 360), solid=False)
     s_blue, s_white = own('stack_blue', lambda A: tumblers(A, blue, 15)), own('stack_white', lambda A: tumblers(A, K.paint('#efece5', 0.6, name='paper_cup'), 18)); [FA.put(s_blue if i else s_white, 2.42 + i * 0.09, 0.30, z + 0.457, 0, 0.72, solid=False) for i in range(2)]
     [FA.put('coffee_grinder', a, 0.40, z, 180 + rnd.uniform(-3, 3), 1.08, solid=False) for a in (1.12, 1.38)]
-    pt = own('pot_white', lambda A: pot(A, potw)); green = own('pot_green', lambda A: pot(A, K.paint('#1f4a40', 0.3, coat=0.4, name='pot_green'), 0.11, 0.18)); sn, po, vi, fe, dr = 'z_snake', 'z_pothos', 'z_vines_short', 'z_fern', own('dracaena', lambda A: fronds(A, 7, 34, 0.42, 0.40, 0.024)); stem = own('stem', lambda A: A.pipe('stem', [(0, 0, 0.13), (0.006, 0, 0.3), (0, 0.004, 0.44)], 0.011, K.paint('#6b5a43', 0.8, name='stem'), 8, 3))
-    def plant(A, what, a, b, p=pt, s=1.0, h=0, z0=z, t=1.0): A.put(p, a, b, z0, h, s, solid=False); A.put(what, a, b, z0, h, s * t, solid=False)
-    plant(FA, vi, 0.70, 0.17, s=1.25, h=172); plant(FA, sn, 0.22, 0.42, s=1.1, t=1.45); plant(FA, fe, 1.72, 0.10, s=0.62); plant(FA, vi, 3.52, 0.58, s=0.9, h=215); plant(FA, sn, 3.00, 0.50, s=0.8, h=70); plant(FA, sn, 2.72, 0.20, s=0.98, h=140, t=0.95); plant(FB, dr, 2.62, 0.52, green, 1.0); FB.put(stem, 2.62, 0.52, z, 0, solid=False)
+    gr = K.kept['greens']; green = own('pot_green', lambda A: G_.pot(A, K.paint('#1f4a40', 0.3, coat=0.4, name='pot_green'), 0.11, 0.18)); own('dracaena', lambda A: G_.fronds(A, 7, 32, 0.42, 0.40, 0.024)); own('stem', lambda A: A.pipe('stem', [(0, 0, 0.13), (0.006, 0, 0.3), (0, 0.004, 0.44)], 0.011, K.paint('#6b5a43', 0.8, name='stem'), 8, 3))
+    gr.vines(FA, 0.70, 0.19, z, 0.44, 7, 1.25, 176, 100); gr.vines(FA, 3.52, 0.58, z, 0.12, 4, 0.9, 215); [gr.put(FA, w_, a, b, z, s, h, t) for w_, a, b, s, h, t in (('z_snake', 0.22, 0.42, 1.1, 0, 1.45), ('z_fern', 1.72, 0.10, 0.62, 0, 1.0), ('z_snake', 3.00, 0.50, 0.8, 70, 1.0), ('z_snake', 2.72, 0.20, 0.98, 140, 0.95))]; FB.put(green, 2.62, 0.52, z, 0, solid=False); FB.put('z_dracaena', 2.62, 0.52, z, 0, solid=False); FB.put('z_stem', 2.62, 0.52, z, 0, solid=False)
     # the till at the bend, what one reads while one waits, and the pastries behind their glass
     FB.put('till', 3.20, 0.34, z, 0, solid=False); FB.put('card_reader', 3.02, 0.13, z, 176, solid=False); FB.put('tip_jar', 2.80, 0.18, z, 0, solid=False)
     card = own('stand_card', lambda A: (A.prism('card', 0, [(-0.05, 0), (0.0, 0.16), (0.05, 0)], -0.055, 0.055, K.paint('#f0ede6', 0.7, name='card'), 0.001), A.face('ink', -0.035, 0.03, 0.035, 0.11, -0.0512, K.paint('#4a4a4a', 0.8, name='ink')) if 0 else None)); FB.put(card, 3.50, 0.16, z, 170, solid=False); FA.put(card, 0.46, 0.14, z, 188, solid=False)
@@ -387,7 +345,7 @@ def mirrors(K, MW, OW, RW, XW, rough, oak, oak2, black, white, rnd, f, **m):
     P.board(OW, 'art1', 0.79, 2.595, 1.2, 0.9, black, frame=0.006, deep=0.03)
     for i, z in enumerate((3.47, 3.08, 2.68, 2.24, 1.80)): OW.box('shelf', 1.46, -0.22, z - 0.06, 2.24, 0, z, (oak, oak2)[i % 2], 0.004, 0)
     for n, a, z, h, s in (('z_vines_long', 1.68, 2.24, 182, 1.0), ('z_vines_long', 2.04, 2.24, 170, 1.12), ('z_vines', 1.86, 1.80, 186, 0.9), ('jug', 1.68, 2.68, 200, 0.75), ('w_mug', 1.90, 2.68, 60, 1.2), ('w_mug', 2.02, 2.68, 20, 1.2), ('w_bag', 2.13, 2.68, 180, 1), ('z_vines_short', 1.64, 3.08, 175, 0.8), ('w_bag', 1.88, 3.08, 175, 1.1), ('w_bag', 2.0, 3.08, 184, 1.1), ('w_bag', 2.12, 3.08, 180, 1.1), ('plant_small_b', 1.75, 3.47, 30, 1.0), ('w_jar', 2.02, 3.47, 0, 1.1)):
-        if n[:7] == 'z_vines': OW.put('z_pot_white', a, -0.11, z, 0, s, solid=False)
+        if n[:7] == 'z_vines': K.kept['greens'].vines(OW, a, -0.11, z, VINES[n][0] * s, VINES[n][1], s, h); continue
         OW.put(W_.name(K, n[2:]) if n[:2] == 'w_' else n, a, -0.11, z, h, s, solid=False)
     # the far wall: a wide mirror, and four sheets of one landscape beside it
     L = RW.long; framed(K, RW, 0.55, 2.85, 1.38, 2.78, rough, 0.13); P.board(RW, 'art4', 3.62, 2.10, 1.10, 1.62, black, frame=0.004, deep=0.02); P.board(XW, 'art2', 1.05, 1.75, 0.62, 0.8, black, frame=0.02, deep=0.025, passe=0.06)
@@ -438,10 +396,10 @@ def slab(K, oak, oak3, black, rnd, blue, f, **m):      # two slabs of one tree, 
             else: b = side * wide / 2; p, q, back = A.p(a, b + side * 0.19), A.p(a, b - side * 0.21), A.p(a + 0.05, b + side * 0.80)
             P.seat(K, chair, p.x, p.y, A.deg(h), t, [q.x, q.y], [back.x, back.y], loose=(0.02, 5), guest={('slab2', 0.55): 'laptop'}.get((t, a)))
     # what is on them: the plant by the bar, a napkin, cups
-    zz = z + 0.001; q = at(A_ := S.wall_at(K, c1 - u * 1.15, c1 + u * 1.15), 1.55, -0.40); K.put('z_pot_white', q.x, q.y, zz + 0.01, solid=False, s=1.15); K.put('z_snake', q.x, q.y, zz + 0.01, h=40, s=1.05, solid=False); K.put(P.own(K, 'z_dish', lambda D: D.turn('dish', [[0.0, 0.0], [0.10, 0.0], [0.135, 0.018], [0.138, 0.026], [0.128, 0.026], [0.10, 0.009], [0.0, 0.009]], 0, 0, 0, K.paint('#a8573a', 0.75, name='clay_pot'), 24)), q.x, q.y, zz, solid=False, s=1.1)
-    q = at(A_, 0.75, 0.05); K.put('z_pot_white', q.x, q.y, zz, solid=False, s=0.62); K.put('z_pothos', q.x, q.y, zz, h=80, s=0.62, solid=False)
+    zz = z + 0.001; q = at(A_ := S.wall_at(K, c1 - u * 1.15, c1 + u * 1.15), 1.55, -0.40); K.put('z_pot', q.x, q.y, zz + 0.01, solid=False, s=1.15); K.put('z_snake', q.x, q.y, zz + 0.01, h=40, s=1.05, solid=False); K.put(P.own(K, 'z_dish', lambda D: D.turn('dish', [[0.0, 0.0], [0.10, 0.0], [0.135, 0.018], [0.138, 0.026], [0.128, 0.026], [0.10, 0.009], [0.0, 0.009]], 0, 0, 0, K.paint('#a8573a', 0.75, name='clay_pot'), 24)), q.x, q.y, zz, solid=False, s=1.1)
+    q = at(A_, 0.75, 0.05); K.put('z_pot', q.x, q.y, zz, solid=False, s=0.62); K.put('z_head', q.x, q.y, zz, h=80, s=0.62, solid=False)
     for n, a, b, h in (('napkins', 1.45, -0.42, 20), ('z_cup', 1.30, 0.38, 200), ('z_cup', 0.45, -0.36, 40), ('napkin_used', 1.62, -0.30, 60), ('laptop', 0.60, 0.33, 180)): v = at(A_, a, b); (W_.put(K, n, v.x, v.y, zz, A_.deg(h)) if n in ('napkin_used', 'laptop') else K.put(n, v.x, v.y, zz, h=A_.deg(h), solid=False))
-    A2_ = S.wall_at(K, c2 - u * 0.98, c2 + u * 0.98); q = at(A2_, 1.0, 0.02); K.put('z_pot_white', q.x, q.y, zz, solid=False, s=0.7); K.put('z_snake', q.x, q.y, zz, h=200, s=0.7, solid=False); v = at(A2_, 0.55, 0.28); W_.put(K, 'laptop', v.x, v.y, zz, A2_.deg(180)); v = at(A2_, 1.42, -0.25); K.put('z_cup', v.x, v.y, zz, h=10, solid=False)
+    A2_ = S.wall_at(K, c2 - u * 0.98, c2 + u * 0.98); q = at(A2_, 1.0, 0.02); K.put('z_pot', q.x, q.y, zz, solid=False, s=0.7); K.put('z_snake', q.x, q.y, zz, h=200, s=0.7, solid=False); v = at(A2_, 0.55, 0.28); W_.put(K, 'laptop', v.x, v.y, zz, A2_.deg(180)); v = at(A2_, 1.42, -0.25); K.put('z_cup', v.x, v.y, zz, h=10, solid=False)
 
 
 def tables(K, oak, oak2, black, rnd, f, white, AN, AE, blue, **m):      # small tables along the windows to Central Way, round marble ones at the far end, two easy chairs by the first window
@@ -476,8 +434,8 @@ def rail(K, brass, oak, oak2, white, black, blue, gray, rnd, FB, **m):      # sw
                 for i in range(m_): t = TAU_ * i / m_; V.append((s * (x + r_ * 0.86 * math.cos(t)), 0.004 + r_ * 0.62 * math.sin(t) + 0.004 * math.sin(z * 40 + t), z + 0.012 * math.cos(t)))
             F = [(j * m_ + (i + 1) % m_, j * m_ + i, (j + 1) * m_ + i, (j + 1) * m_ + (i + 1) % m_)[::s] for j in range(len(path) - 1) for i in range(m_)]; A.mesh('sleeve', V, F, body, smooth=True, sharp=80)
         A.pipe('hook', [(0, 0, 1.0), (0, 0, 1.055), (0.018, 0, 1.075), (0.0, 0, 1.095)], 0.0025, white, 5, 3)
-    for i, (x, c) in enumerate(((-0.27, '#2f629c'), (-0.17, '#23252b'), (0.06, '#15161a'), (0.27, '#17181c'))): s_ = P.own(K, 'z_shirt%d' % (i % 3), lambda B, c=c: shirt(B, K.mat('jersey', tint=c))); A.put(s_, x, 0, h - 0.03 - 1.095, 180 + (62, 70, 48, 66)[i], solid=False)
-    A.put('crate', -0.22, 0, 0.218, 180, 0.72, solid=False); A.put('z_pot_white', 0.20, 0.0, 0.218, 0, 0.55, solid=False); A.put('z_pothos', 0.20, 0.0, 0.218, 0, 0.5, solid=False); A.put('plant_small_e', 0.40, 0.0, 0.218, 0, 1.0, solid=False)
+    for i, (x, c) in enumerate(((-0.27, '#2f629c'), (-0.17, '#23252b'), (0.06, '#15161a'), (0.27, '#17181c'))): A.put(P.own(K, 'z_shirt', lambda B: shirt(B, K.mat('jersey', slot='tint'))) if not i else 'z_shirt', x, 0, h - 0.03 - 1.095, 180 + (62, 70, 48, 66)[i], solid=False, tint=c)
+    A.put('crate', -0.22, 0, 0.218, 180, 0.72, solid=False); A.put('z_pot', 0.20, 0.0, 0.218, 0, 0.55, solid=False); A.put('z_head', 0.20, 0.0, 0.218, 0, 0.5, solid=False); A.put('plant_small_e', 0.40, 0.0, 0.218, 0, 1.0, solid=False)
     B = S.inner(m['AC'], T).at(-0.30, -0.02, 180); C = At(K, 1.02, 0.36, 0)      # beans for sale, by the window beside the door
     dk = K.mat('wood_oak', tint='#8a4f2c')
     for z in (0.42, 0.80): C.box('shelf', -0.36, -0.17, z - 0.03, 0.36, 0.17, z, dk, 0.004, 0)
