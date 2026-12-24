@@ -8,7 +8,8 @@ float hs( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yz
 vec2 hs2( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * vec3( 0.1031, 0.1030, 0.0973 ) ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.xx + q.yz ) * q.zy ); }
 float vn( vec2 p, float per ) { vec2 i = floor( p ), f = p - i; f = f * f * f * ( f * ( f * 6.0 - 15.0 ) + 10.0 ); return mix( mix( hs( mod( i, per ) ), hs( mod( i + vec2( 1.0, 0.0 ), per ) ), f.x ), mix( hs( mod( i + vec2( 0.0, 1.0 ), per ) ), hs( mod( i + 1.0, per ) ), f.x ), f.y ); }
 float fb( vec2 p, float per ) { float s = 0.0, a = 0.5; for ( int i = 0; i < 5; i ++ ) { s += a * vn( p, per ); p = p * 2.0 + 17.0 * per; per *= 2.0; a *= 0.5; } return s / 0.96875; }
-vec4 wor( vec2 p, float per ) { vec2 i = floor( p ), f = p - i; float a = 9.0, b = 9.0; vec2 id = vec2( 0.0 ); for ( int y = -1; y <= 1; y ++ ) for ( int x = -1; x <= 1; x ++ ) { vec2 g = vec2( float( x ), float( y ) ), c = mod( i + g, per ), o = g + 0.15 + 0.7 * hs2( c + 3.7 ) - f; float d = dot( o, o ); if ( d < a ) { b = a; a = d; id = c; } else if ( d < b ) b = d; } return vec4( sqrt( a ), sqrt( b ), hs( id + 9.1 ), hs( id + 21.7 ) ); }   // to the nearest point of a jittered grid, to the second nearest, and two numbers that belong to the nearest
+vec4 worj( vec2 p, float per, float j ) { vec2 i = floor( p ), f = p - i; float a = 9.0, b = 9.0; vec2 id = vec2( 0.0 ); for ( int y = -1; y <= 1; y ++ ) for ( int x = -1; x <= 1; x ++ ) { vec2 g = vec2( float( x ), float( y ) ), c = mod( i + g, per ), o = g + 0.5 - 0.5 * j + j * hs2( c + 3.7 ) - f; float d = dot( o, o ); if ( d < a ) { b = a; a = d; id = c; } else if ( d < b ) b = d; } return vec4( sqrt( a ), sqrt( b ), hs( id + 9.1 ), hs( id + 21.7 ) ); }   // to the nearest point of a grid that is jittered by so much, to the second nearest, and two numbers that belong to the nearest
+vec4 wor( vec2 p, float per ) { return worj( p, per, 0.7 ); }      // (what is finer than a few dots wants 1.0: anything less leaves a trace of the grid, and in the smaller sizes of the picture, some way off, that shows as a weave)
 `;
 const TX = (() => {
   const T = {}, half = HDR_OK ? THREE.HalfFloatType : THREE.UnsignedByteType;
@@ -33,7 +34,7 @@ void main() { float e = 1.0 / uS, a = texture2D( tH, vU + vec2( e, 0.0 ) ).r, b 
 
   surface('asphalt', 1024, 3.4, `
 void surf( vec2 u, out vec3 col, out float h, out float ro ) {
- vec4 a = wor( u * 210.0, 210.0 ), b = wor( u * 380.0 + 0.5, 380.0 ); float n = fb( u * 7.0, 7.0 ), m = fb( u * 31.0 + 3.0, 31.0 ), s = smoothstep( 0.62, 0.18, a.x ) * step( 0.22, a.z ), t = smoothstep( 0.6, 0.2, b.x );
+ vec4 a = worj( u * 210.0, 210.0, 1.0 ), b = worj( u * 380.0 + 0.5, 380.0, 1.0 ); float n = fb( u * 7.0, 7.0 ), m = fb( u * 31.0 + 3.0, 31.0 ), s = smoothstep( 0.62, 0.18, a.x ) * step( 0.22, a.z ), t = smoothstep( 0.6, 0.2, b.x );
  float g = mix( 0.225, 0.30 + 0.17 * a.w * a.w + 0.05 * a.z, s ); g += 0.04 * t * ( b.z - 0.4 ) + ( n - 0.5 ) * 0.10 + ( m - 0.5 ) * 0.05; if ( a.w > 0.965 && s > 0.5 ) g += 0.15;
  col = vec3( g ) * vec3( 1.0, 0.995, 0.98 ) + vec3( 0.012, 0.006, -0.004 ) * ( a.z - 0.5 ) * s;
  h = 0.35 + 0.38 * s * ( 0.5 + 0.5 * a.w ) + 0.1 * t + 0.18 * ( m - 0.5 ); ro = 0.97 - 0.16 * s * a.z - 0.08 * n;
@@ -51,6 +52,13 @@ void surf( vec2 u, out vec3 col, out float h, out float ro ) {
  vec3 b = mix( vec3( 0.55, 0.53, 0.50 ), vec3( 0.70, 0.67, 0.62 ), t ) * ( 0.86 + 0.28 * n ) + ( g - 0.5 ) * 0.05; b += vec3( 0.05, 0.0, -0.04 ) * ( hs( id + 8.0 ) - 0.5 );
  col = mix( vec3( 0.30, 0.285, 0.26 ) * ( 0.8 + 0.4 * n ), b, in1 ); h = mix( 0.12, 0.62 + 0.14 * ( hs( id + 5.0 ) - 0.5 ) + 0.16 * ( n - 0.5 ), smoothstep( 1.0, 7.0, d ) ); ro = mix( 0.98, 0.84, in1 );
 }`, { aniso: 16 });
+  // ---- bricks: ten to a course, thirty courses to two meters; the height says what is brick and what is mortar
+  surface('brick', 1024, 5.0, `
+void surf( vec2 u, out vec3 col, out float h, out float ro ) {
+ vec2 q = u * vec2( 10.0, 30.0 ); float row = floor( q.y ); q.x += mod( row, 2.0 ) * 0.5; vec2 id = vec2( mod( floor( q.x ), 10.0 ), row ), f = fract( q ), e = min( f, 1.0 - f ) * vec2( 203.0, 67.7 );
+ float w = ( fb( u * 70.0, 70.0 ) - 0.5 ) * 7.0, in1 = smoothstep( 3.5, 7.5, min( e.x, e.y ) + w ), t = hs( id + 3.0 ), n = fb( u * 46.0 + id * 0.37, 46.0 ), g = hs( floor( u * 1024.0 ) ), dark = step( 0.90, hs( id + 11.0 ) );
+ float v = mix( 0.60, 0.94, t ) * ( 0.80 + 0.36 * n ) * ( 1.0 - 0.38 * dark ) + ( g - 0.5 ) * 0.07; col = vec3( mix( 0.74 + ( n - 0.5 ) * 0.25, v, in1 ) ); h = in1 * ( 0.72 + 0.2 * t ) + 0.10 * n; ro = mix( 0.96, 0.84 + 0.1 * n, in1 ); }`);
+
   surface('grass', 1024, 4.5, `
 float blades( vec2 u, float a, float per, float s ) { return vn( vec2( u.x * per, u.y * per ) + vec2( vn( u * a, a ) * s, vn( u * a + 9.0, a ) * s * 2.6 ), per ); }
 void surf( vec2 u, out vec3 col, out float h, out float ro ) {
@@ -61,7 +69,7 @@ void surf( vec2 u, out vec3 col, out float h, out float ro ) {
 }`, { aniso: 16 });
   const grit = (name, a, b, cells, bump, extra) => surface(name, 512, bump, `
 void surf( vec2 u, out vec3 col, out float h, out float ro ) {
- vec4 a = wor( u * ${cells.toFixed(1)}, ${cells.toFixed(1)} ), b = wor( u * ${(cells * 2).toFixed(1)} + 0.4, ${(cells * 2).toFixed(1)} ); float n = fb( u * 6.0, 6.0 ), m = fb( u * 30.0, 30.0 ), s = smoothstep( 0.62, 0.2, a.x );
+ vec4 a = worj( u * ${cells.toFixed(1)}, ${cells.toFixed(1)}, 1.0 ), b = worj( u * ${(cells * 2).toFixed(1)} + 0.4, ${(cells * 2).toFixed(1)}, 1.0 ); float n = fb( u * 6.0, 6.0 ), m = fb( u * 30.0, 30.0 ), s = smoothstep( 0.62, 0.2, a.x );
  col = mix( vec3( ${a} ), vec3( ${b} ), clamp( a.z * 0.8 + ( n - 0.5 ) * 0.7, 0.0, 1.0 ) ) * ( 0.62 + 0.42 * s + 0.16 * ( b.z - 0.5 ) ) * ( 0.86 + 0.28 * m ); h = 0.2 + 0.6 * s * ( 0.6 + 0.4 * a.w ) + 0.15 * ( m - 0.5 ); ro = 0.93;
  ${extra || ''}
 }`);

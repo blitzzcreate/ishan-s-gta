@@ -12,7 +12,7 @@ OUT = HERE.parent.parent / 'src' / 'data' / 'rooms'
 AX = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], 'f8')      # the page's axes: x, up, toward the street
 R3, R4 = lambda v: [round(float(x), 3) + 0.0 for x in v], lambda v: [round(float(x), 4) + 0.0 for x in v]
 SMALL = 0.34      # meters: whatever is smaller has no tile in the light map, but light from six sides
-SAME = 5      # one more whenever packs come out differently from the same input: then all are made again
+SAME = 6      # one more whenever packs come out differently from the same input: then all are made again
 
 
 # ------------------------------------------------------------------------- a file
@@ -132,6 +132,7 @@ def info(m, F, extra=(), folder=None):      # -> what the pack says of a materia
     slot = q.get('slot'); d = {}; keep = lambda **k: d.update({a: (round(v, 3) if isinstance(v, float) else v) for a, (v, none) in k.items() if v is not None and v != none}); apart = slot if slot and slot != 'tint' and (extra is True or any(k in extra for k in slot.split('|'))) else None; bare = m.name.split('.')[0] if m else ''
     if bare in ('ice', 'foam', 'steam', 'liquid'): d['name'] = bare
     if (sort := q.get('sort') or lib_meta(q.get('lib')).get('sort')): d['sort'] = sort      # cloth, leaf, shade: how light goes along it or through it
+    if 'contact' in q: return dict(contact=1, name='contact'), ('contact', 0)      # the soft shade under a plate or a cup: how dark is in the tone of its points
     if 'glass' in q: d.update(glass=1, color=hexa(q['color'])); keep(rough=(q.get('rough', 0), 0), slot=(slot, None)); return d, ('glass', bare if 'name' in d else 0)
     if 'liquid' in q: d.update(liquid=1, name=bare, color=hexa(q['color']), rough=q.get('rough', 0.03)); keep(slot=(slot, None)); return d, ('liquid', m.name)
     if 'pic' in q: d.update(show=q['pic'], w=round(q['w'], 3), h=round(q['h'], 3), rough=q.get('rough', 0.6)); keep(glow=(q.get('glow', 0), 0)); return d, ('show', q['pic'], d['w'], d['h'], d.get('glow'))
@@ -166,7 +167,7 @@ def color(F, c, q, top=None):      # colors run on under the cut-out parts, so t
 
 
 def both(F, d, s, size=1):      # the pictures of a surface (color, nr) into a pack. A prop's meta.json may say how fine: "pics": {"color": [768, 66], "nr": [512, 64]} (dots, quality)
-    say = (json.loads((d / 'meta.json').read_text()) if (d / 'meta.json').exists() else {}).get('pics') if s else None; say = say if isinstance(say, dict) else {}; right = lambda v: isinstance(v, list) and len(v) == 2 and all(isinstance(x, (int, float)) for x in v); w = {k: say[k] if right(say.get(k)) else [1024 if s else fine(size), None] for k in ('color', 'nr')}; c = pics(d, s, w['color'][0])[0]; nr = pics(d, s, w['nr'][0])[1]; out = {}
+    say = (json.loads((d / 'meta.json').read_text()) if (d / 'meta.json').exists() else {}).get('pics') if s or d.name.startswith('out_') else None; say = say if isinstance(say, dict) else {}; right = lambda v: isinstance(v, list) and len(v) == 2 and all(isinstance(x, (int, float)) for x in v); w = {k: say[k] if right(say.get(k)) else [1024 if s else fine(size), None] for k in ('color', 'nr')}; c = pics(d, s, w['color'][0])[0]; nr = pics(d, s, w['nr'][0])[1]; out = {}
     if c is not None: q = w['color'][1]; out['color'] = color(F, c, q or 76, None if q else 45000 if s or size < 0.7 else 90000)
     if nr is not None: q = w['nr'][1]; out['nr'] = F.pic(nr, q or 72, top=None if q else 22000 if s or size < 0.7 else 50000)
     return out, c
@@ -231,8 +232,8 @@ def meshes(F, parts, step, extra=(), folder=None, table=None):      # parts: [(a
 
 
 def mesh(F, co, nor, uv, lm, tone, mi, used, step, key, piece, a0):
-    P, N = co @ AX.T, nor @ AX.T; at = P.min(0); st = max(step, float((P.max(0) - at).max()) / 65500); p = np.round((P - at) / st).astype('i8'); bare = key[0] in ('plain', 'liquid', 'glass'); uv = np.clip(uv, 0, 1) if key[0] == 'show' else uv * 0 if bare else uv - np.floor(uv.min(0))
-    u0 = uv.min(0); size = min([F.sizes.get(i, 1) for i in used] or [1]); ust = max(1 / 4096 if key[0] == 'show' or np.abs(uv).max() <= 1.001 else min(0.001, max(0.0002, size / 1024)), float((uv.max(0) - u0).max()) / 65500); q = np.round((uv - u0) / ust).astype('i8'); lit = lm is not None and key[0] != 'glass'; l = lm[0] if lit else np.zeros(len(p), 'i8')
+    P, N = co @ AX.T, nor @ AX.T; at = P.min(0); st = max(step, float((P.max(0) - at).max()) / 65500); p = np.round((P - at) / st).astype('i8'); bare = key[0] in ('plain', 'liquid', 'glass', 'contact'); uv = np.clip(uv, 0, 1) if key[0] == 'show' else uv * 0 if bare else uv - np.floor(uv.min(0))
+    u0 = uv.min(0); size = min([F.sizes.get(i, 1) for i in used] or [1]); ust = max(1 / 4096 if key[0] == 'show' or np.abs(uv).max() <= 1.001 else min(0.001, max(0.0002, size / 1024)), float((uv.max(0) - u0).max()) / 65500); q = np.round((uv - u0) / ust).astype('i8'); lit = lm is not None and key[0] not in ('glass', 'contact'); l = lm[0] if lit else np.zeros(len(p), 'i8')
     row = np.concatenate([p, octa(N), q, l[:, None], mi[:, None], np.round(tone * 255).astype('i8')[:, None]], 1); _, first, ix = np.unique(row, axis=0, return_index=True, return_inverse=True); ix = ix.reshape(-1, 3); w = np.unique(p, axis=0, return_inverse=True)[1].reshape(-1, 3); ok = (w[:, 0] != w[:, 1]) & (w[:, 1] != w[:, 2]) & (w[:, 0] != w[:, 2])      # (triangles that have no area any more are left out)
     ix, piece = ix[ok], piece[ok]; out = []; todo = [np.arange(len(ix))]
     while todo:      # no more than 65,535 points in one mesh, and every piece of the light map in one of them

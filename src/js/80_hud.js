@@ -10,7 +10,7 @@ function miniMap(k, turned) {      // turned: how far round from that they are f
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#dde2d3'; g.fillRect(0, 0, W, W);
   g.translate(W / 2, cy); g.rotate(-P.h); g.scale(k, k); g.translate(-MAPIMG.X(P.x), -MAPIMG.Y(P.z)); g.drawImage(MAPIMG.c, 0, 0); ROADMAP.mini(g); NAV.mini(g);
   g.fillStyle = '#3d4753'; for (const c of TRAF.cars) { g.beginPath(); g.arc(MAPIMG.X(c.x), MAPIMG.Y(c.z), 3.4, 0, 6.283); g.fill(); }
-  g.setTransform(1, 0, 0, 1, 0, 0); ROADMAP.pins(g, W, cy, k); NAV.miniPin(g, W, cy, k); HUNT.mini(g, W, cy, k); CHASE.mini(g, W, cy, k); MISSION.mini(g, W, cy, k); CITY.mini(g, W, cy, k); INSIDE.mini(g, W, cy, k); FOOT.mini(g, W, cy, k); g.save(); g.translate(W / 2, cy); g.rotate(turned); g.translate(-W / 2, -cy); g.fillStyle = '#ff3d95'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(W / 2, cy - 17); g.lineTo(W / 2 + 11, cy + 12); g.lineTo(W / 2, cy + 6); g.lineTo(W / 2 - 11, cy + 12); g.closePath(); g.stroke(); g.fill(); g.restore();
+  g.setTransform(1, 0, 0, 1, 0, 0); ROADMAP.pins(g, W, cy, k); NAV.miniPin(g, W, cy, k); HUNT.mini(g, W, cy, k); CHASE.mini(g, W, cy, k); MISSION.mini(g, W, cy, k); CITY.mini(g, W, cy, k); INSIDE.mini(g, W, cy, k); DWELL.mini(g, W, cy, k); FOOT.mini(g, W, cy, k); g.save(); g.translate(W / 2, cy); g.rotate(turned); g.translate(-W / 2, -cy); g.fillStyle = '#ff3d95'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(W / 2, cy - 17); g.lineTo(W / 2 + 11, cy + 12); g.lineTo(W / 2, cy + 6); g.lineTo(W / 2 - 11, cy + 12); g.closePath(); g.stroke(); g.fill(); g.restore();
   const nx = W / 2 - Math.sin(P.h) * 160, ny = W / 2 - Math.cos(P.h) * 160; g.fillStyle = 'rgba(14,18,24,.8)'; g.beginPath(); g.arc(nx, ny, 15, 0, 6.283); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 19px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', nx, ny + 1);
   // a small badge at the rim: clicking the little map opens the full one
   const ex = W / 2 + 113, ey = W / 2 + 113;
@@ -311,6 +311,7 @@ addEventListener('keydown', e => {
   if (CHASE.done()) { CHASE.key(e); return; }      // and so has a pursuit's
   if (MISSION.done()) { MISSION.key(e); return; }  // and a mission's
   if (CITY.done()) { CITY.cardKey(e); return; }    // and a card of the Eastside (busted, the first word, the last)
+  if (DWELL.key(e)) { e.preventDefault(); return; }   // at home: lying down, sitting, at the wardrobe (87_dwell.js)
   if (LRT.key(e)) return;   // on the train, or at a station with a train to take (88_ride.js)
   if (CITY.fading()) { e.preventDefault(); return; }   // (the screen is going black for something the Eastside has begun: no key starts anything else)
   audioKick(); if (SEATED.key(e)) { e.preventDefault(); return; }      // on a chair, at the table: the menu, the fork, the check (87_seated.js, 87_dine.js)

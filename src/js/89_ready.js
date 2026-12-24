@@ -64,6 +64,7 @@ const READY = (() => {
     CARFOLK.ready(); for (const id of others) add('Building the streets of ' + T(id) + '…', 1500, () => buildTown(id));
     add('Paving the roads between them…', 700, () => { let more = true; try { more = ROADSIDE.build(); } catch (e) { console.error(e); } if (!more) ROADSIDE.show(here); return !more; });      // (a part that fails is left out)
     add('Putting the 2 Line on its rails…', 600, () => !LRT.make());
+    add('Planting the trees…', 60, () => FLORA.ready.done || 'wait');      // (their leaves are photographs, which come after the script)
     for (const id of towns) add('Opening the shops…', 50, () => { if (TOWNS[id]) CITY.ready(id); return true; });      // (the places the story has in each town)
     add('Opening the shops…', 60, () => { FOOT.dress(); return true; });      // (the player's own figure, for when they get out of the car)
     add('Drawing the map…', 200, () => { if (Q2.length) { const t = TOWNS[Q2.pop()]; if (t) { BIGMAP.labelsOf(t); NAV.lots(t); } return false; } return !ROADMAP.make(); });

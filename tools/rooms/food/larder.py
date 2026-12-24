@@ -339,7 +339,7 @@ def chips(D, r, fl, st, U, n, where, keep_off=(), edge=0.118, tries=16, piece=0)
         if best is None: continue
         _, R, p = best; R = R @ euler(r.integers(4) * math.pi / 2 + r.normal(0, 0.12), 0, 0) @ (np.eye(3) if r.random() < 0.5 else euler(0, 0, math.pi)); T[k].append((R, p, 1.0)); fl.lay((U[k]['V'] @ R.T) + p)
     for q, t in zip(U, T): (D.again(q['lo'], t, st, piece) if t else None)
-def about(x, y, sx, sy): f = lambda r: np.array([x, y]) + r.normal(0, 1, 2) * [sx, sy]; f.mid = (x, y); return f      # places round a middle
+def about(x, y, sx, sy): f = lambda r: np.array([x, y]) + next(v for v in iter(lambda: r.normal(0, 1, 2), None) if v @ v < 4.0) * [sx, sy]; f.mid = (x, y); return f      # places round a middle
 
 def potatoes(D, k=8):      # so many different chips
     M = [crisped('fry%d' % i, by=b) for i, b in enumerate((0, 0.10, -0.06))]; U = []

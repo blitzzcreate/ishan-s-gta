@@ -88,10 +88,11 @@ const INSIDE = (() => {
   async function put(p) {          // fetch it, build it, and when it can be drawn change it for the flat front
     p.state = 'coming'; const k = p.stamp = {}, still = () => p.stamp === k, own = p.own = ownLook(p);
     try {
-      const q = await pack(p); if (!still()) { if (q) INTERIOR.drop(q, own || undefined); return; } p.pack = q; const room = q ? INTERIOR.build(q, { look: own || lookOf(q, p), name: p.name, seed: Math.floor(hashStr(p.id) * 1e9), place: p, poi: p.poi }) : window.TEST ? plain(p.kind) : null; if (!room) { p.state = 'none'; return; }
+      const q = await pack(p); if (!still()) { if (q) INTERIOR.drop(q, own || undefined); return; } p.pack = q; const twin = p.o.twin ? await TWIN.there(p.o) : null; if (!still()) return; const room = q ? INTERIOR.build(q, { front: twin ? twin.F : undefined, look: own || lookOf(q, p), name: p.name, seed: Math.floor(hashStr(p.id) * 1e9), place: p, poi: p.poi }) : window.TEST ? plain(p.kind) : null; if (!room) { p.state = 'none'; return; }
       if (q) for (const n of ['w', 'd', 'h', 'front', 'marks', 'solid', 'outline']) if (room[n] === undefined) room[n] = q[n]; p.room = room; const g = p.G = room.G; g.position.set(-p.x0, p.up, p.z0); g.rotation.set(0, -p.h, 0); g.visible = false; host.add(g);
-      if (!p.bare) { p.front = SHOPFRONT.build(p.o, room.front, room); p.front.G.position.copy(g.position); p.front.G.rotation.copy(g.rotation); p.front.G.visible = false; host.add(p.front.G); await p.front.ready; if (!still()) return; if (room.panes && !(q && q.panes)) room.panes(p.front.sun); }
-      if (room.ready) await room.ready; if (!still()) return; p.state = 'open'; if (p.o.flat) { const f = p.o.flat; FACADE.show(f[0], f[1], false); if (inPicture(p)) p.veil = { m: FACADE.one(f[0], f[1]), k: 1, to: 0 }; } p.site = siteOf(p); near.push(p); tell('open', p);
+      if (twin) { p.front = twin.Q; TWIN.room(p.o, true); }      // (the outside of a copied house stands there already: 87_twin.js)
+      else if (!p.bare) { p.front = SHOPFRONT.build(p.o, room.front, room); p.front.G.position.copy(g.position); p.front.G.rotation.copy(g.rotation); p.front.G.visible = false; host.add(p.front.G); await p.front.ready; if (!still()) return; if (room.panes && !(q && q.panes)) room.panes(p.front.sun); if (room.front.stand && !CITY.wanted()) p.front.set(stands(room.front)); }
+      if (room.ready) await room.ready; if (!still()) return; p.state = 'open'; if (p.o.leaf) p.o.leaf(false); if (p.o.flat) { const f = p.o.flat; FACADE.show(f[0], f[1], false); if (inPicture(p)) p.veil = { m: FACADE.one(f[0], f[1]), k: 1, to: 0 }; } p.site = siteOf(p); near.push(p); tell('open', p);
     } catch (e) { console.error('The room behind ' + p.name + ' could not be made', e); if (still()) { drop(p); p.state = 'none'; } }
   }
   // It goes as it came: the flat picture fades in over it. (Where nobody looks, at once)
@@ -99,7 +100,7 @@ const INSIDE = (() => {
   function unveil(p) { const v = p.veil; if (!v) return; if (v.m.parent) v.m.parent.remove(v.m); v.m.geometry.dispose(); v.m.material.dispose(); p.veil = null; }
   function drop(p) {
     unveil(p); if (at === p) left(); const was = p.state; p.stamp = null; p.state = 'far'; const i = near.indexOf(p); if (i >= 0) near.splice(i, 1); if (was === 'open') tell('close', p);
-    if (p.site) p.site.free(); p.site = null; if (p.front) p.front.free(); p.front = null; if (p.o.flat) FACADE.show(p.o.flat[0], p.o.flat[1], true); if (p.room) { host.remove(p.room.G); p.room.free(); } if (p.pack) INTERIOR.drop(p.pack, p.own || undefined); p.pack = p.room = p.G = null; const h = hosted.indexOf(p); if (h >= 0) hosted.splice(h, 1);
+    if (p.site) p.site.free(); p.site = null; if (p.front) { if (p.o.twin && TWIN.front(p.o)) TWIN.room(p.o, false); else p.front.free(); } p.front = null; if (p.o.leaf) p.o.leaf(true); if (p.o.flat) FACADE.show(p.o.flat[0], p.o.flat[1], true); if (p.room) { host.remove(p.room.G); p.room.free(); } if (p.pack) INTERIOR.drop(p.pack, p.own || undefined); p.pack = p.room = p.G = null; const h = hosted.indexOf(p); if (h >= 0) hosted.splice(h, 1);
   }
   function came(p) { at = p; tell('enter', p); const n = STORE.d.inside || 0; if (n < 3 && FOOT.name() !== 'eyes' && !p.bare) { STORE.d.inside = n + 1; STORE.save(); FOOT.hint('<kbd>C</kbd>look through your own eyes', 7); } }      // (there is no finer way to see a room)
   function left() { const p = at; at = null; tell('leave', p); }
@@ -126,11 +127,12 @@ const INSIDE = (() => {
       else { N('lowpass', 210, 0.9, 1.5 * k, 0.16); N('bandpass', 700, 1.2, 0.35 * k, 0.07); N('bandpass', 2300, 5, 0.18 * k, 0.04, 0.03); }
     } catch (e) { }
   }
+  const stands = f => f.stand ? -f.stand * D2R / 1.48 : 0;      // (a door that stands open all day, so many degrees into the room)
   function doors(dt) {
     let hand = 0; for (const p of near) { const F = p.front; if (!F) continue; const f = p.room.front, g = p.gate, more = g.half - 0.5, face = p.out, [x, y] = p.toDoor(P.x, P.z), m = Math.max(0, Math.abs(x) - more), foot = AFOOT && Math.abs(FOOT.feet - p.up) < 1, inn = y > -f.wall / 2; p.locked = !inn && wanted();
       if (foot && !p.locked && m < 1.15 && y > -2.1 && y < 1.9) { const v = FOOT.ME.real, a = P.h - face, to = (inn ? 1 : -1) * Math.cos(a) * v; if (F.turn !== 0 || Math.abs(y + f.wall / 2) < 1.1 || to > 0.4 || v > 0.4) F.hold = Math.max(F.hold, 0.25); if (Math.abs(F.turn) < 0.02 && F.hold > 0) F.dir = inn ? 1 : -1; }
       if (GUESTS && GUESTS.bodies && F.turn === 0 || F.hold < 0.3) for (const b of p.site.bodies(true)) { const [bx, by] = p.toDoor(b[0], b[1]); if (Math.abs(bx) < 0.9 + more && by > -1.5 && by < 1.4) { F.hold = Math.max(F.hold, 0.4); if (!F.turn) F.dir = by > -f.wall / 2 ? 1 : -1; } }      // (guests come and go)
-      F.hold -= dt; const want = F.hold > 0 ? F.dir : 0, d = want - F.turn, r = want ? 3.4 : Math.abs(F.turn) > 0.12 ? 0.85 : 0.45; if (d) { const was = F.turn; F.set(Math.abs(d) < r * dt ? want : F.turn + Math.sign(d) * r * dt); if (!was && F.turn) hear(p, 'open'); else if (was && !F.turn) hear(p, 'shut'); }
+      F.hold -= dt; const rest = p.locked ? 0 : stands(f), want = rest || (F.hold > 0 ? F.dir : 0), d = want - F.turn, r = want ? 3.4 : Math.abs(F.turn) > 0.12 ? 0.85 : 0.45; if (d) { const was = F.turn; F.set(Math.abs(d) < r * dt ? want : F.turn + Math.sign(d) * r * dt); if (!rest && !was && F.turn) hear(p, 'open'); else if (was && !F.turn) hear(p, 'shut'); }
       if (foot && !p.locked && m < 0.8 && F.turn) { const z = inn ? y + 0.1 : -y - f.wall + 0.1; if (Math.cos(P.h - face) * (inn ? 1 : -1) > 0.3 && FOOT.ME.real > 0.3) hand = Math.max(hand, clamp((1.35 - z) / 0.45, 0, 1) * clamp((z + 0.05) / 0.3, 0, 1)); }
       const shut = p.locked && Math.abs(F.turn) < 0.1; if (shut !== !!p.site.lock) { if (shut) { const a = p.fromDoor(-g.half, -f.wall / 2), b = p.fromDoor(g.half, -f.wall / 2); p.site.walls.push(p.site.lock = { a, b, y0: p.up, y1: p.up + 3 }); } else { p.site.walls.splice(p.site.walls.indexOf(p.site.lock), 1); p.site.lock = null; } }
     }
@@ -139,7 +141,7 @@ const INSIDE = (() => {
   // Whoever stands in a building where no room is any more (which should not happen) is put out on the sidewalk, at the door they came in by
   let adrift = 0; function astray() { adrift = AFOOT && !FOOT.room && !FOOT.riding() && FOOT.up < FOOT.HIGH && !onGroundS(P.x, P.z) && !FOOT.free(P.x, P.z) ? adrift + 1 : 0; if (adrift < 4) return; adrift = 0; const p = of(TOWN.id).slice().sort((a, b) => Math.hypot(a.x0 - P.x, a.z0 - P.z) - Math.hypot(b.x0 - P.x, b.z0 - P.z))[0]; if (!p || Math.hypot(p.x0 - P.x, p.z0 - P.z) > 25) return; const [x, z] = p.way()[1]; FOOT.put(x, z, p.h); }
   function update(dt) {            // each step of the street
-    SHOPFRONT.step(); if ((lookT -= dt) <= 0) { lookT = 0.25; look(); astray(); } doors(dt); const s = FOOT.room, p = s ? s.place : null; if (p !== at) { if (at) left(); if (p) came(p); } if (GUESTS) GUESTS.update(dt);
+    SHOPFRONT.step(); if ((lookT -= dt) <= 0) { TWIN.step(); lookT = 0.25; look(); astray(); } doors(dt); const s = FOOT.room, p = s ? s.place : null; if (p !== at) { if (at) left(); if (p) came(p); } if (GUESTS) GUESTS.update(dt); if (typeof OUTDOORS !== 'undefined') OUTDOORS.update(dt);
   }
   // Before a picture is drawn. A room is drawn only where something of it can be seen: from within, or through its front when that is turned this way and in the picture. Whose light falls on people: the room the player is in, else the nearest.
   // The eye gets used to a room within a second or two, and to the street again
@@ -151,12 +153,12 @@ const INSIDE = (() => {
     if (y > -f.wall + 0.05) return false; ball.center.set(-m[0], m[2], m[1]); ball.radius = Math.hypot(f.glass[1] - f.glass[0], f.head) / 2 + 0.4; return fr.intersectsSphere(ball); }, look3 = () => { camera.updateMatrixWorld(); fr.setFromProjectionMatrix(pm.multiplyMatrices(camera.projectionMatrix, crop.copy(camera.matrixWorld).invert())); };
   const here = p => { const [x, y] = p.toRoom(-camera.position.x, camera.position.z), h = camera.position.y - p.up, R = p.room; return h > -0.1 && h < R.h && (R.outline ? inPoly(x, y, R.outline) || nearTo(R.outline, x, y) < 0.12 : y > -0.12 && y < R.d && Math.abs(x) < R.w / 2); };
   function frame(dt) {
-    host.visible = world.visible && (MODE === 'drive' || MODE === 'home'); within = null; if (host.visible) for (const p of near.slice()) {
-      let see = here(p); if (see) within = p; else see = inPicture(p); p.G.visible = see; if (p.front) p.front.G.visible = see;
+    host.visible = world.visible && (MODE === 'drive' || MODE === 'home'); TWIN.frame(); within = null; if (host.visible) for (const p of near.slice()) {
+      let see = here(p); if (see) within = p; else see = inPicture(p); p.G.visible = see; if (p.front && !p.o.twin) p.front.G.visible = see;
       const v = p.veil; if (v) { v.k = see ? clamp(v.k + (v.to - v.k > 0 ? 1 : -1) * dt / 0.7, 0, 1) : v.to; v.m.material.opacity = v.k * v.k * (3 - 2 * v.k); if (v.k === v.to) { if (v.to) drop(p); else unveil(p); } }
     }
     const want = within && !within.room.plain ? 1 : 0; used += (want - used) * (1 - Math.exp(-dt * (want ? 1.9 : 2.6))); if (Math.abs(want - used) < 0.004) used = want; INTERIOR.eye(used);
-    if (GUESTS && host.visible) GUESTS.frame(dt);
+    if (GUESTS && host.visible) GUESTS.frame(dt); if (typeof OUTDOORS !== 'undefined') OUTDOORS.frame();
     const lit = !host.visible ? null : at || within || near.filter(p => !p.bare).sort((a, b) => a.off - b.off)[0]; INTERIOR.volume(lit && !lit.room.plain ? lit.room : null); FOOT.whole(() => INTERIOR.frame(dt, camera));
   }
   function away() { if (within || used) { within = null; used = 0; INTERIOR.eye(0); } INTERIOR.volume(null); INTERIOR.frame(0, camera); }      // (the garage has a scene of its own: nothing in there is lit by a room of the town)
@@ -201,5 +203,5 @@ const INSIDE = (() => {
   // whether there are rooms at all on this computer (on a test page a plain one stands in where none has been made yet)
   const can = !TEST.nogate && !TEST.noinside && (INTERIOR.on || !!window.TEST), able = p => can && p.state !== 'none' && (!!window.TEST || PACKS.has('room_' + p.kind)), opens = poi => { const p = can && poi && Object.keys(TOWNS).flatMap(of).find(q => q.poi === poi); return !!p && able(p); };      // able: whether there is a room for this one
   FOOT.offer(() => { if (!AFOOT) return null; const p = near.find(p => p.locked && Math.abs(p.toDoor(P.x, P.z)[1]) < 1.6 && Math.abs(p.toDoor(P.x, P.z)[0]) < 1.4); return p ? { key: 'E', text: 'Lose the police first', no: true } : null; });
-  return { get at() { return at; }, get within() { return within; }, get used() { return used; }, through, hide, show, glass, away, get places() { return Object.keys(TOWNS).flatMap(of); }, near, opens, mini, on, open, update, frame, of, state: () => ({ at: at && at.name, near: near.map(p => p.name + (p.off === undefined ? '' : ' ' + p.off.toFixed(0))), coming: of(TOWN.id).filter(p => p.state === 'coming').map(p => p.name) }) };
+  return { can, get at() { return at; }, get within() { return within; }, get used() { return used; }, through, hide, show, glass, away, get places() { return Object.keys(TOWNS).flatMap(of); }, near, opens, mini, on, open, update, frame, of, state: () => ({ at: at && at.name, near: near.map(p => p.name + (p.off === undefined ? '' : ' ' + p.off.toFixed(0))), coming: of(TOWN.id).filter(p => p.state === 'coming').map(p => p.name) }) };
 })();

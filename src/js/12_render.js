@@ -135,7 +135,7 @@ uniform samplerCube uStC; uniform vec3 uStO[ 6 ]; uniform vec4 uStK; float gAr =
 int stSide( vec3 v ) { vec3 a = abs( v ); return a.x >= a.y && a.x >= a.z ? ( v.x > 0.0 ? 0 : 1 ) : a.y >= a.z ? ( v.y > 0.0 ? 2 : 3 ) : ( v.z > 0.0 ? 4 : 5 ); }
 vec4 stMirror( vec3 p, vec3 r, float rough ) {
 	vec3 q = r; float d = 16.0; for ( int i = 0; i < 3; i ++ ) {
-		vec3 o = p - uStO[ stSide( q ) ]; q = o + r * d; float a = textureLod( uStC, q, 0.0 ).a, D = a < 0.5 ? 50.0 : a > 0.995 ? 16.0 : 10.0 / max( 2.0 * a - 1.0, 0.02 ) - 10.0, b = dot( o, r ); d = max( sqrt( max( b * b - dot( o, o ) + D * D, 0.0 ) ) - b, 0.4 );
+		vec3 o = p - uStO[ stSide( q ) ]; q = o + r * d; float a = textureLod( uStC, q, 2.0 ).a, D = a < 0.5 ? 50.0 : a > 0.995 ? 16.0 : 10.0 / max( 2.0 * a - 1.0, 0.02 ) - 10.0, b = dot( o, r ); d = max( sqrt( max( b * b - dot( o, o ) + D * D, 0.0 ) ) - b, 0.4 );
 	}
 	vec4 s = textureLod( uStC, p - uStO[ stSide( q ) ] + r * d, max( log2( max( rough * rough * 230.0, 1.0 ) ) + uStK.z, 0.0 ) ); s.a = min( s.a * 1.45, 1.0 ); return s;
 }

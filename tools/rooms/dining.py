@@ -178,6 +178,17 @@ def bench(K, name, w, seat, base, toe, high=1.0, channels=0.32, cap=None, z=0.45
     return K.own(name, build, solid=[[-w / 2, -deep, w / 2, 0.05, high]] if solid else [])
 
 
+def strand(K, name, ways, r, mat):      # thin wires as one thing, each with three sides (nobody sees more): ways: [(points, whether it closes), ...]
+    V, F = [], []
+    for P, closed in ways:
+        P = [Vector(p) for p in P]; n = len(P); b = len(V); up = Vector((0.31, 0.17, 0.93))
+        for i, p in enumerate(P):
+            t = ((P[(i + 1) % n] if closed or i < n - 1 else p) - (P[i - 1] if closed or i else p)).normalized(); s = t.cross(up); s = (s if s.length > 0.05 else t.cross(Vector((1, 0, 0)))).normalized(); q = s.cross(t); up = q if s.length else up
+            V += [tuple(p + (s * math.cos(a) + q * math.sin(a)) * r) for a in (0.0, 2.0944, 4.18879)]
+        F += [(b + 3 * i + j, b + 3 * ((i + 1) % n) + j, b + 3 * ((i + 1) % n) + (j + 1) % 3, b + 3 * i + (j + 1) % 3) for i in range(n if closed else n - 1) for j in range(3)]
+    return K.add(name, V, F, mat, smooth=True)
+
+
 def ribbon(K, name, pts, r, mat, n=8, **k): return K.pipe(name, pts, r, mat, n, res=1, **k)
 
 

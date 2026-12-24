@@ -56,7 +56,7 @@ def bar(K, T, w, wood, front, top, brass, dark, iron, strip, mirror, f, **_):
     F.box('top', y0 - 0.12, -0.2, TOP - 0.05, y1 + 0.12, DEEP, TOP, top, 0.01, 0); F.pipe('roll', [(y0 - 0.12, -0.2, TOP - 0.012), (y1 + 0.12, -0.2, TOP - 0.012)], 0.03, top, 12, 1); P.foot_rail(F, y0 + 0.1, y1 - 0.1, 0.17, 0.16, brass)
     for y, hh in ((y0, 180), (y1, 0)): P.panels(At(K, FACE - DEEP / 2, y, hh), -DEEP / 2, DEEP / 2, 0, TOP - 0.05, front, 1, ((0.2, 0.88),), rail=0.12, thick=0.02, mold=0.022)
     x0 = FACE - DEEP; T.block(x0, y0, FACE + 0.12, y1, TOP); g = (x0 + w) / 2; c = (-w + x0) / 2
-    for y, hh in ((y0 + 0.02, 180), (y1 - 0.02, 0)): G = At(K, c, y, hh); P.panels(G, -g, g, 0, TOP - 0.05, front, 2, ((0.2, 0.88),), rail=0.12, thick=0.03, mold=0.022); G.box('flap', -g, -0.05, TOP - 0.05, g, 0.08, TOP, top, 0.005, 0); G.block(-g, -0.05, g, 0.1, TOP)
+    for y, hh in ((y0 + 0.02, 180), (y1 - 0.02, 0)): G = At(K, c, y, hh); P.panels(G, -g, g, 0, TOP - 0.05, front, 2, ((0.2, 0.88),), rail=0.12, thick=0.03, mold=0.022); G.box('flap', -g, -0.05, TOP - 0.05, g, 0.08, TOP, top, 0.005, 0); G.box('back', -g, 0.002, 0.02, g, 0.02, TOP - 0.05, dark, 0.002, 0); G.block(-g, -0.05, g, 0.1, TOP)
     for i, (y, out, turn) in enumerate(((2.75, 0, 0), (3.5, 0, 0), (4.32, 0, 12), (5.02, 0.12, 40), (5.82, 0, 0), (6.62, 0, 0), (7.34, 0, -10), (8.2, 0, 0), (8.95, 0, 0))): t = 'c%d' % (i + 1); K.mark('table', FACE - 0.02, y, TOP, 0, id=t, w=0.4, d=0.6); P.seat(K, 'stool_pub', FACE + 0.44 + out, y, 270 + turn, t, [FACE, y], [FACE + (1.02 if not out else 1.12), y], 'stool', 0.75, (0.03, 8))
     [P.hook(F.at(y, -0.022), f, 0, 0.86) for y in (3.1, 4.7, 6.2, 7.8)]
     # three arches of dark wood with mirrors in them; cupboards and fridges under them

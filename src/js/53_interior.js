@@ -214,11 +214,13 @@ void main() {
   function dressed(q, look) { const k = look && q.slot && q.slot.split('|').find(k => look[k] !== undefined); if (!k) return q; const w = look[k]; return typeof w === 'string' ? Object.assign({}, q, { color: w }) : Object.assign({}, q, { size: 1 }, w, { color: w.color || w.tint || '#ffffff' }); }
   const paneLike = q => q.pane || /pane|window/.test(q.name || ''), dense = (U, two) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: U, vertexShader: VERT, fragmentShader: FRAG, side: two ? THREE.DoubleSide : THREE.FrontSide });
   const clear = U => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: U, vertexShader: VERT, fragmentShader: PANE, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
+  // the shade under a plate or a glass: a ring that lies on the table round its foot, as dark as each of its corners says (its tone: 1 none)
+  const shade = U => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: U, vertexShader: VERT, fragmentShader: 'precision highp float; in vec3 vC; layout( location = 0 ) out vec4 o; void main() { o = vec4( 0.0, 0.0, 0.0, clamp( 1.0 - vC.r, 0.0, 1.0 ) ); }', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
   function solid(R, pack, m, mats) {
     const L = m.m.map(i => dressed(mats[i], R.look)), q = L[0], A = new Float32Array(NPAL * 4), B = new Float32Array(NPAL * 4), K = new Float32Array(NPAL * 4), from = q.lib ? R.with['mat_' + q.lib] || pack.with && pack.with['mat_' + q.lib] : null, own = q.own !== undefined && pack.own ? pack.own[q.own] : null, src = from || (own ? Object.assign({ pics: pack.pics }, own) : null), host = from || pack;
     L.forEach((w, i) => { if (i >= NPAL) return; const lost = w.lib && !from; A.set([...lin(w.color || '#ffffff'), w.flame ? -1 : w.rough === undefined ? (w.glass ? 0 : lost ? 0.6 : 1) : w.rough], i * 4); B.set([w.metal === undefined ? (from && from.metal) || 0 : w.metal, w.coat || 0, w.glow || 0, 1 / (w.size || (from && from.size) || 1)], i * 4); K.set([w.bump === undefined ? 1 : w.bump, sortOf(w) || (from ? sortOf(from) : 0), w.slot === 'tint' ? 1 : 0, w.flat ? 1 : 0], i * 4); });
     const P = src && !q.show ? pair(host, src.color, src.nr, q.cut) : null, tC = q.show ? R.slot(q.show, q.w, q.h, q.glow) : P && P.a.value, tN = P && P.b.value, U = Object.assign({ uAt: { value: V3(...m.at) }, uStep: { value: m.step }, uUV: { value: V3(...(m.uvat || [0, 0]), m.uvstep || 0) }, uPA: { value: A }, uPB: { value: B }, uPC: { value: K } }, R.U);
-    if (q.glass) { K[1] = paneLike(q) ? 1 : 0; return clear(U); }
+    if (q.contact) return shade(U); if (q.glass) { K[1] = paneLike(q) ? 1 : 0; return clear(U); }
     const has = V4(tC ? 1 : 0, tN ? P.on ? 2 : 1 : 0, q.cut || q.show === 'name' && !(R.look && R.look.nameBack) ? 1 : 0, 1); if (tN && P.wait) P.wait.push(() => { has.y = 2; }); if (q.show) U.uGlowK = R.glowS; Object.assign(U, { tC: q.show ? R.slots.get(q.show) : tC ? P.a : { value: WHITE }, tN: tN ? P.b : { value: GREY }, uHas: { value: has } }); return dense(U, L.some(w => w.two));
   }
 
@@ -250,7 +252,7 @@ void main() {
 
   // ---- Small things of plain paint or glass are laid together, corner by corner where each copy stands, into a few meshes: every one by itself would be a call of its own for the graphics card, and a café has more than a
   // hundred of them. Only what carries no picture can be: what differs then is a color for each corner (aK) and what it is like (the palette). What somebody wants by itself later on is taken out again (Many.apart)
-  const plainly = q => q.lib === undefined && q.own === undefined && !q.show && !q.cut, NEAT = 5000;
+  const plainly = q => q.lib === undefined && q.own === undefined && !q.show && !q.cut && !q.contact, NEAT = 5000;
   class Heap {
     constructor(R, glass, two, small) { Object.assign(this, { R, glass, two, small, n: 0, t: 0, L: [], pal: new Map(), size: 0, A: new Float32Array(NPAL * 4), B: new Float32Array(NPAL * 4), K: new Float32Array(NPAL * 4), box: new THREE.Box3() }); }
     // what the entries of a mesh's palette are here: [[index, its color, whether a copy's own color goes on it]...], or null if they do not fit in any more
@@ -359,7 +361,7 @@ void main() {
       list.forEach((c, i) => { setRow(this.I, i, placed(c).elements); this.I.aT.array.set(litBy(R, c), i * 4); if (c.tint) this.tint(i, c.tint); }); if (T) this.make();
     }
     make() { for (const m of this.T.meshes) if (!this.laid || !this.laid.has(m)) this.add(m); this.bound(); }
-    add(m) { const g = shape(m, this.I), q = new THREE.Mesh(g, solid(this.R, this.T.pack, m, this.T.mats)); g.instanceCount = this.n; q.name = this.name; q.layers.enable(LAYER); q.matrixAutoUpdate = false; if (q.material.transparent) q.renderOrder = 3; this.meshes.push(q); this.of.push(m); this.R.G.add(q); }
+    add(m) { const g = shape(m, this.I), q = new THREE.Mesh(g, solid(this.R, this.T.pack, m, this.T.mats)); g.instanceCount = this.n; q.name = this.name; q.layers.enable(LAYER); q.matrixAutoUpdate = false; if (q.material.transparent) q.renderOrder = q.material.polygonOffset ? 1 : 3; this.meshes.push(q); this.of.push(m); this.R.G.add(q); }
     apart() { const L = this.laid; if (!L) return; this.laid = null; for (const [m, at] of L) { for (const s of at) s.heap.without(s); this.add(m); } this.off = undefined; this.bound(); }
     bound() { const b = new THREE.Box3(), c = new THREE.Box3(), M = this.T && this.T.box; if (!M) return; for (let i = 0; i < this.n; i++) b.union(c.copy(M).applyMatrix4(this.matrix(i, _m))); const s = this.sphere = b.getBoundingSphere(new THREE.Sphere()); this.size = M.getBoundingSphere(new THREE.Sphere()).radius; for (const q of this.meshes) q.geometry.boundingSphere = s; }
     matrix(i, m) { const A = this.I.aA.array, B = this.I.aB.array, K = this.I.aC.array, j = i * 4; return m.set(A[j], A[j + 1], A[j + 2], A[j + 3], B[j], B[j + 1], B[j + 2], B[j + 3], K[j], K[j + 1], K[j + 2], K[j + 3], 0, 0, 0, 1); }
@@ -462,7 +464,7 @@ free() {
   function loose(T) {
     const R = WIDE, own = 'prop_' + T.name, held = T.pack.kind === 'prop' && PACKS.kept.has(own); if (held) PACKS.get(own); const G = new THREE.Group(), I = rows(1); setRow(I, 0, _m.identity().elements); I.aT.array.set([-1, 0, 0, 0]); G.name = T.name;
     for (const m of T.meshes) {
-      const mat = T.mats[m.m[0]], wet = mat.liquid || /liquid|drink|soup|broth|foam/.test(mat.name || ''), g = shape(m, I), q = new THREE.Mesh(g, solid(R, T.pack, m, T.mats)); g.instanceCount = 1; q.name = mat.name || ''; q.layers.enable(LAYER); if (q.material.transparent) q.renderOrder = 3;
+      const mat = T.mats[m.m[0]], wet = mat.liquid || /liquid|drink|soup|broth|foam/.test(mat.name || ''), g = shape(m, I), q = new THREE.Mesh(g, solid(R, T.pack, m, T.mats)); g.instanceCount = 1; q.name = mat.name || ''; q.layers.enable(LAYER); if (q.material.transparent) q.renderOrder = q.material.polygonOffset ? 1 : 3;
       if (wet) { const P = new Float32Array(m.n * 4); for (let i = 0; i < P.length; i++) P[i] = i % 4 === 3 ? m.P[i] : m.at[i % 4] + m.step * m.P[i]; g.setAttribute('aP', new THREE.BufferAttribute(P, 4)); q.material.uniforms.uAt.value = V3(); q.material.uniforms.uStep.value = 1; }
       g.boundingSphere = new THREE.Box3(V3(...m.box.slice(0, 3)), V3(...m.box.slice(3))).getBoundingSphere(new THREE.Sphere()); q.pieces = m.pieces; G.add(q);
     }
@@ -624,7 +626,8 @@ void main() {
   }
   // all of the room, also what is left out just now because it could not be seen
   function whole(R, f) { const L = []; for (const s of R.sets.values()) for (const q of s.meshes) L.push(q); for (const q of R.own) L.push(q); const was = L.map(q => q.visible); for (const q of L) q.visible = true; f(); L.forEach((q, i) => { q.visible = was[i]; }); }
-  function shades(R) { whole(R, () => shades1(R)); }
+  const bare = R => !R.light && !R.own.length && !R.sets.size;      // (nothing but a front that stands in the street)
+  function shades(R) { if (!bare(R)) whole(R, () => shades1(R)); }
   function shades1(R) {
     const u = R.U, sd = u.uSD.value; u.uSh.value.x = 0; if (u.uSC.value.r <= 0 || !u.uPanes.value) return;
     if (!R.shRT) { const t = R.shRT = new THREE.WebGLRenderTarget(SHN, SHN, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, depthBuffer: true, stencilBuffer: false }), d = t.depthTexture = new THREE.DepthTexture(SHN, SHN, THREE.UnsignedIntType); d.minFilter = d.magFilter = THREE.NearestFilter; R.kept.push(t, d); }
@@ -651,8 +654,8 @@ void main() {
   // The shaders of all this are asked for a little after the game has begun, all at once, and the graphics driver takes its time over them while the game goes on
   let asked = null, clock = 0;
   function shaders() {
-    if (asked) return asked; const sc = new THREE.Scene(), T = { v: 1, w: 1, d: 1, h: 1, name: 'none', pics: [], with: {}, mats: [{ color: '#ffffff' }, { glass: 1, rough: 0 }], meshes: [], marks: [{ kind: 'mirror', x: 0, y: 0, z: 0, h: 0 }, { kind: 'flame', x: 0, y: 0, z: 0 }] }, R = build(T); all.delete(R); R.dead = true;
-    const g = R.mirrors[0].mesh.geometry, one = { m: [0], at: [0, 0, 0], step: 1 }; for (const m of [solid(R, T, one, T.mats), solid(R, T, { m: [1], at: [0, 0, 0], step: 1 }, T.mats)]) sc.add(new THREE.Mesh(g, m)); sc.add(R.mirrors[0].mesh, R.alive[0], new THREE.Mesh(g, DEEP), new THREE.Mesh(g, BARS), new THREE.Mesh(g, UNDER)); sc.traverse(q => { q.frustumCulled = false; }); if (!dark) dark = POST.canvas(8, 8);
+    if (asked) return asked; const sc = new THREE.Scene(), T = { v: 1, w: 1, d: 1, h: 1, name: 'none', pics: [], with: {}, mats: [{ color: '#ffffff' }, { glass: 1, rough: 0 }, { contact: 1 }], meshes: [], marks: [{ kind: 'mirror', x: 0, y: 0, z: 0, h: 0 }, { kind: 'flame', x: 0, y: 0, z: 0 }] }, R = build(T); all.delete(R); R.dead = true;
+    const g = R.mirrors[0].mesh.geometry, one = { m: [0], at: [0, 0, 0], step: 1 }; for (const m of [solid(R, T, one, T.mats), solid(R, T, { m: [1], at: [0, 0, 0], step: 1 }, T.mats), solid(R, T, { m: [2], at: [0, 0, 0], step: 1 }, T.mats)]) sc.add(new THREE.Mesh(g, m)); sc.add(R.mirrors[0].mesh, R.alive[0], new THREE.Mesh(g, DEEP), new THREE.Mesh(g, BARS), new THREE.Mesh(g, UNDER)); sc.traverse(q => { q.frustumCulled = false; }); if (!dark) dark = POST.canvas(8, 8);
     const a = AHEAD.ask(sc, dcam, dark), b = FSQ.ask([MIX, BLUR, PEEP], peepRT); return asked = { ready: () => a.ready() && b.ready(), take: () => { a.take(); b.take(); asked.ready = () => true; asked.take = () => { }; } };
   }
   // everything of it is drawn once where nobody sees it, piece by piece: then all of it is on the graphics card
@@ -661,7 +664,7 @@ void main() {
     if (!dark) dark = POST.canvas(8, 8); const L = []; R.G.traverse(q => { if (q.isMesh && !(R.outer && R.outer.includes(q))) L.push(q); });
     if (R.outer) { let a = null; const sc = new THREE.Scene(); job(() => { if (!a) { sc.environment = scene.environment; sc.fog = scene.fog; scene.traverseVisible(q => { if (q.isLight) sc.children.push(q); }); for (const q of R.outer) { const m = new THREE.Mesh(q.geometry, q.material); m.receiveShadow = true; m.frustumCulled = false; sc.add(m); } a = AHEAD.ask(sc, dcam, dark); } if (!a.ready()) return 'wait'; a.take(); }, R); job(() => { const rt0 = renderer.getRenderTarget(), au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(dark); renderer.render(sc, dcam); renderer.setRenderTarget(rt0); renderer.shadowMap.autoUpdate = au; }, R); }
     job(() => shades(R), R); for (const q of L) job(() => { const rt0 = renderer.getRenderTarget(), v = R.G.visible, fc = q.frustumCulled, au = renderer.shadowMap.autoUpdate; q.updateWorldMatrix(true, false); q.frustumCulled = false; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(dark); renderer.render(q, dcam); renderer.setRenderTarget(rt0); renderer.shadowMap.autoUpdate = au; q.frustumCulled = fc; R.G.visible = v; }, R);
-    job(() => { if (!R.pack.light && !R.own.length && !R.sets.size) { R.up = true; ok(R); return; } round(R, () => { R.up = true; ok(R); }); }, R);
+    job(() => { if (bare(R)) { R.up = true; ok(R); return; } round(R, () => { R.up = true; ok(R); }); }, R);
   }
 
   // ----------------------------------------------------------------------------- the light in a room, for everything else that is in it (the switch is in 12_render.js)
@@ -676,7 +679,7 @@ void main() {
   function frame(dt, cam) {
     if (!asked && ((clock += dt) > 2 || jobs.length) && PACKS.names().length) shaders(); work(window.TEST ? 30 : 4); for (const R of all) {
       if (!R.up && !R.light) continue; R.G.updateWorldMatrix(true, false); R.inv.copy(R.G.matrixWorld).invert(); R.U.uSD.value.copy(sunDir).transformDirection(R.inv); const c = GU.uSunC.value; if (R.U.uSD.value.z > 0.01 || R.pack.panes) R.U.uSC.value.copy(c); else R.U.uSC.value.setRGB(0, 0, 0);
-      const sh = sunLight.shadow; R.U.uSB.value.set(sh.bias * 2, sunFar.shadow.bias, 1 / (2 * SHADOW_R[0]), sh.mapSize.x); R.U.uCaps.value = R === now ? caps : 0; if (R.G.visible) { _e.setFromMatrixPosition(cam.matrixWorld).applyMatrix4(R.inv); const H = holeOf(R, _e); for (const s of R.sets.values()) s.frame(_e, H); if (H !== R.seenBy) { R.seenBy = H; if (!H) for (const q of R.own) q.visible = true; } if (H) for (const q of R.own) if (!q.material.transparent && q.geometry.boundingSphere) q.visible = !(q.parent === R.G && hidden(H, q.geometry.boundingSphere)); for (const h of R.heaps) h.frame(_e, H); for (const m of R.mirrors) if (m.thin) m.mesh.visible = todName !== 'day' && _e.z < 0.3; for (const f of R.fans) { const p = R.parts.get(f.part); if (p) p.rotation.y = (p.rotation.y + dt * (f.speed || 9)) % 6.2831853; } } if (R.up && R.tod !== todName) { relight(R); shades(R); round(R); } else if (R.up && R.stale) { R.stale = false; relight(R); } else if (R.calm > 0 && (R.calm -= dt) <= 0) round(R);
+      const sh = sunLight.shadow; R.U.uSB.value.set(sh.bias * 2, sunFar.shadow.bias, 1 / (2 * SHADOW_R[0]), sh.mapSize.x); R.U.uCaps.value = R === now ? caps : 0; if (R.G.visible) { _e.setFromMatrixPosition(cam.matrixWorld).applyMatrix4(R.inv); const H = holeOf(R, _e); for (const s of R.sets.values()) s.frame(_e, H); if (H !== R.seenBy) { R.seenBy = H; if (!H) for (const q of R.own) q.visible = true; } if (H) for (const q of R.own) if (!q.material.transparent && q.geometry.boundingSphere) q.visible = !(q.parent === R.G && hidden(H, q.geometry.boundingSphere)); for (const h of R.heaps) h.frame(_e, H); for (const m of R.mirrors) if (m.thin) m.mesh.visible = todName !== 'day' && _e.z < 0.3; for (const f of R.fans) { const p = R.parts.get(f.part); if (p) p.rotation.y = (p.rotation.y + dt * (f.speed || 9)) % 6.2831853; } } if (R.up && R.tod !== todName) { relight(R); if (!bare(R)) { shades(R); round(R); } } else if (R.up && R.stale) { R.stale = false; relight(R); } else if (R.calm > 0 && (R.calm -= dt) <= 0) round(R);
     }
     if (now && now.tv && now.up && now.G.visible) TV.step(dt); { const a = now ? now.adapt : 1; adapt += (a - adapt) * Math.min(1, dt * (a > adapt ? 1.6 : 4)); } peeping(dt); if (wides) follow(now); if (now) { around1(now); if (now.up && now.mirrors.length && used > 0) reflect(now, cam); }
   }

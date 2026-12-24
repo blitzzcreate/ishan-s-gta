@@ -4,6 +4,28 @@
 // Only for the eye: none of it is in anybody's way (what a car runs into is the outline on the map).
 // =====================================================================================
 const TRIM = new PB('paint'), FINE = new PB('paint'), SEE = new PB('glass'), THREAD = new PB('wire');       // what gives a building its shape; the small things on it, not drawn from far off; what can be seen through (balcony rails); wires and ropes
+// Light that lamps throw on the wall they hang on, after dark: soft pictures of it laid over the wall, all of a town in one batch. WASH.put(x, y, z: the middle of the picture on the wall, h: where the wall looks (degrees), wide, high, the light's color times that of the
+// wall, sort: 0 a lamp that shines up and down, 1 one set into the underside of something above, 2 one that hangs before a sign or a board)
+function PATCHES(cols, draw, look, o) {      // cols: how many pictures lie side by side on its sheet, each twice as high as wide
+  const P = [], U = [], K = [], I = []; let m = null;
+  function sheet() {
+    const N = 96, c = mkCanvas(N * cols, N * 2), g = c.getContext('2d'), d = g.createImageData(N * cols, N * 2), D = d.data; for (let k = 0; k < cols; k++) for (let j = 0; j < N * 2; j++) for (let i = 0; i < N; i++) { const q = draw(k, (i + 0.5) / N * 2 - 1, 1 - (j + 0.5) / N), o = (j * N * cols + k * N + i) * 4; for (let e = 0; e < 3; e++) D[o + e] = clamp(Math.pow(Math.max(0, q[e] === undefined ? q : q[e]), 1 / 2.2), 0, 1) * 255; D[o + 3] = 255; }
+    g.putImageData(d, 0, 0); return texFrom(c, { aniso: 4 });
+  }
+  return { put(x, y, z, h, w, hh, c, sort) { const n = fwd(h), r = [-Math.cos(h * D2R), Math.sin(h * D2R)], o = P.length / 3; for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P.push(x + r[0] * s * w / 2 + n[0] * 0.012, y + t * hh / 2, z + r[1] * s * w / 2 + n[1] * 0.012); U.push((sort + 0.02 + 0.96 * (s + 1) / 2) / cols, 0.01 + 0.98 * (t + 1) / 2); K.push(c.r, c.g, c.b); } I.push(o, o + 2, o + 1, o, o + 3, o + 2); },
+    mesh() { if (!I.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setIndex(I);
+      m = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, map: sheet(), vertexColors: true, fog: false, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, ...look }); bySquare(g, m, { sq: SQ, cell: 128, cast: false, receive: false, ...o }); return m; } };
+}
+const WASH = PATCHES(3, (k, u, v) => {
+  let q; if (k === 0) { const r = Math.abs(v) + 0.012, a = u / (r * 0.95 + 0.05); q = Math.exp(-a * a * 2.4) * 0.030 / (r * r * 0.9 + 0.030) * (1 - Math.abs(v)); } else if (k === 1) { const t = (1 - v) / 2, w = 0.10 + 0.95 * Math.sqrt(t), a = u / w; q = Math.exp(-Math.pow(Math.abs(a), 3) * 1.6) * Math.min(1, t * 9) * Math.pow(1 - t, 1.3); } else { const r = Math.hypot(u, (v - 0.25) * 1.05); q = Math.pow(Math.max(0, 1 - r), 1.7) * 1.1; }
+  return q * Math.min(1, (1 - Math.abs(u)) * 6, (1 - Math.abs(v)) * 8);
+}, ADDED1, { far: 260, order: 3 });
+// What water leaves on a wall, below a hole in the parapet, a pipe that drips, an iron bracket: the wall behind it gets darker by it. sort: 0 a broad dark run, 1 a few thin ones, 2 rust
+const STAIN = PATCHES(3, (k, u, v) => {
+  const t = (1 - v) / 2, n = (f, s) => { const x = u * f + s, i = Math.floor(x), g = x - i, h = j => Math.abs(Math.sin(j * 127.1 + s * 311.7) * 43758.5453) % 1; return lerp(h(i), h(i + 1), g * g * (3 - 2 * g)); }, run = n(7, k * 5 + 1) * 0.6 + n(17, k * 3 + 2) * 0.4, len = 0.25 + 0.75 * n(9, k + 7), edge = Math.pow(Math.max(0, 1 - Math.abs(u) / (k === 0 ? 0.55 + 0.45 * t : 0.9)), 0.7), a = edge * clamp((len - t) / 0.35 + 0.35, 0, 1) * Math.pow(1 - t, 0.6) * (k === 1 ? clamp((run - 0.45) * 4, 0, 1) : 0.35 + 0.65 * run) * Math.min(1, t * 30) * (k === 0 ? 0.62 : k === 1 ? 0.5 : 0.6);
+  return k === 2 ? [1 - a * 0.55, 1 - a * 0.80, 1 - a * 0.95] : [1 - a * 0.94, 1 - a * 0.95, 1 - a];
+}, { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }, { far: 150, order: 1 }), PLAIN1 = new THREE.Color(1, 1, 1);
+const WARM = [1.0, 0.74, 0.44], lit = (c, k = 1) => new THREE.Color((c.r + 0.03) * WARM[0] * k, (c.g + 0.03) * WARM[1] * k, (c.b + 0.03) * WARM[2] * k);
 const TRIMC = [0xe9e5da, 0x2f3236, 0xd2c8b4, 0x4a5256, 0xf1efe8, 0x57483a].map(h => col(h)), shade = (c, k) => { const q = c.clone(); q.r = Math.min(1, q.r * k); q.g = Math.min(1, q.g * k); q.b = Math.min(1, q.b * k); return q; };
 const wallOf = (P, i) => { const a = P[i], c = P[(i + 1) % P.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, dx = (c[0] - a[0]) / L, dz = (c[1] - a[1]) / L; return { a, c, L, dx, dz, nx: dz, nz: -dx, ry: Math.atan2(dz, -dx), at: (s, o = 0) => [a[0] + dx * s + dz * o, a[1] + dz * s - dx * o] }; };      // at(s, o): the spot s meters along the wall and o meters out from it
 // the top of a wall that stands up round a flat roof: a metal cap with a drip edge, and its inner face
@@ -11,9 +33,16 @@ function coping(P, yRoof, yTop, c, inner, out = 0.06, deep = 0.3) { TRIM.as('pme
 const up_ = (prof, y) => prof.map(q => [q[0], q[1] + y]);
 function trims(b, tint, st) {
   const P = b.P, n = P.length, hs = k => hashStr(b.id + k), base = b.y0 || 0, gf = base + Math.min(b.gf, b.h - base), top = b.h + 0.5, s = b.style, on = i => st[i], street = st.some(q => q), dk = shade(tint, 0.62), noted = b.mans !== undefined || b.corn !== undefined || b.eave !== undefined || b.ff;
-  const tc = s === 'brick' ? TRIMC[hs('c') < 0.6 ? 2 : 1] : TRIMC[Math.floor(hs('c') * TRIMC.length)], lv = Math.max(1, b.lv), up = lv > 1 ? (b.h - gf) / (lv - 1) : 0;
-  coping(P, b.h + 0.02, top, s === 'brick' && hs('k') < 0.6 ? TRIMC[2] : hs('k') < 0.5 ? TRIMC[1] : TRIMC[0], shade(tint, 0.8));
-  if (!noted) {
+  // H: what is known of it from a photograph (36_houses.js); mat: what its wall is made of
+  const H = b.hs && b.hs.f && loud(b.hs.f[1]) ? Object.assign({}, b.hs, { f: null }) : b.hs || {}, known = H.w && H.w[0] !== 'glass', mat = known ? 'w_' + H.w[0] : s === 'brick' ? 'brick' : 'paint', masonry = known ? /brick|painted|long|block/.test(H.w[0]) : s === 'brick', cc = H.c ? C(H.c[1]) : null, tc = cc || (s === 'brick' ? TRIMC[hs('c') < 0.6 ? 2 : 1] : TRIMC[Math.floor(hs('c') * TRIMC.length)]), lv = Math.max(1, b.lv), up = lv > 1 ? (b.h - gf) / (lv - 1) : 0;
+  coping(P, b.h + 0.02, top, cc || (s === 'brick' && hs('k') < 0.6 ? TRIMC[2] : hs('k') < 0.5 ? TRIMC[1] : TRIMC[0]), shade(tint, 0.8));
+  if (H.w && !noted) {
+    if (H.c && H.c[0] === 'd') TRIM.as('paint').ring(P, up_([[0, -0.46], [0.07, -0.43], [0.07, -0.30], [0.16, -0.22], [0.30, -0.17], [0.52, -0.13], [0.52, 0.01], [0.05, 0.03]], top), cc);
+    else if (H.c && H.c[0] === 'm') TRIM.as('pmetal').ring(P, up_([[0, -0.36], [0.06, -0.36], [0.06, -0.02]], top), cc);
+    else if (H.c && H.c[0] === 's') {      // a brick top that stands out in steps, higher over the middle of the front
+      TRIM.as(mat).ring(P, up_([[0, -0.62], [0.045, -0.60], [0.045, -0.42], [0.09, -0.40], [0.09, -0.06], [0.05, -0.02]], top), tint); for (let i = 0; i < n; i++) if (st[i]) { const w = wallOf(P, i); if (w.L < 7) continue; const k = Math.max(1, Math.round(w.L / 16)); for (let q = 0; q < k; q++) { const m = w.L * (q + 0.5) / k, e = w.L / k; for (const [wd, h0, h1] of [[e * 0.46, 0, 0.36], [e * 0.26, 0.36, 0.72]]) { const p = w.at(m, -0.12); TRIM.as(mat).box(p[0], top + (h0 + h1) / 2, p[1], wd, h1 - h0, 0.3, w.ry, tint); TRIM.as('pmetal').box(p[0], top + h1 + 0.03, p[1], wd + 0.06, 0.06, 0.38, w.ry, cc); } } }
+    }
+  } else if (!noted) {
     if (s === 'brick') {
       TRIM.as('brick').ring(P, up_([[0, -0.66], [0.05, -0.62], [0.05, -0.46], [0.11, -0.42], [0.11, -0.28], [0.18, -0.24], [0.18, -0.03], [0.05, -0.02]], top), shade(tint, 0.9));
       for (let i = 0; i < n; i++) if (st[i]) { const w = wallOf(P, i); FINE.as('brick'); for (let q = 0.3; q < w.L - 0.2; q += 0.42) { const p = w.at(q, 0.09); FINE.box(p[0], top - 0.54, p[1], 0.15, 0.17, 0.12, w.ry, shade(tint, 0.8)); } }      // a row of dentils
@@ -26,21 +55,51 @@ function trims(b, tint, st) {
   if (b.mans !== undefined) TRIM.as('seam').ring(P, up_([[0, 0], [0.52, 0.02], [0.52, 0.16], [0.10, b.mh || 1.5], [0, b.mh || 1.5]], b.h + 0.66 - (b.mh || 1.5)), col(b.mans));
   if (b.corn !== undefined) TRIM.as('paint').ring(P, up_([[0, -0.5], [0.07, -0.46], [0.07, -0.34], [0.20, -0.24], [0.26, -0.14], [0.42, -0.10], [0.42, 0], [0, 0.02]], b.h + 0.68), col(b.corn));
   if (b.eave !== undefined) TRIM.as('paint').ring(P, up_([[0, -0.3], [1.15, -0.24], [1.15, 0], [0, 0.03]], b.h + 0.7), col(b.eave));
-  if (b.cb !== undefined && !MODERN[s]) TRIM.as('brick').ring(P, [[0.06, 0], [0.06, 0.92], [0, 0.98]], clay(b.cb));
-  if (street && !base && lv > 1 && /store|brick|mixed|condo|apt_old/.test(s)) TRIM.as(s === 'brick' ? 'stone' : 'paint').ring(P, up_([[0, -0.07], [0.09, -0.03], [0.14, 0.04], [0.14, 0.11], [0, 0.17]], gf), tc, on);
-  if (s === 'brick') for (let f = 2; f < lv; f++) TRIM.as('stone').ring(P, up_([[0, -0.05], [0.045, -0.04], [0.045, 0.07], [0, 0.10]], gf + up * (f - 1)), TRIMC[2], on);
+  if (b.cb !== undefined && !MODERN[s] && !H.f) TRIM.as('w_brick').ring(P, [[0.06, 0], [0.06, 0.92], [0, 0.98]], clay(b.cb));
+  if (street && !b.row && !base && lv > 1 && (H.w ? !!H.l || masonry : /store|brick|mixed|condo|apt_old/.test(s))) TRIM.as(masonry ? 'stone' : 'paint').ring(P, up_([[0, -0.07], [0.09, -0.03], [0.14, 0.04], [0.14, 0.11], [0, 0.17]], gf), tc, on);
+  if (masonry && !(H.w && lv > 3)) for (let f = 2; f < lv; f++) TRIM.as('stone').ring(P, up_([[0, -0.05], [0.045, -0.04], [0.045, 0.07], [0, 0.10]], gf + up * (f - 1)), TRIMC[2], on);
   // the street floor: a pier between each pair of shop fronts, and a painted band over them that the names hang on
-  const shops = !base && /store|brick|mixed|mall|wood/.test(s) && b.gf <= 6.5, band = hs('f') < 0.55 && b.aw === undefined, bc = col([0x24323a, 0x3a2a24, 0xe6e0d2, 0x1f3a34, 0x2a2c30, 0x54483c][Math.floor(hs('g') * 6)]); if (shops && band && s !== 'mall') b.band = 0.05;      // (how far that band stands out: letters without a board are fixed to it, 40_buildings.js)
+  const shops = !base && (H.e ? H.e === 's' && H.g !== 'c' : /store|brick|mixed|mall|wood/.test(s)) && b.gf <= 6.5, band = !H.w && !b.row && !b.open && hs('f') < 0.55 && b.aw === undefined, bc = col([0x24323a, 0x3a2a24, 0xe6e0d2, 0x1f3a34, 0x2a2c30, 0x54483c][Math.floor(hs('g') * 6)]); if (shops && band && s !== 'mall') b.band = 0.05;      // (how far that band stands out: letters without a board are fixed to it, 40_buildings.js)
   for (let i = 0; i < n; i++) {
     const w = wallOf(P, i); if (w.L < 2.3) continue;
     if (st[i]) {
-      if (!shops) continue; const nb = Math.max(1, Math.round(w.L / STYLE[s][1])), pc = s === 'brick' ? shade(tint, 0.92) : s === 'wood' ? dk : hs('p') < 0.5 ? shade(tint, 1.06) : tc, h = gf * 0.80;
+      if (!shops) continue; const nb = Math.max(1, Math.round(w.L / STYLE[s][1])), pw = H.p && H.p[0] !== 'glass' ? clamp(H.p[2], 0.16, 1.2) : 0.3, pk = H.p && H.p[0] !== 'glass' ? 'w_' + H.p[0] : mat, pc = H.p ? C(H.p[1]) : H.w ? tint : s === 'brick' ? shade(tint, 0.92) : s === 'wood' ? dk : hs('p') < 0.5 ? shade(tint, 1.06) : tc, h = gf * 0.80;
       if (band && s !== 'mall') TRIM.as('paint').ring(P, up_([[0, 0], [0.05, 0.02], [0.05, gf * 0.17], [0, gf * 0.17 + 0.03]], gf * 0.805), bc, q => q === i);
-      TRIM.as(s === 'brick' ? 'brick' : s === 'wood' ? 'wood' : 'paint'); for (let j = 0; j <= nb; j++) { const e = j === 0 ? 0.17 : j === nb ? w.L - 0.17 : w.L * j / nb, p = w.at(e, 0.055); if (inOpening(b, i, e, 0.2)) continue; TRIM.box(p[0], h / 2, p[1], 0.3, h, 0.13, w.ry, pc); }
-      FINE.as('stone'); for (let j = 0; j <= nb; j++) { const e = j === 0 ? 0.17 : j === nb ? w.L - 0.17 : w.L * j / nb, p = w.at(e, 0.07); if (inOpening(b, i, e, 0.2)) continue; FINE.box(p[0], 0.24, p[1], 0.38, 0.48, 0.19, w.ry, TRIMC[2]); FINE.box(p[0], h + 0.04, p[1], 0.38, 0.14, 0.19, w.ry, pc); }
+      for (let j = 0; j <= nb; j++) { const e = j === 0 ? pw / 2 + 0.02 : j === nb ? w.L - pw / 2 - 0.02 : w.L * j / nb, p = w.at(e, 0.055); if (inOpening(b, i, e, pw / 2 + 0.05)) continue; const q = pieceAt(b, i, clamp(e, 0.1, w.L - 0.1)); TRIM.as(q ? 'w_' + WALL.L[q.k] : !H.w && s === 'wood' ? 'wood' : pk).box(p[0], h / 2, p[1], pw, h, 0.13, w.ry, q ? q.c : pc); }
+      for (let j = 0; j <= nb; j++) { const e = j === 0 ? pw / 2 + 0.02 : j === nb ? w.L - pw / 2 - 0.02 : w.L * j / nb, p = w.at(e, 0.07); if (inOpening(b, i, e, pw / 2 + 0.05)) continue; const q = pieceAt(b, i, clamp(e, 0.1, w.L - 0.1)); if (H.f || !H.w && !q) FINE.as(H.f ? 'w_' + H.f[0] : 'stone').box(p[0], (H.f ? H.f[2] : 0.48) / 2, p[1], pw + 0.08, H.f ? H.f[2] : 0.48, 0.19, w.ry, H.f ? C(H.f[1]) : TRIMC[2]); if (!H.w && !q) FINE.as(s === 'brick' ? 'brick' : 'paint').box(p[0], h + 0.04, p[1], 0.38, 0.14, 0.19, w.ry, pc); }
     } else if (w.L > 5 && hs('d' + i) < 0.5) {      // a rainwater pipe down a wall at the back, and now and then the box where the current comes in
       const p = w.at(0.35, 0.07), q = [p[0], p[1]]; FINE.as('pmetal').pipe([[q[0], top - 0.35, q[1]], [q[0], base + 0.35, q[1]], [q[0] + w.nx * 0.16, base + 0.14, q[1] + w.nz * 0.16]], 0.045, hs('k') < 0.5 ? TRIMC[1] : TRIMC[3], 5); FINE.box(q[0], top - 0.32, q[1], 0.2, 0.22, 0.16, w.ry, TRIMC[3]);
       if (!base && hs('e' + i) < 0.4) { const m = w.at(1.2, 0.1); FINE.box(m[0], 1.45, m[1], 0.5, 0.8, 0.2, w.ry, col(0x8f9598)); FINE.box(m[0], 2.6, m[1], 0.05, 1.5, 0.05, w.ry, col(0x8f9598)); }
+    }
+  }
+}
+// What hangs on the walls of any street and nobody notices until it is missing: rain pipes with their heads, lamps, louvers, a camera, a bell, conduits, the red caps the fire brigade couples its hoses to, meters round the corner. seed: a stream of its own
+function fittings(b, st, tint) {
+  if (b.y0 || b.shell) return; const P = b.P, H = b.hs || {}, r = mulberry(Math.floor(hashStr(b.id + 'fit') * 1e9)), top = b.h + 0.4, flat = b.roof !== 'gable', low = b.lv < 4, gf = Math.min(b.gf, b.h), al = TRIMC[r() < 0.6 ? 1 : 3], zinc = col(0xa9aeaf), hdg = w => Math.atan2(w.nx, w.nz) / D2R;
+  const jut = (i, s) => (pieceAt(b, i, s) || {}).jut || 0, at1 = (i, s) => { const q = pieceAt(b, i, s) || pieceAt(b, i, s - 0.3) || pieceAt(b, i, s + 0.3); return q ? q.c : tint; }, win = b.win || [], solid = (w, s, hw) => { const p = w.at(s); return !win.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < q[2] + hw); }, clear = (i, w, s, hw) => s > hw && s < w.L - hw && !inOpening(b, i, s, hw) && solid(w, s, hw), plate = (w, s, y, wd, h, d, c, k = 'pmetal', out = 0) => { const p = w.at(s, d / 2 + 0.004 + out); FINE.as(k).box(p[0], y, p[1], wd, h, d, w.ry, c); };
+  let hose = false; for (let i = 0; i < P.length; i++) {
+    const w = wallOf(P, i); if (w.L < 3) continue; const street = st[i], pcs = pieces(b, i), hd = hdg(w), up = (i, s) => jut(i, s) || Math.max(jut(i, s - 0.3), jut(i, s + 0.3)), stain = (s, y, wd, h, sort, out = 0) => { const p = w.at(s, out); STAIN.put(p[0], y - h / 2, p[1], hd, wd, h, PLAIN1, sort); };
+    // water: a hole in the parapet with a box under it and a pipe down to the ground, at the ends of a wall and where one shop's piece of it meets the next. Beside some of them a second hole, a little higher, for the day the first is stopped up, and what has run out of it on the wall
+    if (low && flat) { const at = [0.17, w.L - 0.17, ...pcs.slice(1).map(q => q.s0)], n = Math.floor(w.L / 14); if (!pcs.length) for (let k = 1; k <= n; k++) at.push(w.L * k / (n + 1)); at.forEach((s, k) => {
+      const go = r(), e = r(), f = r(); if (inOpening(b, i, s, 0.07) || !solid(w, s, 0.06) || go > (k > 1 ? 0.6 : k ? 0.2 : 0.55)) return; const c = e < 0.4 ? shade(at1(i, s), 0.86) : e < 0.7 ? al : zinc, o = up(i, s), y0 = top - 0.62, p = w.at(s, 0.055 + o); FINE.as('pmetal').box(p[0], (y0 + 0.28) / 2, p[1], 0.085, y0 - 0.28, 0.07, w.ry, c); plate(w, s, y0 + 0.09, 0.25, 0.23, 0.17, c, 'pmetal', o); plate(w, s, y0 + 0.215, 0.29, 0.03, 0.2, c, 'pmetal', o);
+      for (let y = 1.1; y < y0; y += 2.1) plate(w, s, y, 0.13, 0.035, 0.085 + o, c); const g = w.at(s, 0.13 + o); FINE.box(g[0], 0.24, g[1], 0.085, 0.07, 0.17, w.ry, c, 0.45); stain(s, 0.62, 0.5, 0.6, 0);
+      if (f < 0.55) { const q = s + (s < w.L / 2 ? 0.62 : -0.62), oq = jut(i, q); if (solid(w, q, 0) || top > gf + 0.9) { plate(w, q, top - 0.28, 0.32, 0.15, 0.03, c, 'pmetal', oq); plate(w, q, top - 0.28, 0.25, 0.09, 0.036, TRIMC[1], 'matte', oq); stain(q, top - 0.35, 0.62, Math.min(2.6, top - gf + 0.4), 0, oq); } }
+    }); }
+    if (flat && b.lv < 2 && top - gf > 1.3) for (let s = 1.6 + r() * 5; s < w.L - 1.2; s += 5 + r() * 9) { const k = r(), o = jut(i, s), y = lerp(gf + 0.75, top - 0.55, r());      // over the shop windows: a small hood over a pipe through the wall, a louver, a cable, a bracket somebody left
+      if (k < 0.22) { plate(w, s, y, 0.26, 0.24, 0.13, zinc, 'pmetal', o); stain(s, y - 0.1, 0.34, 1.0, 1, o); } else if (k < 0.42) { plate(w, s, y, 0.66, 0.36, 0.03, shade(at1(i, s), 0.72), 'ribs', o); } else if (k < 0.60) { plate(w, s, y + 0.2, 0.12, 0.06, 0.1, TRIMC[1], 'pmetal', o); stain(s, y + 0.15, 0.2, 1.1, 2, o); } }
+    if (street) {
+      // a cable along the wall, from box to box
+      if (r() < 0.45 && low && pcs.length < 9) { const y = Math.min(gf + 0.5, top - 0.5), q = pcs.length ? pcs[Math.floor(r() * pcs.length)] : { s0: 0.6, s1: Math.min(w.L - 0.6, 9) }, o = q.jut || 0, s0 = q.s0 + 0.28, s1 = q.s1 - 0.28; if (s1 - s0 > 1.5 && b.lv < 2) { const m = w.at((s0 + s1) / 2, 0.012 + o); FINE.as('rubber').box(m[0], y + 0.42, m[1], s1 - s0, 0.018, 0.018, w.ry, TRIMC[1]); plate(w, s0, y + 0.34, 0.2, 0.26, 0.1, zinc, 'pmetal', o); plate(w, s0, (y + 0.21 + top) / 2 + 0.13, 0.03, Math.max(0.1, top - y - 0.47), 0.03, zinc, 'pmetal', o); } }
+      // a lamp on the wall beside some of the doors and between some of the shops: light up and down
+      const shop = H.e === 's' || /store|brick|mixed/.test(b.style), n = Math.max(1, Math.round(w.L / (shop ? 7.4 : 9))); if (r() < (H.i ? 1 : 0.5)) { const sort = r(); for (let k = 0; k <= n; k++) { const s = clamp(w.L * k / n, 0.4, w.L - 0.4), y = Math.min(2.55, gf * 0.7), p = w.at(s, 0.13); if (!clear(i, w, s, 0.12)) continue;
+        if (sort < 0.6) { FINE.as('pmetal').cyl(p[0], y - 0.16, p[1], 0.055, 0.32, al); plate(w, s, y, 0.09, 0.12, 0.08, al); GLOW.cyl(p[0], y + 0.161, p[1], 0.044, 0.004, col(0xffe2b4)); GLOW.cyl(p[0], y - 0.166, p[1], 0.044, 0.004, col(0xffe2b4)); }
+        else { const at = (o, h) => { const q = w.at(s, o); return [q[0], h, q[1]]; }, g = w.at(s, 0.17); plate(w, s, y + 0.1, 0.11, 0.16, 0.02, al); FINE.pipe([at(0.02, y + 0.14), at(0.12, y + 0.17), at(0.17, y + 0.10)], 0.012, al, 5); FINE.turn(g[0], y - 0.03, g[1], [[0.10, 0], [0.085, 0.03], [0.03, 0.11], [0.02, 0.13]], al, 10); GLOW.sph(g[0], y - 0.01, g[1], 0.036, col(0xffe2b4)); }
+        const e = w.at(s, 0), q = pieceAt(b, i, s); WASH.put(e[0], sort < 0.6 ? y : y - 0.55, e[1], hd, 1.5, sort < 0.6 ? 3.0 : 1.7, lit(q ? q.c : tint, sort < 0.6 ? 2.6 : 1.8), sort < 0.6 ? 0 : 2); LMAP.glow(...w.at(s, 0.9), 1.7, 1.7, 0, [1.0, 0.78, 0.5], 0.34); } }
+      if (r() < 0.5) { const s = r() < 0.5 ? 0.42 : w.L - 0.42, y = Math.min(gf - 0.4, 3.4), p = w.at(s, 0.17); if (clear(i, w, s, 0.1)) { plate(w, s, y, 0.09, 0.09, 0.05, TRIMC[0]); FINE.as('pmetal').box(p[0], y - 0.02, p[1], 0.07, 0.07, 0.2, w.ry, TRIMC[0], 0.25); } }
+      if (!hose && b.area > 700) for (const s of [0.95, w.L - 0.95, 0.4]) if (!hose && clear(i, w, s, 0.26)) { hose = true; const red = col(0xa31d16), br = col(0xa5823f); plate(w, s, 0.78, 0.42, 0.3, 0.02, TRIMC[1]); for (const e of [-0.1, 0.1]) { const p = w.at(s + e, 0.1); FINE.as('steel').box(p[0], 0.78, p[1], 0.075, 0.075, 0.15, w.ry, br); const q = w.at(s + e, 0.185); FINE.as('gloss').box(q[0], 0.78, q[1], 0.09, 0.09, 0.03, w.ry, red); } const g = w.at(s, 0.05); FINE.as('gloss').cyl(g[0], 2.28, g[1], 0.09, 0.03, red); FINE.as('gloss').box(g[0], 2.3, g[1], 0.17, 0.17, 0.06, w.ry, red); }
+    } else if (w.L > 6) {      // round the back: meters, a cabinet, a door light, pipes
+      if (r() < 0.45) { const s = 1 + r() * (w.L - 2), n = 1 + Math.floor(r() * 4); if (clear(i, w, s + n * 0.17, n * 0.17 + 0.1)) { for (let k = 0; k < n; k++) { const e = s + k * 0.34; plate(w, e, 1.45, 0.24, 0.42, 0.13, col(0x9a9ea0)); const g = w.at(e, 0.15); FINE.as('gloss').cyl(g[0], 1.44, g[1], 0.07, 0.11, col(0xb7bcbd)); } plate(w, s + n * 0.17 - 0.17, 2.4, 0.05, 1.5, 0.05, col(0x9a9ea0)); plate(w, s + n * 0.17 - 0.17, 0.72, 0.05, 1.2, 0.05, col(0x9a9ea0)); } }
+      if (r() < 0.5) { const s = 1 + r() * (w.L - 2), y = Math.min(gf, b.h) * 0.74; if (clear(i, w, s, 0.25)) { plate(w, s, y, 0.44, 0.4, 0.12, col(0xb3b6b6), 'ribs'); stain(s, y - 0.2, 0.5, 1.1, 1); } }
     }
   }
 }
@@ -75,7 +134,7 @@ function rooftop(b, r, tint, lv) {
     const w = 1.7 + r() * 1.7, d = 1.3 + r() * 1.0, h = 1.0 + r() * 0.7, p = spot(Math.min(2.4, wide * 0.3)); if (!p) continue; const [x, z] = p, c = r() < 0.5 ? lt : md;
     TRIM.as('conc').box(x, y + 0.09, z, w - 0.2, 0.18, d - 0.2, ry, md); TRIM.as('pmetal').rbox(x, y + 0.18 + h / 2, z, w, h, d, ry, c, 0.03); TRIM.as('ribs'); for (const sd of [-1, 1]) { const q = off(x, z, -w * 0.18, sd * (d / 2 + 0.008)); TRIM.box(q[0], y + 0.2 + h * 0.48, q[1], w * 0.5, h * 0.66, 0.02, ry, shade(c, 0.55)); }
     const fans = w > 2.5 ? 2 : 1; for (let f = 0; f < fans; f++) { const q = off(x, z, (f - (fans - 1) / 2) * 1.05 + w * 0.1, 0); TRIM.as('pmetal').turn(q[0], y + 0.18 + h, q[1], [[0.46, 0], [0.42, 0.16], [0.38, 0.16], [0.36, 0.04]], c, 12); TRIM.as('matte').turn(q[0], y + 0.2 + h, q[1], [[0.37, 0.03], [0, 0.06]], dk, 12); }
-    if (r() < 0.6) { const s = r() < 0.5 ? -1 : 1, L = 1.6 + r() * 2.4, q = off(x, z, s * (w / 2 + L / 2), 0); if (inPoly(q[0], q[1], P)) { TRIM.as('steel').box(q[0], y + 0.55, q[1], L, 0.42, 0.55, ry, lt); const e = off(x, z, s * (w / 2 + L - 0.2), 0); TRIM.box(e[0], y + 0.2, e[1], 0.42, 0.4, 0.55, ry, lt); } }      // a duct
+    if (r() < 0.6) { const s = r() < 0.5 ? -1 : 1, L = 1.6 + r() * 2.4, q = off(x, z, s * (w / 2 + L / 2), 0); const e = off(x, z, s * (w / 2 + L - 0.2), 0); if (free(e[0], e[1], 0.9)) { TRIM.as('steel').box(q[0], y + 0.55, q[1], L, 0.42, 0.55, ry, lt); TRIM.box(e[0], y + 0.2, e[1], 0.42, 0.4, 0.55, ry, lt); } }      // a duct
   }
   for (let k = 0, m = clamp(Math.floor(b.area / 260), 1, 8); k < m; k++) { const p = spot(0.7); if (!p) continue; const q = r(); if (q < 0.45) FINE.as('steel').turn(p[0], y, p[1], [[0.16, 0], [0.16, 0.34], [0.34, 0.36], [0.30, 0.50], [0.10, 0.60], [0, 0.61]], lt, 10); else if (q < 0.75) FINE.as('matte').turn(p[0], y, p[1], [[0.055, 0], [0.055, 0.7], [0.04, 0.7]], dk, 6);
     else { TRIM.as('paint').box(p[0], y + 0.14, p[1], 1.3, 0.28, 1.3, ry, TRIMC[0]); TRIM.as('gloss', 0.08); const a = [-1, 1, 1, -1].map((s, i) => off(p[0], p[1], s * 0.6, (i < 2 ? -1 : 1) * 0.6)), t = [p[0], y + 0.62, p[1]]; for (let i = 0; i < 4; i++) { const e = a[i], g = a[(i + 1) % 4]; TRIM.tri([e[0], y + 0.28, e[1]], [g[0], y + 0.28, g[1]], t, col(0x6f8896)); } } }      // vents and skylights
@@ -101,6 +160,11 @@ function crown(b, wall, glass) {
 function gableRoof(b, r, tint, gq) {
   const [cx, cz, lng, sht, ang] = b.rect, u = fwd(ang), v = rightOf(ang), oh = 0.55, ha = lng / 2 + oh, hw = sht / 2 + oh, ey = b.h, rise = sht * 0.3, sl = rise / (sht / 2), ye = ey - sl * oh, ry = ey + rise, th = 0.17, wt = hashStr(b.id + 'w') < 0.75 ? col(0xefece4) : TRIMC[1], rad = ang * D2R;
   const pt = (su, sv, y) => [cx + u[0] * ha * su + v[0] * hw * sv, y, cz + u[1] * ha * su + v[1] * hw * sv];
+  if (b.hip) {      // all four sides slope in, and what is left of the ridge is as long as the house is longer than it is wide
+    const k = Math.max(0.001, 1 - hw / ha), fascia = shade(wt, 0.95); for (const sv of [1, -1]) gq.quadUp(pt(-1, sv, ye + th), pt(1, sv, ye + th), pt(k, 0, ry + th), pt(-k, 0, ry + th), [0, 0, lng / 3, Math.hypot(hw, ry - ye) / 3]); for (const su of [1, -1]) gq.quadUp(pt(su, -1, ye + th), pt(su, 1, ye + th), pt(su * k, 0.001, ry + th), pt(su * k, -0.001, ry + th), [0, 0, sht / 3, Math.hypot(hw, ry - ye) / 3]);
+    TRIM.as('paint').quad(pt(-1, -1, ye), pt(1, -1, ye), pt(1, 1, ye), pt(-1, 1, ye), shade(wt, 0.85)); for (const sv of [1, -1]) { const g = pt(0, sv, ye + th / 2), e = pt(sv, 0, ye + th / 2); TRIM.as('pmetal').box(g[0], g[1], g[2], 0.12, th + 0.06, ha * 2 + 0.12, rad, fascia); TRIM.box(e[0], e[1], e[2], hw * 2 + 0.12, th + 0.06, 0.12, rad, fascia); }
+    return;
+  }
   for (const sv of [1, -1]) {
     gq.quadUp(pt(-1, sv, ye + th), pt(1, sv, ye + th), pt(1, 0, ry + th), pt(-1, 0, ry + th), [0, 0, lng / 3, Math.hypot(hw, ry - ye) / 3]); TRIM.as('paint').quad(pt(-1, sv, ye), pt(1, sv, ye), pt(1, 0, ry), pt(-1, 0, ry), shade(wt, 0.85));
     const g = pt(0, sv, ye + th - 0.08), gx = g[0] + v[0] * sv * 0.05, gz = g[2] + v[1] * sv * 0.05; TRIM.as('pmetal').box(gx, g[1], gz, 0.13, 0.13, ha * 2, rad, wt);                                     // the gutter

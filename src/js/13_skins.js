@@ -45,8 +45,8 @@ void main() {
 })();
 
 const SKINS = (() => {
-  const LIST = ['brick', 'ledge', 'stucco', 'float', 'concrete', 'granite', 'lime', 'cedar', 'grain', 'block', 'tile', 'weather'], N = LIST.length, SIZE = new Float32Array(N).fill(2), on = renderer.capabilities.isWebGL2, gl = renderer.getContext();      // SIZE: how many meters wide a layer is
-  const dot = (...a) => { const t = new THREE.DataTexture2DArray(new Uint8Array(a), 1, 1, 1); t.needsUpdate = true; return t; }, U = { tSkinC: { value: on ? dot(92, 92, 92, 217) : null }, tSkinN: { value: on ? dot(128, 128, 0, 255) : null }, uSkinK: { value: 0 } };      // uSkinK: 0 not there yet, 1 there
+  const LIST = ['brick', 'ledge', 'stucco', 'float', 'concrete', 'granite', 'lime', 'cedar', 'grain', 'weather'], N = LIST.length, SIZE = new Float32Array(N).fill(2), on = renderer.capabilities.isWebGL2, gl = renderer.getContext();      // SIZE: how many meters wide a layer is
+  const dot = (...a) => { const t = new THREE.DataTexture2DArray(new Uint8Array(a), 1, 1, 1); t.needsUpdate = true; return t; }, U = { tSkinC: { value: on ? dot(92, 92, 92, 217) : null }, tSkinN: { value: on ? dot(128, 128, 0, 255) : null }, uSkinK: { value: 0 }, uSkinS: { value: SIZE } };      // uSkinK: 0 not there yet, 1 there
   const flat = a => { const t = new THREE.DataTexture(new Uint8Array(a), 1, 1, THREE.RGBAFormat); t.needsUpdate = true; return t; }, picture = (bm, srgb) => { const t = new THREE.Texture(bm); Object.assign(t, { flipY: false, minFilter: THREE.LinearMipmapLinearFilter, needsUpdate: true }); if (srgb) t.internalFormat = 'SRGB8_ALPHA8'; return t; };
   let asked = null;
   // all layers, a piece a frame (TEST.skins: at once)

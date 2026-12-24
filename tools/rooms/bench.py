@@ -3,7 +3,7 @@
 import sys, os, base64, json, struct, zlib, importlib.util
 from pathlib import Path
 HERE = Path(__file__).resolve().parent; ROOT = HERE.parent.parent; s = importlib.util.spec_from_file_location('b', ROOT / 'tools/build.py'); b = importlib.util.module_from_spec(s); s.loader.exec_module(b)
-DIRS = [Path(p) for p in os.environ.get('PACKS', '').split(':') if p] + [ROOT / 'src/data/rooms', Path('room_library/packs')]      # (the last: what is still being worked on)
+DIRS = [Path(p) for p in os.environ.get('PACKS', '').split(':') if p] + [ROOT / 'src/data/rooms'] + [Path(p).parent / 'packs' for p in [os.environ.get('ROOMLIB')] if p]      # (the last, beside the library: what is still being worked on)
 
 
 def find(name): return next((p for d in DIRS if (p := d / f'{name}.bin').exists()), None)
@@ -22,7 +22,8 @@ while todo:
     if not p: print(f'bench: {n} is not there'); continue
     L[n] = p; todo += need(p)
 extra = [n for n in ('87_kitchens', '87_print') if (ROOT / f'src/js/{n}.js').exists()]      # what is written on menus and boards
-for p in (ROOT / 'src/data/rooms').glob('font_*.bin'): L[p.stem] = p
+for g in ('font_*.bin', 'pic_*.bin'):
+    for p in (ROOT / 'src/data/rooms').glob(g): L[p.stem] = p
 game = '\n'.join(['window.TEST = Object.assign({ bake: 0.25 }, window.TEST);', 'const TOWN_DATA = {};', b.people_data(), b.rooms() if hasattr(b, 'rooms') else 'const ROOM_OWN = {};', 'let D = null, world = new THREE.Group(), TOWN = null; let ' + ', '.join(b.TOWN_EXPORTS) + ';', b.js(b.SHARED), b.js(extra), f'const BENCH_ROOM = {json.dumps(room)};', (HERE / 'bench.js').read_text(encoding='utf-8')]) + '\n'
 packs = '\n'.join(f'<script type="text/plain" id="pack:{n}">{base64.b64encode(p.read_bytes()).decode()}</script>' for n, p in L.items()); page = b.read('page.html') + '\n'
 for mark, text in (('/*{{css}}*/', '\n'.join(b.read(f'css/{n}.css') for n in b.CSS)), ('//{{loaderror}}', b.read('js/00_loaderror.js')), ('//{{game}}', game), ('<!--{{packs}}-->', packs)): page = page.replace(mark, text)

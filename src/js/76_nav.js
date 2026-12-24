@@ -18,9 +18,9 @@ const NAV = (() => {
     return { name: p.name, id: town === 'kirkland' ? p.name : town + '/' + p.name, town, k: p.k, sub, key, words: key.split(/\s+/).filter(Boolean), x: p.x, z: p.z, h: p.h, poi: p, tgt: null, far: null, air: 0 };
   });
   // the door of a place that can be entered (37_places.js) -> where it is and which way it looks, or null
-  const doorOf = pl => { const L = pl && pl.poi && TOWNS[pl.town || TOWN.id] && TOWNS[pl.town || TOWN.id].x.OPENINGS, o = L && L.find(q => q.poi === pl.poi); if (!o) return null; const f = o.room.front, g = f.gate || { a: [f.door[0], 0], b: [f.door[1], 0] }, x = (g.a[0] + g.b[0]) / 2, y = (g.a[1] + g.b[1]) / 2; return { x: o.x + o.dx * x - o.dz * y, z: o.z + o.dz * x + o.dx * y, h: o.h - Math.atan2(g.b[1] - g.a[1], g.b[0] - g.a[0]) / D2R }; };      // (a door on a slant: 87_inside.js, gate)
+  const doorOf = pl => { if (pl && pl.door) return pl.door; const L = pl && pl.poi && TOWNS[pl.town || TOWN.id] && TOWNS[pl.town || TOWN.id].x.OPENINGS, o = L && L.find(q => q.poi === pl.poi); if (!o) return null; const f = o.room.front, g = f.gate || { a: [f.door[0], 0], b: [f.door[1], 0] }, x = (g.a[0] + g.b[0]) / 2, y = (g.a[1] + g.b[1]) / 2; return { x: o.x + o.dx * x - o.dz * y, z: o.z + o.dz * x + o.dx * y, h: o.h - Math.atan2(g.b[1] - g.a[1], g.b[0] - g.a[0]) / D2R }; };      // (a door on a slant: 87_inside.js, gate)
   let places = TOWN.places = placesOf(D, TOWN.id);
-  const GROUPS = [['food', 'Restaurants'], ['cafe', 'Coffee, tea and dessert'], ['bar', 'Bars and pubs'], ['away', 'Other towns']];
+  const GROUPS = [['food', 'Restaurants'], ['cafe', 'Coffee, tea and dessert'], ['bar', 'Bars and pubs'], ['home', 'Homes'], ['away', 'Other towns']];
   const fmt = m => { const ft = m * 3.281; return ft < 500 ? Math.max(10, Math.round(ft / 10) * 10) + ' ft' : Math.max(0.1, m / 1609.34).toFixed(1) + ' mi'; };
   const feet = m => { const ft = Math.max(10, Math.round(m * 3.281 / 10) * 10); return ft < 2640 ? ft.toLocaleString('en-US') + ' ft' : (m / 1609.34).toFixed(1) + ' mi'; };   // finer steps for the list
   const el = { nav: $('nav'), i: $('navI'), a: $('navA'), b: $('navB'), pick: $('pick'), list: $('pickL'), x: $('pickX'), q: $('pickQ'), c: $('pickC'), n: $('pickN') };
@@ -255,7 +255,7 @@ const NAV = (() => {
     if (stop !== dest) { state = 'station'; planT = 1; clearRoute(); place(); banner('train', 'Take the 2 Line to ' + TOWN_INFO[stop.train].name, foot ? 'In here, and up to the platform' : 'Stop at the blue sign and press E'); return; }
     const f = [Math.sin(P.h), Math.cos(P.h)], dx = dest.x - P.x, dz = dest.z - P.z, walk = Math.hypot(dx, dz), side = f[0] * dz - f[1] * dx > 0 ? 'left' : 'right';
     state = 'arrived'; clearRoute(); if (dest.quiet) { el.nav.classList.remove('on', 'done'); shown = {}; return; }   // (a stop on a mission: the mission says what comes next)
-    const open = INSIDE.opens(dest.poi); if (open && foot) banner('pin', dest.name, 'The door is open. Walk right in.', true);
+    const open = dest.door ? INSIDE.can : INSIDE.opens(dest.poi); if (open && foot) banner('pin', dest.name, dest.say || 'The door is open. Walk right in.', true);
     else banner('pin', 'You’ve arrived at ' + dest.name, (walk > 24 ? 'It’s about ' + fmt(walk) + ' away on foot. ' : 'It’s on your ' + side + '. ') + (open ? 'F gets you out, the door is open.' : walk > 24 ? 'Look for the pink pin.' : 'Press E to pick another place.'), true);
     toast('You’ve arrived at ' + dest.name, '#1f8a4c', 3.2); chime([784, 988, 1175]);
   }

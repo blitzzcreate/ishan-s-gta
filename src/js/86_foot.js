@@ -41,7 +41,7 @@ const FOOT = (() => {
   function near(x, z) {
     NEAR.length = MET.length = 0; const gx = Math.floor(x / 6), gz = Math.floor(z / 6);
     for (let i = gx - 1; i <= gx + 1; i++) for (let k = gz - 1; k <= gz + 1; k++) { const l = OGRID.get(i + ',' + k); if (l) for (const o of l) { if (o.brk && o.brk.out) continue; if (o.pk) carNear(o.pk, o.pk.x, o.pk.z, o.pk.h * D2R, o.r + 0.27); else if (o.left) carNear(o.left, o.left.x, o.left.z, o.left.h, o.r + 0.27); else NEAR.push(o.x, o.z, Math.min(o.r, 0.45) + 0.27, 0, 0); } }
-    for (const o of DYN) if (o.car) carNear(o.car, o.car.x, o.car.z, o.car.h, o.r + 0.22); if (!TEST.nogate) for (const p of PEDS.actors()) if (p.act.on && !p.act.pup && !p.act.to && !p.kn) NEAR.push(p.x, p.z, 0.5, 0, 0);
+    for (const o of DYN) if (o.car) carNear(o.car, o.car.x, o.car.z, o.car.h, o.r + 0.22); if (!TEST.nogate) for (const p of PEDS.actors()) if (p.act.on && !p.act.pup && !p.act.to && !p.kn) NEAR.push(p.x, p.z, 0.5, 0, 0); for (const q of OUTDOORS.near(P.x, P.z)) NEAR.push(q[0], q[1], 0.36, 0, 0);
   }
   let DX = 0, DZ = 0; const offIt = (i, x, z) => { DX = x - NEAR[i]; DZ = z - NEAR[i + 1]; const a = NEAR[i + 3], b = NEAR[i + 4]; if (a || b) { const u = clamp((DX * a + DZ * b) / (a * a + b * b), -1, 1); DX -= a * u; DZ -= b * u; } return Math.hypot(DX, DZ); };      // how far a point is from one of them (DX, DZ: which way)
   function clear(x, z) { near(x, z); for (let i = 0; i < NEAR.length; i += 5) if (offIt(i, x, z) < NEAR[i + 2]) return false; return true; }

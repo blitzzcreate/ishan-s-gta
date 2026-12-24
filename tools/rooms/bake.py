@@ -21,7 +21,7 @@ LUM = np.array([0.2126, 0.7152, 0.0722], 'f4')
 
 
 # ------------------------------------------------------------------------- what the light meets
-def solid(m): q = pack.says(m); return 0 if 'glass' in q or 'flame' in q or 'glow' in q and 'color' in q else 1 if q.get('two') or q.get('alpha') else 2      # 0: light goes through; 1: opaque and thin; 2: opaque, with an inside
+def solid(m): q = pack.says(m); return 0 if 'glass' in q or 'flame' in q or 'contact' in q or 'glow' in q and 'color' in q else 1 if q.get('two') or q.get('alpha') else 2      # 0: light goes through; 1: opaque and thin; 2: opaque, with an inside
 
 
 MEAN = {}
@@ -310,11 +310,11 @@ def mark_of(K, plan, px):      # two rooms with the same mark are lit alike: wha
 
 
 if __name__ == '__main__':
-    full = bool(os.environ.get('FULL')); p = argparse.ArgumentParser(); p.add_argument('room'); p.add_argument('--px', type=float, default=28 if full else 18); p.add_argument('--spp', type=int, default=24 if full else 10); p.add_argument('--wide', type=int, default=1024); p.add_argument('--nolight', action='store_true'); p.add_argument('--again', action='store_true'); p.add_argument('-v', action='store_true'); a = p.parse_args(); t = time.time()
+    full = bool(os.environ.get('FULL')); p = argparse.ArgumentParser(); p.add_argument('room'); p.add_argument('--px', type=float, default=28 if full else 18); p.add_argument('--spp', type=int, default=24 if full else 10); p.add_argument('--wide', type=int, default=1024); p.add_argument('--nolight', action='store_true'); p.add_argument('--again', action='store_true'); p.add_argument('--look', action='store_true', help='pictures of the light, even if it has not changed'); p.add_argument('-v', action='store_true'); a = p.parse_args(); t = time.time()
     K = make.build(a.room); plan = pack.layout(K, a.px, a.wide); print('%s: %d triangles, light map %d x %d (%.0f%% used), %.1f s' % (a.room, K.count(), plan['w'], plan['h'], plan['fill'] * 100, time.time() - t), flush=True); put = B = None; got = {}
     if not a.nolight:      # what was worked out is kept: when only marks, looks, names have changed, or the way of packing, it holds
         kept = kit.LIB.parent / 'baked'; kept.mkdir(exist_ok=True); f = kept / f'{a.room}.npz'; mark = mark_of(K, plan, a.px); z = np.load(f, allow_pickle=False) if f.exists() and not a.again else None
-        if z is not None and str(z['mark']) == mark and int(z['spp']) >= a.spp: print('  (nothing that light depends on has changed since it was last worked out)')
+        if z is not None and str(z['mark']) == mark and int(z['spp']) >= a.spp: print('  (nothing that light depends on has changed since it was last worked out)'); B = Bake(K, plan) if a.look else None; B and setattr(B, 'eye', json.loads((kept / f'{a.room}.json').read_text())['eye'])
         else:
             B = light(K, plan, a.spp, a.px); np.savez(f, mark=mark, spp=a.spp, sets=list(B.done), known=B.narrow(np.repeat(B.known[..., None], 3, -1).astype('f4'))[..., 0] > 0.5, **{k + s: v.astype('f2') for k, q in B.done.items() for s, v in zip(('', '_net', '_cubes'), q)}); (kept / f'{a.room}.json').write_text(json.dumps(dict(eye=B.eye))); z = np.load(f, allow_pickle=False)      # (eye: for test pictures, kit.shot)
         sets = {str(k): tuple(z[str(k) + s].astype('f4') for s in ('', '_net', '_cubes')) for k in z['sets']}; put = lambda F: pack_light(plan, *points(K)[:2], sets, z['known'], F, got if B else None)

@@ -1,6 +1,7 @@
 # check.py <room> [--out folder] [-n 16]      builds rooms/<room>.py and says what is wrong with its plan: a seat, an order spot or a stand nobody can get to, a line of the ways that runs through a table, a passage too tight for two.
 # It also draws the plan (<room>_plan.png): solid things dark, where the player can walk white, where only one person fits yellow, what cannot be reached red; ways blue, seats green, staff orange, guests' spots violet.
 # And it says what the triangles go into: the sum of every prop, the -n greatest first.
+# And it looks around from every seat and way for surfaces that show their back: the page does not draw those.
 # Run it with the Python that has Blender in it, like make.py
 import sys, argparse, math
 from pathlib import Path
@@ -36,7 +37,7 @@ def flood(free, at):
 
 def look(K, out):
     f = K.front; xs, ys = np.arange(-K.w / 2 - 0.3, K.w / 2 + 0.3, CELL), np.arange(-0.6, K.d + 0.3, CELL); X, Y = np.meshgrid(xs, ys); D = away(K, X, Y)
-    cell = lambda x, y: (min(len(ys) - 1, max(0, round((y - ys[0]) / CELL))), min(len(xs) - 1, max(0, round((x - xs[0]) / CELL)))); door = ((f['door'][0] + f['door'][1]) / 2, 0.45)
+    cell = lambda x, y: (min(len(ys) - 1, max(0, round((y - ys[0]) / CELL))), min(len(xs) - 1, max(0, round((x - xs[0]) / CELL)))); out_ = next((m['at'] for m in K.marks if m['kind'] == 'exit' and 'at' in m), None); door = tuple(out_) if out_ else ((f['door'][0] + f['door'][1]) / 2, 0.45)      # (a home upstairs has its door elsewhere: where one goes out again)
     inside = (Y > 0.02) & (Y < K.d) & (np.abs(X) < K.w / 2); can = flood((D > WIDE) & inside, cell(*door)); two = flood((D > 0.44) & inside, cell(*door)); bad = []
     near = lambda x, y, m, r: bool((m & (np.hypot(X - x, Y - y) < r)).any()); say = bad.append
     M = {}
@@ -55,8 +56,11 @@ def look(K, out):
             a = math.atan2(s['plate'][0] - s['x'], s['plate'][1] - s['y']); d = abs((math.degrees(a) - s['h'] + 180) % 360 - 180)
             if d > 45: say(n + ': looks %d degrees past its plate' % d)
             if math.hypot(s['plate'][0] - s['x'], s['plate'][1] - s['y']) > 0.75: say(n + ': its plate is %.2f m away' % math.hypot(s['plate'][0] - s['x'], s['plate'][1] - s['y']))
-    for k in ('order', 'idle', 'mirror', 'rack', 'fridge', 'bed', 'sofa', 'closet'):
+    for k in ('order', 'idle', 'mirror', 'rack', 'fridge', 'bed', 'sofa', 'closet', 'desk', 'window'):
         for s in M.get(k, []):
+            if 'at' in s:      # (where one stands for it is what counts: a bed is wide)
+                if not near(*s['at'], can, 0.15): say('%s: where one stands for it, (%.2f, %.2f), cannot be reached' % (k, *s['at']))
+                continue
             if not near(s['x'], s['y'], can, 0.15 if k in ('order', 'idle') else 0.9): say('%s %s (%.2f, %.2f) cannot be reached' % (k, s.get('role', s.get('id', '')), s['x'], s['y']))
     segs = []
     for w in M.get('way', []):
@@ -123,5 +127,28 @@ def sums(K, n=16):      # where the triangles go: every prop with all its copies
     print('  ' + ', '.join('%s %d x %d = %.1fk' % (k, a, round(b / a), b / 1000) for k, (a, b) in L[:n]) + ', and %d more with %.1fk' % (max(0, len(L) - n), sum(b for _, (_, b) in L[n:]) / 1000)); return L
 
 
+def behind(K, rays=2600):      # the page draws one side of every surface only, Blender's pictures show both: what somebody who walks and sits here, or stands in the street before a front of its own, would see from behind is a hole in the page
+    from mathutils import Vector; from mathutils.bvhtree import BVHTree; V, F, who = [], [], []
+    for c in ('shell', 'props'):
+        for o in K.col[c].objects:
+            if o.type != 'MESH' or not len(o.data.polygons): continue
+            me = o.data; M = o.matrix_world if c == 'shell' else o.matrix_basis; k = len(V); V += [M @ v.co for v in me.vertices]; says = [__import__('json').loads(m['room']) if m and 'room' in m else {} for m in me.materials]; clear = [bool(q.get('glass') is not None or q.get('two') or q.get('alpha')) for q in says]; n = o.get('prop') or o.name.split('.')[0]
+            for p in me.polygons:
+                if clear and clear[min(p.material_index, len(clear) - 1)]: continue
+                F.append([k + i for i in p.vertices]); who.append((n, me.materials[min(p.material_index, len(me.materials) - 1)].name.split('.')[0] if me.materials else ''))
+    T = BVHTree.FromPolygons(V, F); P = [Vector((x, y, 1.62)) for m in K.marks if m['kind'] == 'way' for x, y in m['pts']] + [Vector((m['x'], m['y'], m['z'] + 0.72)) for m in K.marks if m['kind'] == 'seat']; P = P[:: max(1, len(P) // 44)]
+    if K.front.get('own'): P += [Vector((x, y, 1.6)) for y in (-3.5, -7, -13) for x in (-9, -4, 0, 4, 9)]
+    seen, back, G = {}, {}, math.pi * (3 - math.sqrt(5))
+    for c in P:
+        for i in range(rays):
+            z = 1 - 2 * (i + 0.5) / rays; r = math.sqrt(1 - z * z); d = Vector((r * math.cos(i * G), r * math.sin(i * G), z)); hit, n, j, t = T.ray_cast(c + d * 0.05, d)
+            if hit is None or t < 0.25 or c.y < 0 < hit.y and abs(c.x + d.x * -c.y / d.y) > K.w / 2: continue      # (past the ends of the front stand the walls of the town)
+            w = who[j]; seen[w] = seen.get(w, 0) + 1
+            if n.dot(d) > 0.02 and not any(m.dot(d) < 0 for _, m, _, _ in T.find_nearest_range(hit, 0.004)): back.setdefault(w, []).append(hit)      # (a thin sheet may have a second one for its other side)
+    L = sorted(((len(v), k, v) for k, v in back.items() if len(v) > 5 and len(v) > 0.02 * seen[k]), key=lambda q: -q[0])
+    for n, k, v in L[:14]: c = v[len(v) // 2]; print('  ? seen from behind: %s (%s), %d of %d looks, as at %.2f, %.2f, %.2f' % (*k, n, seen[k], *c))
+    if not L: print('  nothing is seen from behind')
+
+
 if __name__ == '__main__':
-    a = argparse.ArgumentParser(); a.add_argument('room'); a.add_argument('--out', default='.'); a.add_argument('-n', type=int, default=16); q = a.parse_args(); K = make.build(q.room); sums(K, q.n); look(K, q.out)
+    a = argparse.ArgumentParser(); a.add_argument('room'); a.add_argument('--out', default='.'); a.add_argument('-n', type=int, default=16); q = a.parse_args(); K = make.build(q.room); sums(K, q.n); look(K, q.out); behind(K)

@@ -34,11 +34,11 @@ const PLACES = (() => {
     if (p.lv) return null; const cloth = CLOTH.get(p.name); if (cloth && !p.am) return cloth; if (!p.am) return null; if (NAMED[p.name] !== undefined) return NAMED[p.name]; if (/bar|pub|lounge/.test(p.am)) return 'pub';
     const quick = p.am === 'fast_food', c = p.cu || ''; if (p.am === 'ice_cream') return 'scoop'; if (/coffee|bagel|donut|bakery|(^|;)(tea|cafe)/.test(c)) return 'cafe'; for (const [t, slow, fast] of BY) if (t.test(c)) return quick && fast ? fast : slow; return p.am === 'cafe' ? 'cafe' : quick ? 'grill' : 'steak';
   }
-  const SMALLER = { cafe: ['scoop'], grill: ['scoop'], trattoria: ['spice'], lotus: ['izakaya', 'spice'], steak: ['spice'], izakaya: ['spice', 'grill'] };      // where the building is too small for the room it should have: others that would do
+  const SMALLER = { trattoria: ['spice', 'grill'], lotus: ['izakaya', 'spice', 'grill'], steak: ['spice'], izakaya: ['spice', 'grill'], spice: ['grill'], pub: ['cafe'] }, LAST = 'scoop';      // where the building is too small for the room it should have: others that would do, and the smallest of all, before there is none
 
   // Where the fronts of a town go. D: its map, BLD: its buildings (P: the outline, outside on the right of each wall), paved: whether a spot is street
-  // -> [{ poi, kind, room, b, i: the number of the wall, s: how far along it (m) the middle of the opening is, hw: half its width, x, z: that spot, h: where the front looks, up: how high the floor is }, ...]
-  const STEP = 0.25, REACH = 7, FAR = 14;      // a front is moved along its wall by no more than that from where its name is on the map (FAR: one with a room of its own)
+  // -> [{ poi, kind, room, b, i: the number of the wall, s: how far along it (m) the middle of the room is, lo, hi: the opening, to the left and right from there, hw: half its width, x, z: that spot, h: where the front looks, up: how high the floor is }, ...]
+  const STEP = 0.25, REACH = 7, FAR = 16;      // a front is moved along its wall by no more than that from where its name is on the map (FAR: one with a room of its own, or that would find no place otherwise)
   function find(D, BLD, paved, town) {
     const by = new Map(BLD.map(b => [b.id, b])), walls = new Map(), list = [], out = [];
     for (const p of D.pois) {
@@ -61,20 +61,27 @@ const PLACES = (() => {
       for (const [a, b, p, q] of w.seg) { let t0 = 0, t1 = 1; if (Math.abs(p) < 1e-9) { if (a < u0 || a > u1) continue; } else { const e = (u0 - a) / p, f = (u1 - a) / p; t0 = Math.max(t0, Math.min(e, f)); t1 = Math.min(t1, Math.max(e, f)); } if (Math.abs(q) < 1e-9) { if (b < v0 || b > v1) continue; } else { const e = (v0 - b) / q, f = (v1 - b) / q; t0 = Math.max(t0, Math.min(e, f)); t1 = Math.min(t1, Math.max(e, f)); } if (t1 > t0 + 1e-6) return false; }
       return true;
     }
-    const spots = (q, kind) => { const R = ROOM[kind], hw = (R.front.glass[1] - R.front.glass[0]) / 2, w = q.w, res = [], b = w.b, low = Math.min(b.gf, b.h); if (w.L < hw * 2 + 0.7 || low < R.front.head + 0.2 || b.h < R.h + 0.2) return res; const dm = (R.front.door[0] + R.front.door[1]) / 2;
+    // -> [[how far off, s, the wall], ...]. A single storey that is told lower than any shop is made as high as one
+    const spots = (q, kind, w = q.w, s0 = q.s, far = 0) => { const R = ROOM[kind], hw = (R.front.glass[1] - R.front.glass[0]) / 2, res = [], b = w.b; if (w.L < hw * 2 + 0.7) return res; if ((b.lv || 1) < 2 && b.h < 3.95 && !b.shell && !(b.y0 > 0)) { b.h = 4.4; b.gf = 4.2; } if (Math.min(b.gf, b.h) < R.front.head + 0.2 || b.h < R.h + 0.2) return res; const dm = (R.front.door[0] + R.front.door[1]) / 2;
       if (!w.near) round(w);
-      for (let k = 0; k <= 2 * (ROOM_OWN[kind] ? FAR : REACH) / STEP && res.length < 16; k++) {      // (outward from where the name is, a step to one side and a step to the other)
-        const s = q.s + (k & 1 ? 1 : -1) * Math.ceil(k / 2) * STEP; if (s < hw + 0.35 || s > w.L - hw - 0.35 || w.on.some(o => o !== q && o.p.name !== q.p.name && Math.abs(o.s - s) < hw + 0.3) || !holds(w, s, R.w, R.d)) continue;
-        const a = at(w, s + dm, 0.1), e = at(w, s + dm, 2.4); if (inWay(a[0], a[1], e[0], e[1], 0.42) || [0.6, 1.4, 2.2].some(o => { const c = at(w, s + dm, o); return w.near.some(x => c[0] > x.x0 && c[0] < x.x1 && c[1] > x.z0 && c[1] < x.z1 && inPoly(c[0], c[1], x.P)); })) continue; res.push([Math.abs(s - q.s), s]);
+      for (let k = 0; k <= 2 * (far || (ROOM_OWN[kind] ? FAR : REACH)) / STEP && res.length < 16; k++) {      // (outward from where the name is, a step to one side and a step to the other)
+        const s = s0 + (k & 1 ? 1 : -1) * Math.ceil(k / 2) * STEP; if (s < hw + 0.35 || s > w.L - hw - 0.35 || w.on.some(o => o !== q && !o.kind && o.p.name !== q.p.name && Math.abs(o.s - s) < hw + 0.3) || far && w.cut.some(c => Math.abs(c.s - s) < c.hw + hw + 0.5) || !holds(w, s, R.w, R.d)) continue;
+        const a = at(w, s + dm, 0.1), e = at(w, s + dm, 2.4); if (inWay(a[0], a[1], e[0], e[1], 0.42) || [0.6, 1.4, 2.2].some(o => { const c = at(w, s + dm, o); return w.near.some(x => c[0] > x.x0 && c[0] < x.x1 && c[1] > x.z0 && c[1] < x.z1 && inPoly(c[0], c[1], x.P)); })) continue; res.push([Math.abs(s - s0), s, w]);
       } return res.sort((x, y) => x[0] - y[0]); };
-    const told = q => { const f = ROOM_OWN[q.kind] && ROOM[q.kind].front.at; if (!f || !by.get(f.b)) return null; const b = by.get(f.b), a = b.P[f.wall], c = b.P[(f.wall + 1) % b.P.length], dx = c[0] - a[0], dz = c[1] - a[1], L = Math.hypot(dx, dz), key = b.id + ':' + f.wall; let w = walls.get(key); if (!w) walls.set(key, w = { on: [], cut: [], b, i: f.wall, s: 0, L, a, dx: dx / L, dz: dz / L, h: (Math.atan2(dz, -dx) / D2R + 360) % 360 }); q.w = w; q.told = 1; return [[0, f.s]]; };      // (a copied house stands where it stands: front.at = { b: which building, wall: which of its walls, s: how far along it the middle of the room is })
-    for (const q of list) { q.at = told(q) || spots(q, q.kind); for (const k of ROOM_OWN[q.kind] ? [roomOf(q.p)].concat(SMALLER[roomOf(q.p)] || []) : SMALLER[q.kind] || []) if (!q.at.length && ROOM[k]) { const L = spots(q, k); if (L.length) { q.kind = k; q.at = L; } } }
+    const theWall = (b, i) => { const key = b.id + ':' + i; let w = walls.get(key); if (!w) { const a = b.P[i], c = b.P[(i + 1) % b.P.length], dx = c[0] - a[0], dz = c[1] - a[1], L = Math.hypot(dx, dz) || 1; walls.set(key, w = { on: [], cut: [], b, i, s: 0, L, a, dx: dx / L, dz: dz / L, h: (Math.atan2(dz, -dx) / D2R + 360) % 360 }); } return w; };
+    // the walls of the same house round the corner from where its name is on the map: [[how far off, the wall, how far along it], ...]
+    const besides = (q, far) => { const b0 = by.get(q.p.b), L = []; for (const b of b0.shell ? BLD.filter(x => x.part === b0.id) : [b0]) if (!b.y0) b.P.forEach((a, i) => { const c = b.P[(i + 1) % b.P.length], l = Math.hypot(c[0] - a[0], c[1] - a[1]); if (l < 5 || b === q.w.b && i === q.w.i) return; const w = theWall(b, i), s = clamp((q.p.x - a[0]) * w.dx + (q.p.z - a[1]) * w.dz, 0, l), d = Math.hypot(q.p.x - a[0] - w.dx * s, q.p.z - a[1] - w.dz * s); if (d < far && (far > 20 || angDiff(w.h, q.p.h) < 115)) L.push([d, w, s]); }); return L.sort((x, y) => x[0] - y[0]).slice(0, far > 20 ? 9 : 4); };
+    // where it could go otherwise, when there is nothing for it where it should be: with a room much like its own, round the corner, farther along the wall, and at last with the smallest room of all
+    const otherwise = (q, far) => { const eats = !/boutique|street/.test(q.wish), k0 = ROOM_OWN[q.wish] ? roomOf(q.p) : q.wish, kinds = [k0].concat(SMALLER[k0] || []).filter(k => ROOM[k]), A = [[0, q.w, q.s]].concat(besides(q, far)); for (const L of eats ? [kinds, [LAST]] : [kinds]) for (const [, w, s] of A) for (const k of L) { const S = spots(q, k, w, s, far); if (S.length) { q.kind = k; return S[0]; } } return null; };
+    const told = q => { const f = ROOM_OWN[q.kind] && ROOM[q.kind].front.at, b = f && by.get(f.b); if (!b) return null; q.w = theWall(b, f.wall); q.told = 1; return [[0, f.s, q.w]]; };      // (a copied house stands where it stands: front.at = { b: which building, wall: which of its walls, s: how far along it the middle of the room is })
+    for (const q of list) { q.at = told(q) || spots(q, q.kind); for (const k of ROOM_OWN[q.kind] ? [roomOf(q.p)].concat(SMALLER[roomOf(q.p)] || []) : SMALLER[q.kind] || []) if (!q.at.length && ROOM[k]) { const L = spots(q, k); if (L.length) { q.kind = k; q.at = L; } } }      // (own wall first)
     list.sort((a, b) => (b.told || 0) - (a.told || 0) || a.at.length - b.at.length || a.s - b.s);      // whoever has the least choice comes first
-    for (const q of list) {
-      const R = ROOM[q.kind], hw = (R.front.glass[1] - R.front.glass[0]) / 2, w = q.w, got = q.told ? q.at[0] : q.at.find(([, s]) => !w.cut.some(c => Math.abs(c.s - s) < c.hw + hw + 0.5)); if (!got) continue;
-      const s = got[1], c = at(w, s, 0), e = at(w, s + (R.front.door[0] + R.front.door[1]) / 2, 0.7), o = { id: q.p.name + '@' + Math.round(q.p.x) + ',' + Math.round(q.p.z), poi: q.p, kind: q.kind, wish: q.wish, room: R, b: w.b, i: w.i, s, hw, x: c[0], z: c[1], h: w.h, twin: !!q.told, up: (paved(e[0], e[1]) ? 0 : CURB) + 0.02, like: q.like, frame: frameOf(q.kind, q.p.name, q.like), dx: w.dx, dz: w.dz, a: w.a };
+    const take = (q, [, s, w]) => {
+      const R = ROOM[q.kind], hw = (R.front.glass[1] - R.front.glass[0]) / 2, c = at(w, s, 0), e = at(w, s + (R.front.door[0] + R.front.door[1]) / 2, 0.7), o = { id: q.p.name + '@' + Math.round(q.p.x) + ',' + Math.round(q.p.z), poi: q.p, kind: q.kind, wish: q.wish, room: R, b: w.b, i: w.i, s, hw, lo: R.front.glass[0], hi: R.front.glass[1], x: c[0], z: c[1], h: w.h, twin: !!q.told, up: (paved(e[0], e[1]) ? 0 : CURB) + 0.02, like: q.like, frame: frameOf(q.kind, q.p.name, q.like), dx: w.dx, dz: w.dz, a: w.a };
       o.top = o.up + R.front.head + 0.08; o.kindN = flatOf(R.front, o.frame.make); w.cut.push(o); out.push(o);
-    }
+    }, late = [];
+    for (const q of list) { const R = ROOM[q.kind], hw = (R.front.glass[1] - R.front.glass[0]) / 2, got = q.told ? q.at[0] : q.at.find(([, s, w]) => !w.cut.some(c => Math.abs(c.s - s) < c.hw + hw + 0.5)); if (got) take(q, got); else late.push(q); }
+    for (const far of [FAR, 60]) for (const q of late) if (!q.on) { const got = otherwise(q, far); if (got) { q.on = 1; take(q, got); } }      // (60: the shops inside of a mall, whose names all stand at its corners on the map)
     return out;
   }
   // Writing on a sign, the flat one on the wall (40_buildings.js) as well as what the letters of the real one are cut from (87_inside_sign.js). L: its lines; o: { x, y: the middle of the first, px: how large, sub: how large the others are beside it, k: how far apart the letters stand (parts of their size), most: how wide it may be, font: size -> font }
@@ -86,7 +93,14 @@ const PLACES = (() => {
   }
   // How long a line is in letters that are still on their way (parts of its size), so that there is room for it when they come. By the kind of letter, and how wide that lettering runs
   const RUN = { playfair: 1.03, playfairI: 0.9, cormorant: 0.98, cormorantI: 0.9, josefin: 0.94, josefinB: 0.98, oswald: 0.72, caveat: 0.86, pacifico: 0.94, slab: 1.08, mincho: 1.02, mont: 1.14, montL: 1.08, inter: 1.06, round: 1.06, anton: 0.76, bebas: 0.74, didone: 1.0, engraved: 1.22, dancing: 0.86, limel: 1.06 }, wide = (s, face) => [...s].reduce((q, c) => q + (/[iljtfI1.,'’|!:· ]/.test(c) ? 0.29 : /[mwMW&]/.test(c) ? 0.86 : /[A-Z]/.test(c) ? 0.67 : 0.53), 0) * (RUN[face] || 1);
+  // What the picture of a room behind a flat front (42_facade.js) is tinted with, so that it goes with the colors that place has: how much more or less light its walls, floor and the rest give back than those of the room the picture was taken in
+  const SHARE = { wall: 0.34, wall2: 0.12, floor: 0.20, ceil: 0.10, panel: 0.07, wood: 0.08, front: 0.05, seat: 0.04 }, lin = h => { const c = C(hex(h)); return [c.r, c.g, c.b]; };
+  function tint(o) {
+    const w = (WINDOWS.rooms || {})[o.kind], l = o.like && o.like.look, a = [0, 0, 0], b = [0, 0, 0]; if (!w || !l || o.kind !== o.wish) return [1, 1, 1];
+    for (const s in SHARE) { const q = w.slots[s]; if (!q) continue; const v = l[s], c = v === undefined ? q[1] : typeof v === 'string' ? lin(v).map((x, i) => x * q[0][i]) : lin(v.tint || v.color || '#ffffff').map((x, i) => x * ((v.lib ? WINDOWS.libs[v.lib] : q[0]) || q[0])[i]); for (let i = 0; i < 3; i++) { a[i] += SHARE[s] * c[i]; b[i] += SHARE[s] * q[1][i]; } }
+    const warm = l.warm ? lin(l.warm) : [1, 1, 1], y = warm[0] * 0.2126 + warm[1] * 0.7152 + warm[2] * 0.0722, k = Math.sqrt(l.lamps || 1); return a.map((x, i) => clamp(x / Math.max(b[i], 1e-3) * lerp(1, warm[i] / y, 0.5) * k, 0.3, 2.4));
+  }
   // the same opening, asked by whoever builds on that wall: whether something at the spot s along wall i of building b, half as wide as w, would be in it
-  const inOpening = (b, i, s, w = 0) => (b.open || []).find(o => o.i === i && Math.abs(o.s - s) < o.hw + w) || null;
-  return { ROOM, FRONTS, PANES, hex, like, wallOf, roomOf, find, inOpening, write, wide, lettered: false };      // (lettered: whether the lettering of the places has come, 87_print.js)
+  const inOpening = (b, i, s, w = 0) => (b.open || []).find(o => o.i === i && (o.span ? s > o.s + o.span[0] - w && s < o.s + o.span[1] + w : s > o.s + o.lo - w && s < o.s + o.hi + w)) || null;
+  return { ROOM, FRONTS, PANES, hex, like, wallOf, roomOf, find, inOpening, tint, write, wide, lettered: false };      // (lettered: whether the lettering of the places has come, 87_print.js)
 })();

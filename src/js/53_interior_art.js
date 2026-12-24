@@ -165,6 +165,15 @@
     for (let j = 0; j * st * 0.8 < h + s; j++) for (let i = -1; i * st < w + st; i++) { const f = list[n++ % list.length]; g.save(); g.translate((i + (j % 2) * 0.5 + 0.35 + (r() - 0.5) * 0.12) * st, h * 0.16 + j * st * 0.8 + (r() - 0.5) * s * 0.2); g.rotate((r() - 0.5) * 0.7); g.scale(s, s); F[f](g); g.restore(); }
     grain(g, w, h, r, 0.07);
   };
+  // paper for the back of a cupboard: small cones and bars on sticks in rows (the picture is 1.2 m high)
+  A.conepaper = (g, w, h, L, r) => {
+    ground(g, w, h, '#f3f2ed', r, 0.02); const u = h / 1.2, c = color(L, 'accent', '#7f8f55');
+    for (let j = 0; j < 6; j++) for (let i = -1; i * 0.3 * u < w + u; i++) {
+      const x = (i + (j % 2) * 0.5 + 0.2) * 0.3 * u, y = (j + 0.32) * 0.235 * u, s = 0.045 * u;
+      if ((i + j) % 2) { fill(g, c, () => poly(g, [[x - s * 0.62, y], [x + s * 0.62, y], [x, y + s * 1.25]])); for (const k of [-0.28, 0.12, 0.52]) line(g, '#f3f2ed', s * 0.07, () => { g.moveTo(x + s * (k - 0.5), y + s * 0.02); g.lineTo(x + s * (k + 0.16), y + s * 0.95); g.moveTo(x - s * (k - 0.5), y + s * 0.02); g.lineTo(x - s * (k + 0.16), y + s * 0.95); }); disc(g, c, x - s * 0.3, y - s * 0.22, s * 0.36); disc(g, c, x + s * 0.3, y - s * 0.22, s * 0.36); disc(g, c, x, y - s * 0.62, s * 0.36); }
+      else { fill(g, c, () => { g.moveTo(x - s * 0.42, y + s * 0.6); g.lineTo(x - s * 0.42, y - s * 0.5); g.arc(x, y - s * 0.5, s * 0.42, Math.PI, 0); g.lineTo(x + s * 0.42, y + s * 0.6); }); g.fillRect(x - s * 0.11, y + s * 0.6, s * 0.22, s * 0.55); }
+    }
+  };
   Object.assign(A, { wall_burger: mural(['burger', 'fries', 'tomato']), wall_chicken: mural(['drumstick', 'fries', 'drumstick']), wall_bowls: mural(['bowl', 'avocado', 'citrus']), wall_greens: mural(['greens', 'tomato', 'avocado', 'citrus']), wall_subs: mural(['sub', 'tomato', 'greens'], 1.05), wall_slices: mural(['slice', 'tomato', 'slice']), wall_tacos: mural(['taco', 'citrus', 'avocado']), wall_cones: mural(['cone', 'berry', 'cone', 'citrus']), wall_cups: mural(['cup', 'citrus', 'cup', 'berry']), wall_fruit: mural(['citrus', 'berry', 'avocado', 'citrus']) });
   for (const k in F) A['one_' + k] = (g, w, h, L, r) => { ground(g, w, h, color(L, 'wall2', '#f3ead6'), r); g.save(); g.translate(w / 2, h * 0.5); const s = min(w, h) * 0.36; g.scale(s, s); F[k](g); g.restore(); grain(g, w, h, r, 0.08); };      // one of them alone, as a poster
   A.drips = (g, w, h, L, r) => {      // ice cream that runs down in bands

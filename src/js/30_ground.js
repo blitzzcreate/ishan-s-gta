@@ -65,7 +65,7 @@ for (const m of [MT.far, MT.hill]) Object.assign(m.userData.surf, { uHomes: home
 addFlat(D.road.asphalt, 0, MT.asphalt, 1 / 2.7); addFlat(D.road.lot, 0, MT.lot, 1 / 2.7); addFlat(D.road.gutter, 0, MT.gutter, 1 / 3.2); addFlat(D.road.paver, 0, MT.paverRoad, 1 / 1.7);
 yield;
 const UV = { curb: 1 / 3.2, island: 1 / 3.2, walk: 1 / 3.2, paverwalk: 1 / 1.7, pave: 1 / 4.8, gravel: 1 / 2, sand: 1 / 3, dirt: 1 / 3, lawn: 1 / 2.6, park: 1 / 2.6, grass: 1 / 2.6, median: 1 / 2.6, scrub: 1 / 3, far: 1 / 2.6 };
-for (const k in UV) addFlat(k === 'far' ? D.far : D.surf[k], CURB, MT[k], UV[k]);
+for (const k in UV) addFlat(k !== 'far' ? D.surf[k] : FAR_LAKE.length ? D.far.map((p, i) => i ? p : p.concat(FAR_LAKE.map(q => q[0]))) : D.far, CURB, MT[k], UV[k]);
 // round: the upper edge turns over into the top (its normals do), so that a curb catches the light along its lip
 function wallLines(lines, y0, y1, mat, uvs, round) {
   const qb = new QB();

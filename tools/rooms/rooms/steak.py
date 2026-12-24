@@ -165,7 +165,7 @@ def kitchen(K, T, w, d, wood, brass, steel, tile, f, iron, strip, rnd, **_):    
 
 def passage(K, T, d, wood, brass, f, seat, **_):
     R, L, E = At(K, 3.6, 0, 270), At(K, 2.3, 0, 90), At(K, 2.95, d); [P.door(R, u - 0.4, u + 0.4, 2.05, wood, brass, wood, b=-0.05) for u in (-12.8, -11.5)]; P.board(E, 'art5', 0, 1.6, 0.7, 0.9, brass, frame=0.05, deep=0.04); light(E, 0, 2.18, brass, K, 0.36, 600); P.board(L, 'art6', 12.0, 1.6, 0.9, 0.6, brass, frame=0.04, deep=0.04)
-    velvet = K.mat('velvet', tint='#5a1f22', slot='curtain|seat'); A = At(K, 0, BACK - 0.07); P.curtain(A, 2.2, 2.52, 0.03, 2.42, velvet, 4, 0.045); P.curtain(A, 3.38, 3.7, 0.03, 2.42, velvet, 4, 0.045); A.pipe('rod', [(2.12, -0.05, 2.44), (3.78, -0.05, 2.44)], 0.014, brass, 10, 1); K.lamp('spot', 2.95, 11.2, 2.66, lm=560, k=2800, deg=100, soft=0.8, aim=(2.95, 11.2, 0)); K.lamp('spot', 2.95, 12.6, 2.66, lm=560, k=2800, deg=100, soft=0.8, aim=(2.95, 12.6, 0))
+    velvet = K.mat('velvet', tint='#5a1f22', slot='curtain|seat', two=1); A = At(K, 0, BACK - 0.07); P.curtain(A, 2.2, 2.52, 0.03, 2.42, velvet, 4, 0.045); P.curtain(A, 3.38, 3.7, 0.03, 2.42, velvet, 4, 0.045); A.pipe('rod', [(2.12, -0.05, 2.44), (3.78, -0.05, 2.44)], 0.014, brass, 10, 1); K.lamp('spot', 2.95, 11.2, 2.66, lm=560, k=2800, deg=100, soft=0.8, aim=(2.95, 11.2, 0)); K.lamp('spot', 2.95, 12.6, 2.66, lm=560, k=2800, deg=100, soft=0.8, aim=(2.95, 12.6, 0))
 
 
 def overhead(K, T, w, h, beam, white, brass, f, iron, **_):

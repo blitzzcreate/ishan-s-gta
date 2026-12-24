@@ -134,7 +134,7 @@ def kitchen(K, T, w, d, wood, front, marble, tile, steel, copper, iron, panel, d
     for n, x, q, zz in (('pot_stock', 0.55, 0.5, 0.95), ('pot_sauce', 0.95, 0.32, 0.95), ('pot_sauce', -0.35, 0.5, 0.95), ('pan_iron', -0.02, 0.35, 0.95)): K.put(n, x, d - q, zz, h=rnd.uniform(0, 360), solid=False)
     # flat boxes for what is taken away, big cans of tomatoes, the slips with the orders, a cloth at the stove
     pz = P.own(K, 'pizza_boxes', lambda A: [A.box('carton', -0.17 + q, -0.17 + v, i * 0.042, 0.17 + q, 0.17 + v, i * 0.042 + 0.04, K.paint(('#b58a5c', '#c39a6c')[i % 2], 0.85, name='carton'), 0.002, 0) for i in range(9) for q, v in [(K.rnd.uniform(-0.008, 0.008), K.rnd.uniform(-0.008, 0.008))]]); F.put(pz, -2.42, 0.62, 0.92, 176, solid=False); F.put(pz, -2.05, 0.66, 0.92, 183, solid=False)
-    tin = W_.name(K, 'can'); [B.put(tin, x, -0.2, zz, rnd.uniform(0, 360), solid=False) for x, zz in ((-3.2, 0.99), (-3.37, 0.99), (-3.54, 0.99))]; F.put('order_rail', 0.72, 0.29, 1.62, 0, solid=False); [F.pipe('post', [(x, 0.29, z), (x, 0.29, 1.64)], 0.008, iron, 6, 1) for x in (0.24, 1.2)]; B.put('towel_hung', 0.28, -0.84, 0.74, 180, solid=False)
+    tin = W_.name(K, 'can'); [B.put(tin, x, -0.2, zz, rnd.uniform(0, 360), solid=False) for x, zz in ((-3.2, 0.99), (-3.37, 0.99), (-3.54, 0.99))]; F.put('order_rail', 0.72, 0.29, 1.62, 180, solid=False); [F.pipe('post', [(x, 0.29, z), (x, 0.29, 1.64)], 0.008, iron, 6, 1) for x in (0.24, 1.2)]; B.put('towel_hung', 0.28, -0.84, 0.74, 180, solid=False)
     K.mark('steam', 0.55, d - 0.5, 1.3); B.pipe('rail', [(-1.1, -0.12, 2.35), (-0.85, -0.12, 2.35)], 0.008, iron, 8, 1); B.put('shelf_wall_steel', -3.6, -0.0, 1.45, solid=False); B.put('knife_strip', -4.2, 0, 1.25, solid=False); K.mark('stand', 0.3, d - 1.15, 0, 0, role='cook'); K.mark('stand', -0.75, PASS + 1.3, 0, 180, role='cook')
     Q = At(K, -3.0, PASS + 0.78, 180, 2.55); Q.pipe('rail', [(-1.0, 0, 0), (3.6, 0, 0)], 0.011, iron, 8, 1); [Q.pipe('hang', [(x, 0, 0), (x, 0, 0.55)], 0.006, iron, 6, 1) for x in (-0.9, 1.3, 3.5)]
     for x, n in ((1.55, 'pan_copper'), (1.95, 'pan_copper'), (2.32, 'pan_copper'), (2.7, 'pan_copper'), (3.1, 'pan_copper')): Q.put(n, x, -0.02, -0.24, rnd.uniform(165, 195), rnd.choice((0.8, 0.9, 1.0)), solid=False, tilt=(90, 0))
@@ -151,7 +151,16 @@ def garlic(A, K):
     c, r = K.paint('#e6dcc8', 0.6), random.Random(3); A.pipe('braid', [(0, 0, 0), (0.005, 0, -0.2), (0, 0, -0.42)], [0.006, 0.013, 0.01], K.paint('#b7a27a', 0.8), 6, 3)
     for i in range(9): z = -0.12 - i * 0.036; a = i * 2.4; A.turn('bulb', [[0.0, -0.026], [0.02, -0.018], [0.026, -0.002], [0.016, 0.014], [0.005, 0.026], [0.003, 0.036]], 0.026 * math.cos(a), 0.026 * math.sin(a), z, c, 9)
 def salami(A, K): A.pipe('string', [(0, 0, 0), (0, 0, -0.1)], 0.0015, K.paint('#d9cbb0', 0.9), 4, 1); A.turn('salami', [[0.0, -0.44], [0.02, -0.432], [0.03, -0.41], [0.033, -0.28], [0.031, -0.14], [0.02, -0.11], [0.006, -0.1]], 0, 0, 0, K.paint('#6e4236', 0.75), 12); [A.pipe('net', [(0.034 * math.cos(q), 0.034 * math.sin(q), z) for q in (0, 1.05, 2.1, 3.14, 4.19, 5.24)], 0.0012, K.paint('#d9cbb0', 0.9), 3, 1, cyclic=True) for z in (-0.17, -0.24, -0.31, -0.38)]
-def ham(A, K): A.pipe('string', [(0, 0, 0), (0, 0, -0.06)], 0.002, K.paint('#d9cbb0', 0.9), 4, 1); A.turn('ham', [[0.0, -0.72], [0.05, -0.71], [0.095, -0.65], [0.115, -0.54], [0.1, -0.4], [0.062, -0.25], [0.034, -0.14], [0.026, -0.07], [0.0, -0.05]], 0, 0, 0, K.paint('#8a5a3c', 0.6), 14)
+def ham(A, K):      # a leg of ham on a string: its bone at the top, flat from the salt it lay in, bent a little, in a net of twine
+    cord, rind, bone = K.paint('#d9cbb0', 0.9), K.paint('#74452c', 0.62), K.paint('#d8c8a8', 0.6); R = [(-0.72, 0.0), (-0.715, 0.04), (-0.68, 0.085), (-0.6, 0.118), (-0.52, 0.124), (-0.42, 0.108), (-0.32, 0.08), (-0.22, 0.05), (-0.15, 0.036), (-0.1, 0.034), (-0.085, 0.0)]
+    bend = lambda x, y, z: (x + 0.045 * math.sin(max(0, -0.1 - z) * 4.6) - 0.02, y * 0.7, z); wide = lambda z: next((r0 + (r1 - r0) * (z - z0) / (z1 - z0) for (z0, r0), (z1, r1) in zip(R, R[1:]) if z0 <= z <= z1), 0.0)
+    o = A.turn('ham', [[r, z] for z, r in R], 0, 0, 0, rind, 16)
+    for v in o.data.vertices: v.co = bend(*v.co)
+    K.tone(o, lambda x, y, z: (0.66 + 0.34 * (0.5 + 0.5 * math.sin(x * 47 + z * 19) * math.sin(z * 29 - y * 61))) * (1.0 if x < 0.03 else 0.72)); b = A.turn('bone', [[0.0, -0.1], [0.016, -0.095], [0.014, -0.075], [0.022, -0.058], [0.02, -0.044], [0.0, -0.038]], 0, 0, 0, bone, 10)
+    for v in b.data.vertices: v.co = bend(*v.co)
+    A.pipe('string', [(0, 0, 0), bend(0, 0, -0.04)], 0.002, cord, 4, 1); A.pipe('knot', [bend(0.021 * math.cos(q), 0.021 * math.sin(q), -0.072) for q in [math.pi * i / 4 for i in range(8)]], 0.003, cord, 4, 1, cyclic=True)
+    for q in range(6):
+        for tw in (1, -1): A.pipe('net', [bend((wide(z) + 0.002) * math.cos(q * math.pi / 3 + tw * (z + 0.7) * 3), (wide(z) + 0.002) * math.sin(q * math.pi / 3 + tw * (z + 0.7) * 3), z) for z in (-0.69, -0.6, -0.5, -0.4, -0.3, -0.2, -0.11)], 0.0016, cord, 3, 1)
 
 
 def oven(K, T, w, d, brick, tile, copper, iron, dark, steel, wood, rnd, **_):      # it is round, clad in small copper-colored tiles, and its mouth looks at the guests

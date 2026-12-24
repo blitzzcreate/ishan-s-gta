@@ -20,12 +20,12 @@ SRC = ROOT / 'src'
 
 # Later rules win over earlier ones, so the order matters here too.
 CSS = ['10_hud', '20_home', '25_arrive', '30_city', '32_storymap', '34_talk', '36_people',
-       '38_shop', '40_games', '50_race', '55_ride', '60_motion', '70_garage', '72_closet', '74_foot', '76_inside', '77_wares']
+       '38_shop', '40_games', '50_race', '55_ride', '60_motion', '70_garage', '72_closet', '74_foot', '76_inside', '77_dwell', '77_wares']
 
 TOWNS = ['kirkland', 'redmond', 'bellevue']
 
 # Runs once.
-SHARED = ['10_core', '12_render', '13_skins', '14_surfaces', '16_decals', '18_solid', '15_towninfo', '15_links', '20_environment', '21_around', '37_likeness', '37_places', '42_facade', '43_flora', '44_carbody', '45_carparts', '46_police',
+SHARED = ['10_core', '12_render', '13_skins', '14_surfaces', '16_decals', '17_walls', '18_solid', '15_towninfo', '15_links', '20_environment', '21_around', '36_houses', '37_likeness', '37_twins', '37_places', '37_signs', '38_frontkit', '42_facade', '43_flora', '44_carbody', '45_carparts', '46_police',
           '47_carkit', '48_carfleet', '49_human', '49_people', '49_avatar', '49_avatar_skin', '49_avatar_flesh', '49_avatar_cloth', '49_avatar_move', '49_avatar_body', '49_avatar_face', '49_avatar_head', '49_avatar_hair', '49_avatar_styles', '49_avatar_brows', '49_avatar_wear', '49_avatar_tops', '49_avatar_coats', '49_avatar_legs', '49_avatar_shoes', '49_avatar_extras', '49_avatar_looks', '49_avatar_work', '49_avatar_apron',
           '49_people_draw', '49_people_cast', '49_people_atelier',
           '53_pack', '53_interior', '53_interior_art', '53_interior_prints',
@@ -33,17 +33,17 @@ SHARED = ['10_core', '12_render', '13_skins', '14_surfaces', '16_decals', '18_so
 
 # Wrapped together in makeTownInner(), which runs once for each town. It stops after each file (a `yield` goes between
 # them), so that the loading screen stays alive while the towns are built: see 74_towns.js.
-TOWN = ['22_towncore', '24_light', '26_trim', '29_ends', '30_ground', '40_buildings', '49_furniture', '50_props', '32_meadow', '34_outskirts', '51_roofs', '52_railway',
+TOWN = ['22_towncore', '24_light', '26_trim', '29_ends', '30_ground', '40_buildings', '41_fronts', '49_furniture', '49_sidewalk', '50_props', '32_meadow', '34_outskirts', '51_roofs', '52_railway',
         '55_towncoll', '56_wreck', '70_traffic', '72_townmap']
 
 # Runs once, after the towns' code.
 GAME = ['74_towns', '75_marks', '76_nav', '78_effects', '80_hud', '85_bigmap', '85_showroom', '86_garage', '86_closet', '86_foot', '86_hunt', '86_chase',
         '86_story', '86_portrait', '86_rooms', '86_mission', '86_city', '86_side', '86_heli', '86_heat', '86_circuit', '86_circuit_stand', '86_circuit_land', '86_race', '87_arrive',
-        '87_inside_front', '87_inside_sign', '87_inside', '87_manners', '87_guests', '87_kitchens', '87_print', '87_menucard', '87_seated', '87_roomtone', '87_dine', '87_wares', '87_dwell', '87_home', '88_roadkit', '88_roadside', '88_roadway', '88_ends', '88_side_hill', '88_side_sr520', '88_side_405', '88_skyline', '88_roads', '88_roadmap', '88_cabin', '88_ride_land', '88_platform', '88_ride', '89_ready', '90_main']
+        '87_inside_front', '87_inside_sign', '87_inside', '87_twin', '87_manners', '87_guests', '87_outdoors', '87_kitchens', '87_print', '87_menucard', '87_seated', '87_roomtone', '87_dine', '87_wares', '87_dwell', '87_home', '88_roadkit', '88_roadside', '88_roadway', '88_ends', '88_side_hill', '88_side_sr520', '88_side_405', '88_skyline', '88_roads', '88_roadmap', '88_cabin', '88_ride_land', '88_platform', '88_ride', '89_ready', '90_main']
 
 # What the town files hand to the rest of the game. Each name here must be defined at the
 # top level of a TOWN file; outside those files it stands for the town in play.
-TOWN_EXPORTS = ['EDGE', 'FLEET', 'GROUNDS', 'MAPIMG', 'OGRID', 'OPENINGS', 'PEDS', 'RAIL', 'OUTER', 'SGN', 'START', 'STOPS', 'TOWN_NAME',
+TOWN_EXPORTS = ['EDGE', 'FLEET', 'GROUNDS', 'MAPIMG', 'OGRID', 'OPENINGS', 'PEDS', 'RAIL', 'OUTER', 'SGN', 'SIDEWALK', 'START', 'STOPS', 'TOWN_NAME',
                 'TRAF', 'WRECK', 'buildingAt', 'cullFar', 'cullTown', 'groundS', 'lidAt', 'ogAdd',
                 'ogDrop', 'onGrass', 'onGround', 'onGroundS', 'onRoad', 'roadAtPoint', 'sigState',
                 'townStats', 'updateRail', 'updateSignals', 'woodsAt']
@@ -103,11 +103,14 @@ def rooms():
     """The rooms made after one real place (room_x_*.bin): how large they are, and what their opening is like. The walls of the town have to be cut before the packs can be read: see 37_places.js."""
     own = {}
     for p in sorted((SRC / 'data' / 'rooms').glob('room_x_*.bin')):
+        if p.stem.endswith('_front') or not p.with_name(p.stem + '_front.bin').exists():      # (a copy is a room and an outside, each in a pack of its own)
+            continue
         b = p.read_bytes()
         raw = zlib.decompress(b[8:8 + int.from_bytes(b[4:8], 'little')], -15)
         head = json.loads(raw[4:4 + int.from_bytes(raw[:4], 'little')])
         own[p.stem[5:]] = {k: head[k] for k in ('w', 'd', 'h', 'front', 'panes', 'outline') if k in head}
-    return 'const ROOM_OWN = ' + json.dumps(own, separators=(',', ':')) + ';'
+    shots = SRC / 'data' / 'rooms' / 'windows.json'      # what goes with the pictures of the rooms as they are seen from the street (tools/rooms/windows.py)
+    return 'const ROOM_OWN = ' + json.dumps(own, separators=(',', ':')) + ';\nconst WINDOWS = ' + (shots.read_text(encoding='utf-8').strip() if shots.exists() else '{}') + ';'
 
 
 def credits():

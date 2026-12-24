@@ -45,7 +45,7 @@ bl/bin/python tools/rooms/bake.py demo
 
 This is a draft. With `FULL=1 BL_THREADS=4` in front it is the bake that counts, finer and with less noise; that takes two to four minutes with four processors to itself. It writes `src/data/rooms/room_demo.bin`, along with the surfaces and props the room needs. `--nolight` writes only the shapes and takes seconds.
 
-The light is kept in a folder `baked` beside the library. If only marks, looks or names have changed since, it isn't worked out again. `baked/look` has small pictures of the room with nothing but the mean color of each thing and its light, from the room's own cameras: the quickest way to see blotches, seams and places that are too dark.
+The light is kept in a folder `baked` beside the library. If only marks, looks or names have changed since, it isn't worked out again. `baked/look` has small pictures of the room with nothing but the mean color of each thing and its light, from the room's own cameras: the quickest way to see blotches, seams and places that are too dark (`--look` makes them again without working out the light).
 
 How it's done: everything in the room becomes one mesh, cut into pieces that are laid out flat, and Blender works out how much light reaches each dot of it. That happens three times: for the lamps, for the sky in the window, and for what the sun's patch on the floor throws back into the room. The game mixes the three by the time of day. The same is done for a net of points in the air, for people and anything else that moves, and for the six sides around each small thing. The noise a path tracer leaves is averaged away over the thing the light falls on: widely where the light changes slowly, narrowly at the edge of a shadow.
 

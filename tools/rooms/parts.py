@@ -92,7 +92,7 @@ class At:
 
     # a molding along a line in a plane: profile [[aside, out], ...]: aside to the left of the way it goes as seen from the side the plane looks to (nrm), out toward that side. Corners are mitred
     def mold(A, name, path, nrm, profile, mat, closed=False, grain=None, smooth=30, caps=True):
-        P = [Vector(p) for p in path]; Z = Vector(nrm).normalized(); n, m = len(P), len(profile); V, F = [], []; s = sum(profile[i][0] * profile[(i + 1) % m][1] - profile[(i + 1) % m][0] * profile[i][1] for i in range(m))
+        P = [Vector(p) for p in path]; Z = Vector(nrm).normalized(); n, m = len(P), len(profile); V, F = [], []; q = [tuple(v) for v in profile] + [(profile[-1][0], 0.0), (profile[0][0], 0.0)]; s = sum(q[i][0] * q[(i + 1) % (m + 2)][1] - q[(i + 1) % (m + 2)][0] * q[i][1] for i in range(m + 2))      # (closed along the wall: a crown bends both ways, its own ends tell nothing)
         if s > 1e-9 or (abs(s) <= 1e-9 and profile[-1][0] < profile[0][0]): profile = profile[::-1]      # (so that it looks away from the wall whichever way it was written down)
         for i, p in enumerate(P):
             a = (p - P[i - 1]).normalized() if (closed or i) else None; b = (P[(i + 1) % n] - p).normalized() if (closed or i < n - 1) else None; a = a or b; b = b or a; na, nb = Z.cross(a), Z.cross(b); q = (na + nb).normalized(); k = 1 / max(0.3, q.dot(na))
@@ -205,7 +205,7 @@ def panels(A, a0, a1, z0, z1, mat, cols, rows=((0.1, 0.9),), b=0.0, rail=0.09, r
 
 SKIRT = [[0, 0.014], [0.1, 0.014], [0.112, 0.006], [0.12, 0]]
 RAIL = [[0, 0], [0, 0.012], [0.012, 0.03], [0.034, 0.034], [0.044, 0.026], [0.044, 0]]      # a rail along the wall at the height of the chairs
-CROWN = [[0, 0.1], [0.012, 0.1], [0.02, 0.085], [0.05, 0.06], [0.078, 0.028], [0.09, 0.014], [0.1, 0.012], [0.1, 0]]      # up to the ceiling
+CROWN = [[0, 0], [0, 0.012], [0.01, 0.014], [0.022, 0.028], [0.05, 0.06], [0.08, 0.085], [0.088, 0.1], [0.1, 0.1]]      # up to the ceiling
 def along(A, name, a0, a1, z, prof, mat, b=0.0, grain=0): return A.mold(name, [(a0, b, z), (a1, b, z)], (0, -1, 0), prof, mat, grain=grain)      # a molding along a wall, z: its lower edge
 
 
@@ -332,13 +332,13 @@ def pendant(K, name, make, x, y, z, h, cord, r=0.004):      # a lamp on its cord
     if h - z - UP > 0.01: At(K, x, y).pipe('cord', [(0, 0, h), (0, 0, z + UP)], r, cord, 5, 1)
     At(K, x, y, 180, h).turn('rose', [[0.0, -0.024], [0.045, -0.024], [0.052, -0.016], [0.052, 0]], 0, 0, 0, cord, 14)
 
-def planks(A, name, u0, v0, u1, v1, b, mats, wide=0.11, long=(0.45, 1.5), up=False, look='front', holes=(), tones=(0.62, 1.08), back=None, seed=1):
+def planks(A, name, u0, v0, u1, v1, b, mats, wide=0.11, long=(0.45, 1.5), up=False, look='front', holes=(), tones=(0.62, 1.08), back=None, seed=1, gap=0.001):
     # boards laid one by one, each with a tone and a piece of grain of its own, joints here and there: a wall that looks to the front (u aside, v up, b how deep), or look 'down' (a ceiling) or 'up' (a floor): u aside, v into the room, b its height.
-    # up: they run along v instead of u. holes: [(u0, v0, u1, v1), ...] left open. mats: one of them for each board
+    # gap: half the joint between two rows (boards outside overlap and throw a line of shade: 0.004). up: they run along v instead of u. holes: [(u0, v0, u1, v1), ...] left open. mats: one of them for each board
     r = __import__('random').Random(seed); s0, s1, t0, t1 = (v0, v1, u0, u1) if up else (u0, u1, v0, v1); n = max(1, round((t1 - t0) / wide)); w = (t1 - t0) / n; G = [([], [], [], []) for _ in mats]; H = [(q[1], q[0], q[3], q[2]) if up else q for q in holes]
     put = (lambda s, t: (t, b, s) if up else (s, b, t)) if look == 'front' else (lambda s, t: (t, s, b) if up else (s, t, b)); flip = up != (look == 'down')
     for i in range(n):
-        a, z = t0 + i * w + 0.001, t0 + (i + 1) * w - 0.001; m = (a + z) / 2; s = s0 - r.uniform(0, long[1])
+        a, z = t0 + i * w + gap, t0 + (i + 1) * w - gap; m = (a + z) / 2; s = s0 - r.uniform(0, long[1])
         while s < s1:
             e = s + r.uniform(*long); cut = [(max(s, s0) + 0.001, min(e, s1) - 0.001)]; s = e
             for h0, k0, h1, k1 in H:
@@ -346,7 +346,9 @@ def planks(A, name, u0, v0, u1, v1, b, mats, wide=0.11, long=(0.45, 1.5), up=Fal
             for p, d in cut:
                 if d - p < 0.015: continue
                 V, F, T, U = G[r.randrange(len(mats))]; k = len(V); q = [(p, a), (d, a), (d, z), (p, z)]; V += [put(*c) for c in q]; F.append(tuple(k + j for j in ((3, 2, 1, 0) if flip else (0, 1, 2, 3)))); T += [r.uniform(*tones)] * 4; x, y = r.uniform(0, 9), r.uniform(0, 9); U += [(c[1] - a + x, c[0] - p + y) for c in q]
-    if back and not holes:      # what one sees in the joints
+    back = back or A.K.paint('#120e0b', 0.95, name='joint')      # what one sees in the joints
+    if holes and look == 'front': wall(A, name + '_back', u0, u1, v1, back, [(q[0], q[2], q[1], q[3]) for q in holes], z0=v0, b=b + 0.004, solid=False)
+    else:
         c = 0.004 * (-1 if look == 'up' else 1); q = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]; A.quad(name + '_back', [(x, b + c, y) if look == 'front' else (x, y, b + c) for x, y in (q[::-1] if look == 'down' else q)], back)
     return [A.mesh(name, V, F, m, uv=U, tone=T) for m, (V, F, T, U) in zip(mats, G) if V]
 
@@ -365,6 +367,14 @@ def slab(A, name, x0, y0, x1, y1, z0, z1, mat, seed=1, live=0.012, burnt=0.75, a
     for q in rim: x, y, _ = V[q]; V += [(x, y, z1), (x + (mid[0] - x) * 0.012, y + (mid[1] - y) * 0.012, z0)]; T += [T[q] * 0.9, T[q] * 0.55]
     for i in range(len(rim)): a, b = k + 2 * i, k + 2 * ((i + 1) % len(rim)); add((a, a + 1, b + 1, b))
     return A.mesh(name, V, F, mat, grain=along, tone=T)
+
+def reveal(A, a0, a1, c0, c1, b0, b1, mat, foot=True):      # the four sides of an opening in a wall, from b0 to b1 deep
+    q = [((a0, b0, c0), (a0, b1, c0), (a0, b1, c1), (a0, b0, c1)), ((a1, b0, c1), (a1, b1, c1), (a1, b1, c0), (a1, b0, c0)), ((a0, b0, c1), (a0, b1, c1), (a1, b1, c1), (a1, b0, c1))] + ([((a1, b0, c0), (a1, b1, c0), (a0, b1, c0), (a0, b0, c0))] if foot else []); [A.quad('reveal', v, mat) for v in q]
+def blind(A, a0, a1, c0, c1, b, frame, dark, cols=1, rows=(), wall=None, f=0.055, bar=0.045):      # a window of somebody else: frame, bars, dark glass b deep in the wall, and nothing behind it
+    reveal(A, a0, a1, c0, c1, 0, b, wall or frame); A.face('dark', a0, c0, a1, c1, b, dark)
+    for q in ((a0, c0, a1, c0 + f), (a0, c1 - f, a1, c1), (a0, c0 + f, a0 + f, c1 - f), (a1 - f, c0 + f, a1, c1 - f)): A.box('frame', q[0], b - 0.05, q[1], q[2], b - 0.002, q[3], frame, 0.004)
+    for i in range(1, cols): x = a0 + (a1 - a0) * i / cols; A.box('bar', x - bar / 2, b - 0.045, c0 + f, x + bar / 2, b - 0.002, c1 - f, frame, 0.004, caps=(0, 0))
+    for u in rows: z = c0 + (c1 - c0) * u; A.box('bar', a0 + f, b - 0.042, z - bar / 2, a1 - f, b - 0.002, z + bar / 2, frame, 0.004)
 
 def strip_light(A, a0, a1, b, c, lm, k=2800, down=True, n=None, aim=None, group='main'):      # the light of a glowing line: long thin lamps
     n = n or max(1, round((a1 - a0) / 1.6)); w = (a1 - a0) / n; t = A.deg(180)
@@ -542,7 +552,7 @@ def booth_u(A, W, D, mat, wood, dark, high=1.22, roll=0.14, seat=0.48):      # a
             u = i / k; p, v = at(L * u); c = (u * n) % 1.0; f = max(0.0, 1 - (2 * c - 1) ** 2) ** 0.6 if k == m else 0
             for j, (o, z) in enumerate(prof): V.append(p + v * (o + (bulge[j] * f if bulge else 0)) + Vector((0, 0, z)))
         for i in range(k):
-            for j in range(q - 1): F.append((i * q + j, (i + 1) * q + j, (i + 1) * q + j + 1, i * q + j + 1))
+            for j in range(q - 1): F.append((i * q + j, i * q + j + 1, (i + 1) * q + j + 1, (i + 1) * q + j))
         return A.mesh(name, V, F, mat, smooth=True, sharp=sharp)
     swept('back', [(0.17, seat - 0.02), (0.165, 0.8), (0.14, high - 0.05), (0.1, high), (0.05, high + 0.005)], mat, (0.004, 0.02, 0.018, 0.012, 0.0)); swept('seat', [(0.555, 0.33), (0.585, 0.36), (0.595, seat - 0.045), (0.575, seat - 0.012), (0.5, seat), (0.32, seat + 0.006), (0.15, seat - 0.01)], mat, (), 28)
     swept('base', [(0.53, 0), (0.53, 0.1), (0.545, 0.1), (0.545, 0.33), (0.56, 0.33)], dark, (), 28, 30); swept('shell', [(0.06, high + 0.03), (0.06, high + 0.045), (-0.012, high + 0.045), (-0.012, high + 0.012), (0, high + 0.012), (0, 0)], wood, (), 28, 30); swept('lip', [(0.06, high), (0.06, high + 0.03)], wood, (), 28)

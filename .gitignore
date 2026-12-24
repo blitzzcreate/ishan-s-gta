@@ -1,3 +1,6 @@
 index.html
 __pycache__/
 src/data/rooms/room_demo.bin
+
+# trial output of tools
+/*.txt

@@ -18,7 +18,7 @@ if (TEST.cam) $('bCam').firstChild.textContent = 'Camera: ' + CAM_NAMES[camMode]
     if (LRT.on()) { LRT.step(dt, simT); return; }   // (on the train, 88_ride.js: the town goes on without the player)
     updateSignals(simT); DYN.length = 0;
     if (TEST.keysUntil && simT > TEST.keysUntil) { for (const k in keys) keys[k] = false; TEST.keysUntil = 0; }
-    TRAF.update(dt, simT); PEDS.update(dt, simT); updateRail(dt, simT); updatePlayer(dt); PLATFORM.step(dt, simT); WRECK.update(dt); DEBRIS.update(dt); SKID.update(dt); SMOKE.update(dt); WAYS.step(dt); NAV.update(dt, simT); HUNT.update(dt); CHASE.update(dt); MISSION.update(dt); CITY.update(dt); FOOT.update(dt); INSIDE.update(dt); SEATED.update(dt); DINE.update(dt); ROOMTONE.update(dt);
+    TRAF.update(dt, simT); PEDS.update(dt, simT); updateRail(dt, simT); updatePlayer(dt); PLATFORM.step(dt, simT); WRECK.update(dt); DEBRIS.update(dt); SKID.update(dt); SMOKE.update(dt); WAYS.step(dt); NAV.update(dt, simT); HUNT.update(dt); CHASE.update(dt); MISSION.update(dt); CITY.update(dt); FOOT.update(dt); INSIDE.update(dt); DWELL.update(dt); SEATED.update(dt); DINE.update(dt); ROOMTONE.update(dt);
   }
   function simLog() { let bad = 0, mv = 0, stuck = 0; for (const c of TRAF.cars) { if (!isFinite(c.x + c.z + c.v + c.s)) bad++; if (c.v > 0.5) mv++; if (c.stuck > 15) stuck++; } console.log('SIM t=' + simT.toFixed(0) + ' player=' + P.x.toFixed(1) + ',' + P.z.toFixed(1) + ' v=' + P.v.toFixed(1) + ' cars=' + TRAF.cars.length + ' moving=' + mv + ' longstuck=' + stuck + ' bad=' + bad + ' pedsOnRoad=' + PEDS.list.filter(p => p.road).length + ' pedsWaiting=' + PEDS.list.filter(p => p.hold).length + ' nav=' + JSON.stringify(NAV.state()) + ' | ' + $('navA').textContent + ' | ' + $('navB').textContent); }
   if (TEST.simSteps) { for (let i = 1; i <= TEST.simSteps; i++) { step(1 / 30); if (i % (TEST.logEvery || 300) === 0) simLog(); } }
@@ -45,14 +45,14 @@ if (TEST.cam) $('bCam').firstChild.textContent = 'Camera: ' + CAM_NAMES[camMode]
       const away = LRT.on(); updateEnv(dt, simT, away ? camera.position.x : -P.x, away ? camera.position.z : P.z); GU.uWet.value = TOD.wet;
       if (MODE === 'drive' && !away) { LRT.signs(dt); updateHUD(dt, simT); if ((miniTick++ & 1) === 0) drawMini(); }
       else if (MODE === 'race') { updateDash(dt); if ((miniTick++ & 1) === 0) RACE.mini(); }
-      audioUpdate(); INSIDE.frame(raw); WARES.frame(raw);
+      audioUpdate(); INSIDE.frame(raw); WARES.frame(raw); DWELL.frame(raw);
       if (BIGMAP.isOpen() && frames % 3 === 0) BIGMAP.draw();
       if (MODE === 'drive' && frames % 2 === 0) BIGMAP.halfDraw(); BIGMAP.halfView();
-      if (world.visible) { cullTown(INSIDE.through()); ROADSIDE.update(Math.min(0.1, Math.max(0.001, raw)), simT); ROADSIDE.cull(); } else { GU.uLampK.value.set(0, 0, 0, 0); ROADSIDE.away(); if (!away) RACE.cull(); }
+      if (world.visible) { cullTown(INSIDE.through()); ROADSIDE.update(Math.min(0.1, Math.max(0.001, raw)), simT); ROADSIDE.cull(); SIGNWORK.update(Math.min(0.1, Math.max(0.001, raw))); } else { GU.uLampK.value.set(0, 0, 0, 0); ROADSIDE.away(); if (!away) RACE.cull(); }
       headLight(); homeK += ((MODE === 'home' ? 1 : 0) - homeK) * Math.min(1, raw * 2.5); woods(raw); draw();
     }
     if (opened && (MODE === 'home' || MODE === 'drive' && Math.abs(P.v) < 0.05) && (!window.TEST || TEST.warm)) GARAGE.ahead(raw);      // (the shaders of the garage, one at a time: 86_garage.js)
-    if (!opened && frames >= 2 && READY.ready()) { opened = true; READY.open(); FX.begin(); if (window.TEST && TEST.pick) NAV.open(); if (TEST.hide) $('load').style.display = 'none'; }
+    if (!opened && frames >= 2 && READY.ready()) { opened = true; READY.open(); FX.begin(); SKINS.load(); if (window.TEST && TEST.pick) NAV.open(); if (TEST.hide) $('load').style.display = 'none'; }
     if (frames === 3 && TEST.find) for (const t of TEST.find) console.log('FIND ' + JSON.stringify(t) + ' -> ' + JSON.stringify(NAV.find(t)) + ' | ' + $('pickN').textContent);
     if (frames === 3 && TEST.type !== undefined) NAV.find(TEST.type);
     if (frames === 3 && TEST.bigmap) { BIGMAP.open(); if (typeof TEST.bigmap === 'string') BIGMAP.select(TEST.bigmap); console.log('BIGMAP open=' + BIGMAP.isOpen() + ' labels=' + JSON.stringify(BIGMAP.labels()) + ' canvas=' + $('mapC').width + 'x' + $('mapC').height + ' info=' + $('mapI').textContent); }

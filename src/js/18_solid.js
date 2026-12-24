@@ -25,15 +25,17 @@ function wireMat() {
 // o: std() options, and see: whether it has kinds in it that can be seen through (bars, glass, mesh)
 function solidMat(o = {}) {
   const q = Object.assign({}, o), see = q.see; delete q.see; const m = std(Object.assign({ vertexColors: true, side: THREE.DoubleSide }, q)); if (see) { coverMat(m).defines.SOFT = ''; const how = Object.assign({}, m), f = ms => { m.transparent = !ms; m.depthWrite = ms; m.alphaToCoverage = ms; m.blending = ms ? how.blending : THREE.NormalBlending; }; SOFT.push(f); f(m.alphaToCoverage && GU.uCut.value < 0.1); }      // (without samples to fill it is mixed with what is behind it, which is why nothing solid belongs in the same batch)
-  const U = { tNoise: { value: TX.noise }, tConcM: { value: TX.concrete.map }, tConcN: { value: TX.concrete.nra } };
+  const U = Object.assign({ tNoise: { value: TX.noise }, tConcM: { value: TX.concrete.map }, tConcN: { value: TX.concrete.nra } }, WALL.U);
   m.onBeforeCompile = sh => {
     withGU(sh); Object.assign(sh.uniforms, U); const V = 'varying vec3 vOP; varying vec3 vON; varying vec4 vMt;\n';
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 mt;\n' + V).replace('#include <begin_vertex>', '#include <begin_vertex>\n vOP = position; vON = normal; vMt = mt;');
-    sh.fragmentShader = '#define LEAF_LIGHT sThru\n#define THRU_TINT vec3( 1.0 )\n' + sh.fragmentShader.replace('#include <common>', '#include <common>\n' + V + 'uniform sampler2D tNoise, tConcM, tConcN; uniform float uWet; float sThru = 0.0, sRo = 0.5, sMe = 0.0; vec2 sB = vec2( 0.0 ), sU;\nfloat sbar( float x, float T, float a, float w ) { float h = max( w, 1e-4 ) * 0.5, p = x + h, q = x - h; return clamp( ( floor( p / T ) * a + min( mod( p, T ), a ) - floor( q / T ) * a - min( mod( q, T ), a ) ) / ( 2.0 * h ), 0.0, 1.0 ); }')
+    sh.fragmentShader = '#define LEAF_LIGHT sThru\n#define THRU_TINT vec3( 1.0 )\n' + sh.fragmentShader.replace('#include <common>', '#include <common>\n' + V + 'uniform sampler2D tNoise, tConcM, tConcN; uniform float uWet; float sThru = 0.0, sRo = 0.5, sMe = 0.0; vec2 sB = vec2( 0.0 ), sU;\nfloat sbar( float x, float T, float a, float w ) { float h = max( w, 1e-4 ) * 0.5, p = x + h, q = x - h; return clamp( ( floor( p / T ) * a + min( mod( p, T ), a ) - floor( q / T ) * a - min( mod( q, T ), a ) ) / ( 2.0 * h ), 0.0, 1.0 ); }\n' + WALL.GLSL)
       .replace('#include <color_fragment>', `
 #include <color_fragment>
 {
- vec3 an = abs( vON ); float kd = floor( vMt.x + 0.5 ), ax = vMt.w; sRo = vMt.y / 255.0; sMe = vMt.z / 255.0; vec3 c = diffuseColor.rgb; float cv = 1.0;
+ vec3 an = abs( vON ); float kd = floor( vMt.x + 0.5 ), kw = 0.0;
+ if ( kd > 31.5 ) { kw = kd - 32.0; kd = kw < 3.5 ? 10.0 : kw < 4.5 || kw > 17.5 ? 3.0 : kw < 6.5 ? 0.0 : kw < 9.5 ? 4.0 : kw > 10.5 && kw < 14.5 ? 2.0 : kw > 16.5 ? 12.0 : 0.0; }                       // (a wall's surface: until the photographs are there, the nearest of the others)
+ float, ax = vMt.w; sRo = vMt.y / 255.0; sMe = vMt.z / 255.0; vec3 c = diffuseColor.rgb; float cv = 1.0;
  sU = an.y > max( an.x, an.z ) ? vOP.xz : an.x > an.z ? vOP.zy : vOP.xy; vec4 na = texture2D( tNoise, sU * 0.17 + 0.3 ), nb = texture2D( tNoise, sU * 1.3 ); float w = length( fwidth( vOP ) ) * 0.5 + 1e-4;
  if ( kd < 0.5 ) { c *= 0.90 + 0.16 * na.r + 0.06 * nb.g; sRo = clamp( sRo + ( na.g - 0.5 ) * 0.30 * step( 0.15, sRo ), 0.04, 1.0 ); }
  else if ( kd < 1.5 ) { vec4 z = texture2D( tNoise, sU * 4.1 ); c *= 0.86 + 0.10 * z.b + 0.18 * na.r; sRo = clamp( sRo + ( z.b - 0.5 ) * 0.14, 0.1, 1.0 ); }                          // zinc
@@ -57,7 +59,14 @@ function solidMat(o = {}) {
   float a = ( ax - 1.0 ) / 253.0 * PI, s = an.y > 0.96 || ax > 0.5 ? dot( vOP, ax < 0.5 ? vec3( 1.0, 0.0, 0.0 ) : vec3( sin( a ), 0.0, cos( a ) ) ) : dot( vOP, normalize( cross( vec3( 0.0, 1.0, 0.0 ), vON ) ) ), p = kd < 9.5 ? 0.42 : 0.13, f = fract( s / p ) - 0.5, k = clamp( p * 0.12 / w, 0.0, 1.0 );
   c *= ( 0.90 + 0.18 * na.r ) * ( kd < 9.5 ? 1.0 - 0.42 * k * smoothstep( 0.10, 0.03, abs( f + 0.06 ) ) + 0.25 * k * smoothstep( 0.05, 0.0, abs( f - 0.03 ) ) : 1.0 + 0.30 * k * sin( f * 6.2831853 ) ); }
  else { vec2 u = sU / vec2( 0.203, 0.0677 ); float row = floor( u.y ); u.x += mod( row, 2.0 ) * 0.5; vec2 e = min( fract( u ), 1.0 - fract( u ) ) * vec2( 0.203, 0.0677 ); float k = clamp( 0.012 / w, 0.0, 1.0 ), g = fract( sin( dot( floor( u ), vec2( 12.9898, 78.233 ) ) ) * 43758.5 ); c *= mix( 0.9, mix( 1.35, 0.72 + 0.42 * g, smoothstep( 0.002, 0.007, min( e.x, e.y ) ) ), k ) * ( 0.8 + 0.4 * nb.r ); }      // brick
- if ( kd < 7.5 || kd > 8.5 ) c *= 1.0 - 0.28 * smoothstep( 0.24, 0.32, vMt.y / 255.0 ) * exp( - max( vOP.y, 0.0 ) * 3.2 ) * ( 0.4 + 0.9 * nb.r );                                                                                 // dust and splashes near the ground
+ #if __VERSION__ >= 300
+ if ( kw > 0.5 ) {
+  vec3 tw = an.y > 0.94 ? vec3( 1.0, 0.0, 0.0 ) : normalize( cross( vec3( 0.0, 1.0, 0.0 ), vON ) ); vec2 mw = an.y > 0.94 ? vOP.xz : vec2( dot( vOP, tw ), vOP.y ), mx = dFdx( mw ), my = dFdy( mw );
+  if ( uSkinK > 0.0 ) { vec3 c1, n1; float r1_, m1_; skinAt( kw, mw, mx, my, max( length( mx ), length( my ) ) * 0.5 + 1e-4, diffuseColor.rgb, seedOf( diffuseColor.rgb ), c1, n1, r1_, m1_ ); c1 = wearAt( c1, mw, mx, my, an.y > 0.94 ? 9.0 : vOP.y, ax > 0.5 && an.y < 0.5 ? max( ( ax - 1.0 ) * 0.02 - vOP.y, 0.0 ) : 9.0, 0.7 ); c = mix( c, c1, uSkinK ); sRo = mix( sRo, r1_, uSkinK ); sMe = mix( sMe, m1_, uSkinK ); sU = mw; sB = n1.xy * uSkinK; }
+  else sU = mw;
+ }
+ #endif
+ if ( kw < 0.5 && ( kd < 7.5 || kd > 8.5 ) ) c *= 1.0 - 0.28 * smoothstep( 0.24, 0.32, vMt.y / 255.0 ) * exp( - max( vOP.y, 0.0 ) * 3.2 ) * ( 0.4 + 0.9 * nb.r );                                                                                 // dust and splashes near the ground
  if ( vON.y > 0.7 && kd < 6.5 ) { float dm = uWet * ( 0.4 + 0.8 * na.g ); sRo = mix( sRo, min( sRo, 0.25 ), dm * 0.7 ); c *= 1.0 - 0.18 * dm; }                                                  // what lies flat is wet
  diffuseColor.rgb = c; diffuseColor.a *= cv;
 }`)

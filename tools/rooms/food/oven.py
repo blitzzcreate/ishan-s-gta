@@ -303,6 +303,20 @@ class Dish:
         for w in (('hi', 'lo') if what == 'both' else (what,)): d.show(st, w); r.append(photo(d.sc, spp, expo))
         a = np.concatenate(r, 1); save8(a, f); say('picture', f.name); return a
 
+def contact(me):      # the soft shade a thing lays on the table it stands on: a flat ring from under its foot to 4 cm outside it, whose points say in their tone how much of the light from above still gets there (rays against the thing itself; glass holds back little). -> (V, F, tone)
+    V, F = points(me), faces(me); n = len(me.polygons); mi = np.empty(n, np.int32); me.polygons.foreach_get('material_index', mi); clear = np.array(['glass' in json.loads(m.get('room', '{}')) for m in me.materials] or [False])[mi]; T = BVHTree.FromPolygons(V.tolist(), [f[:3] if f[2] == f[3] else f for f in F.tolist()]); E = np.concatenate([V[F[:, a]] * (1 - k) + V[F[:, b]] * k for a, b in ((0, 1), (1, 2), (2, 3), (3, 0)) for k in (0.0, 0.17, 0.33, 0.5, 0.67, 0.83)]); E = E[E[:, 2] < 0.30]; q, a = np.hypot(E[:, 0], E[:, 1]), np.arctan2(E[:, 1], E[:, 0])
+    def out(sel, m, none): A = np.arange(m) / m * TAU; R = np.array([(lambda w: q[w].max() if w.any() else none)(sel & (np.abs(np.angle(np.exp(1j * (a - b)))) < math.pi / m * 1.15)) for b in A]); return A, np.maximum(R, (np.roll(R, 1) + np.roll(R, -1)) / 2 * 0.98)      # how far out it reaches, all round
+    _, R = out(q > 0, 24, 0.03); m = 16 if R.max() < R.min() * 1.25 else 24; A, R = out(q > 0, m, 0.03); _, f0 = out(E[:, 2] < E[:, 2].min() + 0.003, m, 0.02); f0 = np.minimum(np.full(m, np.median(f0)), R); see = clear.mean() > 0.25; rad = np.stack([f0 * 0.05 if see else np.maximum(f0 - 0.004, 0.004), np.maximum((f0 + R) / 2, f0), R - 0.001, R + 0.006, R + 0.018, R + 0.038]); fade = np.array([1, 1, 1, 0.94, 0.60, 0])
+    k = np.arange(72); z = np.sqrt(1 - (k + 0.5) / 72); s = np.sqrt(1 - z * z); D = np.stack([s * np.cos(k * 2.39996), s * np.sin(k * 2.39996), z], 1); W = np.stack([rad * np.cos(A), rad * np.sin(A), 0 * rad + 0.0004], 2).reshape(-1, 3); dark = np.zeros(len(W))
+    for i, p in enumerate(W):
+        if fade[i // m] == 0: continue
+        for d in D:
+            c, _, f, h = T.ray_cast(Vector(p) + Vector((0, 0, 0.0004)), Vector(d), 0.22)
+            if f is not None: dark[i] += (0.15 if clear[f] else 1.0) / (1 + (h / 0.13) ** 2)
+    dark = (dark / len(D)).reshape(rad.shape); dark = (dark * 2 + np.roll(dark, 1, 1) + np.roll(dark, -1, 1)) / 4 * fade[:, None]; return W, grid(len(rad), m, False, True), 1 - np.clip(dark * 1.12, 0, 0.92).ravel()
+def shaded(o):      # puts that ring into a finished thing, as a surface of its own that the page draws as nothing but shade
+    W, F, tone = contact(o.data); m = bpy.data.materials.get('contact') or bpy.data.materials.new('contact'); m['room'] = json.dumps(dict(contact=1)); n = np.cross(W[F[:, 2]] - W[F[:, 0]], W[F[:, 3]] - W[F[:, 1]])[:, 2].mean(); me = shape('contact', W, F if n > 0 else F[:, ::-1], [m]); me.uv_layers.new(name='uv') if 'uv' not in me.uv_layers else None; lay(me, 'tone', tone); a = me.attributes.new('piece', 'INT', 'FACE'); a.data.foreach_set('value', np.zeros(len(me.polygons), np.int32)); c = bpy.data.objects.new('contact', me); o.users_collection[0].objects.link(c); [q.select_set(False) for q in bpy.context.selected_objects]; o.select_set(True); c.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.join(); return o
+
 HEROES = 'croissant latte burger pizza pasta ramen sushi steak curry cake'.split()
 def called(full, M):      # what it is, in words, for the index (names.txt)
     T = dict([v.strip() for v in l.split('|', 1)] for l in (HERE / 'names.txt').read_text(encoding='utf-8').splitlines() if '|' in l and l[0] != '#'); n = full.removeprefix('food_'); k = next((s for s in ('_bite', '_b', '_c') if n not in T and n.endswith(s)), ''); w = T.get(n.removesuffix(k) if k else n)

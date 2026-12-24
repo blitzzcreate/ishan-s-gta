@@ -53,14 +53,18 @@ const DINE = (() => {
       for (const [m, L] of by) { const c = u.uPA.value, b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.BufferAttribute(P, 3)); b.setAttribute('normal', new THREE.BufferAttribute(N, 3)); b.setAttribute('uv', new THREE.BufferAttribute(U, 2)); b.setIndex(L); const w = std(Object.assign({ color: new THREE.Color(c[m * 4], c[m * 4 + 1], c[m * 4 + 2]), roughness: clamp(c[m * 4 + 3], 0.05, 1) }, pic ? { map: pic } : {}, glass ? { transparent: true, opacity: 0.25, depthWrite: false } : {})), h = new THREE.Mesh(b, w); h.name = q.name; h.castShadow = !glass; h.receiveShadow = true; O.add(h); }
     } one.visible = false; G.add(O); if (G.userData.level !== undefined) level(G, G.userData.level);
   }
-  // how full a glass is (0 to 1): the liquid's points above the line come down to it and draw in to the glass (liq: from how low to how high it goes, how wide it is there); ice and foam go down with it
-  function level(G, k) {
-    G.userData.level = k; const q = G.userData.liq; if (!q) return; const L = q.z0 + (q.z1 - q.z0) * Math.max(0, k), R = y => { const r = q.r; let i = 0; while (i < r.length - 2 && r[i + 1][0] < y) i++; const a = r[i], b = r[i + 1] || a; return lerp(a[1], b[1], clamp((y - a[0]) / (b[0] - a[0] || 1), 0, 1)); }, rl = R(L);
+  // how full a glass is (0 to 1): the liquid's points above the line come down to it and draw in to the glass (liq: from how low to how high it goes, how wide it is there); ice and foam go down with it.
+  // up: which way is up, seen by the glass, while it is tipped in a hand: what is in it stays level
+  const wideAt = (r, y) => { let i = 0; while (i < r.length - 2 && r[i + 1][0] < y) i++; const a = r[i], b = r[i + 1] || a; return lerp(a[1], b[1], clamp((y - a[0]) / (b[0] - a[0] || 1), 0, 1)); };
+  function level(G, k, up = null) {
+    if (!up) G.userData.level = k; const q = G.userData.liq; if (!q) return; const L = q.z0 + (q.z1 - q.z0) * Math.max(0, k), sx = up ? up.x / Math.max(0.3, up.y) : 0, sz = up ? up.z / Math.max(0.3, up.y) : 0, top = q.z1 + 0.006;
     G.traverse(m => {
-      if (!m.isMesh) return; if (/^(ice|foam|froth|crema|straw_top)/.test(m.name)) { m.position.y = Math.max(-(q.z1 - q.z0) * 0.86, L - q.z1); m.visible = !/^(foam|froth|crema)/.test(m.name) || k > 0.12; } if (m.name !== 'liquid') return;
-      const A = m.geometry.attributes.aP || m.geometry.attributes.position, n = A.itemSize, a = A.array, O = m.userData.full || (m.userData.full = a.slice()); for (let i = 0; i < O.length; i += n) { const y = O[i + 1], s = y > L ? rl / (R(y) || 1) : 1; a[i] = O[i] * s; a[i + 1] = Math.min(y, L); a[i + 2] = O[i + 2] * s; } A.needsUpdate = true; m.visible = k > 0.015;
+      if (!m.isMesh) return; if (/^(ice|foam|froth|crema|straw_top)/.test(m.name) && !up) { m.position.y = Math.max(-(q.z1 - q.z0) * 0.86, L - q.z1); m.visible = !/^(foam|froth|crema)/.test(m.name) || k > 0.12; } if (m.name !== 'liquid') return;
+      const A = m.geometry.attributes.aP || m.geometry.attributes.position, n = A.itemSize, a = A.array, O = m.userData.full || (m.userData.full = a.slice()); for (let i = 0; i < O.length; i += n) { const x = O[i], y = O[i + 1], z = O[i + 2], h = clamp(L - sx * x - sz * z, q.z0, top), s = y > h ? wideAt(q.r, h) / (wideAt(q.r, y) || 1) : 1; a[i] = x * s; a[i + 1] = Math.min(y, h); a[i + 2] = z * s; } A.needsUpdate = true; m.visible = k > 0.015;
     });
   }
+  // how far it has to be tipped for what is in it to reach the lips
+  const tipped = d => { const m = d.whole.userData, q = m.liq, h = d.vessel.h || 0.1; if (!q) return 0.62; const L = q.z0 + (q.z1 - q.z0) * (m.level === undefined ? 1 : m.level); return clamp(Math.atan2(h - L, wideAt(q.r, Math.min(h, q.z1))) + 0.06, 0.16, 0.95); };
   // steam over what is hot: a few soft wisps that rise, widen and go
   let steamMat = null; const STEAM = () => steamMat || (steamMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: { value: 0 }, uK: { value: 1 }, uN: { value: TX.noise }, uC: { value: new THREE.Color(0.5, 0.5, 0.52) } }, vertexShader: 'attribute float aI; varying vec2 vU; varying float vI; uniform float uT; void main() { vU = uv; vI = aI; float a = fract( uT * 0.17 + aI * 0.37 ); vec4 p = modelViewMatrix * vec4( 0.0, position.y * 0.20 + 0.02, 0.0, 1.0 ); p.x += ( position.x * ( 0.5 + 0.9 * position.y ) + 0.22 * sin( position.y * 4.0 + uT * 1.1 + aI * 5.0 ) * position.y ) * 0.075 + ( aI - 1.0 ) * 0.012; gl_Position = projectionMatrix * p; }', fragmentShader: 'uniform sampler2D uN; uniform float uT, uK; uniform vec3 uC; varying vec2 vU; varying float vI; void main() { float n = texture2D( uN, vec2( vU.x * 0.35 + vI * 0.31, vU.y * 0.30 - uT * 0.085 ) ).r * 0.65 + texture2D( uN, vec2( vU.x * 0.8 - vI * 0.2, vU.y * 0.7 - uT * 0.16 ) ).g * 0.35, e = smoothstep( 0.0, 0.42, vU.x ) * smoothstep( 1.0, 0.58, vU.x ) * smoothstep( 0.0, 0.16, vU.y ) * pow( 1.0 - vU.y, 1.3 ); gl_FragColor = vec4( uC, smoothstep( 0.44, 0.78, n ) * e * 0.34 * uK ); }' }));
   function steam(at) { const g = new THREE.BufferGeometry(), P = [], U = [], I = [], ix = []; for (let k = 0; k < 3; k++) for (let j = 0; j <= 6; j++) for (const s of [-1, 1]) { P.push(s, j / 6, 0); U.push((s + 1) / 2, j / 6); I.push(k); if (j < 6 && s < 0) { const a = k * 14 + j * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } } g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('aI', new THREE.Float32BufferAttribute(I, 1)); g.setIndex(ix); const m = new THREE.Mesh(g, STEAM().clone()); m.material.uniforms.uN.value = TX.noise; m.frustumCulled = false; m.renderOrder = 8; m.position.set(...at); return m; }
@@ -75,7 +79,7 @@ const DINE = (() => {
   function spot(dx, dz, r = 0.05) { const a = T.at, x = a.plate[0] + dx, z = a.plate[1] + dz, t = T.seat.table, y = a.top - T.seat.high; if (!t) return [x, y, z]; const p = toSeat(V3(t.x, 0, -t.y)); let ux = x - p[0], uz = z - p[2]; if (t.r) { const d = Math.hypot(ux, uz), most = t.r - r; if (d > most) { ux *= most / d; uz *= most / d; } } else { const k = ((t.h || 0) * D2R) - turn(), c = Math.cos(k), s = Math.sin(k); let u = ux * c - uz * s, v = ux * s + uz * c; u = clamp(u, -(t.w || 0.7) / 2 + r, (t.w || 0.7) / 2 - r); v = clamp(v, -(t.d || 0.7) / 2 + r, (t.d || 0.7) / 2 - r); ux = u * c + v * s; uz = v * c - u * s; } return [p[0] + ux, y, p[2] + uz]; }
 
   // ----------------------------------------------------------------------------- things on their way: down onto the table, into a hand and along with it. All of them are put in their place once a picture, when the figure stands or sits where it will be seen
-  const GO = new Map(), MIRROR = new THREE.Matrix4().makeScale(-1, 1, 1), _g = new THREE.Matrix4(), _p = new THREE.Matrix4(), _m = new THREE.Matrix4(), _i = new THREE.Matrix4(), _u = V3(), _s = V3(), _q = new THREE.Quaternion();
+  const GO = new Map(), MIRROR = new THREE.Matrix4().makeScale(-1, 1, 1), _g = new THREE.Matrix4(), _p = new THREE.Matrix4(), _m = new THREE.Matrix4(), _i = new THREE.Matrix4(), _u = V3(), _s = V3(), _w = V3(), _q = new THREE.Quaternion();
   const into = (o, G) => { if (o.parent === G) return; if (o.parent) G.attach(o); else G.add(o); o.scale.set(1, 1, 1); };
   function start(o, secs, more) { GO.set(o, Object.assign({ k: secs ? 0 : 1, secs: secs || 1, p: o.position.clone(), q: o.quaternion.clone() }, more)); }
   function lay(o, p, turned = 0, secs = 0) { const at = toG(p), to = new THREE.Quaternion().setFromAxisAngle(V3(0, 1, 0), -turn() + turned); into(o, T.place.G); T.things.add(o); if (secs) start(o, secs, { at, to }); else { GO.delete(o); o.position.copy(at); o.quaternion.copy(to); } return o; }
@@ -88,17 +92,24 @@ const DINE = (() => {
       own(_p); for (const [o, g] of GO) {
         if (!o.parent) { GO.delete(o); continue; } g.k = Math.min(1, g.k + dt / g.secs); let p = g.at, q = g.to; if (g.hand) { MANNERS.grip(F(), g.hand[0], g.hand[1], _g); _m.copy(_p).multiply(_g).multiply(MIRROR); if (g.hand[2]) _m.multiply(g.hand[2]); _m.premultiply(_i.copy(o.parent.matrixWorld).invert()).decompose(_u, _q, _s); p = _u; q = _q; }
         const u = ease(g.k); if (u < 1) { o.position.lerpVectors(g.p, p, u); o.quaternion.copy(g.q).slerp(q, u); } else { o.position.copy(p); o.quaternion.copy(q); if (!g.hand) GO.delete(o); }
+        const cup = o.userData.liq ? o : o.userData.cup; if (cup && cup.userData.liq && (g.hand || cup.userData.tipped)) { _w.set(0, 1, 0).applyQuaternion(_q.copy(o.getWorldQuaternion(_q)).invert()); cup.userData.tipped = _w.y < 0.9995; level(cup, cup.userData.level === undefined ? 1 : cup.userData.level, cup.userData.tipped ? _w : null); }
       }
-    } bubble(); return focus();
+    } for (const d of DISH) d.stands(T ? T.place.G : null); bubble(); return focus();
   }
 
   // ----------------------------------------------------------------------------- one dish
   const CUPS = /^(latte|espresso|tea|mug)$/, FLIP = new THREE.Matrix4().makeRotationY(Math.PI), UPRIGHT = new THREE.Matrix4().makeRotationX(Math.PI / 2);      // (what is bitten into is made with the bite away from its front: turned round it faces the mouth; upright in one fist it points up)
+  // What stands on a table darkens it round its foot: a soft disc under each dish (r: how wide the dish is, from its middle), there as long as it stands
+  let soft = null; const DISH = new Set(); function footOf(r) {
+    if (!soft) { const c = mkCanvas(128, 128), g = c.getContext('2d'), q = g.createRadialGradient(64, 64, 0, 64, 64, 64); for (const [a, k] of [[0, 1], [0.66, 1], [0.76, 0.72], [0.86, 0.30], [0.94, 0.08], [1, 0]]) q.addColorStop(a, 'rgba(0,0,0,' + k + ')'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); soft = { g: new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), m: new THREE.MeshBasicMaterial({ ...OVER, color: 0x000000, map: texFrom(c), opacity: 0.45 }) }; }
+    const q = new THREE.Mesh(soft.g, soft.m); q.scale.setScalar(r * 1.35); q.position.y = 0.0006; q.castShadow = q.receiveShadow = false; q.renderOrder = 1; q.userData.set = 1; return q;
+  }
   class Dish {
     constructor(it) {
-      this.it = it; this.n = 0; this.of = it.bites; this.how = it.how; const f = it.food, id = 'food_' + f, has = n => typeof PACKS !== 'undefined' && PACKS && PACKS.has && PACKS.has('prop_' + n); this.G = new THREE.Group(); this.whole = thing(id, it.tint); this.G.add(this.whole); this.now = this.whole; this.up = 0;
+      this.it = it; this.n = 0; this.of = it.bites; this.how = it.how; const has = n => typeof PACKS !== 'undefined' && PACKS && PACKS.has && PACKS.has('prop_' + n), f = it.food === 'soda' && it.tint && it.tint.liquid === '#eef2f2' && has('food_sparkling') ? 'sparkling' : it.food, id = 'food_' + f; this.G = new THREE.Group(); this.whole = thing(id, it.tint); this.G.add(this.whole); this.G.userData.cup = this.whole; this.now = this.whole; this.up = 0;
       if (this.how !== 'drink') { this.half = thing(id + '_b', it.tint); this.last = thing(id + '_c', it.tint); this.bite = thing(id + '_bite', it.tint); }
-      else { if (CUPS.test(f) && has(id + '_saucer')) { this.saucer = thing(id + '_saucer'); this.G.add(this.saucer); this.up = 0.008; this.whole.position.y = this.up; } if (f === 'tea' && has('food_tea_pot')) this.pot = thing('food_tea_pot'); }
+      else { if (CUPS.test(f) && has(id + '_saucer')) { this.saucer = thing(id + '_saucer'); this.G.add(this.saucer); this.up = this.saucer.userData.top || 0.008; this.whole.position.y = this.up; } if (f === 'tea' && has('food_tea_pot')) this.pot = thing('food_tea_pot'); }
+      { const m = this.meta, s = m.size || [0.08, 0.08, 0.1]; this.foot = footOf(this.saucer ? (this.saucer.userData.size || [0.15])[0] / 2 : this.how === 'drink' ? Math.max(s[0], s[1]) * 0.46 : m.plate || Math.max(s[0], s[1]) / 2 || 0.12); this.foot.visible = false; this.G.add(this.foot); DISH.add(this); }
       if (it.hot) { this.steam = steam([0, this.how === 'drink' ? 0.075 : 0.045, 0]); (this.how === 'drink' ? this.whole : this.G).add(this.steam); } this.warm = 1;
     }
     get done() { return this.n >= this.of; }
@@ -113,7 +124,9 @@ const DINE = (() => {
     looks(held = 0) { if (this.how === 'drink') return; const m = this.meta, P = m.pieces, u = Math.min(1, (this.n + held) / this.of); if (P && P.length) eatOff(this.whole, Math.round(P.length * u)); this.show(u >= 1 ? this.last : u >= 0.5 && !(P && P.length) ? this.half : this.whole); if (this.steam) this.steam.visible = u < 1; }
     // where the next bite is, seen from the middle of the plate: with pieces the next one of them, else here and there on it, toward the eater
     next() { const m = this.now.userData, P = this.meta.pieces; if (P && P.length) { const q = P[Math.min(P.length - 1, Math.floor(this.n / this.of * P.length))]; return [q.at[0], q.at[2] || 0.02, q.at[1] || 0]; } if (this.how === 'hand') return [0, 0.035, 0]; const r = mulberry(9 + this.n * 31 + Math.floor(hashStr(this.it.name) * 1e5)), R = (m.plate || this.meta.plate || 0.10) * 0.42, a = r() * 6.28; return [Math.cos(a) * R * 0.8, this.how === 'fork' ? 0.022 : 0.03, -Math.sin(a) * R * 0.55 - R * 0.25]; }
-    free() { for (const o of [this.whole, this.half, this.last, this.bite, this.saucer, this.pot, this.G]) if (o) away(o); }
+    // (whether it stands: not in anybody's hand, nor on its way)
+    stands(G) { const w = o => { const q = GO.get(o); return q && !(q.at && o.position.y - q.at.y < 0.01); }; this.foot.visible = this.G.parent === G && !w(this.G) && (this.how !== 'drink' || !!this.saucer || this.whole.parent === this.G && !w(this.whole)); }
+    free() { DISH.delete(this); for (const o of [this.whole, this.half, this.last, this.bite, this.saucer, this.pot, this.G]) if (o) away(o); }
   }
 
   // ----------------------------------------------------------------------------- words: a line over the head of whoever speaks, the player's own at the foot of the picture
@@ -185,7 +198,14 @@ const DINE = (() => {
   // ---- being served
   const COURSE = { drink: 0, first: 1, main: 2, sweet: 3 }, WATER = { name: 'Water', food: 'water', tint: null, course: 'drink', hot: false, how: 'drink', bites: 7, make: 2, price: 0, gift: true };
   const dish = it => { const d = new Dish(it); d.tab = T.tab; return d; };
-  function* coming(s, to, most = 25) { let there = false; if (!s || s.gone) return; s.go(to || seat(), undefined, () => { there = true; }); yield till(() => there || T.skip || s.gone, most); }
+  // where somebody stands who serves them: beside them at the table, on the side the camera is not, if nothing stands there and nobody sits there; else a little behind; else where one gets to the seat
+  function beside() {
+    const m = seat(), h = turn(), R = people() && GUESTS.rooms && GUESTS.rooms.get(T.place), gap = R && R.solid && R.solid.gap ? R.solid.gap : () => 1, others = T.place.marks('seat').filter(q => q !== m), pl = T.at.plate; let best = null;
+    for (const [a, b, c] of [[0.66, 0.20, 0], [0.60, -0.12, 0.2], [0.48, -0.46, 0.5]]) for (const k of [SEATED.side, -SEATED.side]) { const x = m.x + Math.cos(h) * a * k + Math.sin(h) * b, y = m.y - Math.sin(h) * a * k + Math.cos(h) * b, w = c + (k === SEATED.side ? 0 : 0.25); if (gap(x, y) < 0.20 || others.some(q => Math.hypot(q.x - x, q.y - y) < 0.46) || best && best.w <= w) continue; const dx = m.x + Math.cos(h) * pl[0] + Math.sin(h) * pl[1] - x, dy = m.y - Math.sin(h) * pl[0] + Math.cos(h) * pl[1] - y; best = { w, p: [x, y], h: Math.atan2(dx, dy) / D2R }; }
+    return best;
+  }
+  const comes = (s, then) => { const b = beside(); if (b) s.go(b.p, b.h, then); else s.go(seat(), undefined, then); };
+  function* coming(s, most = 25) { let there = false; if (!s || s.gone) return; comes(s, () => { there = true; }); yield till(() => there || T.skip || s.gone, most); }
   function* serve() {
     const s = T.server = server('server', 'host', 'bartender', 'cashier'); T.stage = 'order'; if (s) s.look('player'); yield* coming(s); if (!T) return;
     if (!T.skip) { say(s, pickOf(['What can I get you?', 'All set? What’ll it be?', 'Have you decided?', 'Hi, I’m ' + T.who + '. What would you like?'], 'q' + T.poi.name + T.table)); yield slept(1.5); if (!T) return; if (s) s.note(true); you(asks()); yield slept(2.6); if (!T) return; if (s) s.note(false); say(s, pickOf(['Good choice. Coming right up.', 'Lovely. I’ll put that in.', 'Great. Give us a few minutes.', 'You got it.'], 'ok' + T.poi.name + T.order.length)); if (s) s.nod(); yield slept(0.6); if (!T) return; }
@@ -206,7 +226,7 @@ const DINE = (() => {
   // somebody brings a dish and puts it down; if nobody can, or the player does not want to wait, it is there a moment later. What is farther in than an arm reaches is put down at the edge and pushed over
   const near = (s, v) => { const p = roomly(v), a = s.at, dx = p[0] - a[0], dy = p[1] - a[1], d = Math.hypot(dx, dy), k = Math.min(1, 0.74 / d); return [a[0] + dx * k, a[1] + dy * k, p[2]]; };
   function* bring(d, p, line, how) {
-    const s = T.server, v = toG(p), G = d.G; if (s && !s.gone && !T.skip) { let there = false, put = false; T.place.G.add(G); T.things.add(G); s.carry(G, how || d.grip, d.how === 'drink' ? d.vessel : undefined); s.go(seat(), undefined, () => { there = true; }); yield till(() => there || T.skip || s.gone, 25); if (T && !T.skip) { s.put(near(s, v), () => { put = true; }); if (line) say(s, line); yield till(() => put || T.skip, 5); } if (T && !put) { s.carry(null); if (T.skip) { let done = false; later(() => { done = true; }); yield till(() => done, 2); } } }
+    const s = T.server, v = toG(p), G = d.G; if (s && !s.gone && !T.skip) { let there = false, put = false; T.place.G.add(G); T.things.add(G); s.carry(G, how || d.grip, d.how === 'drink' ? d.vessel : undefined); comes(s, () => { there = true; }); yield till(() => there || T.skip || s.gone, 25); if (T && !T.skip) { s.put(near(s, v), () => { put = true; }); if (line) say(s, line); yield till(() => put || T.skip, 5); } if (T && !put) { s.carry(null); if (T.skip) { let done = false; later(() => { done = true; }); yield till(() => done, 2); } } }
     else { let done = false; later(() => { done = true; }); yield till(() => done, 2); } if (!T) return;
     lay(G, p, 0, G.parent ? 0.45 : 0); if (d.pot) lay(d.pot, spot(0.27, 0.16, 0.08)); hit(d.how === 'drink' ? 'glass' : 'plate', 0.9);
   }
@@ -239,7 +259,7 @@ const DINE = (() => {
   function sink(d) { d.from = d.whole.userData.level === undefined ? 1 : d.whole.userData.level; d.to = Math.max(0, 1 - d.n / d.of); d.sink = 0; }
   function* sipping() {
     const d = drinkOf(), f = F(); if (!d) return; if (T.fist) yield* putDown(); if (!T) return; const p = toSeat(d.G.position), v = d.vessel, m = p[0] < T.at.plate[0] - 0.05 && v.with !== 'ear' ? -1 : 1, cup = d.whole, [end, wait] = done(); T.act = 'sip';
-    MANNERS.act(f, 'sip', { ...v, at: [p[0], p[1] + d.up, p[2]], m, on: w => { if (!T) return; if (w === 'take') { into(cup, T.place.G); grasp(cup, m, v.with, null, 0.12); hit('take', 0.5); } else if (w === 'mouth') { d.n++; sink(d); tasted(d); hit('sip', 0.8); } else if (w === 'put') { stood(d); hit(d.saucer ? 'saucer' : 'glass', 0.7); } else if (w === 'done') end(); } }); yield wait; if (!T) return; if (cup.parent !== d.G) stood(d); if (T.carried && !drinkOf() && !T.plates.some(q => !q.done)) T.phase = 'done';
+    MANNERS.act(f, 'sip', { ...v, tilt: tipped(d), at: [p[0], p[1] + d.up, p[2]], m, on: w => { if (!T) return; if (w === 'take') { into(cup, T.place.G); grasp(cup, m, v.with, null, 0.12); hit('take', 0.5); } else if (w === 'mouth') { d.n++; sink(d); tasted(d); hit('sip', 0.8); } else if (w === 'put') { stood(d); hit(d.saucer ? 'saucer' : 'glass', 0.7); } else if (w === 'done') end(); } }); yield wait; if (!T) return; if (cup.parent !== d.G) stood(d); if (T.carried && !drinkOf() && !T.plates.some(q => !q.done)) T.phase = 'done';
   }
   function stood(d) { into(d.whole, d.G); start(d.whole, 0.12, { at: V3(0, d.up, 0), to: new THREE.Quaternion() }); }      // the cup, back on its saucer
   // the first taste of something they have ordered: from now on they have eaten there
@@ -250,7 +270,7 @@ const DINE = (() => {
   function* bringCheck() {
     const s = T.server || (T.server = server('server', 'host', 'bartender', 'cashier')); if (s) s.look('player'); you('Could I have the check, please?'); if (T.fist) yield* putDown(); yield slept(1.6); if (!T) return; const poi = T.poi, home = TOWN_INFO[T.place.town || 'kirkland'], what = { items: T.order, who: T.who, table: T.table, town: home ? home.name : 'Kirkland', free: free(), tax: TAX, no: Math.floor(time) }; if (s) { s.nod(); s.home(); } yield slept(3.2); if (!T) return;
     const c = PRINT.check(poi, what), G = new THREE.Group(), tray = thing('check_tray_open'), paper = new THREE.Mesh(new THREE.PlaneGeometry(c.w, c.h, 1, 12), new THREE.MeshStandardMaterial({ map: texFrom(c.canvas, { aniso: 8 }), roughness: 0.7, emissive: 0xffffff, emissiveIntensity: 0.05 })); { const A = paper.geometry.attributes.position; for (let i = 0; i < A.count; i++) { const v = A.getY(i) / c.h; A.setZ(i, 0.010 * Math.pow(Math.max(0, v + 0.05), 2) * 4 + 0.012 * Math.pow(Math.max(0, -v - 0.25), 2) * 6); } paper.geometry.computeVertexNormals(); } paper.rotation.x = -Math.PI / 2; paper.position.y = 0.0085; paper.receiveShadow = true; paper.material.emissiveMap = paper.material.map; G.add(tray, paper); T.bill = { G, c, what, paper, pen: null }; if (T.plate) { const d = T.plate; if (d.G.parent === T.place.G) { const q = toSeat(d.G.position); lay(d.G, [q[0] - 0.16, q[1], q[2] + 0.12], 0, 0.6); } T.plate = null; }      // (what is still on the table is moved aside)
-    const p = spot(-0.02, 0.02, 0.11); if (s && !T.skip) { let there = false, put = false; T.place.G.add(G); s.carry(G, 'card'); s.go(seat(), undefined, () => { there = true; }); yield till(() => there || T.skip, 20); if (!T) return; if (!T.skip) { s.put(near(s, toG(p)), () => { put = true; }); say(s, free() ? 'This one’s on the house.' : pickOf(['No rush at all.', 'Whenever you’re ready.', 'Here you are. Take your time.'], 'b' + poi.name)); yield till(() => put || T.skip, 5); } if (T && !put) s.carry(null); } if (!T) return;
+    const p = spot(-0.02, 0.02, 0.11); if (s && !T.skip) { let there = false, put = false; T.place.G.add(G); s.carry(G, 'card'); comes(s, () => { there = true; }); yield till(() => there || T.skip, 20); if (!T) return; if (!T.skip) { s.put(near(s, toG(p)), () => { put = true; }); say(s, free() ? 'This one’s on the house.' : pickOf(['No rush at all.', 'Whenever you’re ready.', 'Here you are. Take your time.'], 'b' + poi.name)); yield till(() => put || T.skip, 5); } if (T && !put) s.carry(null); } if (!T) return;
     lay(G, p, 0, 0.35); hit('tray', 0.7); if (s) s.home(); yield 0.35; if (!T) return; T.phase = 'check'; T.tip = free() ? 0 : 2; SEATED.glide(1.0);
   }
   const TIPS = [0, 18, 20, 22], due = () => { const s = total(), t = Math.round(s * TAX * 100) / 100, tip = free() ? 0 : Math.round(s * TIPS[T.tip]) / 100; return { tip, all: Math.round((s + t + tip) * 100) / 100 }; };
@@ -262,7 +282,7 @@ const DINE = (() => {
       b.pen = thing('pen'); grasp(b.pen, 1, 'pen'); MANNERS.hold(f, 1, 'pen'); const line = (k, x) => { const y = b.c.line(k); return toSeat(V3((x - 0.5) * b.c.w, 0.012, (y - 0.5) * b.c.h).applyQuaternion(b.G.quaternion).add(b.G.position)); }, write = function* (k, secs, then) { const t0 = time; while (T && time < t0 + secs) { const u = (time - t0) / secs, p = line(k, lerp(0.38, 0.78, u)); p[1] += 0.004 + 0.003 * Math.abs(Math.sin(u * 26)); MANNERS.reach(f, 1, p, { what: 'pen' }); if (Math.random() < 0.12) hit('pencil', 0.35); yield 0; } if (T) then(); };
       if (T.tip) yield* write('tip', 1.0, () => reprint({ tip })); else reprint({ tip: '—' }); if (!T) return; yield* write('sum', 1.0, () => reprint({ total: all })); if (!T) return; yield* write('sign', 1.1, () => reprint({ signed: AVATAR.me.name || 'You' })); if (!T) return; MANNERS.reach(f, 1, null); MANNERS.hold(f, 1, null); lift(b.pen);
     }
-    if (!free() && !CITY.spend(all, 'Dinner at ' + T.menu.short)) { T.paying = false; return; } T.paid = true; T.phase = 'done'; SEATED.glide(1.1); hit(free() ? 'yes' : 'till', 0.8); yield 0.8; if (!T) return; const s = T.server; yield* coming(s, null, 12); if (!T) return; say(s, pickOf(late() ? ['Thank you so much. Have a good night.', 'Thanks for coming in. Good night.'] : ['Thank you so much. Have a good one.', 'Thanks for coming in. See you soon.'], 'bye' + T.poi.name)); if (s && T.bill) { let got = false; s.take(T.bill.G, () => { got = true; }, 'card'); yield till(() => got, 4); } if (T) release();
+    if (!free() && !CITY.spend(all, T.menu.short)) { T.paying = false; return; } T.paid = true; T.phase = 'done'; SEATED.glide(1.1); hit(free() ? 'yes' : 'till', 0.8); yield 0.8; if (!T) return; const s = T.server; yield* coming(s, 12); if (!T) return; say(s, pickOf(late() ? ['Thank you so much. Have a good night.', 'Thanks for coming in. Good night.'] : ['Thank you so much. Have a good one.', 'Thanks for coming in. See you soon.'], 'bye' + T.poi.name)); if (s && T.bill) { let got = false; s.take(T.bill.G, () => { got = true; }, 'card'); yield till(() => got, 4); } if (T) release();
   }
 
   // ----------------------------------------------------------------------------- at a counter: said, paid, made, taken along
@@ -301,7 +321,7 @@ const DINE = (() => {
   const sips = () => C && !C.tray ? C.L.filter(q => q.how !== 'plate' && !q.d.saucer) : [];
   function swig() {
     const L = sips(), q = L.find(q => !q.d.done), f = F(); if (!C || time < C.busy) return; if (!q) { hit('bin', 0.7); drop(); return; } const d = q.d; C.busy = time + 3.4;
-    MANNERS.act(f, 'sip', { ...d.vessel, with: q.how, m: q.m, on: w => { if (!C) return; if (w === 'mouth') { d.n++; if (d.how === 'drink') sink(d); else { d.bite.scale.setScalar(1 - 0.36 * d.n / d.of); if (d.done) d.G.visible = false; } tasted(d); hit(d.how === 'drink' ? 'sip' : 'crisp', 0.7); } else if (w === 'done') { C.busy = 0; if (d.done && d.how !== 'drink') { d.free(); C.L = C.L.filter(o => o !== q); if (!C.L.length) drop(); } } } });
+    MANNERS.act(f, 'sip', { ...d.vessel, with: q.how, tilt: d.how === 'drink' ? tipped(d) : 0.5, m: q.m, on: w => { if (!C) return; if (w === 'mouth') { d.n++; if (d.how === 'drink') sink(d); else { d.bite.scale.setScalar(1 - 0.36 * d.n / d.of); if (d.done) d.G.visible = false; } tasted(d); hit(d.how === 'drink' ? 'sip' : 'crisp', 0.7); } else if (w === 'done') { C.busy = 0; if (d.done && d.how !== 'drink') { d.free(); C.L = C.L.filter(o => o !== q); if (!C.L.length) drop(); } } } });
   }
   // down onto the table with it, before they sit down themselves: turned to the table, one hand after the other
   function* setDown(c, next) {
@@ -314,7 +334,7 @@ const DINE = (() => {
 
   // ----------------------------------------------------------------------------- every frame, on top of the seat's own pose: what the hands hold and where they are
   function gazeAt() {               // where the eyes go, when what the hands do does not want them: to whoever speaks to them, onto the page, down onto the check
-    if (!T) return null; const w = said && said.who || (T.phase === 'wait' || T.stand) && T.server, f = w && w.face && !w.gone ? w.face() : null; if (T.phase === 'menu' && T.card) return toSeat(T.card.G.position); if (T.phase === 'check' && T.bill) return toSeat(T.bill.G.position); if (f) { const q = toSeat(V3(f[0], f[2], -f[1])); return Math.hypot(q[0], q[2]) < 4 ? q : null; } return null;
+    if (!T) return null; const w = said && said.who || (T.phase === 'wait' || T.stand) && T.server, f = w && w.face && !w.gone ? w.face() : null; if (T.phase === 'menu' && T.card) return toSeat(T.card.G.position); if (T.phase === 'check' && T.bill) return toSeat(T.bill.G.position); if (f) { const q = toSeat(V3(f[0], f[2], -f[1])), d = Math.hypot(q[0], q[2]); if (d > 4 || q[2] < 0 && Math.abs(q[0]) < 0.3) return null; return q[2] < 0.35 * Math.abs(q[0]) ? [q[0], (q[1] - 0.8) * 0.7 + 0.8, 0.35 * Math.abs(q[0])] : q; } return null;      // (as far round as a neck goes)
   }
   function pose(f, dt) {
     if (!T) return; T.at = SEATED.at; T.at.full = !!T.plate; T.eyes = MANNERS.eyes(f); if (T.wants) openMenu();      // (full: hands rest beside the plate, not on it)

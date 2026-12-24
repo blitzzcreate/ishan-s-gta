@@ -9,6 +9,7 @@
 //   SEATED.on(), SEATED.state    '' 'walk' 'before' 'down' 'sit' 'up'
 //   SEATED.pt(x, y, z)           a point as whoever sits there sees it (x to their right, y up from the seat, z ahead) -> [x, y, z] in the town (y: height)
 //   SEATED.glide(secs)           the camera goes over to whatever is wanted next in so many seconds, from where it is now
+//   SEATED.side                  on which side of them the camera is not: 1 to their right (there is room for whoever serves), -1 to their left
 //   SEATED.view                  { k: 0 over the shoulder, 1 their own eyes, 2 from across the table, a, b: turned by hand, zoom }
 //   SEATED.update(dt), SEATED.cam(dt)      each step, and once a picture
 // =====================================================================================
@@ -92,5 +93,5 @@ const SEATED = (() => {
   addEventListener('wheel', e => { if (!mine(e)) return; view.zoom = clamp(view.zoom * Math.exp(-clamp(e.deltaY, -120, 120) * 0.0014), 0.7, 2.2); }, { passive: true });
   for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, () => { if (view.drag) { view.drag = null; document.body.classList.remove('looking'); } });
   if (typeof INSIDE !== 'undefined' && INSIDE) INSIDE.on('close', p => { if (S.state && S.seat.place === p) drop(); });
-  return { mark, sit, up, drop, pt, glide, view, update, cam, key, next, NAMES, on: () => !!S.state, get state() { return S.state; }, get seat() { return S.seat; }, get at() { return S.at; }, get now() { return now; }, S };
+  return { mark, sit, up, drop, pt, glide, view, update, cam, key, next, NAMES, on: () => !!S.state, get state() { return S.state; }, get seat() { return S.seat; }, get at() { return S.at; }, get now() { return now; }, get side() { return -flip; }, S };
 })();

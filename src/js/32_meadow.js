@@ -87,7 +87,7 @@ const MEADOW = yield* (function* () {
   }
 
   // ----------------------------------------------------------------------------- beds, medians, vacant lots, and along the foot of walls
-  yield; const all = [], r = mulberry(7321), F = FLORA.by, TINT = { fern: [0x8aa05a, 0x7c9450, 0x94a862], tuft: [0x6c6846, 0x59633c, 0x726c4c], shrub: [0x5f7d46, 0x6b8a4e, 0x54723f], bloom: [0x6f8c50, 0x7a9458] }, near = (x, z, L, q) => L.some(p => Math.abs(p[0] - x) < q && Math.abs(p[1] - z) < q), PTS = D.trees.map(t => [t[0], t[1]]);
+  yield; const all = [], r = mulberry(7321), F = FLORA.by, TINT = { fern: [0x6c8446, 0x5f763c, 0x768c50], tuft: [0x6c6846, 0x59633c, 0x726c4c], shrub: [0x4f6636, 0x5a7040, 0x465c32], bloom: [0x566c38, 0x5c7240], hedge: [0x43552f, 0x3b4c2b, 0x4a5a31] }, near = (x, z, L, q) => L.some(p => Math.abs(p[0] - x) < q && Math.abs(p[1] - z) < q), PTS = D.trees.map(t => [t[0], t[1]]);
   const trunk = new Map(); for (const p of PTS) { const k = Math.floor(p[0] / 8) + ',' + Math.floor(p[1] / 8); (trunk.get(k) || trunk.set(k, []).get(k)).push(p); } const byTree = (x, z) => { for (let i = -1; i < 2; i++) for (let k = -1; k < 2; k++) if (near(x, z, trunk.get((Math.floor(x / 8) + i) + ',' + (Math.floor(z / 8) + k)) || [], 0.55)) return true; return false; };
   const plant = (x, z, name, w, h) => { const k = F[name], t = TINT[name]; all.push({ x, z, k, c: col(t[Math.floor(r() * t.length)]), m: mtx(x, CURB - 0.02, z, r() * 6.283, w, h, w) }); };
   const some = (x, z, clumps) => { const q = hashStr(Math.floor(x / clumps) + ',' + Math.floor(z / clumps) + 'bed'), v = 0.8 + 0.45 * r(); if (q < 0.34) plant(x, z, 'fern', v, v); else if (q < 0.62) plant(x, z, 'tuft', v * 0.85, v * 0.9); else if (q < 0.84) plant(x, z, 'shrub', v * 0.40, v * 0.62); else plant(x, z, 'bloom', v * 0.42, v * 0.66); };
@@ -104,9 +104,15 @@ const MEADOW = yield* (function* () {
       const sd = green(kindAt(p[0] + dx * L / 2 + dz * 1.1, p[1] + dz * L / 2 - dx * 1.1)) ? 1 : green(kindAt(p[0] + dx * L / 2 - dz * 1.1, p[1] + dz * L / 2 + dx * 1.1)) ? -1 : 0; if (!sd) continue; const kind = mood < 0.5 ? 0 : h < 0.7 ? 1 : 2, step = kind ? 1.25 : 0.92;
       for (let s = 0.7; s < L - 0.6; s += step * (kind ? 0.8 + 0.5 * r() : 1)) {
         const o = kind ? 0.62 + 0.25 * r() : 0.62, x = p[0] + dx * s + dz * o * sd, z = p[1] + dz * s - dx * o * sd, v = 0.85 + 0.35 * r(), u = r(); if (!green(kindAt(x, z)) || !green(kindAt(x + dz * sd * 0.8, z - dx * sd * 0.8)) || near(x, z, doors, 1.7) || byTree(x, z)) continue;
-        if (!kind) plant(x, z, 'shrub', 0.43, 0.66); else if (kind === 1) { if (u < 0.45) plant(x, z, 'fern', v, v); else if (u < 0.8) plant(x, z, 'shrub', v * 0.44, v * 0.72); else plant(x, z, 'bloom', v * 0.46, v * 0.8); } else plant(x, z, 'tuft', v * 0.85, v * 0.95);
+        if (!kind) all.push({ x, z, k: F.hedge, c: col(TINT.hedge[Math.floor(mood * 9) % 3]), m: mtx(x, CURB - 0.02, z, Math.atan2(dz * sd, -dx * sd), 0.95, 0.76, 1) }); else if (kind === 1) { if (u < 0.45) plant(x, z, 'fern', v, v); else if (u < 0.8) plant(x, z, 'shrub', v * 0.44, v * 0.72); else plant(x, z, 'bloom', v * 0.46, v * 0.8); } else plant(x, z, 'tuft', v * 0.85, v * 0.95);
       }
     }
+  }
+  // the feet of the street trees: a grate of cast iron where the map has one, elsewhere by turns, block by block, a grate or a bed as wide as the sidewalk leaves room for (43_flora.js), square to the curb; and round most of them a few leaves that have fallen
+  yield; for (const [x, z, kind, , , grate] of D.trees) {
+    if (long()) yield; if (kind !== 2 || !inside(x, z) || onRoad(x, z) || green(kindAt(x, z))) continue; const a0 = nearestRoadDir(x, z, 4), far = (u, v, m) => { let d = 0.1; while (d < m && !onRoad(x + u * d, z + v * d)) d += 0.05; return d; }, to = a => { const f = fwd(a), d = far(f[0], f[1], 5); return [f[0] * d, f[1] * d, d]; }, p = to(a0 - 20), q = to(a0 + 20), side = p[2] < 4.9 && q[2] < 4.9, h = side ? Math.atan2(-(q[1] - p[1]), q[0] - p[0]) + Math.PI * (Math.cos(Math.atan2(-(q[1] - p[1]), q[0] - p[0]) - a0 * D2R) < 0) : a0 * D2R;
+    const f = [Math.sin(h), Math.cos(h)], w = far(f[0], f[1], 0.75) - 0.06, b = hashStr(Math.floor(x / 70) + 'foot' + Math.floor(z / 70)), c = col(TINT.hedge[Math.floor(b * 9) % 3]), fell = hashStr(x + 'fall' + z); if (fell < 0.7) { const g = 0.75 + 0.5 * fell; all.push({ x, z, k: F.litter, c, m: mtx(x, CURB, z, fell * 40, g, 1, g) }); } if (w < 0.28) continue;
+    if ((grate || b < 0.45) && w > 0.46) { const s = Math.min(1, w / 0.625); all.push({ x, z, k: F.grate, c, m: mtx(x, CURB, z, h, s, 1, s) }); } else { const l = onRoad(x + f[1] * 0.95, z - f[0] * 0.95) || onRoad(x - f[1] * 0.95, z + f[0] * 0.95) ? 0.62 : 1; all.push({ x, z, k: F.bed, c, m: mtx(x, CURB - 0.01, z, h, l, 1, Math.min(1, w / 0.55)) }); }
   }
   yield; FLORA.plant([...all.filter(q => !TAKEN(q.x, q.z) && !ENDS.gone(q.x, q.z)), ...ENDS.plants()], SQ, world);
   return { update, kindAt, onGrass: (x, z) => green(kindAt(x, z)), count: all.length };

@@ -69,4 +69,4 @@ def laid(D, st, fl, x, y, turn, name='tw_teaspoon'):      # cutlery out of the l
     with bpy.data.libraries.load(str(f)) as (src, dst): dst.objects = [q for q in src.objects if q == 'prop']
     me = dst.objects[0].data; V = points(me); mid = (V.min(0) + V.max(0)) / 2; best = None
     for p in np.linspace(-0.35, 0.35, 141): R = euler(0, 0, turn * D2R) @ euler(p, 0, 0); W = (V - mid) @ R.T; h = float(np.max(fl.at(W[:, 0] + x, W[:, 1] + y) - W[:, 2])); best = (h, R) if best is None or h < best[0] else best
-    h, R = best; M = np.eye(4); M[:3, :3] = R; M[:3, 3] = np.array([x, y, h]) - R @ mid; me.transform(Matrix(M.tolist())); m = paint('#c9c7c2', 0.22, 1.0); me.materials.clear(); me.materials.append(m); o = D._obj(me, 'ware', st); o['piece'] = 0; D.W.append(o); return o
+    h, R = best; M = np.eye(4); M[:3, :3] = R; M[:3, 3] = np.array([x, y, h]) - R @ mid; me.transform(Matrix(M.tolist())); m = paint('#c9c7c2', 0.22, 1.0); m['room'] = json.dumps({**json.loads(m['room']), 'two': 1}); me.materials.clear(); me.materials.append(m); o = D._obj(me, 'ware', st); o['piece'] = 0; D.W.append(o); return o
