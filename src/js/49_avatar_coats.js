@@ -88,9 +88,9 @@
   coat('santa', 'Red coat with white fur', (K, c, u) => {
     const y = 0.780, fur = { kind: 'fleece', color: 0xf3f0e8 }, t = make(K, { id: 'santa', ...u, kind: 'wool', gap: () => 0.006, hem: y, low: y - 0.03, panel: 0.74, flare: 0.09, sleeve: 0.900, ease: over(0.020, 0.018, 0.034), cling: 0.0, side: -0.02, smooth: 1, thick: 0.006, armW: 0.50, lie: { w: 1.7, h: 1.0, n: 5, y, seed: 43 } });
     const roll = (h, d) => [[-0.004, -h * 0.40], [d * 0.55, -h * 0.50], [d, -h * 0.28], [d * 1.05, h * 0.05], [d, h * 0.34], [d * 0.55, h * 0.50], [-0.002, h * 0.44], [-0.006, 0]]; band(K, t.ring('hem'), roll(0.085, 0.021), 64, { ...fur, out: [0, y, 0] }); both(m => { const R = t.ring(m > 0 ? 'cuffR' : 'cuffL'); if (R) band(K, R, roll(0.080, 0.018), 30, fur); }); band(K, t.ring('neck'), roll(0.070, 0.026), 64, { ...fur, out: [0, 1.45, 0] });
-    { const Q = []; for (let h = 1.405; h > y + 0.03; h -= 0.035) { const q = t.spot('F', 0, h, 0.002); Q.push({ ...q, p: [0, q.p[1], q.p[2]], n: V3.unit([0, q.n[1], q.n[2]]) }); } strip(K, Q, 0.034, 0.013, { ...fur, round: true }); }
+    { const Q = []; for (let h = 1.405; h > y + 0.03; h -= 0.035) { const q = t.spot('F', 0, h, 0.002 + (h > 1.035 ? 0.009 * Math.exp(-(((h - 1.10) / 0.07) ** 2)) : 0)); Q.push({ ...q, p: [0, q.p[1], q.p[2]], n: V3.unit([0, q.n[1], q.n[2]]) }); } strip(K, Q, 0.034, 0.013, { ...fur, round: true }); }
     // the belt: round the front from side to side and back over the other panel
     const S = 0.232, Q = []; for (let i = 0; i <= 14; i++) Q.push(t.spot('F', lerp(-S, S, i / 14), 1.000, 0.012)); const G = []; for (let i = 0; i <= 14; i++) G.push(t.spot('B', lerp(-S, S, i / 14), 1.000, 0.010)); const L = { kind: 'leather', color: 0x141315 }; strip(K, Q, 0.030, 0.005, L); strip(K, G, 0.030, 0.005, L);
-    { const a = t.spot('F', 0, 1.000, 0.020), w = 0.046, h = 0.038, P = [[-w, -h], [w, -h], [w, h], [-w, h], [-w, -h]].map(([x, z]) => [a.p[0] + x, a.p[1] + z, a.p[2]]); K.tube(P, 0.0062, { w: () => a.w, kind: 'metal', color: 0xc79a3e }, 6); }
+    { const a = t.spot('F', 0, 1.030, 0.022), w = 0.046, h = 0.038, P = [[-w, -h], [w, -h], [w, h], [-w, h], [-w, -h]].map(([x, z]) => [a.p[0] + x, a.p[1] + z, a.p[2]]); K.tube(P, 0.0062, { w: () => a.w, kind: 'metal', color: 0xc79a3e }, 6); }
   }, { hemY: 0.78, bulk: 0.052, item: { hide: true, odds: 0 } });
 }

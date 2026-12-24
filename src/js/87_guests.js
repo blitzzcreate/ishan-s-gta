@@ -361,13 +361,17 @@ const GUESTS = (() => {
     }
     // ---- the workshop before Christmas: the old man in his armchair, and one or two who wait for their turn with a phone in the hand
     * santa() {
-      const s = this.throne, w = typeof MALLTHINGS !== 'undefined' && MALLTHINGS.fest && PEOPLE.crew ? PEOPLE.crew('santa')[0] : null; if (w) {
+      const s = this.throne, w = typeof MALLTHINGS !== 'undefined' && MALLTHINGS.fest && PEOPLE.crew ? PEOPLE.crew('santa')[0] : null;
+      // (he comes when his clothes are there. They are made with everybody's while the game loads; if they are not, here is somebody who waits for them, one piece in a picture, and nobody sees him without)
+      if (w && !w.lots && PEOPLE.soon) for (const t0 = performance.now(); !PEOPLE.soon(w) && performance.now() - t0 < 120000;) { if (performance.now() - t0 > 6000 && PEOPLE.ready) PEOPLE.ready(w); yield; }
+      if (w && (w.lots || !PEOPLE.soon)) {
         const o = new One(this, w, { role: 'santa' }), r = o.r; o.placed(s, 'easy'); o.u = 1; o.smile = 0.5; o.lie(); yield; MANNERS.sit(o.F, 0.01, o.t, o.sa, { mood: 'easy' }); let was = 0, hail = 0, wave = 0, eye = 2, who = null, said = -9; yield;
+        const rest = m => MANNERS.reach(o.F, m, [m * 0.45, 0.235, 0.20], { what: 'flat', dir: [m * 0.06, -0.05, 1], pal: [0, -1, 0], f: [m * 0.5, -0.1, -0.6] }); rest(1); rest(-1);      // (his hands lie on the arms of the chair)
         o.do = dt => {
           if (this.newT > was + 0.5) { who = this.newcomer; hail = 0.9; eye = 6 + 3 * r(); o.see = () => who === 'player' ? this.player() : !who || who.gone ? null : who.face(); o.nod(); } was = this.newT || 0;
           if (hail > 0 && (hail -= dt) <= 0) { if (who === 'player' || o.t - said > 14) { said = o.t; o.say(pick(r, ['Merry Christmas!', 'Ho, ho, ho!', 'Ho, ho, ho. Merry Christmas!', 'Merry Christmas! Come on in.'])); } if (who === 'player' || r() < 0.5) wave = 2.6; }
           // the right hand goes up beside the head, its palm to the front, and back and forth
-          if (wave > 0) { wave -= dt; if (wave > 0) MANNERS.reach(o.F, 1, [0.35 + 0.05 * Math.sin(o.t * 8.5), 0.90, 0.22], { what: 'flat', dir: [0.12 * Math.sin(o.t * 8.5), 0.98, 0.12], pal: [0, 0, 1], f: [0.05, 0, 0.35] }); else MANNERS.reach(o.F, 1, null); }
+          if (wave > 0) { wave -= dt; if (wave > 0) MANNERS.reach(o.F, 1, [0.35 + 0.05 * Math.sin(o.t * 8.5), 0.90, 0.22], { what: 'flat', dir: [0.12 * Math.sin(o.t * 8.5), 0.98, 0.12], pal: [0, 0, 1], f: [0.05, 0, 0.35] }); else rest(1); }
           if ((eye -= dt) < 0) { eye = 3 + 5 * r(); const L = this.folk.filter(q => q !== o && q.how !== 'walk'), q = L.length && r() < 0.7 ? pick(r, L) : null; o.see = q ? () => q.gone ? null : q.face() : () => this.somewhere(o); if (q && r() < 0.25) o.nod(); }
         };
       }
