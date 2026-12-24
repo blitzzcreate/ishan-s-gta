@@ -19,6 +19,12 @@ bel_endless_celebration
 bel_forest_deity
 bel_full_circle
 bel_giga_now
+bel_groves_stones_1
+bel_groves_stones_2
+bel_groves_stones_3
+bel_groves_stones_4
+bel_groves_stones_6
+bel_groves_stones_7
 bel_guardian_lions
 bel_heads_eight
 bel_heronious_one

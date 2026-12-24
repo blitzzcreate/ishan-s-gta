@@ -1,0 +1,9 @@
+// One of the bronze stones of West Main, in the tip of the bed by Bellevue Way and Main Street, nearly round with one straight side: a boulder that water has worn through: it fell on the shoulder, ran in a shallow rill to the side, bored aslant through the stone and came out lower on the other side; the hole is narrow inside, its two mouths wide and soft, off the middle: place, size and polished bronze are those of the eight that lie there in life; its plan and what swells and sinks on it are our own.
+work('bel_groves_stones_7', { own: 1, at: [-70.3, -495.0, 20], title: 'Groves and Stones', by: 'Julian Watts, 2023', plate: 0, place: 'West Main, by Bellevue Way and Main Street', was: 'art 15', round: [[-0.46, -0.50, 0.52, 0.50, 0.9]], lamps: [[1.2, 0.25, 1.3, '#ffd6a0', 0.9, 5]] }, s => {
+  const G = require('./works/bellevue/_groves.js')(s, { body, noise, loop, line }), { ridge, step, bump } = G;
+  // the way of the water: from the shoulder in a groove down to the upper mouth, through the narrow place and out lower down, where it has washed out a basin: across, up, along, how wide
+  const WATER = [[-0.09, 0.985, 0.155, 0.070], [0.12, 0.930, 0.205, 0.105], [0.32, 0.800, 0.235, 0.150], [0.475, 0.600, 0.190, 0.182], [0.360, 0.475, 0.060, 0.148], [0.130, 0.415, -0.095, 0.112], [-0.080, 0.375, -0.235, 0.118], [-0.270, 0.345, -0.365, 0.135], [-0.460, 0.310, -0.500, 0.160]];
+  const high = (x, z) => 0.72 + 0.215 * bump(Math.hypot(x + 0.14, (z - 0.13) * 0.9), 0.46);
+  G({ out: [[0.60, 0.02], [0.52, 0.34], [0.20, 0.57], [-0.18, 0.59], [-0.42, 0.44], [-0.47, 0.18], [-0.47, -0.16], [-0.40, -0.42], [-0.12, -0.57], [0.24, -0.56], [0.52, -0.34]], high, rim: 0.50, cell: 0.058, fine: 3, lid: 0.17, seed: 58,
+    dents: [{ way: WATER, k: 0.11 }, { c: [-0.385, 0.315, -0.475], r: [0.215, 0.195, 0.215], k: 0.17 }] });
+});

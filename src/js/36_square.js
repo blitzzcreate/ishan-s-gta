@@ -34,6 +34,8 @@ const BELSQ = {
     { n: 'shed', ring: [29, 30, 31, 32], edge: 'o*3 n', top: 4.9, roof: 4.6, wall: 'base', cap: '#8d8a86', roofc: 'mid' },
     { n: 'stair', ring: [5, 6, 7, 8, 9, 10, 11, 12], edge: 'o*7 n', top: 5.6, roof: 5.45, wall: 'pale', cap: '#8d8a86', roofc: 'mid' }
   ],
+  // small dark lamps on the walls along the drive in the west and on NE 8th St, where no street lamp stands: they shine down the wall and onto the sidewalk. [wall, from, to, about how far apart (m), how high, the color of the wall, how far out from it the light falls: where ivy grows]
+  lamps: [[0, 5, 110, 13, 5.0, '#bfa78f'], [1, 4.2, 4.2, 1, 5.0, '#bfa78f'], [3, 4.2, 4.2, 1, 5.0, '#bfa78f'], [4, 3, 33.6, 7.6, 5.0, '#bfa78f'], [9, 3.1, 3.1, 1, 4.7, '#cdc6ba'], [13, 3, 46.6, 8.7, 5.4, '#cdc6ba', 0.32], [20, 3, 15.4, 6.2, 5.0, '#7c5546'], [22, 3.7, 3.7, 1, 5.0, '#7c5546'], [24, 3, 30, 9, 3.7, '#7c5546'], [27, 3, 33, 7.5, 5.2, '#7c5546'], [28, 5, 34, 9.7, 5.2, '#7c5546'], [34, 4, 49, 9, 5.0, '#8d5b48'], [36, 5, 58, 10.6, 5.0, '#c4914f']],
   // walls from the ground up. w: [to this height, made of (17_walls.js), color]; line: ledges [height, how high, how far out, color]; band: courses of lighter brick [color, the first, every, how high]
   walls: {
     tan: { w: [[1.35, 'conc', '#4b463f'], [99, 'long', '#bfa78f']], groove: ['#6d5d4e', 2.75, 1.4, 0.10] },

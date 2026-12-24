@@ -126,7 +126,7 @@ const SGN = (() => {
   function again() { if (!PLACES.lettered) return; const n = late.length; for (const j of late.splice(0)) letters(...j); if (S.tex && (n || !S.tex.version)) S.tex.needsUpdate = true; }
   // A board with writing on it, or (where it has none: aBg.a) the writing by itself. Each dot takes as much of the ink as the letters cover of it, so that they neither crumble nor flicker far off; and from where a stroke is thinner than a dot
   // it is drawn a little bolder than it is, as an eye that knows the letters sees it: a name can be read from a car across the street, a small line under it melts into gray
-  // (Lit letters without a board that are black by day are of a sheet that lets their light through: at night they are white)
+  // (Lit letters without a board that are black by day are of a sheet that lets their light through: at night they are white. Not before it is dark: half lit they would be as gray as the wall behind them)
   // (ink: the sheet as it is drawn; and when the game has begun, its three pages one above the other, pressed: 13_skins.js. Then the drawn one is let go of)
   const ink = { uInk: { value: null }, uInk3: { value: null }, uInkP: { value: 0 } };
   function mat(tex, o) {
@@ -135,7 +135,7 @@ const SGN = (() => {
       withGU(sh); Object.assign(sh.uniforms, ink); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aBg, aFg; varying vec2 vIU; varying vec4 vI0, vI1;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vIU = uv; vI0 = vec4( pow( aBg.rgb, vec3( 2.2 ) ), aBg.a ); vI1 = vec4( pow( aFg.rgb, vec3( 2.2 ) ), aFg.a );');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uInk;' + (PRESS ? ' uniform mediump sampler2DArray uInk3; uniform float uInkP;' : '') + ' varying vec2 vIU; varying vec4 vI0, vI1; float gInk;')
         .replace('#include <color_fragment>', '{ float q; ' + (PRESS ? 'if ( uInkP > 0.5 ) q = texture2D( uInk3, vec3( vIU, vI1.w < 0.25 ? 0.0 : vI1.w < 0.75 ? 1.0 : 2.0 ), -0.4 ).r; else ' : '') + '{ vec3 k = texture2D( uInk, vIU, -0.4 ).rgb; q = vI1.w < 0.25 ? k.r : vI1.w < 0.75 ? k.g : k.b; } float e = length( vec2( dFdx( vIU.x ), dFdy( vIU.x ) ) ) * 4096.0, f = smoothstep( 0.7, 2.2, e ), w = clamp( e * 0.7, 0.14, 0.5 ); gInk = mix( smoothstep( 0.5 - w, 0.5 + w, q ), clamp( q * ( 1.15 + 0.65 * smoothstep( 1.5, 5.0, e ) ), 0.0, 1.0 ), f ); if ( vI0.w < 0.5 ) { if ( gInk < 0.004 ) discard; diffuseColor = vec4( vI1.rgb, gInk ); } else diffuseColor = vec4( mix( vI0.rgb, vI1.rgb, gInk ), 1.0 ); }')
-        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= ( vI0.w < 0.5 && max( vI1.r, max( vI1.g, vI1.b ) ) < 0.03 ? vec3( 0.92, 0.89, 0.84 ) : diffuseColor.rgb ) * mix( 0.75, 1.2, gInk );\n#include <emissivemap_fragment>');
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= ( vI0.w < 0.5 && max( vI1.r, max( vI1.g, vI1.b ) ) < 0.03 ? vec3( 0.92, 0.89, 0.84 ) * smoothstep( 0.4, 0.7, emissive.r ) : diffuseColor.rgb ) * mix( 0.75, 1.2, gInk );\n#include <emissivemap_fragment>');
     }; m.customProgramCacheKey = () => 'ink'; return m;
   }
   const S = { c, text, sign, mat, again, tex: null, qb: new QB(), lit: new QB(), list: [] }; return S;      // (list: every name that hangs in the town, for those who come close to it: 87_inside_sign.js)

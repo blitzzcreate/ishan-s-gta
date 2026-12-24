@@ -13,7 +13,9 @@ def build(K):
     w, d, h = s['w'] / 2, K.d, K.h; f = P.fixtures(K); T = At(K)
     m = dict(K=K, T=T, f=f, w=w, d=d, h=h, r=K.rnd, floor=K.paint('#f0eee9', 0.10, coat=0.6), joint=K.paint('#dcd8d0', 0.4), wall=K.paint('#f5f1e9', 0.6), white=K.paint('#f8f6f1', 0.35), gloss=K.paint('#fbfaf7', 0.14, coat=0.5), bronze=K.paint('#8d7c63', 0.3, 1.0), green=K.mat('leather', tint='#4d5a55'), quilt=K.paint('#f3efe6', 0.45), line=K.glow('#fff1d8', 6.0), glass=K.glass('#f6fafa'), crystal=K.glass('#eef4f8'), lit=K.glow('#ffe9c6', 8.0), black=K.paint('#17171a', 0.35), silver=K.paint('#cfd2d4', 0.14, 1.0))
     for part in (shell, tables, counter, niche, flowers, lamps): part(**m)
-    L.ways(K, [(0, 0), (0, 1.6), (1.6, 3.2), (1.6, 7.2), (4.2, 7.35), (6.6, 7.35)], [(0, 1.6), (-2.3, 3.4), (-6.6, 3.5), (-6.6, 9.55), (-3.4, 8.65), (-1.3, 8.65), (1.6, 7.2)], [(-2.3, 3.4), (-2.0, 6.3), (-1.3, 8.65)], [(1.6, 3.2), (6.9, 3.4), (7.9, 5.9), (6.6, 7.35)], staff=[(1.6, 7.2), (2.1, 9.6), (7.6, 9.6)]); L.about(K, (7.6, 5.0, 90), (1.5, 6.0, 40)); K.mark('staff', 0, 0, 0, 0, top='#f5f3ee', legs='#2a2a2e', apron='#23205a'); P.tidy(K)
+    X, Y = -6.6, (3.12, 4.92, 6.72, 8.52, 9.28); L.ways(K, [(0, 0), (0, 1.6), (1.6, 3.2), (1.6, 7.2), (4.2, 7.35), (6.6, 7.35)], [(0, 1.6), (-2.3, 3.4), (-3.24, 3.42), (-5.76, 3.47), (X, 3.5), (X, 4.4), (X, 4.92), (X, 6.72), (X, 7.6), (X, 8.52), (X, 9.28), (X, 9.55), (-3.4, 8.65), (-1.3, 8.65), (1.6, 7.2)], [(-2.3, 3.4), (-2.2, 4.9), (-1.95, 7.45), (-1.3, 8.65)], [(1.6, 3.2), (3.2, 3.26), (5.74, 3.36), (6.9, 3.4), (7.9, 5.9), (6.6, 7.35)],
+           # and in between the tables to every seat: along the bench, to the back wall, round the big table, on the right
+           [(X, 3.5), (X, 3.12), (X, 2.5)], *([(X, y), (-8.15, y)] for y in Y), [(X, 9.55), (-6.35, 10.05), (-5.65, 10.07), (-4.28, 10.07), (-3.4, 10.05), (-2.98, 10.25), (-2.98, 11.6)], [(-5.65, 10.07), (-5.65, 11.6)], [(-4.28, 10.07), (-4.28, 11.6)], [(X, 4.4), (-4.85, 4.36), (-3.2, 4.55), (-2.2, 4.9)], [(X, 7.6), (-5.46, 7.55), (-3.85, 7.75), (-1.95, 7.45)], [(-5.76, 3.47), (-5.76, 2.4)], [(-3.24, 3.42), (-3.24, 2.4)], [(5.74, 3.36), (5.84, 1.95)], [(6.9, 3.4), (8.36, 3.2), (8.36, 1.95)], [(3.2, 3.26), (3.2, 5.9)], [(5.74, 3.36), (5.74, 5.15)], staff=[(1.6, 7.2), (2.1, 9.6), (7.6, 9.6)]); L.about(K, (7.6, 5.0, 90), (1.5, 6.0, 40)); K.mark('staff', 0, 0, 0, 0, top='#f5f3ee', legs='#2a2a2e', apron='#23205a'); P.tidy(K)
     K.cam('a', (0.6, 0.4, 1.62), (-2.4, 8.0, 1.15), 17); K.cam('b', (-1.8, 3.0, 1.62), (6.4, 9.6, 1.25), 18); K.cam('c', (1.8, 7.0, 1.62), (-8.0, 4.0, 1.1), 17); K.cam('d', (1.6, 4.2, 1.62), (8.6, 5.2, 1.2), 19)
 
 
@@ -73,7 +75,8 @@ def tables(K, T, w, d, gloss, bronze, quilt, green, white, r, **_):
     B = At(K, 0, d); [B.put(sofa, a, 0, 0) for a in (-w + 1.78, -w + 4.13, -w + 6.48)]
     for x in (-6.35, -4.95, -3.6): place(x, d - 0.98, two, [(0, -0.66, 0)]); K.mark('seat', x, d - 0.32, 0.46, 180, sort='bench', at=[round(x + 0.62, 2), round(d - 0.75, 2)], plate=[x, round(d - 0.90, 2)], table='T%d' % n)
     place(-4.35, 6.0, big, [(1.02 * math.sin(a), 1.02 * math.cos(a), (math.degrees(a) + 180) % 360) for a in (L.TAU * i / 6 + 0.3 for i in range(6))], vase=False); K.put(posy(K), -4.35, 6.0, 0.753, s=0.95, solid=False)
-    for x, y in ((-4.5, 2.35), (4.6, 2.55), (7.1, 1.9), (4.5, 5.2)): place(x, y, two, [(-0.64, 0, 90), (0.64, 0, 270)])
+    for x, y in ((-4.5, 2.35), (4.6, 2.55), (7.1, 1.9), (4.5, 5.2), (-0.32, 3.6), (-0.28, 4.7), (-0.32, 5.8), (-0.28, 6.9)): place(x, y, two, [(-0.64, 0, 90), (0.64, 0, 270)])      # (the last four one behind the other down the middle)
+    place(6.4, 5.1, two, [(0, -0.64, 0), (0, 0.64, 180)])
 
 
 def counter(K, T, r, white, gloss, glass, silver, line, black, crystal, lit, h, f, **_):      # a low wall, then the case; the name on the wall behind it
@@ -82,7 +85,7 @@ def counter(K, T, r, white, gloss, glass, silver, line, black, crystal, lit, h, 
     for i in range(2):      # four flavors side by side: slices in front, behind them on a low step the whole cake they are cut from
         a = 3.70 + 1.40 * i; A.box('step', a, 0.285, 0.941, a + 1.32, 0.625, 0.99, gloss, 0.003); L.rack(A, 'C%d' % i, a + 0.66, -0.02, 0.98, 1.4, 'case')
         for q in range(4): L.goods(A, 'C%d' % i, a + 0.33 * q, a + 0.33 * q + 0.33, 0.10, 0.942, 0.17, 0.15, 'slices'); L.goods(A, 'C%d' % i, a + 0.33 * q, a + 0.33 * q + 0.33, 0.31, 0.992, 0.28, 0.16, 'cakes')
-    A.put('till_shop', 3.15, 0.40, 0.941, 0, solid=False); A.put('card_reader', 3.42, 0.16, 0.941, 172, solid=False); A.mark('order', 3.2, -0.50, 0.94, 0, at=[3.2, 0.14]); A.mark('stand', 3.2, 1.18, 0, 180, role='clerk', counter=0.94); A.mark('stand', 5.3, 1.18, 0, 180, role='clerk', counter=1.3); L.queue(K, 3.2, CY - 0.5, 0, 2); A.put(posy(K), 6.75, 0.40, 0.941, 200, 1.35, solid=False)
+    A.put('till_shop', 3.15, 0.40, 0.941, 0, solid=False); A.put('card_reader', 3.42, 0.16, 0.941, 172, solid=False); A.mark('order', 3.2, -0.50, 0.94, 0, at=[3.2, 0.14]); A.mark('stand', 3.2, 1.18, 0, 180, role='clerk', counter=0.94); A.mark('stand', 5.3, 1.18, 0, 180, role='clerk', counter=1.3); L.queue(K, 3.2, CY - 0.5, 0, 2)
     B = At(K, 0, WY); P.cabinet(B, 3.3, 8.9, 0, 0.88, 0.55, white, silver, [(1, 'pair')] * 5, b=-0.55, pull='bar'); B.box('slab', 3.28, -0.57, 0.88, 8.95, 0, 0.92, gloss, 0.003, 0); K.block(3.28, WY - 0.57, 8.95, WY, 0.95); B.put('espresso_machine', 4.0, -0.30, 0.921, 0, solid=False); B.put('tea_pot_white', 7.9, -0.30, 0.921, 200, solid=False); B.put('tw_plates', 7.2, -0.28, 0.921, solid=False); L.goods(B, 'B0', 4.7, 6.8, -0.48, 0.921, 0.40, 0.35, 'boxes'); B.pic('name', 5.9, 2.24, 1.9, 0.62, -0.012); P.strip_light(B, 3.4, 8.6, -0.9, 3.2, lm=230, k=3800, aim=24)
     n = P.own(K, 'lm_drop', lambda B: (B.pipe('cord', [(0, 0, -1.10), (0, 0, 0)], 0.003, silver, 5, 1), B.turn('cap', [[0.05, -1.15], [0.05, -1.13], [0.03, -1.10]], 0, 0, 0, silver, 12), B.turn('shade', [[0.048, -1.30], [0.060, -1.26], [0.064, -1.20], [0.052, -1.15]], 0, 0, 0, crystal, 8, smooth=5), B.turn('bulb', [[0.0, -1.27], [0.020, -1.25], [0.022, -1.21], [0.0, -1.18]], 0, 0, 0, lit, 8)))
     for x in (3.3, 4.4, 5.5, 6.6): K.put(n, x, CY + 0.35, h, solid=False); K.lamp('spot', x, CY + 0.35, h - 1.30, lm=260, k=3800, deg=110, soft=0.9, r=0.05)
@@ -97,24 +100,35 @@ def niche(K, w, white, glass, line, silver, **_):      # in the wall on the righ
     P.strip_light(A, a0 + 0.1, a1 - 0.1, -0.60, 2.75, lm=290, k=3800, aim=24)
 
 
-def flowers(K, w, white, silver, h, **_):      # a tall bunch on a pedestal beside the way to the counter
-    x, y = 1.95, 5.6; A = At(K, 8.35, 7.6); A.box('stone', -0.22, -0.22, 0, 0.22, 0.22, 0.95, white, 0.004); K.block(8.13, 7.38, 8.57, 7.82, 1.0); K.put('vase_branch', 8.35, 7.6, 0.951, h=140, solid=False); K.put(posy(K), 8.27, 7.52, 0.951, s=1.25, solid=False)
+def flowers(K, w, white, silver, h, r, **_):      # a tall bunch on a pedestal, at the way to the counter and beside the way in: cream roses in a dome, green hanging over the edge, spikes and bent twigs above
+    def bunch(A):
+        petal, cream, yolk, leaf, twig, clear = K.paint('#f8f5ee', 0.8), K.paint('#f3e9c9', 0.8), K.paint('#ecd98a', 0.8), K.paint('#5f7f45', 0.7), K.paint('#8a7a66', 0.8), K.glass('#eef6f4'); A.turn('vase', [[0.0, 0.0], [0.085, 0.0], [0.075, 0.03], [0.090, 0.26], [0.115, 0.34]], 0, 0, 0, clear, 18); A.turn('stems', [[0.0, 0.02], [0.055, 0.02], [0.075, 0.33], [0.0, 0.33]], 0, 0, 0, leaf, 10)
+        for i in range(58):
+            e = math.acos(1 - 1.42 * (i + 0.5) / 58); a = i * 2.39996; q = 0.27 + 0.02 * (i % 3); x, y, z = q * math.sin(e) * math.cos(a), q * math.sin(e) * math.sin(a), 0.52 + 0.30 * math.cos(e); u = 0.056 + 0.010 * (i * 7 % 3)
+            A.turn('dome', [[0.0, z - u * 0.8], [u * 0.8, z - u * 0.45], [u, z + u * 0.1], [u * 0.72, z + u * 0.62], [u * 0.30, z + u * 0.56], [0.0, z + u * 0.40]], x, y, 0, (petal, cream, petal, yolk, petal, cream)[i % 6], 9)
+        for i in range(22): a = i * 2.39996; c, n = math.cos(a), math.sin(a); d0, z0, L0 = 0.22, 0.40 - 0.02 * (i % 4), 0.20 + 0.05 * (i % 5); V = [(c * d0 - n * 0.03, n * d0 + c * 0.03, z0), (c * d0 + n * 0.03, n * d0 - c * 0.03, z0), (c * (d0 + 0.09) + n * 0.022, n * (d0 + 0.09) - c * 0.022, z0 - L0 * 0.55), (c * (d0 + 0.07), n * (d0 + 0.07), z0 - L0), (c * (d0 + 0.09) - n * 0.022, n * (d0 + 0.09) + c * 0.022, z0 - L0 * 0.55)]; A.mesh('leaf', V + [(x * 0.99, y * 0.99, z) for x, y, z in V], [(0, 1, 2, 3, 4), (9, 8, 7, 6, 5)], leaf)
+        for i in range(5): a = 0.6 + i * 1.257; c, n = math.cos(a), math.sin(a); A.turn('spike', [[0.0, 0.0], [0.034, 0.03], [0.030, 0.16], [0.012, 0.30], [0.0, 0.33]], c * 0.11, n * 0.11, 0.80 + 0.05 * (i % 2), yolk if i % 2 else leaf, 7)
+        for i in range(9): a = i * 0.698 + 0.2; c, n = math.cos(a), math.sin(a); o = 0.16 * (1 if i % 2 else -1); A.pipe('twig', [(c * 0.08, n * 0.08, 0.70), (c * 0.20 - n * o * 0.4, n * 0.20 + c * o * 0.4, 0.98), (c * 0.30 + n * o, n * 0.30 - c * o, 1.16 + 0.05 * (i % 3)), (c * 0.46 - n * o * 0.6, n * 0.46 + c * o * 0.6, 1.30 + 0.06 * (i % 4))], 0.006, twig, 4, 3)
+    b = P.own(K, 'lm_bunch', bunch)
+    for x, y, q in ((8.35, 7.6, 140), (2.45, 0.62, 20)): A = At(K, x, y); A.box('stone', -0.22, -0.22, 0, 0.22, 0.22, 0.95, white, 0.004); K.block(x - 0.22, y - 0.22, x + 0.22, y + 0.22, 1.0); K.put(b, x, y, 0.951, h=q, solid=False)
+    K.put('orchid', 6.95, CY + 0.46, 0.941, h=195, s=0.95, solid=False)
 
 
-def crystal_lamp(A, glass, crystal, silver, lit, white):      # a chandelier of glass: two tiers of curved arms, a candle on each, strings of drops from arm to arm and from the crown down
-    A.pipe('rod', [(0, 0, -0.42), (0, 0, 0)], 0.007, silver, 6, 1); A.turn('rose', [[0.0, -0.03], [0.07, -0.02], [0.07, 0.0]], 0, 0, 0, silver, 14); A.turn('stem', [[0.0, -1.32], [0.03, -1.29], [0.045, -1.24], [0.018, -1.16], [0.05, -1.06], [0.022, -0.96], [0.040, -0.84], [0.016, -0.72], [0.05, -0.60], [0.012, -0.44], [0.0, -0.42]], 0, 0, 0, crystal, 10)
-    def drop(x, y, z, s=0.018): A.mesh('drop', [(x, y, z), (x + s * 0.5, y, z - s), (x, y + s * 0.5, z - s), (x - s * 0.5, y, z - s), (x, y - s * 0.5, z - s), (x, y, z - s * 2.6)], [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 1), (5, 2, 1), (5, 3, 2), (5, 4, 3), (5, 1, 4)], crystal)
-    for n, R, z, t0 in ((10, 0.60, -1.02, 0.0), (6, 0.36, -0.76, 0.3)):
+def crystal_lamp(A, glass, cut, silver, lit, white):      # a chandelier of cut glass: two tiers of curved arms with a candle on each, a crown above them, strings of drops from arm to arm and from the crown down. cut: gray enough to stand out from the white ceiling
+    A.pipe('rod', [(0, 0, -0.36), (0, 0, 0)], 0.010, silver, 7, 1); A.turn('rose', [[0.0, -0.05], [0.09, -0.03], [0.09, 0.0]], 0, 0, 0, silver, 16); A.turn('stem', [[0.0, -1.42], [0.035, -1.39], [0.055, -1.33], [0.024, -1.24], [0.085, -1.12], [0.075, -1.08], [0.028, -1.00], [0.055, -0.86], [0.022, -0.78], [0.070, -0.66], [0.022, -0.54], [0.040, -0.46], [0.016, -0.38], [0.0, -0.36]], 0, 0, 0, cut, 12)
+    def drop(x, y, z, s=0.022): A.mesh('drop', [(x, y, z), (x + s * 0.5, y, z - s), (x, y + s * 0.5, z - s), (x - s * 0.5, y, z - s), (x, y - s * 0.5, z - s), (x, y, z - s * 2.6)], [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 1), (5, 2, 1), (5, 3, 2), (5, 4, 3), (5, 1, 4)], cut)
+    for n, R, z, t0 in ((12, 0.74, -1.10, 0.0), (8, 0.46, -0.80, 0.2)):
         P_ = lambda i, r, e: (r * math.cos(t0 + L.TAU * i / n), r * math.sin(t0 + L.TAU * i / n), e)
         for i in range(n):
-            A.pipe('arm', [P_(i, 0.03, z - 0.02), P_(i, R * 0.45, z - 0.10), P_(i, R * 0.85, z - 0.06), P_(i, R, z + 0.03)], 0.007, glass, 6, 2); x, y, _z = P_(i, R, 0); B = A.at(x, y, 180, z + 0.03); B.turn('rim', [[0.010, -0.012], [0.040, 0.0], [0.036, 0.006], [0.0, 0.002]], 0, 0, 0, crystal, 10); B.turn('candle', [[0.010, 0.002], [0.010, 0.085]], 0, 0, 0, white, 7); B.turn('bulb', [[0.0, 0.085], [0.011, 0.100], [0.008, 0.120], [0.0, 0.145]], 0, 0, 0, lit, 7)
-            drop(x, y, z - 0.012, 0.020)
-            for j in range(1, 6): u = j / 6; a, b = P_(i, R, 0), P_(i + 1, R, 0); drop(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, z - 0.01 - 0.09 * math.sin(math.pi * u), 0.011)
-            for j in range(1, 6): u = j / 6; drop(x * u, y * u, z + 0.03 + (0.36 if n == 10 else 0.26) * (1 - u) ** 1.6 + 0.01, 0.011)
+            A.pipe('arm', [P_(i, 0.04, z - 0.01), P_(i, R * 0.40, z - 0.13), P_(i, R * 0.82, z - 0.09), P_(i, R, z + 0.03)], 0.0125, cut, 7, 3); x, y, _z = P_(i, R, 0); B = A.at(x, y, 180, z + 0.03); B.turn('cup', [[0.012, -0.030], [0.030, -0.012], [0.058, 0.010], [0.054, 0.018], [0.0, 0.004]], 0, 0, 0, cut, 11); B.turn('candle', [[0.014, 0.004], [0.014, 0.105]], 0, 0, 0, white, 8); B.turn('bulb', [[0.0, 0.105], [0.015, 0.125], [0.011, 0.150], [0.0, 0.182]], 0, 0, 0, lit, 7)
+            drop(x, y, z - 0.004, 0.034); a, b = P_(i, R, 0), P_(i + 1, R, 0)
+            for j in range(1, 6): u = j / 6; drop(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, z - 0.01 - 0.11 * math.sin(math.pi * u), 0.017)
+            for j in range(1, 7): u = j / 7; drop(x * u, y * u, z + 0.03 + (0.42 if n == 12 else 0.34) * (1 - u) ** 1.6 + 0.01, 0.016)
+    for i in range(8): t = L.TAU * i / 8; A.pipe('crown', [(0.02 * math.cos(t), 0.02 * math.sin(t), -0.50), (0.12 * math.cos(t), 0.12 * math.sin(t), -0.58), (0.21 * math.cos(t), 0.21 * math.sin(t), -0.50)], 0.008, cut, 5, 3); drop(0.21 * math.cos(t), 0.21 * math.sin(t), -0.50, 0.028)
 
 
 def lamps(K, w, d, h, bronze, lit, glass, crystal, silver, white, **_):
-    n = P.own(K, 'lm_crystal', lambda A: crystal_lamp(A, glass, crystal, silver, lit, white)); K.put(n, -4.35, 6.0, h, solid=False); K.lamp('bulb', -4.35, 6.0, h - 0.92, lm=940, k=2900, r=0.45); L.cans(K, [(x, y) for y in (1.4, 3.6, 7.9) for x in (-7.2, -4.8, -2.0, 0.6, 3.2, 6.0) if not (y > 7 and x > 1)] + [(2.2, 6.4), (7.6, 4.2), (4.4, 9.5), (6.6, 9.5)], h, lm=430, k=3800)
+    n = P.own(K, 'lm_crystal', lambda A: crystal_lamp(A, glass, K.paint('#a9b1b5', 0.06, 0.7), silver, lit, white)); K.put(n, -4.35, 6.0, h, solid=False); K.lamp('bulb', -4.35, 6.0, h - 0.92, lm=1300, k=2900, r=0.45); L.cans(K, [(x, y) for y in (1.4, 3.6, 7.9) for x in (-7.2, -4.8, -2.0, 0.6, 3.2, 6.0) if not (y > 7 and x > 1)] + [(2.2, 6.4), (7.6, 4.2), (4.4, 9.5), (6.6, 9.5)], h, lm=430, k=3800)
     A = P.own(K, 'lm_sconce', lambda B: (B.turn('plate', [[0.045, 0], [0.045, 0.012], [0.0, 0.016]], 0, 0, 0, bronze, 14, 1), B.pipe('arm', [(0, -0.01, 0), (0, -0.09, -0.02), (0, -0.10, 0.05)], 0.007, bronze, 7, 3), B.turn('shade', [[0.034, 0.05], [0.050, 0.17]], 0, -0.10, 0, glass, 14), B.turn('bulb', [[0.0, 0.06], [0.018, 0.08], [0.018, 0.12], [0.0, 0.14]], 0, -0.10, 0, lit, 8)))
     for x, y, q in [(-w, y, 90) for y in (1.55, 4.65, 7.75, 10.85)] + [(x, d, 180) for x in (-7.45, -5.90, -4.35)] + [(w, y, 270) for y in (1.55, 9.6)]:      # (in pairs)
         B = At(K, x, y, q); [B.put(A, a, 0, 1.86, solid=False) for a in (-0.13, 0.13)]; B.lamp('bulb', 0, -0.16, 1.98, lm=160, k=2850, r=0.07)

@@ -1,0 +1,6 @@
+// One of the bronze stones of West Main, alone in the middle of the eastern plaza, a three-cornered pebble: two broad low domes in two of its corners, unequal, a saddle between them; the third corner, pushed to one side, runs out flat as a seat: place, size and polished bronze are those of the eight that lie there in life; its plan and what swells and sinks on it are our own.
+work('bel_groves_stones_3', { own: 1, at: [-17.5, -440.9, 0], title: 'Groves and Stones', by: 'Julian Watts, 2023', plate: 0, place: 'West Main, in the middle of the eastern plaza', was: 'art 20', round: [[-0.82, -0.35, 0.85, 0.78, 0.75], [-0.12, -0.88, 0.62, -0.35, 0.4]], lamps: [[0.4, 0.25, 2.1, '#ffd6a0', 1.2, 5.5]] }, s => {
+  const G = require('./works/bellevue/_groves.js')(s, { body, noise, loop, line }), { ridge, step, bump } = G;
+  const BACK = [[-0.50, 0.40, 0.12, 0.26], [0.02, 0.38, 0.09, 0.24], [0.54, 0.26, 0.10, 0.24]];
+  G({ out: [[-0.54, 0.92], [-0.92, 0.58], [-0.90, 0.12], [-0.56, -0.34], [-0.12, -0.74], [0.22, -0.95], [0.52, -0.82], [0.66, -0.42], [0.86, -0.02], [0.96, 0.38], [0.72, 0.70], [0.28, 0.84], [-0.14, 0.94]], high: (x, z) => 0.325 + 0.085 * step(-0.85, 0.10, z) + 0.265 * bump(Math.hypot(x + 0.46, z - 0.42), 0.40) + 0.130 * bump(Math.hypot(x - 0.58, z - 0.28), 0.32) + 0.5 * ridge(x, z, BACK), rim: 0.36, cell: 0.092, seed: 21 });
+});

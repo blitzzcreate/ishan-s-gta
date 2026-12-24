@@ -1,7 +1,7 @@
 // Three figures of split pale granite among the shrubs, no faces, no arms, only the way they hold themselves, and they turn toward one another. In life each is a skirt, a body and a head set one on the other; ours are of three kinds: one a single tall slab that bends like somebody
 // who listens, one of two blocks that sits bent forward, a polished pool in its lap, one of five thin slabs set on edge like the leaves of an open book, each turned a little further and most of them taller than the last, like somebody who spins round. Forms and order are our own; place, size, stone and bed are its.
 const { net, step, lerp, clamp } = require('./works/bellevue/_tools.js');
-work('bel_three_graces', { at: [-365.4, -126.2, 180], own: 1, title: 'Three Graces', by: 'Michael Dennis, 1997', place: 'Downtown Park, by NE 4th Street', round: [[-1.72, 0.10, -1.02, 0.74, 2.7], [0.80, 0.16, 1.80, 1.06, 1.7], [-0.46, -0.92, 0.66, -0.26, 2.6]] }, s => {
+work('bel_three_graces', { at: [-365.4, -126.2, 180], own: 1, title: 'Three Graces', by: 'Michael Dennis, 1997', place: 'Downtown Park, by NE 4th Street', plate: [-2.3, 0.62, 1.15, 35], round: [[-1.72, 0.10, -1.02, 0.74, 2.7], [0.80, 0.16, 1.80, 1.06, 1.7], [-0.46, -0.92, 0.66, -0.26, 2.6]] }, s => {
   const stone = () => s.picture({ part: 'stone', r: 0.93 });
   // a block: its cross sections from below to above: [how high, middle x, z, wide, deep, turned by, how much its plane rises to the right, to the front]. Four rough sides that meet in edges which are never quite straight. bright: [which side, where u, v, how wide, how high]: a polished oval let into it
   const block = (X, Z, S, seed, bright, fine = 0.082, us = [0, 0.10, 0.27, 0.45, 0.63, 0.82, 1]) => {

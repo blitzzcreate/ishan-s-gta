@@ -1,0 +1,8 @@
+// One of the bronze stones of West Main, by the wall of the south tower, a leaf that has turned to stone: pointed at both ends, one half fuller than the other; one soft rib winds over it from tip to tip, a hand off the middle, highest at a third of its way, steep to the back, long and gentle to the front: place, size and polished bronze are those of the eight that lie there in life; its plan and what swells and sinks on it are our own.
+work('bel_groves_stones_6', { own: 1, at: [-58.3, -458.9, 232], title: 'Groves and Stones', by: 'Julian Watts, 2023', plate: 0, place: 'West Main, by the south tower', round: [[-0.44, -0.34, 0.44, 0.34, 0.5]], lamps: [[0.3, 0.25, 1.4, '#ffd6a0', 0.7, 5]] }, s => {
+  const G = require('./works/bellevue/_groves.js')(s, { body, noise, loop, line }), { ridge, step, bump } = G;
+  // the rib: across, along, how high it stands over the rest
+  const RIB = line([[0.64, 0.045, 0.045], [0.40, -0.095, 0.185], [0.14, -0.120, 0.245], [-0.16, -0.015, 0.200], [-0.42, 0.010, 0.130], [-0.66, -0.095, 0.040]], 12);
+  const rib = (x, z) => { let d = 1e9, j = 0; RIB.forEach(([a, c], i) => { const q = Math.hypot(x - a, z - c); if (q < d) { d = q; j = i; } }); const [a, c] = RIB[Math.max(0, j - 1)], [e, f] = RIB[Math.min(RIB.length - 1, j + 1)], back = (e - a) * (z - c) - (f - c) * (x - a) > 0, k = RIB[j][2]; return k * (0.88 * bump(d, back ? 0.140 : 0.250) + 0.12 * bump(d, 0.060)); };
+  G({ out: [[0.70, 0.05], [0.55, -0.14], [0.30, -0.31], [0.00, -0.365], [-0.30, -0.31], [-0.55, -0.20], [-0.70, -0.10], [-0.60, 0.05], [-0.42, 0.22], [-0.14, 0.355], [0.16, 0.39], [0.46, 0.27], [0.65, 0.14]], high: (x, z) => 0.215 + rib(x, z), rim: 0.22, cell: 0.056, seed: 47 });
+});

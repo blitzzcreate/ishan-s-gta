@@ -5,7 +5,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent)); import larder as L, parts as P, stores as S
 from parts import At
 s, ROOM = L.store('tesla', deep=20.5, h=4.55, seed=41, door=(-8.7, 8.7))
-LOOKS = [dict(id='own', suits=['tesla'], art1='photo_lake', art2='photo_summit', art3='photo_fields', art4='photo_pines')]
+LOOKS = [dict(id='own', suits=['tesla'], art1='drive_home', art2='drive_road', art3='drive_night', art4='drive_coast', art5='drive_inside', art6='drive_red')]
 CARS = [(-5.45, 7.2, 194, 'sedan', '#2b2e33'), (0.25, 7.6, 186, 'coupe', '#a3161d'), (5.85, 7.1, 172, 'suv', '#eceef0')]      # where they stand, which way they look
 
 
@@ -42,14 +42,14 @@ def screen(A, slot, a, c, W, H, black): A.box('screen', a - W / 2 - 0.02, -0.055
 
 
 def wall_left(K, w, black, white, red, gray, oak, line, steel, **_):      # screens as wide as a car, then what hangs in a garage: a charger with its cable, a battery as big as a door
-    A = At(K, -w, 0, 90); screen(A, 'art1', 5.1, 1.92, 3.9, 1.95, black); A.box('field', 8.75, -0.03, 0.0, 11.15, 0, 2.9, black, 0.004); screen(A, 'art4', 1.9, 1.92, 1.9, 1.95, black)
+    A = At(K, -w, 0, 90); screen(A, 'art1', 5.1, 1.92, 3.9, 1.95, black); A.box('field', 8.75, -0.03, 0.0, 11.15, 0, 2.9, black, 0.004); screen(A, 'art5', 2.10, 1.92, 1.95, 1.95, black); A.box('field', 7.16, -0.03, 0.0, 8.68, 0, 2.9, red, 0.004)
     for a in (9.35, 10.55): P.pillow(A, 'battery', a - 0.38, -0.20, 0.42, a + 0.38, -0.03, 1.56, white, 0.03, (0, 0, 0), (2, 2, 2)); A.box('light', a - 0.36, -0.203, 0.52, a - 0.352, -0.199, 1.46, line, 0)
     for a in (11.7, 12.4): A.box('charger', a - 0.075, -0.13, 1.05, a + 0.075, -0.03, 1.42, white, 0.02); A.pipe('cable', [(a, -0.10, 1.06), (a + 0.05, -0.13, 0.62), (a + 0.24, -0.13, 0.52), (a + 0.33, -0.12, 0.80), (a + 0.30, -0.08, 1.18)], 0.013, black, 7, 5); A.box('grip', a + 0.27, -0.12, 1.16, a + 0.33, -0.04, 1.30, black, 0.012)
-    P.strip_light(A, 3.3, 7.0, -0.5, 3.6, lm=1140, k=3900, aim=24)
+    P.strip_light(A, 1.2, 8.3, -0.5, 3.6, lm=1140, k=3900, aim=24)
 
 
 def wall_right(K, w, black, white, oak, line, **_):      # one more screen, and shelves with small things: caps, cups, a car as big as a hand
-    A = At(K, w, 0, 270); screen(A, 'art2', -5.0, 1.92, 3.9, 1.95, black); S.bay(K, 'tl_bay', 1.5, 2.5, [0.62, 1.06, 1.50, 1.94], white, white, deep=0.34, side=0.03, top=0.05, foot=0.10, led=line, board=0.03); L.bays(A, 'tl_bay', -13.0, 3, 1.5, [0.62, 1.06, 1.50, 1.94], 2.5, 'A', deep=0.34)
+    A = At(K, w, 0, 270); screen(A, 'art2', -4.45, 1.92, 3.9, 1.95, black); screen(A, 'art6', -1.42, 1.92, 1.95, 1.95, black); screen(A, 'art5', -7.48, 1.92, 1.95, 1.95, black); S.bay(K, 'tl_bay', 1.5, 2.5, [0.62, 1.06, 1.50, 1.94], white, white, deep=0.34, side=0.03, top=0.05, foot=0.10, led=line, board=0.03); L.bays(A, 'tl_bay', -13.0, 3, 1.5, [0.62, 1.06, 1.50, 1.94], 2.5, 'A', deep=0.34)
 
 
 def rear(K, T, w, d, h, black, white, red, oak, gray, f, **_):      # a white wall across, with two pictures to the front; behind it the corner where one signs

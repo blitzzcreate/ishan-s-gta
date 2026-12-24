@@ -1,0 +1,6 @@
+// One of the bronze stones of West Main, the pale one in the bed beside the ramp, a kidney with one broad end and one narrow: a shallow dish to sit in, open to the front, and behind it a ridge like a crescent moon, highest over the broad end: place, size and polished bronze are those of the eight that lie there in life; its plan and what swells and sinks on it are our own.
+work('bel_groves_stones_2', { own: 1, at: [-60.8, -439.1, 0], title: 'Groves and Stones', by: 'Julian Watts, 2023', plate: 0, place: 'West Main, in the bed beside the ramp', was: 'art 18', round: [[-0.88, -0.68, 0.86, 0.56, 0.6]], lamps: [[0.5, 0.25, 1.6, '#ffd6a0', 0.8, 5.5]] }, s => {
+  const G = require('./works/bellevue/_groves.js')(s, { body, noise, loop, line }), { ridge, step, bump } = G;
+  const D = [0.06, 0.14], MOON = Array.from({ length: 13 }, (_, i) => { const t = i / 12, a = (4 - 184 * t) * RAD; return [D[0] + 0.66 * Math.cos(a), D[1] + 0.58 * Math.sin(a), 0.285 * Math.sin(Math.PI * t ** 0.86) ** 1.1, 0.17 + 0.06 * Math.sin(Math.PI * t)]; });
+  G({ spine: [[-0.44, 0.10, 0.52], [-0.24, -0.08, 0.60], [0.10, -0.16, 0.60], [0.42, -0.06, 0.48], [0.62, 0.12, 0.34]], high: (x, z) => 0.385 - 0.125 * step(0.60, 0.08, Math.hypot(x - D[0], (z - D[1]) * 1.05)) + ridge(x, z, MOON), rim: 0.36, cell: 0.084, seed: 12, pale: 1 });
+});

@@ -14,5 +14,5 @@ def paint(p, part):
                 deep = 0.52 + 0.66 * b(0.98, 0.34) + 0.10 * (wob - 0.5); q = c * deep[..., None] + hot * (0.78 * b(0.10, 0.20))[..., None]; q = q + np.array([1.0, 0.97, 0.90]) * (0.85 * b(0.90, 0.035) + 0.20 * b(0.80, 0.05) + 0.10 * b(0.20, 0.03))[..., None]
             else:          # ribs that wind round it
                 s = 0.5 + 0.5 * np.cos(2 * math.pi * (u * 3.0 + v * 5.0)); q = c * (0.55 + 0.35 * s ** 2)[..., None] + pale * (0.50 * s ** 8)[..., None]
-            t = v[..., None]; q = q * (0.55 + 0.45 * np.clip(t * 4, 0, 1)); q = q + (pale - q) * (0.34 * np.clip((t - 0.62) / 0.38, 0, 1)); a[:, x0:x1] = q
+            t = v[..., None]; q = q * (0.55 + 0.45 * np.clip(t * 4, 0, 1)); q = q + (pale - q) * (0.34 * np.clip((t - 0.62) / 0.38, 0, 1)); a[:, x0:x1] = q * (0.80 if k % 8 == 0 else 0.76 if k % 8 == 4 else 1.0)      # (the two palest colors a little deeper: they glow themselves, and would burn out to white)
         p.put(np.clip(a, 0, 1) ** (1 / 2.2) * 255)

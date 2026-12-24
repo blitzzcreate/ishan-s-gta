@@ -97,6 +97,12 @@ The works listed here stand where they stand in life, in the size and the kind, 
 - Fountain, George Tsutakawa, NE 8th Street at 106th Avenue NE
 - Full Circle, Anna Hanson, 2008, The Lodge at Bellevue Square, round the chimney
 - Giga Now, Verena Schwippert, 2003, Downtown Park, northeast part
+- Groves and Stones, Julian Watts, 2023, West Main plaza, 106th Ave NE
+- Groves and Stones, Julian Watts, 2023, West Main, in the bed beside the ramp
+- Groves and Stones, Julian Watts, 2023, West Main, in the middle of the eastern plaza
+- Groves and Stones, Julian Watts, 2023, West Main, where the plaza meets the green bed
+- Groves and Stones, Julian Watts, 2023, West Main, by the south tower
+- Groves and Stones, Julian Watts, 2023, West Main, by Bellevue Way and Main Street
 - Guardian Lions, Gift of Hualien, Taiwan, 1988, City Hall Plaza
 - Heads, Plaza of The Eight, NE 8th Street
 - Heronious One, Rik Allen, Shelley Muzylowski Allen, 2024, The pavilion beside 555 108th Avenue NE

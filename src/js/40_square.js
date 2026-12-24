@@ -226,6 +226,14 @@ const SQUARE = (MAP => {
     for (const p of FLORA.strung(it.k)) { const o = [0, 1, 2].map(i => e[i] * p[0] + e[4 + i] * p[1] + e[8 + i] * p[2] + e[12 + i] + (r() - 0.5) * 0.04), a = r() * 3.1416, g = Math.cos(a) * s, f = Math.sin(a) * s; GLOW.flat([[-1, 0], [-0.5, -0.87], [0.5, -0.87], [1, 0], [0.5, 0.87], [-0.5, 0.87]].map(([u, v]) => [o[0] + g * u, o[1] + s * v, o[2] + f * u]), [f / s, 0, -g / s], c[r() < 0.75 ? 0 : 1]); }
   }
   // the lights of December on one of the two houses
+  function sconces() {      // (36_square.js: lamps). None over a door, a window or somebody's front
+    for (const [n, s0, s1, step, y, c, out = 0.03] of Q.lamps) {
+      const w = W[n], hd = Math.atan2(w.nx, w.nz) / D2R, m = Math.round((s1 - s0) / step), shine = lit(hex(c), 2.6); for (let i = 0; i <= m; i++) {
+        const s = m ? lerp(s0, s1, i / m) : s0; if (holes(n).all.some(h => s > h[0] - 0.6 && s < h[1] + 0.6 && y + 0.4 > h[2] && y - 0.9 < h[3]) || (H.open || []).some(o => o.i === n && Math.abs(o.s - s) < o.hw + 1.4)) continue;
+        const p = w.at(s, 0.12), q = w.at(s, out), g = w.at(s, 1.5); TRIM.as('pmetal', 0.45).box(p[0], CURB + y, p[1], 0.32, 0.26, 0.24, w.ry, hex('#2b2c2e')); GLOW.box(p[0], CURB + y - 0.14, p[1], 0.24, 0.025, 0.16, w.ry, hex('#ffe6bd')); WASH.put(q[0], CURB + y - 0.13 - 2.4, q[1], hd, 4.2, 4.8, shine, 1); LMAP.glow(g[0], g[1], 3.6, 3.6, 0, [1.0, 0.80, 0.54], 0.55);
+      }
+    }
+  }
   function festive(which) {
     if (!fest) return; const warm = hex('#ffd9a0'), dot = (x, y, z, s = 0.085) => GLOW.box(x, y, z, s, s, s, 0.7, warm), line = (a, b) => { const n = Math.max(2, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 0.55)); for (let i = 0; i <= n; i++) { const t = i / n; dot(lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)); } };
     for (const [h, n, y] of Q.fest.edges) if (h === which) { const w = W[n], a = w.at(0, 0.1), b = w.at(w.L, 0.1); line([a[0], CURB + y, a[1]], [b[0], CURB + y, b[1]]); }
@@ -311,7 +319,7 @@ const SQUARE = (MAP => {
   build(b, what) {
     if (what === 'lodge') { house(b, Q.lodge); lodge(); b.tint = sober('#9c5840'); return; }
     if (what === 'garage') { garage(b); b.tint = b.wallC = sober(Q.garages[b.id].c); if (b.id === '161929522') towers(); return; } if (what !== 'house') return;
-    W = b.P.map((_, i) => wallOf(b.P, i)); gates(); house(b, Q); for (const r of Q.roofs) ridge(r); machines(); front(); for (const p of Q.porches) porch(p); doors(); hung(); b.tint = sober('#8d4d3e');
+    W = b.P.map((_, i) => wallOf(b.P, i)); gates(); house(b, Q); for (const r of Q.roofs) ridge(r); machines(); front(); sconces(); for (const p of Q.porches) porch(p); doors(); hung(); b.tint = sober('#8d4d3e');
   }, cars, get green() { return typeof FLORA === 'undefined' || !FLORA.by ? [] : green.map(g => { const p = g.at || G(g.x, g.y, g.z), k = FLORA.by[g.k], c = g.c ? hex(g.c) : col(FLORA.GREEN[3][Math.floor(hashStr(g.k + p[0].toFixed(1) + p[2].toFixed(1) + p[1].toFixed(1)) * FLORA.GREEN[3].length)]); return { x: p[0], z: p[2], k, c: FLORA.tintOf ? FLORA.tintOf(k, c) : c, m: g.m ? g.m : g.roll ? new THREE.Matrix4().makeTranslation(p[0], p[1] + g.hh / 2, p[2]).multiply(new THREE.Matrix4().makeRotationY(g.turn || 0)).multiply(new THREE.Matrix4().makeRotationZ(g.roll)).multiply(new THREE.Matrix4().makeScale(g.w, g.hh, g.w)).multiply(new THREE.Matrix4().makeTranslation(0, -0.5, 0)) : mtx(p[0], p[1], p[2], g.turn || 0, g.w, g.hh, g.w) }; }).filter(q => q.k); }, done() {
     for (const [g, L] of LEAVES) { const M = L.mesh(world); for (const m of M) { m.castShadow = false; SQ.part(m, 420); } g.leaf = on => { for (const m of M) if (on) world.add(m); else world.remove(m); }; }      // (its visible is minded by the squares of the town)
     const m = std({ vertexColors: true, roughness: 0.07, metalness: 0, emissive: 0xffd9a0, emissiveIntensity: 0 }); GLASS.mesh(m, { sq: SQ, cell: 300, far: 700, cast: false, dull: true }); const on = t => { m.emissiveIntensity = t.night >= 1 ? 0.30 : t.night > 0 ? 0.16 : 0; }; NIGHT.hooks.push(on); on(TOD);
