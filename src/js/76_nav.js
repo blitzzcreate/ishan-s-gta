@@ -12,7 +12,11 @@ const NAV = (() => {
   const TYPE = { restaurant: 'Restaurant', fast_food: 'Quick bite', cafe: 'Café', ice_cream: 'Ice cream', bar: 'Bar', pub: 'Pub', hookah_lounge: 'Lounge' };
   const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const ALSO = { sushi: 'japanese', gelato: 'ice cream dessert', coffee_shop: 'coffee', bubble_tea: 'boba', sandwich: 'sandwiches subs', kebab: 'kabob' };
-  const placesOf = (D, town) => D.pois.filter(p => p.k === 'food' || p.k === 'cafe' || p.k === 'bar').map(p => {
+  // The clothes stores one can walk into are in the list as well (37_places.js), told by what they sell (37_likeness.js)
+  const SELLS = { women: 'Women’s clothes', men: 'Men’s clothes', suits: 'Suits', denim: 'Denim', sport: 'Sportswear', outdoor: 'Outdoor clothes', sneakers: 'Sneakers', shoes: 'Shoes', bridal: 'Bridal wear', kids: 'Kids’ clothes', bags: 'Bags' };
+  const storesOf = () => new Map((OPENINGS || []).map(o => [o.poi, PLACES.roomOf(o.poi)]).filter(q => q[1] === 'boutique' || q[1] === 'street'));
+  const placesOf = (D, town, stores = storesOf()) => D.pois.filter(p => p.k === 'food' || p.k === 'cafe' || p.k === 'bar' || stores.has(p)).map(p => {
+    if (stores.has(p)) { const l = PLACES.like(town, p), sub = SELLS[l && l.stock] || 'Clothes', key = norm(p.name + ' ' + sub + ' clothes clothing store shop fashion ' + (stores.get(p) === 'street' ? 'shoes sneakers sportswear' : 'boutique')).replace(/[^a-z0-9 ]+/g, ' '); return { name: p.name, id: town === 'kirkland' ? p.name : town + '/' + p.name, town, k: 'shop', sub, key, words: key.split(/\s+/).filter(Boolean), x: p.x, z: p.z, h: p.h, poi: p, tgt: null, far: null, air: 0 }; }
     const cu = (p.cu || '').split(';').filter(Boolean), sub = cu.length ? nice(cu[0]) : (TYPE[p.am] || 'Food and drink');
     const key = norm([p.name, sub, cu.join(' ').replace(/_/g, ' '), cu.map(c => ALSO[c] || '').join(' '), (p.am || '').replace(/_/g, ' '), p.am === 'cafe' && !cu.length ? 'coffee' : '', p.am === 'ice_cream' ? 'dessert' : '', p.k === 'bar' ? 'bar pub drinks' : p.k === 'food' ? 'restaurant' : ''].join(' ')).replace(/[^a-z0-9 ]+/g, ' ');
     return { name: p.name, id: town === 'kirkland' ? p.name : town + '/' + p.name, town, k: p.k, sub, key, words: key.split(/\s+/).filter(Boolean), x: p.x, z: p.z, h: p.h, poi: p, tgt: null, far: null, air: 0 };
@@ -20,7 +24,7 @@ const NAV = (() => {
   // the door of a place that can be entered (37_places.js) -> where it is and which way it looks, or null
   const doorOf = pl => { if (pl && pl.door) return pl.door; const L = pl && pl.poi && TOWNS[pl.town || TOWN.id] && TOWNS[pl.town || TOWN.id].x.OPENINGS, o = L && L.find(q => q.poi === pl.poi); if (!o) return null; const f = o.room.front, g = f.gate || { a: [f.door[0], 0], b: [f.door[1], 0] }, x = (g.a[0] + g.b[0]) / 2, y = (g.a[1] + g.b[1]) / 2; return { x: o.x + o.dx * x - o.dz * y, z: o.z + o.dz * x + o.dx * y, h: o.h - Math.atan2(g.b[1] - g.a[1], g.b[0] - g.a[0]) / D2R }; };      // (a door on a slant: 87_inside.js, gate)
   let places = TOWN.places = placesOf(D, TOWN.id);
-  const GROUPS = [['food', 'Restaurants'], ['cafe', 'Coffee, tea and dessert'], ['bar', 'Bars and pubs'], ['home', 'Homes'], ['away', 'Other towns']];
+  const GROUPS = [['food', 'Restaurants'], ['cafe', 'Coffee, tea and dessert'], ['bar', 'Bars and pubs'], ['shop', 'Clothes stores'], ['home', 'Homes'], ['away', 'Other towns']];
   const fmt = m => { const ft = m * 3.281; return ft < 500 ? Math.max(10, Math.round(ft / 10) * 10) + ' ft' : Math.max(0.1, m / 1609.34).toFixed(1) + ' mi'; };
   const feet = m => { const ft = Math.max(10, Math.round(m * 3.281 / 10) * 10); return ft < 2640 ? ft.toLocaleString('en-US') + ' ft' : (m / 1609.34).toFixed(1) + ' mi'; };   // finer steps for the list
   const el = { nav: $('nav'), i: $('navI'), a: $('navA'), b: $('navB'), pick: $('pick'), list: $('pickL'), x: $('pickX'), q: $('pickQ'), c: $('pickC'), n: $('pickN') };

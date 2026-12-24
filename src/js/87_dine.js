@@ -109,7 +109,7 @@ const DINE = (() => {
       this.it = it; this.n = 0; this.of = it.bites; this.how = it.how; const has = n => typeof PACKS !== 'undefined' && PACKS && PACKS.has && PACKS.has('prop_' + n), f = it.food === 'soda' && it.tint && it.tint.liquid === '#eef2f2' && has('food_sparkling') ? 'sparkling' : it.food, id = 'food_' + f; this.G = new THREE.Group(); this.whole = thing(id, it.tint); this.G.add(this.whole); this.G.userData.cup = this.whole; this.now = this.whole; this.up = 0;
       if (this.how !== 'drink') { this.half = thing(id + '_b', it.tint); this.last = thing(id + '_c', it.tint); this.bite = thing(id + '_bite', it.tint); }
       else { if (CUPS.test(f) && has(id + '_saucer')) { this.saucer = thing(id + '_saucer'); this.G.add(this.saucer); this.up = this.saucer.userData.top || 0.008; this.whole.position.y = this.up; } if (f === 'tea' && has('food_tea_pot')) this.pot = thing('food_tea_pot'); }
-      { const m = this.meta, s = m.size || [0.08, 0.08, 0.1]; this.foot = footOf(this.saucer ? (this.saucer.userData.size || [0.15])[0] / 2 : this.how === 'drink' ? Math.max(s[0], s[1]) * 0.46 : m.plate || Math.max(s[0], s[1]) / 2 || 0.12); this.foot.visible = false; this.G.add(this.foot); DISH.add(this); }
+      { const m = this.meta, s = m.size || [0.08, 0.08, 0.1], own = []; for (const o of [this.whole, this.half, this.last, this.saucer]) if (o) o.traverse(q => { if (q.name === 'contact') own.push([q, o === this.whole]); }); const foot = own.length ? null : footOf(this.saucer ? (this.saucer.userData.size || [0.15])[0] / 2 : this.how === 'drink' ? Math.max(s[0], s[1]) * 0.46 : m.plate || Math.max(s[0], s[1]) / 2 || 0.12); if (foot) { this.G.add(foot); own.push([foot, !this.saucer]); } this.feet = own; for (const [q] of own) q.visible = false; DISH.add(this); }      // (newer packs bring a shade of their own)
       if (it.hot) { this.steam = steam([0, this.how === 'drink' ? 0.075 : 0.045, 0]); (this.how === 'drink' ? this.whole : this.G).add(this.steam); } this.warm = 1;
     }
     get done() { return this.n >= this.of; }
@@ -125,7 +125,7 @@ const DINE = (() => {
     // where the next bite is, seen from the middle of the plate: with pieces the next one of them, else here and there on it, toward the eater
     next() { const m = this.now.userData, P = this.meta.pieces; if (P && P.length) { const q = P[Math.min(P.length - 1, Math.floor(this.n / this.of * P.length))]; return [q.at[0], q.at[2] || 0.02, q.at[1] || 0]; } if (this.how === 'hand') return [0, 0.035, 0]; const r = mulberry(9 + this.n * 31 + Math.floor(hashStr(this.it.name) * 1e5)), R = (m.plate || this.meta.plate || 0.10) * 0.42, a = r() * 6.28; return [Math.cos(a) * R * 0.8, this.how === 'fork' ? 0.022 : 0.03, -Math.sin(a) * R * 0.55 - R * 0.25]; }
     // (whether it stands: not in anybody's hand, nor on its way)
-    stands(G) { const w = o => { const q = GO.get(o); return q && !(q.at && o.position.y - q.at.y < 0.01); }; this.foot.visible = this.G.parent === G && !w(this.G) && (this.how !== 'drink' || !!this.saucer || this.whole.parent === this.G && !w(this.whole)); }
+    stands(G) { const w = o => { const q = GO.get(o); return q && !(q.at && o.position.y - q.at.y < 0.01); }; const on = this.G.parent === G && !w(this.G), cup = this.whole.parent === this.G && !w(this.whole); for (const [q, its] of this.feet) q.visible = on && (this.how !== 'drink' || !its || cup && !this.saucer); }
     free() { DISH.delete(this); for (const o of [this.whole, this.half, this.last, this.bite, this.saucer, this.pot, this.G]) if (o) away(o); }
   }
 

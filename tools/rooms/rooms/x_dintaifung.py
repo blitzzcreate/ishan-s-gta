@@ -11,8 +11,8 @@ HX = -5.2; HL, HR = HX - 2.7, HX + 2.7; ZS, ZT, VR = 2.78, 3.73, 0.95      # the
 GY, WALL = 0.24, 0.24; WX0, WX1, WZ0, WZ1 = 1.35, 6.75, 0.80, 3.34      # the doors stand this far behind the inner face of the wall; the windows of the dining room
 SX = 24.0      # where the middle of the room is along the side of the house (22: the one that looks east), from its left end
 ROOM = dict(w=17.0, d=18.8, h=3.95, front=dict(glass=[HX - 2.65, WX1], sill=0.0, head=3.55, door=[HX - 1.35, HX + 1.35], hinge='l', wall=WALL, own=True, leaves=2, stand=84, at=dict(b='161929514', wall=22, s=SX), gate=dict(a=[HX - 1.35, GY + 0.08], b=[HX + 1.35, GY + 0.08]), cuts=[[22, SX - 8.7, SX + 8.7, 5.95]]),
-            panes=[dict(a=[WX0 + 0.06 + i * 1.35, 0.0], b=[WX0 + 1.29 + i * 1.35, 0.0], z0=WZ0 + 0.06, z1=WZ1 - 0.06) for i in range(4)] + [dict(a=[HX - 2.6, GY], b=[HX - 1.64, GY], z0=0.1, z1=3.4), dict(a=[HX + 1.64, GY], b=[HX + 2.6, GY], z0=0.1, z1=3.4), dict(a=[HX - 1.35, GY], b=[HX + 1.35, GY], z0=0.0, z1=3.22)])      # (the last one: the doors, which stand open)
-GAIN = 2.5
+            panes=[dict(a=[WX0 + 0.06 + i * 1.35, 0.0], b=[WX0 + 1.29 + i * 1.35, 0.0], z0=WZ0 + 0.06, z1=WZ1 - 0.06) for i in range(4)] + [dict(a=[HX - 2.6, 0.0], b=[HX + 2.6, 0.0], z0=0.0, z1=3.42)])      # (the last one: the whole gate. It lies before the doors, not behind them, so that daylight falls on these as well)
+GAIN = 3.2
 LOOKS = [dict(id='house', suits=['taiwanese'])]
 
 
@@ -22,12 +22,12 @@ def two(m): q = json.loads(m['room']); q['two'] = 1; m['room'] = json.dumps(q); 
 def build(K):
     W, H, r = K.w / 2, K.h, K.rnd; A0 = At(K); K.kept['front'] = 1; cs, sn = math.cos, math.sin; lamp0 = K.lamp
     K.lamp = lambda kind, x, y, z, lm=800, k=2900, **q: lamp0(kind, x, y, z, lm=lm * GAIN, k=2700 + (k - 2300) * 0.6, **q)      # (the numbers below say how the lamps are to each other; how bright all of it is was set by the photographs)
-    oak = K.mat('wood_oak', tint='#99694b'); light = K.mat('wood_oak', tint='#b98a64'); nut = K.mat('wood_walnut', tint='#7f6250'); bronze = K.paint('#4a3727', 0.36, 0.9, name='bronze_dark'); brass = K.paint('#a57c46', 0.3, 1.0, name='bronze_light'); black = K.paint('#141312', 0.42, name='black'); stone = K.mat('marble_dark'); marble = K.mat('marble_white', tint='#fbf8f1', size=0.9)
+    oak = K.mat('wood_oak', tint='#a8683f'); light = K.mat('wood_oak', tint='#c48b5c'); nut = K.mat('wood_walnut', tint='#7f6250'); bronze = K.paint('#4a3727', 0.36, 0.9, name='bronze_dark'); brass = K.paint('#a57c46', 0.3, 1.0, name='bronze_light'); black = K.paint('#141312', 0.42, name='black'); stone = K.mat('marble_dark'); marble = K.mat('marble_white', tint='#fbf8f1', size=0.9)
     cream = K.mat('linen', tint='#d8c9b0'); green = K.mat('corduroy', tint='#5f644a'); tan = K.mat('leather', tint='#b59a7a'); teal = K.mat('tweed', tint='#26404a'); tealh = K.mat('leather', tint='#17363c'); hide = K.mat('leather', tint='#1b1a19'); pipeg = K.paint('#2f6a55', 0.5); white = K.paint('#ece6da', 0.8); steel = K.mat('steel_brushed'); tile = K.mat('tile_glazed', tint='#f2f1ec')
     brick, pebble, big = K.mat('mosaic_brick'), K.mat('mosaic_pebble'), K.mat('tile_gray', tint='#a49e94'); warm = K.glow('#ffb765', 5); amber = K.glow('#ff9a3c', 3.2); paper = K.glow('#ffe2ba', 2.6); glass = K.glass(); fx = P.fixtures(K)
 
     # ============================================================= the outside
-    YO = -WALL; lime = K.mat('stone_blocks', tint='#f2dcc0'); slate = K.mat('tile_slate', tint='#c0b1a8', size=0.9); fin = K.mat('wood_oak', tint='#6e4427'); G2, GH = 2.65, 3.5      # (half the width of the gate inside its frame, and its height)
+    YO = -WALL; lime = K.mat('stone_blocks', tint='#f2dcc0'); slate = K.mat('tile_slate', tint='#94837a', size=0.9); fin = K.mat('wood_oak', tint='#6e4427', glow=0.4); finl = K.mat('wood_oak', tint='#6e4427', glow=1.0, id='fin_lit'); G2, GH = 2.65, 3.5      # (half the width of the gate inside its frame, and its height)
     def outside():
         A = At(K, 0, YO); B = At(K, HX, YO)
         # the wall of the house, as far as it is ours: pale stone in courses on a dark foot, a flat band over it all
@@ -38,11 +38,11 @@ def build(K):
         B.box('split', -2.76, -0.098, 5.5, 2.76, 0.02, 5.74, slate, 0.006)
         n, z0, z1 = 9, 3.55, 5.5      # (the panel gets redder toward the letters: in nine strips)
         for i in range(n):
-            u = i / (n - 1); a, b = z0 + (z1 - z0) * i / n, z0 + (z1 - z0) * (i + 1) / n; m = K.mat('relief_bark', tint='#%02x%02x%02x' % (int(250 - 14 * u), int(228 - 66 * math.sin(u * 2.6)), int(206 - 76 * math.sin(u * 2.6))), glow=0.55); nx = 12; V = [(-2.76 + 5.52 * k / nx, 0.012, z) for z in (a, b) for k in range(nx + 1)]; f = lambda x, z: min(1.0, 0.34 + 0.75 * math.exp(-(z - z0) / 0.5) + 0.34 * math.exp(-((x / 1.5) ** 2 + ((z - 4.75) / 0.6) ** 2)) + 0.3 * math.exp(-(z1 - z) / 0.25))
+            u = i / (n - 1); a, b = z0 + (z1 - z0) * i / n, z0 + (z1 - z0) * (i + 1) / n; m = K.mat('relief_bark', tint='#%02x%02x%02x' % (int(218 - 12 * u), int(196 - 58 * math.sin(u * 2.6)), int(176 - 66 * math.sin(u * 2.6))), glow=0.75); nx = 12; V = [(-2.76 + 5.52 * k / nx, 0.012, z) for z in (a, b) for k in range(nx + 1)]; f = lambda x, z: min(1.0, 0.34 + 0.75 * math.exp(-(z - z0) / 0.5) + 0.34 * math.exp(-((x / 1.5) ** 2 + ((z - 4.75) / 0.6) ** 2)) + 0.3 * math.exp(-(z1 - z) / 0.25))
             B.mesh('bark', V, [(k, k + 1, k + nx + 2, k + nx + 1) for k in range(nx)], m, uv=[(v[0], v[2]) for v in V], tone=[f(v[0], v[2]) for v in V])
         for s in (-1, 1):
-            for k, x in enumerate((1.70, 1.80, 1.94, 2.05, 2.19, 2.33, 2.44, 2.58)): B.box('fin', s * x, -0.135 + 0.03 * (k % 3 == 1), 3.57, s * (x + 0.052), 0.0, 5.5, fin, 0.003, 2, (1, 0))
-        m0 = K.mat('relief_bark', tint='#d2bfa8', glow=0.25); X.plate(B, 'bark_c', [(-2.77, 0), (-2.70, 0)] + [(-x, z) for x, z in X.gate(-2.70, 2.70, 3.55, 0.68)[1:-1]] + [(2.70, 0), (2.77, 0), (2.77, 3.58), (-2.77, 3.58)], [], 0.012, m0, uv=lambda u, v: (u, v))      # (what shows of the panel round the corners of the gate)
+            for k, x in enumerate((1.70, 1.80, 1.94, 2.05, 2.19, 2.33, 2.44, 2.58)): B.box('fin', s * x, -0.135 + 0.03 * (k % 3 == 1), 3.57, s * (x + 0.052), 0.0, 5.5, finl, 0.003, 2, (1, 0))
+        m0 = K.mat('relief_bark', tint='#c0ad97', glow=0.3); X.plate(B, 'bark_c', [(-2.77, 0), (-2.70, 0)] + [(-x, z) for x, z in X.gate(-2.70, 2.70, 3.55, 0.68)[1:-1]] + [(2.70, 0), (2.77, 0), (2.77, 3.58), (-2.77, 3.58)], [], 0.012, m0, uv=lambda u, v: (u, v))      # (what shows of the panel round the corners of the gate)
         out, inn = X.gate(-2.77, 2.77, 3.60, 0.74), X.gate(-G2, G2, GH, 0.63); y0, y1 = -0.14, -YO + GY - 0.02
         B.mesh('arch', [(x, y0, z) for x, z in out] + [(x, y0, z) for x, z in inn], [(i, i + 1, len(out) + i + 1, len(out) + i) for i in range(len(out) - 1)], bronze); X.band(B, 'arch_in', inn, y0, y1, bronze); X.band(B, 'arch_out', out, y0, 0.0, bronze, out=True)
         for s in (-1, 1):      # beside the doors: bars that follow the round of the gate, a rail across them
@@ -147,10 +147,10 @@ def build(K):
     up('floor_d', -W, HE, AX, LE, 0, big); up('floor_e', -8.35, 10.9, -2.0, 11.75, 0.002, K.mat('tile_pattern', tint='#d8cdb8', size=1.2)); dn('ceil_l', -W, HE + 0.1, AX, LE, ZT, oak)
     for i in range(8): [A0.box('batten', x - 0.025, HE + 0.1, ZT - 0.045, x + 0.025, LE, ZT, oak, 0.003, 1, (1, 0)) for x in (-8.1 + i * 1.16 - 0.045, -8.1 + i * 1.16 + 0.045)]
     for i in range(6): [A0.box('batten', -W, y - 0.025, ZT - 0.045, AX, y + 0.025, ZT, oak, 0.003, 0, (1, 0)) for y in (8.3 + i * 1.16 - 0.045, 8.3 + i * 1.16 + 0.045)]
-    ledge = K.mat('tile_finger', tint='#a9b69f'); q('lounge_l', [(-W, HE, 0), (-W, LE, 0), (-W, LE, ZT), (-W, HE, ZT)], ledge); q('lounge_f', [(HL, HE + 0.12, 0), (-W, HE + 0.12, 0), (-W, HE + 0.12, ZT), (HL, HE + 0.12, ZT)], oak); q('lounge_g', [(AX, HE + 0.12, 0), (HR, HE + 0.12, 0), (HR, HE + 0.12, ZT), (AX, HE + 0.12, ZT)], oak)
+    ledge = K.mat('stone_wall', tint='#a39685'); q('lounge_l', [(-W, HE, 0), (-W, LE, 0), (-W, LE, ZT), (-W, HE, ZT)], ledge); q('lounge_f', [(HL, HE + 0.12, 0), (-W, HE + 0.12, 0), (-W, HE + 0.12, ZT), (HL, HE + 0.12, ZT)], oak); q('lounge_g', [(AX, HE + 0.12, 0), (HR, HE + 0.12, 0), (HR, HE + 0.12, ZT), (AX, HE + 0.12, ZT)], oak)
     BY0 = 13.45; NB = At(K, HX, BY0); nich = X.gate(-2.35, 2.35, 3.32, 0.62); jade = K.mat('tile_finger', tint='#9fb09a'); X.plate(At(K, 0, BY0), 'bar_wall', [(-W, 0), (HX - 2.35, 0)] + [(HX + x, z) for x, z in reversed(nich[1:-1])] + [(HX + 2.35, 0), (AX, 0), (AX, ZT), (-W, ZT)], [], 0.0, ledge)
     X.band(NB, 'niche', nich, 0.0, 0.72, jade, turn=False); rim = X.gate(-2.42, 2.42, 3.39, 0.69); NB.mesh('rim', [(x, -0.03, z) for x, z in rim] + [(x, -0.03, z) for x, z in nich], [(i, i + 1, len(rim) + i + 1, len(rim) + i) for i in range(len(rim) - 1)], black); X.band(NB, 'rim_o', rim, -0.03, 0.0, black, out=True); X.band(NB, 'rim_i', nich, -0.03, 0.0, black)
-    back = K.paint('#33261f', 0.18, coat=0.6, name='back_'); V = [(-2.35 + 4.7 * i / 16, 0.72, 0.9 + 2.42 * j / 10) for j in range(11) for i in range(17)]; NB.mesh('glow', V, [(j * 17 + i, j * 17 + i + 1, j * 17 + i + 18, j * 17 + i + 17) for j in range(10) for i in range(16)], back, tone=[0.35 + 0.65 * math.exp(-((((v[2] - 0.9) % 0.40) - 0.0) / 0.16) ** 2) for v in V]); NB.box('back_c', -2.35, 0.10, 0.1, 2.35, 0.72, 0.88, nut, 0.003, 0); NB.box('back_t', -2.35, 0.07, 0.88, 2.35, 0.72, 0.92, stone, 0.004)
+    back = K.paint('#4a3526', 0.18, coat=0.6, name='back_'); V = [(-2.35 + 4.7 * i / 16, 0.72, 0.9 + 2.42 * j / 10) for j in range(11) for i in range(17)]; NB.mesh('glow', V, [(j * 17 + i, j * 17 + i + 1, j * 17 + i + 18, j * 17 + i + 17) for j in range(10) for i in range(16)], back, tone=[0.35 + 0.65 * math.exp(-((((v[2] - 0.9) % 0.40) - 0.0) / 0.16) ** 2) for v in V]); NB.box('back_c', -2.35, 0.10, 0.1, 2.35, 0.72, 0.88, nut, 0.003, 0); NB.box('back_t', -2.35, 0.07, 0.88, 2.35, 0.72, 0.92, stone, 0.004)
     sh = [1.32, 1.72, 2.12, 2.52]
     for z in sh: NB.box('shelf', -2.35, 0.40, z - 0.03, 2.35, 0.70, z, oak, 0.003, 0); NB.box('led', -2.3, 0.66, z - 0.036, 2.3, 0.675, z - 0.03, warm, 0); P.strip_light(NB, -2.3, 2.3, 0.64, z - 0.045, 230, 2500, n=2)
     for x in (-1.18, 0.0, 1.18): NB.box('stile', x - 0.02, 0.39, 0.92, x + 0.02, 0.71, 2.52, oak, 0.003, 2)
@@ -200,16 +200,15 @@ def build(K):
             for x in ((0,) if foot == 1 else (-w * 0.27, w * 0.27)): A.turn('post', [[0.036, 0.012], [0.036, 0.70]], x, 0, 0, black, 10); A.turn('foot', [[0.0, 0.0], [0.23 if foot == 1 and not round_ else 0.21 if not round_ else 0.32, 0.0], [0.23 if foot == 1 and not round_ else 0.21 if not round_ else 0.32, 0.008], [0.05, 0.022], [0.0, 0.022]], x, 0, 0, black, 20)
         q = min(w, d) / 2 - 0.02; own(K, name, f, solid=[[-w / 2, -d / 2, w / 2, d / 2, 0.75]] if not round_ else [[-q * 0.72, -q * 0.72, q * 0.72, q * 0.72, 0.75], [-q, -q * 0.4, q, q * 0.4, 0.75], [-q * 0.4, -q, q * 0.4, q, 0.75]])
     table('dt_t2', 0.68, 0.68, 0.05); table('dt_t4', 1.30, 0.72, 0.07, foot=2); table('dt_big', 1.45, 0.86, 0.10, foot=2); table('dt_r', 1.12, 1.12, 0, True); table('dt_rs', 0.80, 0.80, 0, True); table('dt_low', 0.60, 0.60, 0, True)
-    def setting(A):      # what waits for a guest: a square plate with round corners, a napkin thrown over it, chopsticks in paper
-        X.slab(A, 'plate', 0.205, 0.205, 0.055, 0.0, 0.013, K.paint('#f4f2ec', 0.18, coat=0.4), 0.004, 3); nap = K.mat('cloth', tint='#efe9dd'); V, F = [], []; nx, ny = 8, 7; s = r.random() * 9
-        for j in range(ny + 1):
-            for i in range(nx + 1): u, v = i / nx * 2 - 1, j / ny * 2 - 1; g = 0.50 + 0.50 * abs(u) ** 1.3; V.append((u * 0.108 + 0.010 * v + 0.012 * math.sin(v * 5), v * 0.058 * g + 0.018 * u, 0.020 + 0.030 * (1 - v * v) * (1.25 - 0.6 * abs(u)) + 0.009 * math.sin(v * 9 + u * 3 + s) * (0.4 + 0.6 * g) + 0.010 * noise.noise(Vector((u * 2.6 + s, v * 2, 0)))))      # (caught in the middle, so that it stands up in folds)
-        F = [(j * (nx + 1) + i, j * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i) for j in range(ny) for i in range(nx)]; A.mesh('napkin', V, F, nap, smooth=True); A.box('paper', -0.10, -0.092, 0.0135, 0.045, -0.070, 0.0175, K.paint('#f7f3ea', 0.7), 0.001); A.box('sticks', 0.045, -0.086, 0.0145, 0.115, -0.076, 0.0175, K.paint('#1b1614', 0.4), 0)
+    def setting(A):      # what waits for a guest: a square plate with round corners, a napkin folded on it, chopsticks in paper
+        X.slab(A, 'plate', 0.205, 0.205, 0.055, 0.0, 0.013, K.paint('#f4f2ec', 0.18, coat=0.4), 0.004, 3); nap = K.mat('cloth', tint='#fffdf6')
+        for q_, (w_, d_, z0, z1, dx, dy) in enumerate(((0.200, 0.080, 0.0145, 0.0235, 0.0, 0.004), (0.188, 0.072, 0.0235, 0.0320, 0.004, 0.000), (0.092, 0.070, 0.0320, 0.0395, -0.046, 0.001))): X.slab(A, 'napkin', w_, d_, 0.008, z0, z1, nap, 0.0035, 2, dx, dy)
+        A.box('paper', -0.085, -0.079, 0.0135, 0.050, -0.058, 0.0170, K.paint('#fbf7ee', 0.7), 0.001); A.box('sticks', 0.050, -0.073, 0.0140, 0.118, -0.064, 0.0170, K.paint('#1b1614', 0.4), 0)
     own(K, 'dt_set', setting)
     def sit(prop, tx, ty, h, t, **k):      # a chair, its marks, and what waits on the table before it
         D.seat(K, prop, tx, ty, h, t, 0.20, by=0.025, deg=6, plate=0.17, **k); e = D.to(tx, ty, h, 0.17); K.put('dt_set', e[0], e[1], 0.751, h=(h + 180) % 360 + r.uniform(-8, 8), s=1.12, solid=False)
     def bench_seat(x, y, h, t, at, plate): K.mark('seat', x, y, 0.46, h, table=t, sort='bench', at=[round(v, 3) for v in at], plate=[round(v, 3) for v in plate]); K.put('dt_set', plate[0], plate[1], 0.751, h=(h + 180) % 360 + r.uniform(-8, 8), s=1.12, solid=False)
-    linen = K.glow('#ffecd4', 1.35)
+    linen = K.glow('#ffe6c8', 0.95)
     def drums(A):      # three drums of pale cloth, one in the other, between rings of oak; its origin is the ceiling side of the uppermost ring
         def tube(n, q, z0, z1, m, k=30): P_ = [[q, z0 + (z1 - z0) * i / 4] for i in range(5)]; o = A.turn(n, P_, 0, 0, 0, m, k); return o
         def ring(q, z0, z1, m, w=0.02): A.turn('rim', [[q - w, z0], [q, z0], [q, z1], [q - w, z1], [q - w, z0]], 0, 0, 0, m, 30)
@@ -242,18 +241,22 @@ def build(K):
     zz = 0.42
     while zz < CZ - 0.02: X.along(A0, 'lat_h', lat0, [[0.026, zz + 0.020], [-0.008, zz + 0.020], [-0.008, zz], [0.026, zz]], oak, turn=True, sharp=30); zz += 0.122
     X.along(A0, 'lat_b', X.way([(8.33, BY), (8.33, 1.01), (6.98, 1.01)], 0.82, n=8), [[0.13, 0.42], [-0.02, 0.42], [-0.02, 0.0]], oak); K.box('lat_e', 6.92, 0.0, 0, 6.98, 1.06, CZ, oak, 0.004, 1); P.strip_light(At(K, 8.44, 8.6, 270), 0.1, 6.6, 0, 0.45, 520, 2500, down=False); [K.lamp('panel', x, y, 0.45, lm=190, k=2300, w=0.05, d=0.5, aim=(x, y, 3)) for x, y in ((8.25, 1.55), (7.85, 1.08), (7.3, 0.93))]
-    def flower(A):      # four lobes: the rim swings in and out
-        n = 64; f = lambda t: 0.40 + 0.055 * abs(cs(2 * t)) ** 0.7 + 0.015; O = [(f(t) * 0.92 * cs(t), f(t) * 1.36 * sn(t)) for t in [math.tau * i / n for i in range(n)]]; I = [(x * 0.885, z * 0.915) for x, z in O]; F = [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
+    def flower(A):      # like a leaf of clover: a tall narrow lobe above and below, a wide one between them, all corners round
+        def lobes(d):
+            q_ = 0.13 - d * 0.5; arc = lambda x, z: [(x - q_ + q_ * cs(a), z - q_ + q_ * sn(a)) for a in [math.pi / 2 * i / 6 for i in range(7)]]; Q = arc(0.40 - d, 0.34 - d) + [(0.255 - d, 0.34 - d)] + arc(0.255 - d, 0.62 - d)
+            return Q + [(-x, z) for x, z in reversed(Q)] + [(-x, -z) for x, z in Q] + [(x, -z) for x, z in reversed(Q)]
+        O, I = lobes(0.0), lobes(0.045); n = len(O); F = [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
         A.mesh('rim_f', [(x, -0.17, z) for x, z in O] + [(x, -0.17, z) for x, z in I], F, oak); X.band(A, 'rim_o', O, -0.17, 0.0, oak, True, True); X.band(A, 'rim_i', I, -0.17, -0.06, oak, True); A.mesh('pane', [(x, -0.06, z) for x, z in I], [tuple(range(n))], K.paint('#e8ecee', 0.02, 1.0, name='mirror'))
-    own(K, 'dt_flower', flower); K.put('dt_flower', 8.33, 6.05, 1.92, h=270, solid=False); K.mark('mirror', 8.268, 6.05, 1.92, 270, w=0.74, hh=1.1)
+    own(K, 'dt_flower', flower); K.put('dt_flower', 8.33, 4.05, 1.95, h=270, solid=False); K.mark('mirror', 8.268, 4.05, 1.95, 270, w=0.74, hh=1.1)
     # the wall of the windows from inside: oak under them, lattice over them, thin curtains
     IN = At(K, 0, 0, 0); X.plate(IN, 'win_wall', [(-6.95, 0), (-AX, 0), (-AX, CB), (-6.95, CB)], [[(-WX1, WZ0), (-WX0, WZ0), (-WX0, WZ1), (-WX1, WZ1)]], 0.0, oak)
     IN.box('trans', -WX1 - 0.06, -0.10, 2.50, -WX0 + 0.06, 0, 2.60, oak, 0.004, 0)
     for i in range(5): x = -WX1 + 1.35 * i; IN.box('post', x - 0.05, -0.09, 2.5, x + 0.05, 0, CB - 0.0, oak, 0.004, 2, (0, 0))
     for i in range(44): x = -WX1 + (i + 0.5) * 5.4 / 44; IN.box('lat_v', x - 0.008, -0.06, 2.6, x + 0.008, -0.035, WZ1, oak, 0, 2, (0, 0))
     for i in range(6): z = 2.60 + (i + 0.5) * 0.122; IN.box('lat_h', -WX1, -0.055, z - 0.008, -WX0, -0.04, z + 0.008, oak, 0, 0)
-    veil = K.mat('cloth', tint='#f7f4ee', id='veil'); jq = json.loads(veil['room']); jq.update(sort='shade'); veil['room'] = json.dumps(jq); n = 150; V = [(-WX1 - 0.02 + 5.44 * i / n, -0.13 + 0.028 * math.sin(i * 0.92 + 1.3 * math.sin(i * 0.21)) * (0.6 + 0.4 * (1 - z)), 0.62 + 1.90 * z) for z in (0, 0.5, 1) for i in range(n + 1)]
-    for m_, fl in ((veil, 0), (veil, 1)): IN.mesh('veil', [(x, y + 0.003 * fl, z) for x, y, z in V], [f if not fl else f[::-1] for j in range(2) for i in range(n) for f in [(j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i)]], m_, smooth=True, sharp=80)
+    veil = K.glass('#f3f5f7', 0.7); n = 150;      # (thin cloth is a kind of glass that scatters: by day the street shows through it as a pale blue)
+    V = [(-WX1 - 0.02 + 5.44 * i / n, -0.13 + 0.028 * math.sin(i * 0.92 + 1.3 * math.sin(i * 0.21)) * (0.6 + 0.4 * (1 - z)), 0.62 + 1.90 * z) for z in (0, 0.5, 1) for i in range(n + 1)]
+    for m_, fl in ((veil, 0),): IN.mesh('veil', V, [f for j in range(2) for i in range(n) for f in [(j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i)]], m_, smooth=True, sharp=80)
     K.wall([(AX, 0.06), (6.95, 0.06)])
     # benches: one round the windows, one on the lattice, one before the pillars; tables of white marble before them
     kw = dict(back=green, seat=tan, shell=oak, toe=black); X.bench(A0, [(2.05, 1.05), (2.05, 0.24), (6.75, 0.24), (6.75, 1.05)], 0.5, high=1.08, ends=(True, True), **kw); K.block(2.05, 0.2, 6.75, 0.8, 1.0)
@@ -267,7 +270,7 @@ def build(K):
     for h in (38, 142, 218, 322): e = D.to(4.85, 3.50, h, -0.56); sit('dt_chair', e[0], e[1], h, 'c0', at=D.to(4.85, 3.50, h, -1.34))
     K.put('dt_t2', 4.85, 5.60, h=90); K.mark('table', 4.85, 5.60, 0.75, id='c1', w=0.68, d=0.68); [sit('dt_chair', 4.85 + s * 0.34, 5.60, 270 if s > 0 else 90, 'c1', at=[4.85 + s * 0.62, 5.05]) for s in (-1, 1)]
     K.put('dt_big', 4.85, 7.35); K.mark('table', 4.85, 7.35, 0.75, id='c2', w=1.45, d=0.86); [sit('dt_chair', 4.85 + x, 7.35 + s * 0.43, 180 if s > 0 else 0, 'c2', at=[4.85 + x * 2.8, 7.35 + s * 0.62]) for s in (-1, 1) for x in (-0.36, 0.36)]
-    drum(4.85, 3.50, 3.10, 1.0, 1500, CZ); drum(4.85, 5.75, 3.18, 1.12, 1700, CZ); [drum(x, 1.14, 2.72, 0.5, 420, CB) for x in (3.05, 5.75)]; drum(4.45, 1.9, 2.98, 0.62, 520, CZ)
+    drum(4.85, 3.50, 3.10, 1.0, 2100, CZ); drum(4.85, 5.75, 3.18, 1.12, 2300, CZ); [drum(x, 1.14, 2.72, 0.5, 620, CB) for x in (3.05, 5.75)]; drum(4.45, 1.9, 2.98, 0.62, 760, CZ)
 
     # ============================================================= the wall with the opening, and the room under the hanging tree
     rose = K.mat('paper_clouds', tint='#fff4ec'); q3 = [(3.45, 0.0), (6.15, 0.0), (6.15, 2.55), (3.45, 2.55)]
@@ -276,7 +279,7 @@ def build(K):
     for a0, a1, z0, z1 in ((3.33, 3.47, 0, 2.67), (6.13, 6.27, 0, 2.67), (3.47, 6.13, 2.53, 2.67)): FR.box('stone', a0, -0.03, z0, a1, 0.28, z1, stone, 0.005)
     K.wall([(AX + 0.02, BY - 0.12), (3.4, BY - 0.12)]); K.wall([(6.2, BY - 0.12), (W, BY - 0.12)]); K.box('dado_b', AX, BY - 0.0, 0, 3.33, BY + 0.03, 0.95, oak, 0.003, 1); K.box('dado_b', 6.27, BY, 0, W, BY + 0.03, 0.95, oak, 0.003, 1)
     TZ, TB = 3.74, 3.44; up('floor_g', AX, BY - 0.25, W, KY, 0, slate2); up('floor_h', 2.0, 10.2, 7.2, 14.9, 0.003, K.mat('wood_floor', tint='#8a6244')); [K.box('floor_i', *a, 0.004, stone) for a in ((1.92, 10.12, 0, 7.28, 10.2), (1.92, 14.9, 0, 7.28, 14.98), (1.92, 10.2, 0, 2.0, 14.9), (7.2, 10.2, 0, 7.28, 14.9))]
-    brown = K.mat('linen', tint='#4a3b30'); dn('ceil_t', AX, BY, W, KY, TZ, brown); RX0, RX1, RY0, RY1 = 3.05, 6.15, 10.5, 13.6; hills = K.mat('relief_hills'); dn('relief', RX0, RY0, RX1, RY1, TZ - 0.05, hills)
+    brown = K.mat('linen', tint='#4a3b30'); dn('ceil_t', AX, BY, W, KY, TZ, brown); RX0, RX1, RY0, RY1 = 3.05, 6.15, 10.5, 13.6; hills = K.mat('relief_hills', rough=0.7, coat=0.9); dn('relief', RX0, RY0, RX1, RY1, TZ - 0.05, hills); [K.lamp('bulb', x, y, 3.47, lm=150, k=2800, r=0.04) for x, y in ((RX0 + 0.12, 12.05), (RX1 - 0.12, 12.05), (4.6, RY0 + 0.12), (4.6, RY1 - 0.12))]
     B_ = lambda x0, y0, x1, y1: P.beam(K, x0, y0, x1, y1, TB, TZ, light)
     for y in (RY0 - 0.22, RY1): B_(AX, y, W, y + 0.22)
     for x in (RX0 - 0.22, RX1): B_(x, RY0, x + 0.22, RY1)
@@ -284,7 +287,7 @@ def build(K):
     for x in (AX, W - 0.2): B_(x, BY, x + 0.2, KY)
     for (x0, y0), (x1, y1) in (((RX0 - 0.1, RY0 - 0.1), (1.6, BY + 0.05)), ((RX1 + 0.1, RY0 - 0.1), (7.6, BY + 0.05)), ((RX0 - 0.1, RY1 + 0.1), (1.5, KY - 0.05)), ((RX1 + 0.1, RY1 + 0.1), (7.7, KY - 0.05))): d = Vector((x1 - x0, y1 - y0)); L = d.length; a = At(K, x0, y0, 180 - math.degrees(math.atan2(d.y, d.x)), 0); a.box('beam', 0, -0.10, TB + 0.01, L, 0.10, TZ, light, 0.008, 0)
     # its right wall: pillars and cream cloth between them; on the left pillars that stand free toward the bar
-    q('tree_r', [(W, KY, 0), (W, BY, 0), (W, BY, TZ), (W, KY, TZ)], cream); K.box('dado_c', W - 0.03, BY, 0, W, KY, 0.95, oak, 0.003, 1)
+    q('tree_l', [(AX, 13.4, 0), (AX, KY, 0), (AX, KY, TZ), (AX, 13.4, TZ)], cream); K.box('dado_d', AX, 13.4, 0, AX + 0.03, KY, 0.95, oak, 0.003, 1); q('tree_r', [(W, KY, 0), (W, BY, 0), (W, BY, TZ), (W, KY, TZ)], cream); K.box('dado_c', W - 0.03, BY, 0, W, KY, 0.95, oak, 0.003, 1)
     for y in (9.75, 12.1, 14.5): pillar(W - 0.24, W + 0.02, y - 0.34, y + 0.34, TB + 0.05, 'lfb'); lamp(W - 0.24, y, 270, 1.95, 460) if y != 12.1 else None
     lamp(W, 10.95, 270, 1.95, 430); lamp(W, 13.3, 270, 1.95, 430)
     for y in (9.3, 11.75, 14.0): pillar(0.18, 0.82, y - 0.32, y + 0.32, ZT, 'lrfb'); lamp(0.82, y, 90, 1.95, 420); lamp(0.18, y, 270, 1.95, 380)
@@ -326,7 +329,8 @@ def build(K):
     X.band(F, 'k_door_r', [(1.50, 0), (1.50, 2.12), (0.66, 2.12), (0.66, 0)], 0.0, 0.16, light); P.door(F, 0.66, 1.50, 2.12, light, steel, None, 0.04, glass=0.15, kick=0.25, lever=False, closer=False); P.panels(F, 1.62, W - 0.02, 0.0, 0.94, light, 6, ((0.12, 0.92),), rail=0.07, raised=False); F.box('k_sill', KX0 - 0.1, -0.09, 0.95, KX1 + 0.1, 0.16, 1.0, stone, 0.005); K.wall([(AX, KY + 0.05), (W, KY + 0.05)]); n = 5
     for i in range(n + 1): x = KX0 + (KX1 - KX0) * i / n; F.box('k_mull', x - 0.02, 0.05, 1.0, x + 0.02, 0.10, 2.52, bronze, 0.002, None, (0, 0))
     for i in range(n): a, b = [KX0 + (KX1 - KX0) * k / n for k in (i, i + 1)]; F.face('k_pane', a + 0.02, 1.0, b - 0.02, 2.52, 0.075, glass)
-    band_ = K.glow('#ffdcae', 0.8); V = [(KX0 + (KX1 - KX0) * i / 40, -0.004, 2.74 + 0.42 * j) for j in (0, 1) for i in range(41)]; F.mesh('k_band', V, [(i, i + 1, 42 + i, 41 + i) for i in range(40)], band_, tone=[0.55 + 0.30 * math.sin(i * 0.31) * math.sin(i * 0.13 + 1) + (0.0 if j else 0.15) for j in (0, 1) for i in range(41)]); F.box('k_frame', KX0 - 0.03, -0.02, 2.70, KX1 + 0.03, 0, 2.74, bronze, 0.002); F.box('k_frame', KX0 - 0.03, -0.02, 3.16, KX1 + 0.03, 0, 3.20, bronze, 0.002)
+    F.face('k_band', KX0, 2.74, KX1, 3.16, -0.004, K.mat('paper_clouds', tint='#ffe2b4', glow=0.9, id='k_band'));      # (a painted band, lit from behind)
+    F.box('k_frame', KX0 - 0.03, -0.02, 2.70, KX1 + 0.03, 0, 2.74, bronze, 0.002); F.box('k_frame', KX0 - 0.03, -0.02, 3.16, KX1 + 0.03, 0, 3.20, bronze, 0.002)
     up('k_floor', AX, KY + 0.16, W, K.d, 0, K.mat('tile_quarry')); dn('k_ceil', AX, KY + 0.16, W, K.d, 3.1, white); q('k_l', [(AX, KY, 0), (AX, K.d, 0), (AX, K.d, 3.1), (AX, KY, 3.1)], tile); q('k_r', [(W, K.d, 0), (W, KY, 0), (W, KY, 3.1), (W, K.d, 3.1)], tile); q('k_e', [(AX, K.d, 0), (W, K.d, 0), (W, K.d, 3.1), (AX, K.d, 3.1)], tile)
     T0, T1 = KY + 0.24, KY + 0.98; K.box('k_top', KX0, T0, 0.86, KX1, T1, 0.90, steel, 0.004, 1); [K.box('k_leg', x, y, 0, x + 0.04, y + 0.04, 0.86, steel) for x in (KX0 + 0.05, 3.9, 6.0, KX1 - 0.09) for y in (T0 + 0.03, T1 - 0.08)]; K.box('k_low', KX0 + 0.05, T0 + 0.05, 0.28, KX1 - 0.05, T1 - 0.05, 0.30, steel); K.block(KX0, KY, KX1, T1, 0.9)
     bam = K.mat('wood_ash', tint='#d9b173'); dough = K.paint('#efe5d2', 0.5)
@@ -350,7 +354,7 @@ def build(K):
     K.lamp('panel', HX, BY0 - 0.12, 3.42, lm=1500, k=3000, w=4.2, d=0.05, aim=(HX, BY0 - 1.6, 5.0))      # hidden on the rim of the niche: it lights the ceiling before the bar
 
     # a little light from nowhere: the photographs were taken long enough to show the wood in the dark corners as well, and so does an eye that has got used to them
-    for x, y, z, lm, w, d, aim in ((HX, (L0 + HE) / 2, 2.0, 700, 3.2, 5.0, (HX, (L0 + HE) / 2, 4.0)), (-0.7, 3.3, 2.2, 420, 1.6, 3.2, (0.3, 3.8, 1.0)), (HX, 10.3, 2.3, 700, 5.0, 3.4, (HX, 10.3, 4.0)), (4.9, 4.4, 2.2, 420, 4.5, 5.0, (4.9, 4.4, 4.0)), (4.6, 12.0, 2.3, 420, 5.0, 4.5, (4.6, 12.0, 4.0))): K.lamp('panel', x, y, z, lm=lm, k=2850, w=w, d=d, aim=aim)
+    for x, y, z, lm, w, d, aim in ((HX, (L0 + HE) / 2, 2.0, 950, 3.2, 5.0, (HX, (L0 + HE) / 2, 4.0)), (-0.7, 3.3, 2.2, 850, 1.6, 3.2, (0.3, 3.8, 1.0)), (HX, 10.3, 2.3, 850, 5.0, 3.4, (HX, 10.3, 4.0)), (4.9, 4.4, 2.2, 1500, 4.5, 5.0, (4.9, 4.4, 4.0)), (4.9, 4.4, 3.2, 700, 4.5, 5.0, None), (4.6, 12.0, 2.3, 600, 5.0, 4.5, (4.6, 12.0, 4.0))): K.lamp('panel', x, y, z, lm=lm, k=2850, w=w, d=d, aim=aim)
 
     # ============================================================= seats by the bar
     kw3 = dict(back=K.mat('velvet', tint='#5b6a50'), seat=K.mat('leather', tint='#d3bb9d'), shell=black, toe=black)
@@ -362,7 +366,7 @@ def build(K):
     for x in (HX - 0.44, HX + 0.44): [(K.lamp('spot', x, y, ZT - 0.06, lm=760, k=2900, deg=74, soft=0.8, r=0.025), K.put('downlight', x, y, ZT, solid=False)) for y in (1.7, 4.0, 6.3)]
     for x, y in ((-7.0, 8.5), (-3.4, 8.5), (HX, 8.6), (-7.0, 10.8), (HX, 10.8), (-3.4, 10.8), (-1.0, 9.0), (-1.0, 11.2)): K.lamp('spot', x, y, ZT - 0.06, lm=640, k=2900, deg=72, soft=0.8, r=0.025); K.put('downlight', x, y, ZT, solid=False)
     for x, y in ((-1.5, 2.6), (-1.5, 4.2), (-0.9, 6.2)): K.lamp('spot', x, y, ZS - 0.14, lm=760, k=2800, deg=78, soft=0.8, r=0.025); K.put('downlight', x, y, ZS - 0.12, solid=False)
-    for x, y, z in ((2.33, 3.35, CZ), (2.33, 4.75, CZ), (2.33, 6.15, CZ), (7.36, 2.98, CZ), (7.36, 4.36, CZ), (7.36, 6.1, CZ), (7.36, 7.6, CB), (4.85, 7.35, CB), (4.40, 1.14, CB), (3.6, 4.6, CZ), (6.1, 5.3, CZ)): K.lamp('spot', x, y, z - 0.02, lm=380, k=2900, deg=52, soft=0.7, r=0.025); K.put('downlight', x, y, z, solid=False)
+    for x, y, z in ((2.33, 3.35, CZ), (2.33, 4.75, CZ), (2.33, 6.15, CZ), (7.36, 2.98, CZ), (7.36, 4.36, CZ), (7.36, 6.1, CZ), (7.36, 7.6, CB), (4.85, 7.35, CB), (4.40, 1.14, CB), (3.6, 4.6, CZ), (6.1, 5.3, CZ)): K.lamp('spot', x, y, z - 0.02, lm=600, k=2900, deg=56, soft=0.7, r=0.025); K.put('downlight', x, y, z, solid=False)
     for x, y in ((1.5, 13.8), (7.7, 13.8), (2.0, 9.75), (7.25, 9.75), (1.9, 12.3), (7.3, 12.3), (4.6, 9.7)): K.lamp('spot', x, y, TZ - 0.02, lm=400, k=2900, deg=60, soft=0.7, r=0.025); K.put('downlight', x, y, TZ, solid=False)
 
     for x in (1.3, 2.8, 6.6, 8.0): K.lamp('spot', x, BY + 0.75, TZ - 0.02, lm=420, k=2900, deg=60, soft=0.8, r=0.03, aim=(x, BY, 1.5))
@@ -379,7 +383,7 @@ def build(K):
     for x, y in ((2.12, T0 + 0.24), (7.1, T0 + 0.24), (3.45, K.d - 0.4), (2.0, K.d - 0.5)): K.mark('steam', x, y, 1.34)
     K.mark('order', -2.9, 3.4, 1.11, 90, at=[-2.0, 3.4]); K.mark('idle', HX + 1.9, 1.7, h=90, role='queue', n=3)
 
-    K.cam('door', (HX, -8.2, 1.65), (HX, 0, 2.75), 27); K.cam('street', (4.6, -9.5, 1.7), (-0.6, 0, 2.3), 24); K.cam('hall', (HX, 0.62, 1.58), (HX, 8.0, 1.52), 21); K.cam('win', (4.85, 8.65, 1.50), (4.78, 0.5, 1.40), 22); K.cam('tree', (4.6, 15.30, 1.42), (4.6, 9.0, 1.30), 17); K.cam('bar', (HX, 9.2, 1.6), (HX, 13.0, 1.75), 21); K.cam('kitchen', (4.6, 9.4, 1.6), (4.6, 16.0, 1.5), 24); K.cam('desk', (-6.6, 1.3, 1.6), (-1.6, 3.6, 1.2), 24)
+    K.cam('door', (HX, -8.2, 1.65), (HX, 0, 2.75), 27); K.cam('street', (4.6, -9.5, 1.7), (-0.6, 0, 2.3), 24); K.cam('hall', (HX, 0.62, 1.58), (HX, 8.0, 1.52), 21); K.cam('win', (4.85, 8.65, 1.50), (4.78, 0.5, 1.40), 22); K.cam('tree', (4.6, 15.30, 1.50), (4.6, 9.0, 1.68), 16); K.cam('bar', (HX, 9.2, 1.6), (HX, 13.0, 1.75), 21); K.cam('kitchen', (4.6, 9.4, 1.6), (4.6, 16.0, 1.5), 24); K.cam('desk', (-6.6, 1.3, 1.6), (-1.6, 3.6, 1.2), 24)
 
 
 def sorted_ccw(L):      # an outline, counterclockwise as seen from the front

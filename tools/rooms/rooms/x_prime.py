@@ -8,8 +8,8 @@ from parts import At
 
 BAYS = [[-6.92, -4.42, 0.45, 2.42, 3, 2], [-4.10, -1.02, 0.45, 2.42, 3, 2], [2.16, 3.18, 0.45, 2.42, 2, 2], [3.50, 4.46, 0.45, 2.42, 2, 2]]      # the windows: from, to, sill, head, panes side by side and one over the other
 DOOR = [0.6, 1.55]
-T, XL, XR = 0.3, -7.6, 17.7      # how thick the front wall is; the whole front of the house from its left end to its right one, in the measures of the room
-ROOM = dict(w=14.0, d=10.2, h=3.05, front=dict(glass=[-6.92, 4.46], sill=0.45, head=2.42, door=DOOR, hinge='r', wall=T, own=True, awn=1.42, at=dict(b='35799356', wall=0, s=-XL), cuts=[[0, 0, round(XR - XL, 2), 99]]), seed=57)
+T, XL, XR = 0.3, -7.6, 17.66      # how thick the front wall is; the whole front of the house from its left end to its right one, in the measures of the room
+ROOM = dict(w=14.0, d=10.2, h=3.05, front=dict(glass=[-6.92, 4.46], sill=0.45, head=2.42, door=DOOR, hinge='r', wall=T, own=True, awn=1.42, at=dict(b='35799356', wall=0, s=-XL), cuts=[[0, 0, round(XR - XL, 2), 99], [3, 0, 18.92, 99], [1, 0, 18.54, 99]]), seed=57)
 LOOKS = [dict(id='prime', suits=[], nameBack='#1c1512', nameInk='#d8262a', letters=0, art1='photo_market', art2='photo_alley', art3='bull')]
 
 BAR, BY = -4.22, (0.42, 5.32)      # the edge of the bar the guests sit at; from where to where it goes
@@ -26,7 +26,7 @@ def build(K):
     P.ghosts(K, SIZES)
     for part in (shell, bar, shelves, boards, high, dining, wine, kitchen, passage, overhead, street): part(**m)
     ways(K); P.wear(K, much=0.08); S.finish(K, [dict(a=[DOOR[1] - 0.14, 0], b=[DOOR[0] + 0.14, 0], z0=0.3, z1=1.95)]); P.tidy(K)
-    K.cam('a', (-3.48, 3.2, 1.42), (-7.0, 3.35, 1.42), 14); K.cam('b', (1.1, 0.75, 1.6), (-3.6, 5.2, 1.2), 19); K.cam('c', (-1.0, 5.2, 1.3), (-5.6, 1.2, 1.35), 20); K.cam('d', (-3.3, 4.7, 1.4), (-5.9, 2.4, 1.25), 28); K.cam('e', (1.0, 3.4, 1.6), (2.2, 9.8, 1.25), 19); K.cam('f', (-1.4, 8.2, 1.6), (4.2, 5.4, 1.4), 20); K.cam('s', (-9.5, -11.0, 1.6), (1.5, 0, 2.5), 22); K.cam('t', (6.4, -4.6, 1.5), (0.2, 0, 2.9), 20)
+    K.cam('a', (-3.48, 3.2, 1.42), (-7.0, 3.35, 1.42), 14); K.cam('b', (1.1, 0.75, 1.6), (-3.6, 5.2, 1.2), 19); K.cam('c', (-1.0, 5.2, 1.3), (-5.6, 1.2, 1.35), 20); K.cam('d', (-3.3, 4.7, 1.4), (-5.9, 2.4, 1.25), 28); K.cam('e', (1.0, 3.4, 1.6), (2.2, 9.8, 1.25), 19); K.cam('f', (-1.4, 8.2, 1.6), (4.2, 5.4, 1.4), 20); K.cam('s', (-9.5, -11.0, 1.6), (1.5, 0, 2.5), 22); K.cam('t', (6.4, -4.6, 1.5), (0.2, 0, 2.9), 20); K.cam('u', (-17.5, -9.5, 1.7), (-6.5, 1.5, 2.4), 22)
 
 
 def shell(K, T, w, d, h, acacia, old, brick, black, gray, floor, tile, white, dark, **_):
@@ -184,21 +184,25 @@ def street(K, black, iron, rnd, **_):      # the house from outside: brick piers
     S.leaves(A, X(DOOR[0]), X(DOOR[1]), 2.08, 0.17, walnut, walnut, iron, two=False, stile=0.13, foot=0.26, top=0.13, lock=1.02, pull='bar')
     with S.Out(K):
         P.wall(A, 'wall', 0, L, zb, brick, [(X(a), X(b), s, zb) for a, b, s, e, *_ in BAYS] + [(X(a), X(b), 0.45, zb) for a, b in more] + [(X(DOOR[0]), X(DOOR[1]), 0, 2.08)], z0=z0, solid=False); [A.box('lintel', X(a), 0.03, 2.42, X(b), T, zb, frame, 0.004, 0) for a, b, *_ in BAYS + more]
-        for a, b in ((XL, -7.0), (-4.42, -4.10), (-0.96, -0.62), (1.84, 2.12), (3.2, 3.48), (4.5, 4.86), (7.84, 8.16), (10.66, 11.24), (13.76, 14.1), (17.36, XR)): A.box('pier', X(a), -0.24, z0, X(b), 0.02, zb, brick, 0.01, 2); A.box('foot', X(a) - 0.008, -0.248, z0, X(b) + 0.008, 0, z0 + 0.09, foot, 0.006, 0)
+        for a, b in ((XL - 0.24, -7.0), (-4.42, -4.10), (-0.96, -0.62), (1.84, 2.12), (3.2, 3.48), (4.5, 4.86), (7.84, 8.16), (10.66, 11.24), (13.76, 14.1), (17.16, XR + 0.24)): A.box('pier', X(a), -0.24, z0, X(b), 0.02, zb, brick, 0.01, 2); A.box('foot', X(a) - 0.008, -0.248, z0, X(b) + 0.008, 0, z0 + 0.09, foot, 0.006, 0)
         [P.blind(A, X(a), X(b), 0.45, 2.42, 0.14, frame, dark, 3, [split], brick) for a, b in more]; [A.prism('sill', 0, [(-0.05, 0.37), (-0.05, 0.42), (0.09, 0.454), (0.09, 0.37)], X(a) - 0.05, X(b) + 0.05, sill, 0.006) for a, b in more]
         P.reveal(A, X(DOOR[0]), X(DOOR[1]), 0, 2.08, 0, T, frame, foot=False); A.box('step', X(DOOR[0]) - 0.12, -0.32, z0, X(DOOR[1]) + 0.12, T, 0.0, K.mat('concrete_floor', tint='#b5b0a8'), 0.01, 0); A.box('foot', 0, -0.012, z0, X(DOOR[0]) - 0.12, 0, z0 + 0.1, foot, 0.004, 0); A.box('foot', X(DOOR[1]) + 0.12, -0.012, z0, L, 0, z0 + 0.1, foot, 0.004, 0)
-        # the band: its lower parts to the left and right, the higher one between them a little further out
-        lo, hi, x0, x1 = 4.38, 5.3, X(-1.35), X(8.9)
-        for a0, a1, out, top, sd in ((0, x0, 1.2, lo, 3), (x1, L, 1.2, lo, 4), (x0, x1, 1.42, hi, 5)):
-            F = A.at(0, -out); P.planks(F, 'band', a0, zb + 0.16, a1, top - 0.09, 0, band, 0.122, (2.4, 4.8), back=under, tones=(0.82, 1.1), seed=sd, gap=0.004); F.box('trim', a0, -0.025, zb, a1, 0.05, zb + 0.17, steel, 0.006, 0); F.box('coping', a0 - 0.02, -0.045, top - 0.1, a1 + 0.02, 0.34, top, steel, 0.006, 0); A.quad('soffit', [(a0, -out, zb), (a1, -out, zb), (a1, 0, zb), (a0, 0, zb)][::-1], under)
-            B = F.at(0, 0.3, 0); B.face('behind', -a1, zb, -a0, top - 0.09, 0, under)
-            for a, hh in ((a0, 90), (a1, 270)):      # the ends of each part: boards round the corner, a strip of steel on the edge
-                E = A.at(a, 0, 270 if hh == 90 else 90); s = 1 if hh == 90 else -1; r = lambda p, q: sorted((-s * p, -s * q)); last = a in (0, L)      # (where the higher part meets a lower one, only what stands out of that is seen)
-                far = 5.2 if a == 0 else 0.95      # (round the left corner it goes on along the side)
-                if last or sd == 5: u0, u1 = r(-out, far); P.planks(E, 'band', u0, (zb + 0.16) if last else lo - 0.12, u1, top - 0.09, 0, band, 0.122, (0.9, 2.4), back=under, tones=(0.82, 1.1), seed=sd + hh, gap=0.004)
-                if sd == 5: u0, u1 = r(-out, -1.2); P.planks(E, 'band', u0, zb + 0.16, u1, lo, 0.0, band, 0.122, (0.3, 0.4), back=under, tones=(0.82, 1.1), seed=sd + hh + 1)
-                wd = 0.24 if a == 0 else 0.1; F.box('edge', a - wd if hh == 270 else a - 0.012, -0.03, zb, a + 0.012 if hh == 270 else a + wd, 0.03, top, steel, 0.004, 2)
-        A.box('trim', 0.0, 0, zb, 0.05, 5.2, zb + 0.17, steel, 0.006, 1); A.box('coping', -0.02, 0, lo - 0.1, 0.3, 5.2, lo, steel, 0.006, 1); A.quad('soffit', [(-0.01, 0, zb), (0.9, 0, zb), (0.9, 5.2, zb), (-0.01, 5.2, zb)][::-1], under)
+        # the band goes round three sides of the house, 1.2 m before its walls; over the entrance it is higher and a little further out
+        lo, hi, x0, x1, out = 4.38, 5.3, X(-1.35), X(8.9), 1.2; west, east = S.wall_at(K, (XL + 0.2, 18.62), (XL, -T)), S.wall_at(K, (XR, -T), (XR + 0.7, 18.22))
+        def run(B, a0, a1, deep, top, sd):      # boards on a frame of steel; behind them the dark back of the parapet and a strip of roof
+            F = B.at(0, -deep); P.planks(F, 'band', a0, zb + 0.16, a1, top - 0.09, 0, band, 0.122, (2.4, 4.8), back=under, tones=(0.82, 1.1), seed=sd, gap=0.004); F.box('trim', a0, -0.025, zb, a1, 0.05, zb + 0.17, steel, 0.006, 0); F.box('coping', a0 - 0.02, -0.045, top - 0.1, a1 + 0.02, 0.34, top, steel, 0.006, 0)
+            F.at(0, 0.3, 0).face('behind', -a1, zb, -a0, top - 0.09, 0, under); B.quad('soffit', [(a0, 0, zb), (a1, 0, zb), (a1, -deep, zb), (a0, -deep, zb)], under); B.quad('gutter', [(a0, -deep, 4.12), (a1, -deep, 4.12), (a1, 0.3, 4.12), (a0, 0.3, 4.12)], under); return F
+        edge = lambda F, a0, a1, top: F.box('edge', a0, -0.03, zb, a1, 0.03, top, steel, 0.004, 2)
+        F = run(A, -out, x0, out, lo, 3); edge(F, -out - 0.03, -out + 0.24, lo); F = run(A, x1, L + out, out, lo, 4); edge(F, L + out - 0.24, L + out + 0.03, lo); F = run(west, 0, west.long + out, out, lo, 6); edge(F, west.long + out - 0.24, west.long + out + 0.03, lo); F = run(east, -out, east.long, out, lo, 7); edge(F, -out - 0.03, -out + 0.24, lo)
+        west.box('cap', -0.02, -out, zb, 0.02, 0.3, lo, steel, 0.004, 0); east.box('cap', east.long - 0.02, -out, zb, east.long + 0.02, 0.3, lo, steel, 0.004, 0); F = run(A, x0, x1, 1.42, hi, 5); edge(F, x0 - 0.012, x0 + 0.1, hi); edge(F, x1 - 0.1, x1 + 0.012, hi)
+        for a, s in ((x0, 1), (x1, -1)):      # where the higher part begins and ends
+            E = A.at(a, 0, 270 if s > 0 else 90); r = lambda p, q: sorted((-s * p, -s * q)); u0, u1 = r(-1.42, 0.95); P.planks(E, 'band', u0, lo - 0.12, u1, hi - 0.09, 0, band, 0.122, (0.9, 2.4), back=under, tones=(0.82, 1.1), seed=8 + s, gap=0.004); u0, u1 = r(-1.42, -1.2); P.planks(E, 'band', u0, zb + 0.16, u1, lo, 0.0, band, 0.122, (0.3, 0.4), back=under, tones=(0.82, 1.1), seed=11 + s, gap=0.004)
+        # the walls round the corners: the same piers of brick with black windows between them
+        for B, L2, at in ((west, west.long, [west.long - 3.75 - k * 1.85 for k in range(7)]), (east, east.long, [2.5 + k * 2.6 for k in range(6)])):
+            W = [(a, a + 1.3) for a in at]; P.wall(B, 'wall', 0, L2, zb, brick, [(a, b, 0.45, zb) for a, b in W], z0=z0, solid=False); B.box('foot', 0, -0.012, z0, L2, 0, z0 + 0.1, foot, 0.004, 0)
+            for a, b in W: P.blind(B, a, b, 0.45, 2.42, 0.14, frame, dark, 2, [split], brick); B.box('lintel', a, 0.03, 2.42, b, T, zb, frame, 0.004, 0); B.prism('sill', 0, [(-0.05, 0.37), (-0.05, 0.42), (0.09, 0.454), (0.09, 0.37)], a - 0.05, b + 0.05, sill, 0.006); [B.box('pier', c - 0.19, -0.24, z0, c + 0.19, 0.02, zb, brick, 0.01, 2) for c in (a - 0.275, b + 0.275)]
+        west.box('pier', west.long - 0.6, -0.24, z0, west.long, 0.02, zb, brick, 0.01, 2); east.box('pier', 0, -0.24, z0, 0.5, 0.02, zb, brick, 0.01, 2)
+        for a in (west.long - 1.6, west.long - 5.7, west.long - 9.4, west.long - 13.1): west.at(a, -0.42, 180, zb - 0.115).turn('globe', [[0.0, -0.085], [0.045, -0.073], [0.075, -0.042], [0.086, 0.0], [0.075, 0.042], [0.045, 0.073], [0.03, 0.082]], 0, 0, 0, K.glow('#ffcf8c', 3.2), 16, smooth=60)
         for x in (-4.26, -0.79, 4.68, 11.0): A.at(X(x), -0.42, 180, zb - 0.115).turn('globe', [[0.0, -0.085], [0.045, -0.073], [0.075, -0.042], [0.086, 0.0], [0.075, 0.042], [0.045, 0.073], [0.03, 0.082]], 0, 0, 0, K.glow('#ffcf8c', 3.2), 16, smooth=60); A.at(X(x), -0.42, 180, zb).turn('cap', [[0.045, -0.035], [0.06, -0.03], [0.062, 0.0]], 0, 0, 0, frame, 14)
         for x in (-6.4, -2.6, 1.08, 2.7, 7.4, 9.4, 15.4): A.at(X(x), -0.62, 180, zb).turn('can', [[0.0, -0.012], [0.05, -0.012], [0.052, -0.004]], 0, 0, 0, K.glow('#ffd9a0', 5), 12); A.at(X(x), -0.62, 180, zb).turn('ring', [[0.052, -0.014], [0.07, -0.014], [0.072, 0.0]], 0, 0, 0, steel, 14)
         F = A.at(0, -1.42); F.box('board', X(1.5), -0.07, 3.24, X(6.8), 0, 4.94, K.mat('wood_oak', tint='#3a322d', rough=1.1), 0.006, 0); S.letters(F, 'PRIME', X(4.15), 3.68, 0.84, red, 'playfair_700', 0.15, 0.19, b=-0.13, side=K.paint('#d3cfca', 0.3, 0.75, name='silver')); S.letters(A, '16330', X(sum(DOOR) / 2), 2.24, 0.11, frame, 'inter_700', 0.012, 0.05, b=-0.002, res=2)

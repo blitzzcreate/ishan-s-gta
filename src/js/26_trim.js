@@ -14,7 +14,8 @@ function PATCHES(cols, draw, look, o) {      // cols: how many pictures lie side
   }
   return { put(x, y, z, h, w, hh, c, sort) { const n = fwd(h), r = [-Math.cos(h * D2R), Math.sin(h * D2R)], o = P.length / 3; for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P.push(x + r[0] * s * w / 2 + n[0] * 0.012, y + t * hh / 2, z + r[1] * s * w / 2 + n[1] * 0.012); U.push((sort + 0.02 + 0.96 * (s + 1) / 2) / cols, 0.01 + 0.98 * (t + 1) / 2); K.push(c.r, c.g, c.b); } I.push(o, o + 2, o + 1, o, o + 3, o + 2); },
     mesh() { if (!I.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setIndex(I);
-      m = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, map: sheet(), vertexColors: true, fog: false, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, ...look }); bySquare(g, m, { sq: SQ, cell: 128, cast: false, receive: false, ...o }); return m; } };
+      m = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, map: sheet(), vertexColors: true, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, ...look }); if (look.blendDst === THREE.SrcColorFactor) { m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <tonemapping_fragment>', ''); }; m.customProgramCacheKey = () => 'stain'; }      // (what the wall is multiplied with has nothing to do with the exposure)
+      bySquare(g, m, { sq: SQ, cell: 128, cast: false, receive: false, ...o }); return m; } };
 }
 const WASH = PATCHES(3, (k, u, v) => {
   let q; if (k === 0) { const r = Math.abs(v) + 0.012, a = u / (r * 0.95 + 0.05); q = Math.exp(-a * a * 2.4) * 0.030 / (r * r * 0.9 + 0.030) * (1 - Math.abs(v)); } else if (k === 1) { const t = (1 - v) / 2, w = 0.10 + 0.95 * Math.sqrt(t), a = u / w; q = Math.exp(-Math.pow(Math.abs(a), 3) * 1.6) * Math.min(1, t * 9) * Math.pow(1 - t, 1.3); } else { const r = Math.hypot(u, (v - 0.25) * 1.05); q = Math.pow(Math.max(0, 1 - r), 1.7) * 1.1; }
@@ -73,10 +74,33 @@ function trims(b, tint, st) {
     }
   }
 }
+// The top of one shop's piece of a wall (pieces, 40_buildings.js), which is what tells one old house in a row from the next: bricks laid out in steps with teeth under them, a dark cornice, a frieze of framed panels on a front of boards, a molding, or no more than a sheet of
+// metal. w: the wall, q: the piece, t: { k, c } what it is made of up there, top: how high, d: how far it stands out
+function crownOf(w, q, t, top, d) {
+  const name = q.p.name, h = hashStr(name + 'crown'), sort = WALL.L[t.k] || 'stucco', wd = q.s1 - q.s0, m = (q.s0 + q.s1) / 2, dark = t.c.g < 0.12, P = [w.at(q.s0, d), w.at(q.s1, d), w.at(q.s1, -0.35), w.at(q.s0, -0.35)], ring = (prof, c) => TRIM.ring(P, up_(prof, top), c, k => k !== 2), cream = col([0xe9e4d6, 0xf0ede4, 0xd9d2c0][Math.floor(h * 97) % 3]), black = col([0x1d1f21, 0x26221f, 0x2b2e31][Math.floor(h * 53) % 3]);
+  const cap = (c, ro = 0.42) => { const e = w.at(m, (d - 0.26) / 2); TRIM.as('pmetal', ro).box(e[0], top + 0.04, e[1], wd + 0.04, 0.10, d + 0.34, w.ry, c); }, tin = hashStr(name + 'cap') < 0.45 ? col(0x9da3a5) : t.c.g > 0.3 ? shade(t.c, 0.66) : TRIMC[1];
+  if (/brick|painted|long/.test(sort)) {
+    if (h < 0.42) {      // a cornice of dark metal (or painted wood) over a band of bricks that stand out
+      const c = h < 0.32 ? black : cream; TRIM.as('w_' + sort).ring(P, up_([[0, -1.02], [0.045, -1.00], [0.045, -0.80], [0, -0.78]], top), shade(t.c, 0.94), k => k !== 2); TRIM.as('pmetal', 0.45); ring([[0, -0.56], [0.05, -0.54], [0.05, -0.40], [0.14, -0.33], [0.17, -0.20], [0.31, -0.13], [0.33, 0.02], [0.28, 0.07], [-0.3, 0.09]], c);
+      if (h < 0.26) { FINE.as('pmetal', 0.45); for (let s = q.s0 + 0.18; s < q.s1 - 0.1; s += 0.3) { const p = w.at(s, d + 0.10); FINE.box(p[0], top - 0.30, p[1], 0.10, 0.12, 0.11, w.ry, c); } }
+    } else if (h < 0.80) {      // corbelled bricks, with teeth
+      TRIM.as('w_' + sort).ring(P, up_([[0, -0.62], [0.035, -0.61], [0.035, -0.44], [0.07, -0.43], [0.07, -0.02]], top), shade(t.c, 0.96), k => k !== 2); FINE.as('w_' + sort); for (let s = q.s0 + 0.2; s < q.s1 - 0.12; s += 0.407) { const p = w.at(s, d + 0.075); FINE.box(p[0], top - 0.36, p[1], 0.2, 0.135, 0.075, w.ry, shade(t.c, 0.9)); } cap(tin);
+    } else { TRIM.as('w_' + sort).ring(P, up_([[0, -0.50], [0.03, -0.49], [0.03, -0.29], [0, -0.28]], top), shade(t.c, 0.92), k => k !== 2); cap(tin); }
+  } else if (/boards|battens|shingle|cedar/.test(sort)) {
+    const wc = sort === 'cedar' || dark ? shade(t.c, 0.72) : h < 0.62 ? cream : shade(t.c, 0.8), pw = 0.13, g = t.c; TRIM.as('paint', 0.55);
+    for (const s of [q.s0 + pw / 2, q.s1 - pw / 2]) { const p = w.at(s, d + 0.012), y0 = q.yj || 3; TRIM.box(p[0], (y0 + top) / 2, p[1], pw, top - y0, 0.05, w.ry, wc); }      // boards up the corners
+    if (h < 0.55 && wd > 3) {      // a frieze: a row of panels in frames
+      const y0 = top - 0.86, n = Math.max(3, Math.round(wd / 1.15)), rail = (y, hh) => { const p = w.at(m, d + 0.016); TRIM.box(p[0], y, p[1], wd - 0.02, hh, 0.06, w.ry, wc); }; { const p = w.at(m, d + 0.004); TRIM.as('matte').box(p[0], y0 + 0.36, p[1], wd - 0.1, 0.66, 0.03, w.ry, shade(g, 0.86)); } TRIM.as('paint', 0.55); rail(y0, 0.11); rail(y0 + 0.50, 0.075); rail(top - 0.10, 0.14); for (let k = 1; k < n; k++) { const p = w.at(q.s0 + wd * k / n, d + 0.016); TRIM.box(p[0], top - 0.45, p[1], 0.095, 0.8, 0.055, w.ry, wc); }
+      TRIM.as('paint', 0.55); ring([[0, -0.06], [0.07, -0.03], [0.12, 0.05], [0.12, 0.10], [-0.3, 0.12]], wc);
+    } else { TRIM.as('paint', 0.55); ring([[0, -0.30], [0.035, -0.30], [0.035, -0.10], [0.09, -0.05], [0.14, 0.04], [0.14, 0.09], [-0.3, 0.11]], wc); }
+  } else if (/stucco|float|lime/.test(sort) && h < 0.62) {
+    const c = h < 0.2 ? shade(t.c, 1.12) : h < 0.42 ? shade(t.c, 0.82) : t.c; if (h < 0.42) { TRIM.as('w_float'); ring([[0, -0.52], [0.05, -0.50], [0.05, -0.32], [0.12, -0.25], [0.12, -0.12], [0.20, -0.06], [0.20, 0.05], [-0.3, 0.08]], c); } else { TRIM.as('w_' + sort); ring([[0, -0.78], [0.05, -0.77], [0.05, -0.02]], t.c); cap(tin); }
+  } else cap(tin, 0.36);
+}
 // What hangs on the walls of any street and nobody notices until it is missing: rain pipes with their heads, lamps, louvers, a camera, a bell, conduits, the red caps the fire brigade couples its hoses to, meters round the corner. seed: a stream of its own
 function fittings(b, st, tint) {
-  if (b.y0 || b.shell) return; const P = b.P, H = b.hs || {}, r = mulberry(Math.floor(hashStr(b.id + 'fit') * 1e9)), top = b.h + 0.4, flat = b.roof !== 'gable', low = b.lv < 4, gf = Math.min(b.gf, b.h), al = TRIMC[r() < 0.6 ? 1 : 3], zinc = col(0xa9aeaf), hdg = w => Math.atan2(w.nx, w.nz) / D2R;
-  const jut = (i, s) => (pieceAt(b, i, s) || {}).jut || 0, at1 = (i, s) => { const q = pieceAt(b, i, s) || pieceAt(b, i, s - 0.3) || pieceAt(b, i, s + 0.3); return q ? q.c : tint; }, win = b.win || [], solid = (w, s, hw) => { const p = w.at(s); return !win.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < q[2] + hw); }, clear = (i, w, s, hw) => s > hw && s < w.L - hw && !inOpening(b, i, s, hw) && solid(w, s, hw), plate = (w, s, y, wd, h, d, c, k = 'pmetal', out = 0) => { const p = w.at(s, d / 2 + 0.004 + out); FINE.as(k).box(p[0], y, p[1], wd, h, d, w.ry, c); };
+  if (b.y0 || b.shell) return; const P = b.P, H = b.hs || {}, r = mulberry(Math.floor(hashStr(b.id + 'fit') * 1e9)), top = b.h + 0.4, flat = b.roof !== 'gable', low = b.lv < 4, gf = Math.min(b.gf, b.h), al = TRIMC[r() < 0.6 ? 1 : 3], zinc = col(0x8b9092), hdg = w => Math.atan2(w.nx, w.nz) / D2R;
+  const jut = (i, s) => (pieceAt(b, i, s) || {}).jut || 0, at1 = (i, s) => { const q = pieceAt(b, i, s) || pieceAt(b, i, s - 0.3) || pieceAt(b, i, s + 0.3); return q ? q.c : H.w && vivid(H.w[1]) > 0.2 ? zinc : tint; }, win = b.win || [], solid = (w, s, hw) => { const p = w.at(s); return !win.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < q[2] + hw); }, clear = (i, w, s, hw) => s > hw && s < w.L - hw && !inOpening(b, i, s, hw) && solid(w, s, hw), plate = (w, s, y, wd, h, d, c, k = 'pmetal', out = 0) => { const p = w.at(s, d / 2 + 0.004 + out); FINE.as(k).box(p[0], y, p[1], wd, h, d, w.ry, c); };
   let hose = false; for (let i = 0; i < P.length; i++) {
     const w = wallOf(P, i); if (w.L < 3) continue; const street = st[i], pcs = pieces(b, i), hd = hdg(w), up = (i, s) => jut(i, s) || Math.max(jut(i, s - 0.3), jut(i, s + 0.3)), stain = (s, y, wd, h, sort, out = 0) => { const p = w.at(s, out); STAIN.put(p[0], y - h / 2, p[1], hd, wd, h, PLAIN1, sort); };
     // water: a hole in the parapet with a box under it and a pipe down to the ground, at the ends of a wall and where one shop's piece of it meets the next. Beside some of them a second hole, a little higher, for the day the first is stopped up, and what has run out of it on the wall

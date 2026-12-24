@@ -103,11 +103,13 @@ def rooms():
     """The rooms made after one real place (room_x_*.bin): how large they are, and what their opening is like. The walls of the town have to be cut before the packs can be read: see 37_places.js."""
     own = {}
     for p in sorted((SRC / 'data' / 'rooms').glob('room_x_*.bin')):
-        if p.stem.endswith('_front') or not p.with_name(p.stem + '_front.bin').exists():      # (a copy is a room and an outside, each in a pack of its own)
+        if p.stem.endswith('_front'):      # (the outside by itself)
             continue
         b = p.read_bytes()
         raw = zlib.decompress(b[8:8 + int.from_bytes(b[4:8], 'little')], -15)
         head = json.loads(raw[4:4 + int.from_bytes(raw[:4], 'little')])
+        if head['front'].get('own') and not p.with_name(p.stem + '_front.bin').exists():      # (one that brings its outside along is two packs)
+            continue
         own[p.stem[5:]] = {k: head[k] for k in ('w', 'd', 'h', 'front', 'panes', 'outline') if k in head}
     shots = SRC / 'data' / 'rooms' / 'windows.json'      # what goes with the pictures of the rooms as they are seen from the street (tools/rooms/windows.py)
     return 'const ROOM_OWN = ' + json.dumps(own, separators=(',', ':')) + ';\nconst WINDOWS = ' + (shots.read_text(encoding='utf-8').strip() if shots.exists() else '{}') + ';'

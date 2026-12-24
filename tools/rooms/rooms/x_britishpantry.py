@@ -10,14 +10,14 @@ BAY, WALL = 1.567, 0.24; SX = 30.8; DOOR = -0.783; X1 = 6.6      # eight bays fr
 Z0, Z1 = 0.60, 2.40      # the windows
 ROOM = dict(w=9.4, d=11.0, h=2.74, front=dict(glass=[-4.62, 4.62], sill=0.0, head=2.42, door=[DOOR - 0.47, DOOR + 0.47], hinge='l', wall=WALL, own=True, awn=1.62, at=dict(b='35877901', wall=1, s=SX), cuts=[[1, SX - 7.1, SX + X1, 4.3]]),
             panes=[dict(a=[a, 0.0], b=[b, 0.0], z0=Z0, z1=Z1) for a, b in ((-4.58, -3.25), (-3.01, -1.68), (0.12, 1.45), (1.69, 3.01), (3.25, 4.58))] + [dict(a=[DOOR - 0.36, 0.0], b=[DOOR + 0.36, 0.0], z0=1.0, z1=1.95)])
-GAIN = 1.25
+GAIN = 2.0
 LOOKS = [dict(id='house', suits=['british'])]
 
 
 def build(K):
     W, H, r = K.w / 2, K.h, K.rnd; A0 = At(K); K.kept['front'] = 1; cs, sn = math.cos, math.sin; lamp0 = K.lamp; D_ = K.d
     K.lamp = lambda kind, x, y, z, lm=800, k=2900, **q: lamp0(kind, x, y, z, lm=lm * GAIN, k=k, **q)
-    post = K.paint('#4c4035', 0.6, name='post'); tan = K.paint('#8b7c62', 0.65, name='tan'); creamy = K.paint('#cdbd8b', 0.5, name='creamy'); shing = K.mat('shingles', tint='#f1efe6'); soffit = K.paint('#d9d3c2', 0.75); brick = K.mat('brick', tint='#c8705c', size=1.6); iron = K.paint('#1d1b1a', 0.5, 0.5, name='iron'); brass = K.paint('#b08a4a', 0.3, 1.0, name='brass_'); black = K.paint('#191615', 0.45, name='black'); ox = K.paint('#5b2a2f', 0.5, name='oxblood'); ochre = K.mat('plaster_lime', tint='#e2bd6c'); tin = K.mat('tin_ceiling', tint='#f3efe6'); dark = K.mat('wood_walnut', tint='#4b2f22'); cherry = K.mat('wood_oak', tint='#8f5030', coat=0.4, rough=0.8); topm = K.paint('#6e2f2f', 0.32, coat=0.5, name='top_'); hide = K.mat('leather', tint='#1c1b1b'); carpet = K.mat('carpet_feathers'); beige = K.mat('carpet', tint='#a4937a'); white = K.paint('#f0ece2', 0.3, coat=0.4, name='china'); lace = K.mat('linen', tint='#f4f1e8', id='lace'); glass = K.glass(); milk = K.glow('#ffe9c8', 2.6); oak = K.mat('wood_oak', tint='#a87a4c'); steel = K.mat('steel_brushed'); fl = K.mat('flags', size=1.0, two=1)
+    post = K.paint('#4c4035', 0.6, name='post'); tan = K.paint('#8b7c62', 0.65, name='tan'); creamy = K.paint('#cdbd8b', 0.5, name='creamy'); shing = K.mat('shingles', tint='#f1efe6'); soffit = K.paint('#d9d3c2', 0.75); brick = K.mat('brick', tint='#c8705c', size=1.6); iron = K.paint('#1d1b1a', 0.5, 0.5, name='iron'); brass = K.paint('#b08a4a', 0.3, 1.0, name='brass_'); black = K.paint('#191615', 0.45, name='black'); ox = K.paint('#5b2a2f', 0.5, name='oxblood'); ochre = K.mat('plaster_lime', tint='#e2bd6c'); tin = K.mat('tin_ceiling', tint='#f3efe6'); dark = K.mat('wood_walnut', tint='#4b2f22'); cherry = K.mat('wood_oak', tint='#7e432a', coat=0.4, rough=0.8); topm = K.paint('#6e2f2f', 0.32, coat=0.5, name='top_'); hide = K.mat('leather', tint='#1c1b1b'); carpet = K.mat('carpet_feathers'); beige = K.mat('carpet', tint='#a4937a'); white = K.paint('#f0ece2', 0.3, coat=0.4, name='china'); lace = K.mat('linen', tint='#f4f1e8', id='lace'); glass = K.glass(); milk = K.glow('#ffe9c8', 2.6); oak = K.mat('wood_oak', tint='#a87a4c'); steel = K.mat('steel_brushed'); fl = K.mat('flags', size=1.0, two=1)
 
     # ============================================================= the outside
     YO = -WALL; EY, EZ = -1.62, 2.74      # the eave: how far it comes forward, its underside
@@ -127,7 +127,7 @@ def build(K):
     def two(x, y, t, sides):
         K.put('bp_t2', x, y, h=90); K.mark('table', x, y, 0.752, id=t, w=0.70, d=0.76); K.put('salt_pepper_glass', x + 0.10, y + 0.05, 0.753, h=20, solid=False); K.put('bp_posy', x + 0.12, y - 0.08, 0.753, solid=False)
         for h, at in sides: e = D.to(x, y, h, -0.38 if h in (0, 180) else -0.35); D.seat(K, 'bp_chair', e[0], e[1], h, t, 0.24, 0.48, by=0.03, deg=7, plate=0.18, at=at); laid(*D.to(x, y, h, -0.18), h)
-    four(-3.90, 1.20, 'a', (1,)); four(-3.90, 3.74, 'b'); four(-1.25, 3.75, 'c'); two(1.22, 1.75, 'd', ((0, [0.55, 1.05]), (180, [0.55, 2.45]))); two(1.22, 4.25, 'e', ((0, [0.55, 3.55]), (180, [0.55, 4.95])))
+    four(-3.90, 1.08, 'a', (1,)); four(-3.90, 3.84, 'b', (3,)); four(-1.25, 3.75, 'c'); two(1.22, 1.75, 'd', ((0, [0.55, 1.05]), (180, [0.55, 2.45]))); two(1.22, 4.25, 'e', ((0, [0.55, 3.55]), (180, [0.55, 4.95])))
     K.put('bp_t2', -4.02, 6.25, h=0); K.mark('table', -4.02, 6.25, 0.752, id='f', w=0.76, d=0.70); [(D.seat(K, 'bp_chair', -4.02 + 0.0, 5.90, 0, 'f', 0.24, 0.48, by=0.03, deg=7, plate=0.18, at=[-4.02, 5.05]), laid(-4.02, 6.07, 0))]; K.put('bp_posy', -3.9, 6.4, 0.753, solid=False)
 
     # ============================================================= on the walls: plates of brass and china in a row close under the ceiling, pictures, lamps with black shades
@@ -176,12 +176,15 @@ def build(K):
     for x in (2.05, 2.40, 2.72): K.put(('tea_pot_white', 'cake_stand', 'tea_set')[int((x - 2.0) * 3)], x, 0.42, 0.74, h=180, s=0.8, solid=False)
     K.box('win_shelf', 1.72, 0.24, 0.70, 3.02, 0.62, 0.74, pine, 0.004, 0); [K.box('win_leg', x, 0.26, 0, x + 0.04, 0.58, 0.70, pine) for x in (1.76, 2.94)]; K.block(1.72, 0.2, 3.02, 0.62, 0.74); K.wall([(PX, 0.0), (W, 0.0)])
 
+    # a little light from nowhere, as in every photograph that was exposed long enough for the dark corners
+    for x, y, z, lm, w, d, up_ in ((-1.5, 3.4, 1.5, 500, 5.6, 6.0, 1), (-1.5, 3.4, 2.5, 350, 5.6, 6.0, 0), (3.2, 5.5, 1.6, 350, 2.6, 9.5, 1)): K.lamp('panel', x, y, z, lm=lm, k=3100, w=w, d=d, aim=(x, y, 5.0 if up_ else 0.0))
+
     # ---- the small things
     D.fittings(K, [('exit', DOOR, 0.0, 0, 2.56), ('extinguisher', PX, 6.62, 270, 0.95), ('switch', PX, 0.30, 270, 1.24, 2), ('thermostat', CX1, 6.5, 90, 1.5), ('outlet', -W, 2.0, 90), ('vent', -W, 5.3, 90, 0.3, 0.4, 0.18)], [('sprinkler', -2.2, 1.0), ('sprinkler', -2.2, 5.2), ('smoke', -0.4, 1.2), ('vent', 0.2, 3.3), ('vent', -2.6, 3.3), ('camera', 0.9, 6.0), ('sprinkler', 3.2, 3.8)])
 
     # ---- who stands and walks where
     K.wall([(DOOR + 0.47, 0), (W, 0), (W, D_), (-W, D_), (-W, 0), (DOOR - 0.47, 0)]); way = lambda *p, **k: K.mark('way', 0, 0, pts=[list(q_) for q_ in p], **k)
-    way((DOOR, 0.45), (-0.80, 1.3), (-0.35, 2.45), (0.10, 3.0), (0.10, 4.6), (0.05, 5.45), (1.20, 5.9), (1.20, 7.4), (0.75, 8.6)); way((-0.35, 2.45), (-2.45, 2.42), (-2.55, 3.4), (-2.55, 5.1), (0.05, 5.45)); way((-0.80, 1.3), (-2.3, 1.45)); way((-2.45, 2.42), (-3.3, 2.46), (-4.2, 2.47)); way((-0.80, 1.3), (0.15, 1.25)); way((-2.55, 5.1), (-4.0, 4.85)); way((1.20, 7.4), (2.35, 7.4), (2.35, 5.4), (2.35, 3.0)); way((1.20, 7.4), (0.0, 7.45), (-0.2, 7.3), staff=1)
+    way((DOOR, 0.45), (-0.80, 1.3), (-0.35, 2.45), (0.10, 3.0), (0.10, 4.6), (0.05, 5.45), (1.20, 5.9), (1.20, 7.4), (0.75, 8.6)); way((-0.35, 2.45), (-2.45, 2.42), (-2.55, 3.4), (-2.55, 5.1), (0.05, 5.45)); way((-0.80, 1.3), (-2.3, 1.45)); way((-2.45, 2.42), (-3.3, 2.44), (-4.2, 2.45)); way((-0.80, 1.3), (0.15, 1.25)); way((-2.55, 5.1), (-4.0, 4.85)); way((1.20, 7.4), (2.35, 7.4), (2.35, 5.4), (2.35, 3.0)); way((1.20, 7.4), (0.0, 7.45), (-0.2, 7.3), staff=1)
     K.mark('stand', -0.15, 7.18, h=180, role='host'); K.mark('stand', 0.25, 5.30, h=180, role='server'); K.mark('order', -0.24, 5.62, 1.25, 0, at=[-0.24, 6.4]); K.mark('idle', 0.0, 1.55, h=0, role='queue', n=2); K.mark('idle', 2.45, 6.2, h=90, role='browse')
 
     K.cam('door', (-3.4, -8.6, 1.65), (-0.9, 0, 2.05), 24); K.cam('street', (6.8, -3.9, 1.6), (-3.2, -0.9, 2.05), 26); K.cam('in', (-0.15, 1.25, 1.55), (0.35, 6.3, 1.35), 22); K.cam('left', (0.9, 0.8, 1.5), (-3.9, 5.2, 1.35), 21); K.cam('shop', (2.3, 8.6, 1.55), (3.6, 1.0, 1.3), 22)

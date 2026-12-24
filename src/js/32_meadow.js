@@ -108,11 +108,11 @@ const MEADOW = yield* (function* () {
       }
     }
   }
-  // the feet of the street trees: a grate of cast iron where the map has one, elsewhere by turns, block by block, a grate or a bed as wide as the sidewalk leaves room for (43_flora.js), square to the curb; and round most of them a few leaves that have fallen
-  yield; for (const [x, z, kind, , , grate] of D.trees) {
+  // the feet of the street trees: a grate of cast iron where the map has one, elsewhere by turns, block by block, a grate or a bed as wide as the sidewalk leaves room for (43_flora.js), square to the curb, and no bed where a lamp or a bench would stand in it; and round most of them a few leaves that have fallen
+  yield; const POSTS = [...D.lamps, ...D.bins, ...D.racks, ...D.benches].map(q => [q[0], q[1]]).concat(D.signs.map(q => [q.x, q.z])); for (const [x, z, kind, , , grate] of D.trees) {
     if (long()) yield; if (kind !== 2 || !inside(x, z) || onRoad(x, z) || green(kindAt(x, z))) continue; const a0 = nearestRoadDir(x, z, 4), far = (u, v, m) => { let d = 0.1; while (d < m && !onRoad(x + u * d, z + v * d)) d += 0.05; return d; }, to = a => { const f = fwd(a), d = far(f[0], f[1], 5); return [f[0] * d, f[1] * d, d]; }, p = to(a0 - 20), q = to(a0 + 20), side = p[2] < 4.9 && q[2] < 4.9, h = side ? Math.atan2(-(q[1] - p[1]), q[0] - p[0]) + Math.PI * (Math.cos(Math.atan2(-(q[1] - p[1]), q[0] - p[0]) - a0 * D2R) < 0) : a0 * D2R;
     const f = [Math.sin(h), Math.cos(h)], w = far(f[0], f[1], 0.75) - 0.06, b = hashStr(Math.floor(x / 70) + 'foot' + Math.floor(z / 70)), c = col(TINT.hedge[Math.floor(b * 9) % 3]), fell = hashStr(x + 'fall' + z); if (fell < 0.7) { const g = 0.75 + 0.5 * fell; all.push({ x, z, k: F.litter, c, m: mtx(x, CURB, z, fell * 40, g, 1, g) }); } if (w < 0.28) continue;
-    if ((grate || b < 0.45) && w > 0.46) { const s = Math.min(1, w / 0.625); all.push({ x, z, k: F.grate, c, m: mtx(x, CURB, z, h, s, 1, s) }); } else { const l = onRoad(x + f[1] * 0.95, z - f[0] * 0.95) || onRoad(x - f[1] * 0.95, z + f[0] * 0.95) ? 0.62 : 1; all.push({ x, z, k: F.bed, c, m: mtx(x, CURB - 0.01, z, h, l, 1, Math.min(1, w / 0.55)) }); }
+    if ((grate || b < 0.45 || near(x, z, POSTS, 1.25)) && w > 0.46) { const s = Math.min(1, w / 0.625); all.push({ x, z, k: F.grate, c, m: mtx(x, CURB, z, h, s, 1, s) }); } else { const l = onRoad(x + f[1] * 0.95, z - f[0] * 0.95) || onRoad(x - f[1] * 0.95, z + f[0] * 0.95) ? 0.62 : 1; all.push({ x, z, k: F.bed, c, m: mtx(x, CURB - 0.01, z, h, l, 1, Math.min(1, w / 0.55)) }); }
   }
   yield; FLORA.plant([...all.filter(q => !TAKEN(q.x, q.z) && !ENDS.gone(q.x, q.z)), ...ENDS.plants()], SQ, world);
   return { update, kindAt, onGrass: (x, z) => green(kindAt(x, z)), count: all.length };

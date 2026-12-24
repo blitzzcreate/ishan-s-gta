@@ -10,7 +10,7 @@ SX = 33.4      # where the middle of the room is along the side of the house (3:
 DX = 0.95; WALL = 0.24      # the middle of the door
 ROOM = dict(w=13.4, d=13.2, h=3.75, front=dict(glass=[-6.15, 6.15], sill=0.0, head=3.02, door=[DX - 0.52, DX + 0.52], hinge='r', wall=WALL, own=True, awn=1.3, at=dict(b='107363945', wall=3, s=SX), cuts=[[3, SX - 6.9, SX + 6.9, 5.35]]),
             panes=[dict(a=[a, 0.0], b=[b, 0.0], z0=0.80, z1=2.92) for a, b in ((-6.06, -4.60), (-4.52, -3.06), (-2.98, -1.52), (-1.44, 0.02), (1.88, 3.24), (3.32, 4.66), (4.74, 6.08))] + [dict(a=[0.10, 0.0], b=[1.80, 0.0], z0=2.30, z1=2.92)])
-GAIN = 2.7
+GAIN = 3.5
 LOOKS = [dict(id='house', suits=['mexican'])]
 
 
@@ -197,7 +197,7 @@ def build(K):
         D.seat(K, 'chair_curve', x, D_ - 0.75, 0, t, 0.22, by=0.03, deg=7, plate=0.18, at=[x, D_ - 1.62]); laid(x, D_ - 0.57, 0.751, 0)
     # by the window: a bench of black buttoned leather along the left wall and its tables, two tables for four by the glass
     X.bench(A0, [(-W + 0.03, 0.50), (-W + 0.03, 2.95)][::-1], 0, blkb, blk, nutd, black, high=1.05, every=0.9, n=4); K.block(-W, 0.5, -W + 0.6, 2.95, 1.0); L_.box('b_cap', 0.47, -0.16, 1.06, 2.98, 0, 1.10, nutd, 0.005, 0)
-    for i, y in enumerate((1.10, 2.25)): t = 'l%d' % i; K.put('cx_t2', -W + 0.98, y, h=90); K.mark('table', -W + 0.98, y, 0.75, id=t, w=0.66, d=0.70); K.mark('seat', -W + 0.42, y, 0.46, 90, table=t, sort='bench', at=[round(-W + 1.62, 3), round(y - 0.60, 3)], plate=[round(-W + 0.80, 3), y]); D.seat(K, 'chair_curve', -W + 1.31, y, 270, t, 0.22, by=0.03, deg=7, plate=0.18, at=[-W + 2.15, y]); laid(-W + 0.80, y, 0.751, 90); laid(-W + 1.13, y, 0.751, 270); middle(-W + 0.97, y + 0.2)
+    for i, y in enumerate((1.10, 2.25)): t = 'l%d' % i; K.put('cx_t2', -W + 0.98, y, h=90); K.mark('table', -W + 0.98, y, 0.75, id=t, w=0.66, d=0.70); K.mark('seat', -W + 0.42, y, 0.46, 90, table=t, sort='bench', at=[round(-W + 1.62, 3), round(y + (0.62 if i else -0.60), 3)], plate=[round(-W + 0.80, 3), y]); D.seat(K, 'chair_curve', -W + 1.31, y, 270, t, 0.22, by=0.03, deg=7, plate=0.18, at=[-W + 2.15, y]); laid(-W + 0.80, y, 0.751, 90); laid(-W + 1.13, y, 0.751, 270); middle(-W + 0.97, y + 0.2)
     for i, (x, y) in enumerate(((-2.75, 1.45),)):
         t = 'w%d' % i
         K.put('cx_t4', x, y); K.mark('table', x, y, 0.75, id=t, w=1.22, d=0.76); middle(x, y)
@@ -245,6 +245,10 @@ def build(K):
     spots = [(-5.2, 5.9, -W + 0.5, 6.0, 1.5), (-5.2, 9.5, -W + 0.5, 9.4, 1.5), (-1.7, 6.2, -2.7, 6.2, 1.0), (-1.7, 7.7, -2.7, 7.7, 1.0), (-1.7, 9.2, -2.7, 9.2, 1.0), (-4.4, 4.2, -4.4, 4.9, 1.0), (-4.4, 11.3, -4.4, 10.5, 1.0), (0.4, 6.4, 1.35, 6.4, 1.0), (-5.2, 1.6, -5.75, 1.6, 0.75), (-5.2, 3.2, -5.75, 3.2, 0.75), (-0.8, 0.9, -0.85, 1.35, 1.0), (DX, 1.2, DX, 1.6, 0.0), (2.75, D_ - 1.5, 2.75, D_, 1.7), (5.25, D_ - 1.5, 5.25, D_, 1.7), (4.0, D_ - 1.5, 4.0, D_, 1.4), (3.05, 1.0, 3.05, 1.05, 0.75)]
     for x, y, ax, ay, az in spots: K.put('spot_ceiling', x, y, J, solid=False); K.lamp('spot', x, y, J - 0.14, lm=520, k=2700, deg=50, soft=0.7, r=0.025, aim=(ax, ay, az))
     for x, y in ((2.3, 2.9), (2.3, 5.95), (2.3, 9.0), (2.6, 11.2), (5.0, 11.2)): K.lamp('spot', x, y, J - 0.05, lm=430, k=2900, deg=74, soft=0.8, r=0.03); K.put('spot_ceiling', x, y, J, solid=False)
+
+    for x0, y0, x1, y1, lm in ((*S1, 1000), (*S2, 500)): K.lamp('panel', (x0 + x1) / 2, (y0 + y1) / 2, H + 0.25, lm=lm, k=5200, w=x1 - x0 - 0.1, d=y1 - y0 - 0.1)      # what comes in by the skylights
+    # a little light from nowhere, as in every photograph that was exposed long enough for the dark corners
+    for x, y, z, lm, w, d, up_ in ((-2.6, 6.6, 1.9, 900, 7.5, 11.5, 1), (4.0, 6.6, 1.9, 500, 5.0, 11.0, 1), (-2.6, 6.6, 3.2, 500, 7.5, 11.5, 0)): K.lamp('panel', x, y, z, lm=lm, k=2800, w=w, d=d, aim=(x, y, 5.0 if up_ else 0.0))
 
     # ---- the small things
     D.fittings(K, [('extinguisher', -1.55, D_, 180, 0.95), ('switch', 0.25, D_, 180, 1.14, 2), ('thermostat', 0.25, D_, 180, 1.5), ('fire_alarm', W, 12.4, 270, 1.2), ('outlet', W, 1.0, 270)], [('sprinkler', -4.6, 2.4, J), ('sprinkler', -0.6, 6.0, J), ('sprinkler', -0.6, 9.8, J), ('sprinkler', 3.2, 4.5, J), ('sprinkler', 3.2, 9.6, J), ('camera', 0.4, 10.4, J), ('speaker', -5.6, 12.2, J), ('speaker', 5.8, 12.4, J)])

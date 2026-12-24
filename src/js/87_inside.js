@@ -195,7 +195,7 @@ const INSIDE = (() => {
     const p = new Place(Object.assign({ kind: o.room }, o, { room: null })); p.kind = o.room; p.o = o; p.bare = o.bare !== false; hosted.push(p); p.close = () => drop(p); p.ready = put(p); return p;
   }
   // on the little map, for somebody on foot: a small door at every place near by that can be entered
-  const HUE = { food: '#d9622b', cafe: '#8a5a34', bar: '#6b3fa0' };
+  const HUE = { food: '#d9622b', cafe: '#8a5a34', bar: '#6b3fa0', shop: '#c2326a' };
   function mini(g, W, cy, k) {
     if (!AFOOT || !can) return; const c = Math.cos(P.h), s = Math.sin(P.h); for (const p of of(TOWN.id)) { if (!able(p)) continue; const m = p.at0 || (p.at0 = p.toWorld((p.o.room.front.door[0] + p.o.room.front.door[1]) / 2, 0)); if (Math.abs(m[0] - P.x) > 75 || Math.abs(m[1] - P.z) > 75) continue; const dx = (MAPIMG.X(m[0]) - MAPIMG.X(P.x)) * k, dy = (MAPIMG.Y(m[1]) - MAPIMG.Y(P.z)) * k, x = W / 2 + dx * c + dy * s, y = cy - dx * s + dy * c; if (Math.hypot(x - W / 2, y - W / 2) > W / 2 - 16) continue;
       g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 9.5, 0, 6.283); g.fill(); g.fillStyle = HUE[p.poi.k] || '#1f7d86'; g.beginPath(); g.arc(x, y, 8, 0, 6.283); g.fill(); g.fillStyle = '#fff'; g.fillRect(x - 3.2, y - 5, 6.4, 10); g.fillStyle = HUE[p.poi.k] || '#1f7d86'; g.fillRect(x + 1, y - 0.6, 1.4, 1.6); }

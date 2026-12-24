@@ -43,6 +43,10 @@ const FUR = (() => {
     const u = cloth[Math.floor(hashStr('bn' + x.toFixed(0) + z.toFixed(0)) * cloth.length)], A = place(x, z, h), w = 0.46, H = 1.15, m = A(0, y, r + 0.03 + w / 2); FINE.as('pmetal');
     for (const e of [y - 0.02, y + H + 0.02]) FINE.pipe([A(0, e, r * 0.7), A(0, e, r + w + 0.08)], 0.011, black, 5); CLOTH.qb.sign(m[0], y, m[2], (h + 90) % 360, w, H, u, 0.004); CLOTH.qb.sign(m[0], y, m[2], (h + 270) % 360, w, H, u, 0.004);
   }
+  // two flower baskets on a short lamp, on arms to both sides of it along the curb -> what hangs there, to be planted (43_flora.js)
+  function baskets(x, z, h, y = Y + 3.02) {
+    const A = place(x, z, h), k = FLORA.by.basket; FINE.as('pmetal'); return [-1, 1].map(s => { FINE.pipe([A(0.045 * s, y - 0.30, 0), A(0.20 * s, y - 0.10, 0), A(0.44 * s, y, 0)], 0.011, black, 5); FINE.pipe([A(0.045 * s, y, 0), A(0.44 * s, y, 0), A(0.475 * s, y + 0.03, 0)], 0.011, black, 5); const q = A(0.44 * s, y, 0), t = hashStr('hang' + q[0].toFixed(1) + q[2].toFixed(1)); return { x: q[0], z: q[2], k, c: FLORA.tintOf(k, col(FLORA.GREEN[3][s + 1])), m: mtx(q[0], q[1], q[2], t * 6.283, 0.86 + 0.16 * t, 0.9, 0.86 + 0.16 * t) }; });
+  }
   // a sign's post, a square tube with a cap, in a sleeve at its foot
   function post(x, z, h, base = Y) { METAL.as('steel').box(x, base + h / 2, z, 0.05, h, 0.05, 0.6, steel); FINE.as('steel').box(x, base + 0.11, z, 0.066, 0.22, 0.066, 0.6, dark); FINE.box(x, base + h + 0.006, z, 0.056, 0.014, 0.056, 0.6, dark); }
 
@@ -202,5 +206,5 @@ const FUR = (() => {
     // fenders along the sides, and a cleat or two
     PAINT.as('rubber'); for (const m of [-1, 1]) for (const t of [-0.32, 0.02, 0.2]) if (rn('q' + m + t) < 0.7) { const q = P(t, m * (wide(t) + 0.10), top(t)), c = rn('r' + m + t) < 0.6 ? col(0xe9ebec) : col(0x27497a); FINE.as('rubber').turn(q[0], q[1] - 0.62, q[2], [[0, -0.02], [0.075, 0.03], [0.085, 0.10], [0.085, 0.38], [0.075, 0.45], [0, 0.50]], c, 7); FINE.pipe([[q[0], q[1] - 0.12, q[2]], P(t, m * (wide(t) - 0.04), top(t))], 0.006, white, 3); }
   }
-  return { tall, short, banner, post, head, mast, walk, bench, bin, bike, rack, hydrant, recycle, news, table, flag, art, kiosk, fountain, monument, shelter, parkSign, boat, place };
+  return { tall, short, banner, baskets, post, head, mast, walk, bench, bin, bike, rack, hydrant, recycle, news, table, flag, art, kiosk, fountain, monument, shelter, parkSign, boat, place };
 })();

@@ -139,6 +139,20 @@ def carpet_feathers(n=512, size=0.72, k=6):      # a short carpet, blue black, l
     ink = blur(ink.astype(float), 0.8); yarn = noise(n, 2.2, 82); base = np.array([0.115, 0.125, 0.150]) * (1 + 0.22 * yarn + 0.05 * noise(n, 60, 83))[..., None]; sand = np.array([0.46, 0.42, 0.34]) * (1 + 0.16 * yarn)[..., None]; save('carpet_feathers', size, base * (1 - 0.72 * ink[..., None]) + sand * 0.72 * ink[..., None], yarn * 0.0004, 0.95 + 0 * x, 'short carpet, blue black, strewn with sand-colored feathers')
 
 
+def wood_barn(n=1024, size=1.92, k=11):      # boards off an old barn, upright, no two of the same width or gray: some brown yet, some nearly black, a few with a rest of white paint; nails, cracks along the grain
+    x, y = grid(n); r = np.random.default_rng(27); w = r.uniform(0.75, 1.3, k); c = np.concatenate([[0], np.cumsum(w / w.sum())]); i = np.clip(np.searchsorted(c, x, 'right') - 1, 0, k - 1); e = np.minimum(x - c[i], c[i + 1] - x) * size
+    cut = r.random(k); two = r.random(k) < 0.7; part = r.uniform(0.35, 0.6, k); j = np.where(two[i] & (((y - cut[i]) % 1) < part[i]), 1, 0) + 2 * i; ends = np.minimum(np.abs(((y - cut[i] + 0.5) % 1) - 0.5), np.abs(((y - cut[i] - part[i] + 0.5) % 1) - 0.5)) * size; ends = np.where(two[i], ends, 1.0)
+    fine = lambda a, b, s: (lambda q: q / q.std())(nd.gaussian_filter(np.random.default_rng(s).normal(size=(n, n)), (a, b), mode='wrap')); g1, g2, g3 = fine(46, 0.9, 1), fine(120, 3.0, 2), fine(20, 9, 3)
+    tones = np.array([[0.47, 0.42, 0.37], [0.40, 0.32, 0.25], [0.30, 0.25, 0.21], [0.55, 0.50, 0.44], [0.41, 0.31, 0.25], [0.36, 0.33, 0.31], [0.50, 0.40, 0.30]]); base = tones[r.integers(0, len(tones), 2 * k)][j] * r.uniform(0.85, 1.15, 2 * k)[j][..., None]; col = base * (1 + 0.13 * g1 + 0.12 * g2)[..., None]
+    paint = (r.random(2 * k) < 0.16)[j] * step(g2 * 0.6 + g3 * 0.7 + 0.3, -0.1, 0.5); col = col * (1 - 0.75 * paint[..., None]) + np.array([0.70, 0.68, 0.62]) * 0.75 * paint[..., None]
+    crack = step(g1 * 0.55 + fine(200, 1.1, 5) * 0.75, 1.75, 2.3); gap = np.exp(-(e / 0.0035) ** 2) + np.exp(-(ends / 0.003) ** 2) * 0.8; nail = np.zeros((n, n))
+    for q in range(2 * k):
+        a = (c[q // 2] + c[q // 2 + 1]) / 2; b = r.random()
+        for s in (-0.25, 0.25): u = np.hypot((x - a - s * (c[q // 2 + 1] - c[q // 2])) * size, (((y - b + 0.5) % 1) - 0.5) * size); nail = np.maximum(nail, step(-u, -0.0055, -0.003))
+    col = col * (1 - 0.55 * crack)[..., None] * (1 - 0.88 * np.clip(gap, 0, 1))[..., None] * (1 - 0.7 * nail)[..., None]
+    high = g1 * 0.00022 + g2 * 0.0003 - crack * 0.0012 - np.clip(gap, 0, 1) * 0.004 + r.uniform(-0.0012, 0.0012, 2 * k)[j] * (1 - np.clip(gap, 0, 1)) - nail * 0.0006; save('wood_barn', size, np.clip(col, 0.02, 1), blur(high, 0.8), 0.78 + 0.04 * g1, 'weathered barn boards, upright, of many grays and browns')
+
+
 def flags(n=768):      # six flags on one picture, two by three (for coordinates 0..1): the union, St George, St Andrew, the stars and stripes, a plain one in gold and red, St David
     S = 2; N = n * S; im = np.zeros((N, N, 3)); W, H = N // 2, N // 3; u, v = np.meshgrid((np.arange(W) + 0.5) / W * 2 - 1, 1 - (np.arange(H) + 0.5) / H * 2); X, Y = u * 1.5, v; red, white, blue = hexc('#c8202f'), hexc('#f2f0ea'), hexc('#1c2f6b')      # X: -1.5..1.5, Y: -1..1
     def put(c, m, col): c[m] = col; return c
@@ -151,12 +165,12 @@ def flags(n=768):      # six flags on one picture, two by three (for coordinates
         for a in range(9):
             for b in range(6 if a % 2 == 0 else 5): sx, sy = -1.5 + (b * 2 + (1 if a % 2 == 0 else 2)) / 12 * 1.2, 1 - (a + 1) / 10 * (14 / 13); d, t = np.hypot(X - sx, Y - sy), np.arctan2(X - sx, Y - sy); put(c, d < 0.045 * (0.62 + 0.38 * np.cos(5 * t)), white)
         return c
-    def gold(): c = np.ones((H, W, 3)) * hexc('#f2b632'); d = np.minimum(1.5 - np.abs(X), 1 - np.abs(Y)); put(c, (np.abs(d - 0.16) < 0.03) | (np.abs(d - 0.25) < 0.015), red); R, t = np.hypot(X, Y), np.arctan2(Y, X); return put(c, R < 0.36 * (0.72 + 0.28 * np.abs(np.cos(2.5 * t))), red) if True else c
+    def gold(): c = np.ones((H, W, 3)) * hexc('#f2b632'); d = np.minimum(1.5 - np.abs(X), 1 - np.abs(Y)); put(c, (np.abs(d - 0.16) < 0.03) | (np.abs(d - 0.25) < 0.015), red); R, t = np.hypot(X, Y), np.arctan2(Y, X); return put(c, R < 0.36 * (0.72 + 0.28 * np.abs(np.cos(2.5 * t))), red)
     P = [union(), cross(white, red, 0.16), andrew(), stripes(), gold(), cross(hexc('#1b1b1d'), hexc('#f0c23a'), 0.16)]
     for i, c in enumerate(P): im[(i // 2) * H:(i // 2 + 1) * H, (i % 2) * W:(i % 2 + 1) * W] = c
     im = np.asarray(Image.fromarray((im * 255).astype(np.uint8)).resize((n, n), Image.LANCZOS)) / 255.0; save('flags', 1.0, im * (1 + noise(n, 2.5, 91) * 0.02)[..., None], noise(n, 2.5, 92) * 0.0002, 0.82 + noise(n, 30, 93) * 0.02, 'six flags on one picture, two by three (for coordinates 0..1)')
 
 
-ALL = dict(mosaic_brick=mosaic_brick, mosaic_pebble=mosaic_pebble, relief_bark=relief_bark, bronze_hammered=bronze_hammered, wood_weave=wood_weave, relief_hills=relief_hills, paper_clouds=paper_clouds, tile_stars=tile_stars, wall_pressed=wall_pressed, wood_lanterns=wood_lanterns, leather_buttoned=leather_buttoned, metal_pierced=metal_pierced, tile_black=tile_black, shingles=shingles, carpet_feathers=carpet_feathers, flags=flags)
+ALL = dict(wood_barn=wood_barn, mosaic_brick=mosaic_brick, mosaic_pebble=mosaic_pebble, relief_bark=relief_bark, bronze_hammered=bronze_hammered, wood_weave=wood_weave, relief_hills=relief_hills, paper_clouds=paper_clouds, tile_stars=tile_stars, wall_pressed=wall_pressed, wood_lanterns=wood_lanterns, leather_buttoned=leather_buttoned, metal_pierced=metal_pierced, tile_black=tile_black, shingles=shingles, carpet_feathers=carpet_feathers, flags=flags)
 if __name__ == '__main__':
     for q in sys.argv[1:] or ALL: ALL[q]()

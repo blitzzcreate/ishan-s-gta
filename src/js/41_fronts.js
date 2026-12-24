@@ -1,18 +1,10 @@
 // =====================================================================================
 // The fronts of this town's places, standing in the street: each is made in a space of its own (38_frontkit.js) and laid into one batch with all others in its square of the map, so that a street of them costs two draw calls: what gives
-// them their shape, seen from afar, and the small things on them, near by. The door is in there too, shut. When a room opens behind it (87_inside_front.js) its triangles are blanked and a door that moves takes its place:
+// them their shape, seen from afar, and the small things on them, near by. None of it is made while the town is being built. It comes when the town is on screen, the nearest first, a few fronts a picture (step), and the small things of a
+// square go again when one has left it behind. The door is in there too, shut. When a room opens behind it (87_inside_front.js) its triangles are blanked and a door that moves takes its place:
 //   o.leaf(on)      the shut door of an opening, there or not
 // =====================================================================================
 const FRONTS = (() => {
-  // What gathers where a wall meets the sidewalk: soot and old rain, darkest in the corner, with tongues that reach out over the slabs; less where feet pass, before the door. One strip along each front, all of one picture
-  const GRIME = (() => {
-    const c = mkCanvas(1024, 128), g = c.getContext('2d'), r = mulberry(77), d = g.createImageData(1024, 128), N = 96, a = Array.from({ length: N + 1 }, () => r()), b = Array.from({ length: 65 }, () => r()), at = (L, x) => { const i = Math.floor(x), f = x - i, n = L.length - 1, s = f * f * (3 - 2 * f); return lerp(L[i % n], L[(i + 1) % n], s); };
-    for (let x = 0; x < 1024; x++) { const reach = 0.24 + 0.50 * at(a, x / 1024 * N) * at(b, x / 1024 * 64) + 0.12 * at(b, x / 1024 * 16); for (let y = 0; y < 128; y++) { const v = y / 128, k = (x + y * 1024) * 4, n = 0.78 + 0.44 * r(), s = Math.exp(-v * 11) * 0.60 + clamp(1 - v / reach, 0, 1) ** 1.3 * 0.62; d.data[k] = 34; d.data[k + 1] = 29; d.data[k + 2] = 23; d.data[k + 3] = 255 * clamp(s * n, 0, 0.8); } } g.putImageData(d, 0, 0); return c;
-  })(), dirt = new QB();
-  // The light that lamps on a front throw on the wall beside them and on the ground below, after dark: laid over both as light added to what is there. Left half of the picture: the scallop a shaded lamp draws on a wall; right half: a pool
-  const SHINE = (() => {
-    const c = mkCanvas(256, 128), g = c.getContext('2d'), d = g.createImageData(256, 128); for (let y = 0; y < 128; y++) for (let x = 0; x < 256; x++) { const k = (x + y * 256) * 4; let v; if (x < 128) { const u = (x - 63.5) / 64, h = (y + 0.5) / 128, w = 0.10 + 0.62 * Math.pow(h, 0.62); v = clamp(1 - Math.abs(u) / w, 0, 1); v = v * v * (3 - 2 * v) * Math.exp(-h * 2.6) * clamp(h * 30, 0, 1) * (1 - h) * 1.25; } else { const q = Math.hypot(x - 191.5, y - 63.5) / 63; v = clamp(1 - q, 0, 1); v = v * v * (0.55 + 0.45 * v); } d.data[k] = d.data[k + 1] = d.data[k + 2] = 255 * clamp(v, 0, 1); d.data[k + 3] = 255; } g.putImageData(d, 0, 0); return c;
-  })(), shine = new QB();
   const CELL = 56, cells = new Map(), T4 = new Float32Array(3), ball = new THREE.SphereGeometry(1, 7, 5), disc = new THREE.CircleGeometry(1, 12); let tris = 0; const made = [];
   // what a batch is made of, the way the graphics card wants it: places in meters, the rest in small whole numbers
   class Part {
@@ -33,29 +25,72 @@ const FRONTS = (() => {
       g.boundingBox = new THREE.Box3(new THREE.Vector3(...lo), new THREE.Vector3(...hi)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere()); return g;
     }
   }
-  function* build(list) {
+  // Papers taped to the glass of the smaller places: a few together, near the door or at the far end, a little crooked. What they say goes with what is sold there
+  const TALK = { all: [4, 6, 7, 9, 11, 12, 14, 15, 17], bar: [1, 2, 5, 13, 1, 0], food: [3, 16, 0, 1, 17, 4], cafe: [8, 0, 5, 12, 4, 15], fast: [10, 0, 3, 17] };
+  function papers(o, at, n, paper) {
+    const q = o.look, K = FRONTKIT.PAPER, r = mulberry(Math.floor(hashStr(o.id + 'papers') * 1e9)), am = o.poi && o.poi.am || '', fine = q.make === 'glass' || !am && q.make !== 'paint' && q.make !== 'steel'; let dear = o.like && o.like.eat && o.like.eat.dear || 2, m = fine || dear > 2 ? (r() < 0.25 ? 1 : 0) : am ? [0, 1, 1, 2, 3, 4, 6][Math.floor(r() * (dear > 1 ? 5 : 7))] : r() < 0.6 ? 1 + Math.floor(r() * 3) : 0; if (!m || q.lace) return;
+    const own = TALK[/bar|pub/.test(am) ? 'bar' : /cafe|ice/.test(am) ? 'cafe' : am === 'fast_food' ? 'fast' : am ? 'food' : 'all'], used = new Set(), sides = q.side1.flatMap(g => g.panes), main = o.bars.panes.filter(v => v[2] < q.p0 - 0.02), L = (sides.length ? sides : main).filter(v => v[2] - v[0] > 0.34 && v[1] < 1.45 && v[3] > 1.45).sort((a, b) => Math.abs(a[0] - q.p0) - Math.abs(b[0] - q.p0)); if (!L.length) return;
+    const v = r() < 0.6 ? L[0] : L[L.length - 1], left = r() < 0.5, w0 = 0.215, room = Math.max(1, Math.min(3, Math.floor((v[2] - v[0] - 0.08) / (w0 + 0.03)))), y1 = Math.min(v[3] - 0.05, 1.70 + 0.16 * r()); let x = 0, y = y1, col = 0, low = y1;
+    while (m-- > 0) { let i, tries = 0; do i = r() < 0.6 ? own[Math.floor(r() * own.length)] : TALK.all[Math.floor(r() * TALK.all.length)]; while (used.has(i) && ++tries < 9); if (used.has(i)) break; used.add(i); const w = w0 * (r() < 0.25 && !col ? 1.22 : 1), h = w / K.w; if (col >= room || x + w > v[2] - v[0] - 0.08) { col = 0; x = 0; y = low - 0.03; } if (y - h < v[1] + 0.04) break; const c = (left ? v[0] + 0.05 + x + w / 2 : v[2] - 0.05 - x - w / 2), d = y - h / 2 - 0.02 * r(), a = (r() - 0.5) * 0.05, C2 = Math.cos(a), S2 = Math.sin(a), P = (e, f) => at(c + e * w / 2 * C2 - f * h / 2 * S2, d + e * w / 2 * S2 + f * h / 2 * C2, FRONTKIT.ZC + 0.004); paper.quad(P(-1, -1), P(1, -1), P(1, 1), P(-1, 1), K.at(i), n); x += w + 0.03; low = Math.min(low, y - h); col++; }
+  }
+  // From the plan of a front (x to the right, y up, z toward the street) to the town
+  const placer = o => { const h = o.h * D2R, s = Math.sin(h), k = Math.cos(h); return (x, y, z) => [o.x - k * x + s * (z - FRONTKIT.WALL), o.up + y, o.z + s * x + k * (z - FRONTKIT.WALL)]; }, facing_ = o => [Math.sin(o.h * D2R), 0, Math.cos(o.h * D2R)];
+  // While the town is being built: only which fronts stand in which square
+  function place(list) {
     for (const o of list) {
-      if (!o.look) continue; if (long()) yield; const S = new PB('paint'), F = new PB('paint'), DS1 = new PB('paint'), DF = new PB('paint'), G = new PB('glass'), X = { see: G, wire: [], glow: [] }, f = o.room.front, [p, e] = f.door; try { FRONTKIT.front(o, S, F, X); if (o.look.two) o.bars.panes.push(...FRONTKIT.leaf(o, S, F, o.look.p0, true)); FRONTKIT.leaf(o, DS1, DF, f.hinge !== 'l' ? e : p); } catch (x) { console.error('The front of ' + o.id, x); continue; }
-      const key = Math.floor(o.x / CELL) + ',' + Math.floor(o.z / CELL), c = cells.get(key) || cells.set(key, { S: new Part(), F: new Part(), doors: [] }).get(key); c.S.add(S, o); c.F.add(F, o); const d = { o, at: [] }; for (const [K, P] of [['S', DS1], ['F', DF]]) { d.at.push([K, c[K].t, P.i.length]); c[K].add(P, o); } c.doors.push(d); tris += (S.i.length + F.i.length + DS1.i.length + DF.i.length) / 3;
-      { const y = -o.up + (o.up > 0.1 ? CURB : 0) + 0.004, W1 = FRONTKIT.WALL, h1 = o.h * D2R, s1 = Math.sin(h1), k1 = Math.cos(h1), q = (x, z) => [o.x - k1 * x + s1 * (z - W1), o.up + y, o.z + s1 * x + k1 * (z - W1)], [x0, x1] = o.span, d0 = o.look.p0, d1 = e, w = 0.62, u = hashStr(o.id + 'grime'); for (const [a, b, m] of [[x0 - 0.1, d0, 1], [d0, d1, 0.4], [d1, x1 + 0.1, 1]]) dirt.quadUp(q(a, W1 + w * m), q(b, W1 + w * m), q(b, W1), q(a, W1), [u + a / 4, 0, u + b / 4, 1]); }
-      const h = o.h * D2R, s = Math.sin(h), k = Math.cos(h), at = (x, y, z) => [o.x - k * x + s * (z - FRONTKIT.WALL), o.up + y, o.z + s * x + k * (z - FRONTKIT.WALL)];
-      if (G.p.length) { SEE.as('glass'); const P = G.p.a, I = G.i.a, C3 = G.c.a, V = i => at(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); for (let i = 0; i < G.i.length; i += 6) SEE.quad(V(I[i]), V(I[i + 1]), V(I[i + 2]), V(I[i + 5] === I[i + 2] ? I[i + 4] : I[i + 5]), new THREE.Color(C3[I[i] * 3], C3[I[i] * 3 + 1], C3[I[i] * 3 + 2])); }
-      for (const [L, r] of X.wire) THREAD.wire(L.map(q => at(...q)), r, WIRE, 3, 0.2);
-      // what glows: discs that shine down or up, bulbs, upright glasses. A lamp on a wall lights the ground before it as well
-      const wall = FRONTKIT.WALL + 0.052, ground = (o.up > 0.1 ? CURB : 0) - o.up + 0.008, nw = [s, 0, k], up = (x, y0, y1, w, uv) => shine.quad(at(x - w, y0, wall), at(x + w, y0, wall), at(x + w, y1, wall), at(x - w, y1, wall), uv, nw), pool = (x, z, r) => shine.quadUp(at(x - r, ground, z + r), at(x + r, ground, z + r), at(x + r, ground, z - r), at(x - r, ground, z - r), [0.502, 0, 0.998, 1]);
-      for (const [x, y, z, r, kind, tall] of X.glow) { if (z < 0.5) { if (kind === 0) { up(x, y - 1.7, y + 0.02, 0.62, [0.004, 0, 0.496, 1]); pool(x, z + 0.25, 0.7); } else if (kind === 2) up(x, y + 1.1, y - 0.02, 0.5, [0.004, 0, 0.496, 1]); else if (kind === 1 || kind === 3) { up(x, y - 1.0 + (tall || 0) / 2, y + 1.0 + (tall || 0) / 2, 1.0, [0.502, 0, 0.998, 1]); pool(x, z + 0.4, 0.9); } } else if (kind === 0) pool(x, z, 1.25); const q = at(x, y, z); if (kind === 0 || kind === 2) { const m = new THREE.Matrix4().makeRotationX(kind ? -Math.PI / 2 : Math.PI / 2).scale(new THREE.Vector3(r, r, r)).setPosition(q[0], q[1], q[2]); GLOW.add(disc, m, WARM); } else if (kind === 1) GLOW.add(ball, new THREE.Matrix4().makeScale(r, r, r).setPosition(q[0], q[1], q[2]), WARM); else GLOW.cyl(q[0], q[1], q[2], r, tall, WARM); }
+      if (!o.look) continue; const key = Math.floor(o.x / CELL) + ',' + Math.floor(o.z / CELL), c = cells.get(key) || cells.set(key, { list: [], doors: [], x0: 1e9, z0: 1e9, x1: -1e9, z1: -1e9, near: [], S: 0, F: 0 }).get(key), w = Math.max(-o.span[0], o.span[1]);
+      c.list.push(o); c.x0 = Math.min(c.x0, o.x - w); c.x1 = Math.max(c.x1, o.x + w); c.z0 = Math.min(c.z0, o.z - w); c.z1 = Math.max(c.z1, o.z + w); o.leaf = on => { o.ajar = !on; shut(c, o, on); };
     }
   }
+  // Panes of canopies, wires, what glows, and the light that lamps on a front throw on the wall beside them and on the ground after dark: from the plan of one front into the batches of its square
+  function lights(o, G, X, { see, wire, glow, shine }) {
+    const at = placer(o), nw = facing_(o);
+    if (G.p.length) { const P = G.p.a, I = G.i.a, C3 = G.c.a, V = i => at(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); for (let i = 0; i < G.i.length; i += 6) see.quad(V(I[i]), V(I[i + 1]), V(I[i + 2]), V(I[i + 5] === I[i + 2] ? I[i + 4] : I[i + 5]), new THREE.Color(C3[I[i] * 3], C3[I[i] * 3 + 1], C3[I[i] * 3 + 2])); }
+    for (const [L, r] of X.wire) wire.wire(L.map(q => at(...q)), r, WIRE, 3, 0.2);
+    // what glows: discs that shine down or up, bulbs, upright glasses. A lamp on a wall lights the ground before it as well
+    const wall = FRONTKIT.WALL + 0.052, ground = (o.up > 0.1 ? CURB : 0) - o.up + 0.008, up = (x, y0, y1, w, uv) => shine.quad(at(x - w, y0, wall), at(x + w, y0, wall), at(x + w, y1, wall), at(x - w, y1, wall), uv, nw), pool = (x, z, r) => shine.quadUp(at(x - r, ground, z + r), at(x + r, ground, z + r), at(x + r, ground, z - r), at(x - r, ground, z - r), [0.502, 0, 0.998, 1]);
+    for (const [x, y, z, r, kind, tall] of X.glow) { if (z < 0.5) { if (kind === 0) { up(x, y - 1.7, y + 0.02, 0.62, [0.004, 0, 0.496, 1]); pool(x, z + 0.25, 0.7); } else if (kind === 2) up(x, y + 1.1, y - 0.02, 0.5, [0.004, 0, 0.496, 1]); else if (kind === 1 || kind === 3) { up(x, y - 1.0 + (tall || 0) / 2, y + 1.0 + (tall || 0) / 2, 1.0, [0.502, 0, 0.998, 1]); pool(x, z + 0.4, 0.9); } } else if (kind === 0) pool(x, z, 1.25); const q = at(x, y, z); if (kind === 0 || kind === 2) { const m = new THREE.Matrix4().makeRotationX(kind ? -Math.PI / 2 : Math.PI / 2).scale(new THREE.Vector3(r, r, r)).setPosition(q[0], q[1], q[2]); glow.add(disc, m, WARM); } else if (kind === 1) glow.add(ball, new THREE.Matrix4().makeScale(r, r, r).setPosition(q[0], q[1], q[2]), WARM); else glow.cyl(q[0], q[1], q[2], r, tall, WARM); }
+  }
+  // The fronts of one square, as they are seen from afar
+  function* solid(c) {
+    const { NONE } = FRONTKIT, P = new Part(), B = { see: new PB('glass'), wire: new PB('wire'), glow: new PB(), shine: new QB() }; for (const o of c.list) {
+      const S = new PB('paint'), D1 = new PB('paint'), X = { see: new PB('glass'), wire: [], glow: [] }, f = o.room.front, [p, e] = f.door; FRONTKIT.front(o, S, NONE, X); lights(o, X.see, X, B); if (o.look.two) o.bars.panes.push(...FRONTKIT.leaf(o, S, NONE, o.look.p0, true)); FRONTKIT.leaf(o, D1, NONE, f.hinge !== 'l' ? e : p); P.add(S, o); c.doors.push([o, 'S', P.t, D1.i.length]); P.add(D1, o); yield;
+    }
+    const M = stuff(); c.MS = show(P.geom(), mat, { cast: 1, far: 330 }); tris += P.t / 3; if (B.see.p.length) show(B.see.geom(true), M.see, { far: 180 }); if (B.wire.p.length) show(B.wire.geom(true), M.wire, { far: 130, order: 1 }); if (B.glow.p.length) show(B.glow.geom(true), glowMat, { far: 330 }); if (B.shine.count) show(B.shine.geom(), M.shine, { far: 150, order: 2, dark: 1 }); for (const o of c.list) if (o.ajar) shut(c, o, false, 'S');
+  }
+  // The small things on them: beads of rubber, hinges, handles, seams, weeds, the papers on the glass, the dirt at the foot of the wall
+  function* fine(c) {
+    const { NONE } = FRONTKIT, P = new Part(), paper = new QB(), dirt = new QB(); c.doors = c.doors.filter(q => q[1] === 'S'); for (const o of c.list) {
+      const F = new PB('paint'), D1 = new PB('paint'), f = o.room.front, [p, e] = f.door, at = placer(o); FRONTKIT.front(o, NONE, F, deaf()); if (o.look.two) FRONTKIT.leaf(o, NONE, F, o.look.p0, true); FRONTKIT.leaf(o, NONE, D1, f.hinge !== 'l' ? e : p); papers(o, at, facing_(o), paper);
+      P.add(F, o); c.doors.push([o, 'F', P.t, D1.i.length]); P.add(D1, o); const g = (o.up > 0.1 ? CURB : 0) - o.up + 0.004, W = FRONTKIT.WALL, [x0, x1] = o.span, w = 0.62, u = hashStr(o.id + 'grime'); for (const [a, b, m] of [[x0 - 0.1, o.look.p0, 1], [o.look.p0, e, 0.4], [e, x1 + 0.1, 1]]) dirt.quadUp(at(a, g, W + w * m), at(b, g, W + w * m), at(b, g, W), at(a, g, W), [u + a / 4, 0, u + b / 4, 1]);
+      yield;
+    }
+    const M = stuff(); if (P.n) { c.MF = show(P.geom(), mat, { cast: 1 }); SMALL.push(c.MF); c.near.push(c.MF); } if (paper.count) c.near.push(show(paper.geom(), M.paper, {})); if (dirt.count) c.near.push(show(dirt.geom(), M.dirt, { order: 1 })); for (const o of c.list) { o._F = null; if (o.ajar) shut(c, o, false, 'F'); }
+  }
+  const deaf = () => { const n = { push() { } }; return { see: FRONTKIT.NONE, wire: n, glow: n }; };
+  function show(g, m, o) { if (!g.boundingBox) { g.computeBoundingBox(); g.computeBoundingSphere(); } const q = new THREE.Mesh(g, m); q.receiveShadow = !o.dark; q.castShadow = !!o.cast; q.renderOrder = o.order || 0; world.add(q); SQ.part(q, o.far || 60); made.push(q); return q; }
+  function away(c) { for (const m of c.near) { world.remove(m); m.geometry.dispose(); for (const L of [made, SMALL]) { const i = L.indexOf(m); if (i >= 0) L.splice(i, 1); } const i = SQ.parts.findIndex(q => q.m === m); if (i >= 0) SQ.parts.splice(i, 1); } c.near = []; c.MF = null; c.F = 0; }
+  // what panes, wires, papers, dirt and the light of lamps are made of
+  let stuff_ = null; function stuff() {
+    if (stuff_) return stuff_; const paper = std({ map: FRONTKIT.PAPER.tex, emissiveMap: FRONTKIT.PAPER.tex, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), lit = t => { paper.emissiveIntensity = t.night >= 1 ? 0.16 : t.night > 0 ? 0.07 : 0; }; NIGHT.hooks.push(lit); lit(TOD);      // (after dark the light of the room comes through them a little)
+    const shine = new THREE.MeshBasicMaterial({ ...ADDED, color: 0x000000, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), glare = t => { const n = t.night; if (n > 0 && !shine.map) { shine.map = FRONTKIT.SHINE(); shine.needsUpdate = true; } shine.color.setRGB(1.0, 0.70, 0.40).multiplyScalar(n >= 1 ? 0.30 : n > 0 ? 0.13 : 0); shine.visible = n > 0; }; NIGHT.hooks.push(glare); glare(TOD);      // (its picture is only made when it gets dark for the first time)
+    return stuff_ = { paper, shine, see: solidMat({ see: true }), wire: wireMat(), dirt: std({ map: FRONTKIT.GRIME(), transparent: true, depthWrite: false, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }) };
+  }
+  // Called before every picture of the town: makes what is wanted next, the nearest first, and no more of it in one go than a picture has time for; more where the player has just been put down. rush: all of it now
+  const eye = [NaN, NaN], off = c => Math.hypot(Math.max(c.x0 - eye[0], 0, eye[0] - c.x1), Math.max(c.z0 - eye[1], 0, eye[1] - c.z1)); let all = null, idle = 0; function step(cam, rush) {
+    if (!all) return; const x = -cam.position.x, z = cam.position.z, put = !(Math.hypot(x - eye[0], z - eye[1]) < 60); if (!put && !rush && idle > 0) { idle--; return; } eye[0] = x; eye[1] = z;
+    const K = [0.45, 0.6, 0.75, 0.9, 1][clamp(POST.Q.level, 0, 4)], t0 = performance.now(), most = window.TEST ? 150 : put ? 30 : 3; for (; ;) {
+      let c = null, k = '', best = 1e9; for (const q of all) { const d = off(q); if (!q.S && d < 330 * K + 60 && d < best) { best = d; c = q; k = 'S'; } if (!q.F && d < 60 * K + 36 && d + 25 < best) { best = d + 25; c = q; k = 'F'; } if (q.F === 2 && d > 220) away(q); }
+      if (!c) { idle = 12; return; } if (!c['j' + k]) c['j' + k] = k === 'S' ? solid(c) : fine(c); try { while (!c['j' + k].next().done) if (!rush && performance.now() - t0 > most) return; } catch (e) { console.error('Fronts at ' + Math.round(c.x0) + ', ' + Math.round(c.z0), e); } c['j' + k] = null; c[k] = 2; if (!rush && performance.now() - t0 > most) return;
+    }
+  }
+  // the shut door of one front, taken out of its mesh or put back
+  function shut(c, o, on, which) { for (const [q, k, a, n] of c.doors) { const m = q === o && (!which || k === which) && (k === 'S' ? c.MS : c.MF), I = m && m.geometry.index; if (!I || !n) continue; const keep = o['_' + k]; if (on === !keep) continue; if (on) { I.array.set(keep, a); o['_' + k] = null; } else { o['_' + k] = I.array.slice(a, a + n); I.array.fill(I.array[a], a, a + n); } const R = I.updateRange, e = Math.max(a + n, R.count < 0 ? 0 : R.offset + R.count); R.offset = R.count < 0 ? a : Math.min(a, R.offset); R.count = e - R.offset; I.needsUpdate = true; } }
   const WIRE = col(0x141516), WARM = col(0xffe0b0);
-  let grimeMat = null; function mesh() {
-    if (shine.count) { const m = new THREE.MeshBasicMaterial({ ...ADDED, map: texFrom(SHINE), color: 0x000000, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), q = shine.mesh(m, { sq: SQ, cell: 96, far: 150, cast: false, receive: false, order: 2 }); NIGHT.hooks.push(t => { const n = t.night; m.color.setRGB(1.0, 0.70, 0.40).multiplyScalar(n >= 1 ? 0.30 : n > 0 ? 0.13 : 0); m.visible = n > 0; }); }
-    if (dirt.count) dirt.mesh(grimeMat, { sq: SQ, cell: 96, far: 90, cast: false, order: 1 });
-    for (const c of cells.values()) {
-      const M = {}; for (const [k, far] of [['S', 330], ['F', 60]]) { if (!c[k].n) continue; const g = c[k].geom(), m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; if (k === 'F') SMALL.push(m); world.add(m); SQ.part(m, far); M[k] = m; made.push(m); }
-      for (const { o, at } of c.doors) o.leaf = on => { for (const [k, a, n] of at) { const I = M[k] && M[k].geometry.index; if (!I || !n) continue; const keep = o['_' + k]; if (on === !keep) continue; if (on) { I.array.set(keep, a); o['_' + k] = null; } else { o['_' + k] = I.array.slice(a, a + n); I.array.fill(I.array[a], a, a + n); } const R = I.updateRange, e = Math.max(a + n, R.count < 0 ? 0 : R.offset + R.count); R.offset = R.count < 0 ? a : Math.min(a, R.offset); R.count = e - R.offset; I.needsUpdate = true; } };
-      c.S = c.F = null;
-    }
+  function start() {
+    all = [...cells.values()];
+    const was = SQ.update; SQ.update = function (cam, ...a) { step(cam); return was.call(this, cam, ...a); }; SQ.rush = cam => step(cam, true);
   }
-  if (OPENINGS.length) { const m = std({ map: texFrom(GRIME, { repeat: true }), transparent: true, depthWrite: false, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }); grimeMat = m; } const mat = solidMat(); return { build, mesh, made, get tris() { return tris; } };
+  const mat = solidMat(); return { place, start, made, step, get tris() { return tris; } };
 })();
-yield* FRONTS.build([...OPENINGS, ...NAMELESS]); yield; FRONTS.mesh();
+FRONTS.place([...OPENINGS, ...NAMELESS]); FRONTS.start();

@@ -3,7 +3,7 @@
 # pack.py prop_x mat_y ...     packs just these, changed or not. A room is packed by bake.py, which has it standing in Blender with its light worked out
 # Writes src/data/rooms/room_*.bin, prop_*.bin, mat_*.bin: small files that the page takes apart when the player comes near (53_pack.js). README.md says how they are made up.
 # Same input, same output.
-import sys, json, zlib, io, struct, math, time, hashlib, fnmatch, re
+import sys, os, json, zlib, io, struct, math, time, hashlib, fnmatch, re
 from pathlib import Path
 HERE = Path(__file__).resolve().parent; sys.path.insert(0, str(HERE)); import bpy, kit
 import numpy as np
@@ -12,17 +12,20 @@ OUT = HERE.parent.parent / 'src' / 'data' / 'rooms'
 AX = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], 'f8')      # the page's axes: x, up, toward the street
 R3, R4 = lambda v: [round(float(x), 3) + 0.0 for x in v], lambda v: [round(float(x), 4) + 0.0 for x in v]
 SMALL = 0.34      # meters: whatever is smaller has no tile in the light map, but light from six sides
-SAME = 6      # one more whenever packs come out differently from the same input: then all are made again
+SAME, KNIT = 8, 1      # one more whenever packs come out differently from the same input: then all are made again (KNIT: those with shapes in them)
 
 
 # ------------------------------------------------------------------------- a file
 class File:
-    def __init__(F, kind, name): F.J = dict(v=1, kind=kind, name=name, need=[], pics=[]); F.num, F.at, F.pics, F.pat = [], 0, [], 0; F.kind, F.name, F.sets, F.sizes, F.rects = kind, name, {}, {}, []      # (rects: where the pieces of all meshes so far lie in the light map, in the order in which the page meets them)
+    def __init__(F, kind, name): F.J = dict(v=1, kind=kind, name=name, need=[], pics=[]); F.num, F.at, F.pics, F.pat = [], 0, [], 0; F.kind, F.name, F.sets, F.sizes, F.rects, F.table, F.check = kind, name, {}, {}, [], None, None      # (rects: where the pieces of all meshes so far lie in the light map, in the order in which the page meets them)
 
+    def shiny(F, used):      # whether one of these materials mirrors anything
+        T = F.table if F.table is not None else F.J['mats']; return any(d.get('metal') or d.get('coat') or d.get('glass') or d.get('liquid') or d.get('rough', 1) * (lib_meta(d['lib']).get('rough') or 0.4 if 'lib' in d else 1) < 0.5 for d in (T[i] for i in used))
     def run(F, t, a, per=1):      # numbers: one component after the other, each as the difference from the one before, low bytes and high bytes apart: like this they pack small
         a = np.asarray(a).reshape(-1, per); wide = t[1] != '8'; u, s, k = ('u2', 'i2', 15) if wide else ('u1', 'i1', 7); q = a.astype({'u8': 'u1', 'i8': 'i1', 'u16': 'u2', 'i16': 'i2'}[t]).view(u) if t != 'f16' else a.astype('f2').view('u2')
         d = np.diff(q, axis=0, prepend=np.zeros((1, per), u)).view(s); z = ((d << 1) ^ (d >> k)).view(u).T.ravel(); return F.put(t, z, len(a), per)
-    def tri(F, i): i = np.asarray(i, 'i8').ravel(); hi = np.concatenate([[0], np.maximum.accumulate(i)[:-1] + 1]); return F.put('tri', (hi - i).astype('u2'), len(i), 1)
+    def near(F, t, a, per=1): a = np.asarray(a, 'i8').reshape(-1, per); s, u, k = ('i1', 'u1', 7) if t == 'i8' else ('i2', 'u2', 15); d = a.astype(s); z = ((d << 1) ^ (d >> k)).view(u).T.ravel(); return z.tobytes() if t == 'i8' else (z & 255).astype('u1').tobytes() + (z >> 8).astype('u1').tobytes(), z, len(a)
+    def diff(F, t, a, per=1): _, z, n = F.near(t, a, per); return F.put('d' + t[1:], z, n, per)      # differences from a guess: nothing is added up, whoever reads them knows the guess
     def put(F, t, z, n, per): b = z.tobytes() if z.dtype.itemsize == 1 else (z & 255).astype('u1').tobytes() + (z >> 8).astype('u1').tobytes(); F.num.append(b); at = F.at; F.at += len(b); return [t, at, int(n), per]
 
     def pic(F, im, q=82, flip=True, top=None, **more):      # a picture; its first row is v = 0. top: how many bytes it may have: first the quality gives way, then the size
@@ -34,6 +37,17 @@ class File:
             else: im = im.resize((round(im.width * 0.1875) * 4, round(im.height * 0.1875) * 4), Image.Resampling.LANCZOS); q = 68      # (three quarters)
         F.J['pics'].append(['webp', F.pat, len(b), im.width, im.height]); F.pics.append(b); F.pat += len(b); return len(F.pics) - 1
 
+    def shot(F, im, q=54, top=None, sub='4:2:0', least=42):      # a picture as AVIF: a quarter to a third smaller than WebP where both are equally far from the original, but only for what has grain, not for pictures of light. sub '4:4:4': all three channels as fine as each other (directions). top: how many bytes it may have: first the quality gives way, down to `least`, then the size
+        im = im.convert('RGB').transpose(Image.Transpose.FLIP_TOP_BOTTOM); kept = kit.LIB.parent / 'pics' / (hashlib.sha1(repr((im.size, q, top, sub, least)).encode() + im.tobytes()).hexdigest()[:20] + '.avif')      # (it takes a while, so what has been written once is kept beside the library)
+        if kept.exists(): b = kept.read_bytes(); F.J['pics'].append(['avif', F.pat, len(b), *Image.open(io.BytesIO(b)).size]); F.pics.append(b); F.pat += len(b); return len(F.pics) - 1
+        put = lambda i, q, speed: (lambda b: (i.save(b, 'AVIF', quality=q, subsampling=sub, speed=speed, max_threads=1), b.getvalue())[1])(io.BytesIO()); size = im.size; small = im
+        for _ in range(7 if top else 0):
+            n = len(put(small, q, 8)) * 0.95
+            if n <= top or max(small.size) <= 256: break
+            if q > least: q = max(least, int(q - max(1, 20 * math.log(n / top))))
+            else: k = max(0.6, (top / n) ** 0.5 * 0.98); size = tuple(max(4, round(v * k / 4) * 4) for v in size); small = im.resize(size, Image.Resampling.LANCZOS)
+        b = put(small, q, 5); kept.parent.mkdir(exist_ok=True); new = kept.with_suffix(f'.{os.getpid()}'); new.write_bytes(b); new.replace(kept); F.J['pics'].append(['avif', F.pat, len(b), *small.size]); F.pics.append(b); F.pat += len(b); return len(F.pics) - 1
+
     def write(F, out=OUT):
         F.J['need'] = sorted(set(F.J['need'])); j = json.dumps(F.J, separators=(',', ':'), ensure_ascii=False).encode(); c = zlib.compressobj(9, zlib.DEFLATED, -15, 9); z = c.compress(struct.pack('<I', len(j)) + j + b''.join(F.num)) + c.flush(); b = b'RP01' + struct.pack('<I', len(z)) + z + b''.join(F.pics)
         out.mkdir(parents=True, exist_ok=True); p = out / f'{F.kind}_{F.name}.bin'
@@ -41,6 +55,8 @@ class File:
         return p
 
 
+def runs(num, r):      # a row of numbers read again (run)
+    t, at, n, per = r; N = n * per; u = lambda k: np.frombuffer(num, 'u1', N, at + k).astype('i8'); q = u(0) if t[1] == '8' else u(0) | u(N) << 8; d = (q >> 1) ^ -(q & 1); d = d.reshape(per, n).T; return (d if t[0] == 'd' else np.cumsum(d, 0)).astype({'u8': 'u1', 'i8': 'i1', 'u16': 'u2', 'i16': 'i2', 'd8': 'i1', 'd16': 'i2'}[t])
 def read(p):      # a pack taken apart again: its JSON, its numbers, its pictures
     b = Path(p).read_bytes(); z = struct.unpack('<I', b[4:8])[0]; h = zlib.decompress(b[8:8 + z], -15); n = struct.unpack('<I', h[:4])[0]; return json.loads(h[4:4 + n]), h[4 + n:], b[8 + z:]
 
@@ -158,7 +174,7 @@ def pics(d, name='', top=1024):      # color, and normal with roughness, from a 
 
 
 def color(F, c, q, top=None):      # colors run on under the cut-out parts, so that leaves have no pale rims
-    if c.mode != 'RGBA': return F.pic(c, q, top=top)
+    if c.mode != 'RGBA': return F.shot(c, q - 18, top and int(top * 0.58))
     a = np.asarray(c).astype('f4'); w = (a[..., 3:] > 128).astype('f4'); lv = [(a[..., :3] * w, w)]; up = lambda x, s: x.repeat(2, 0).repeat(2, 1)[:s[0], :s[1]]
     while max(lv[-1][0].shape[:2]) > 1: h = lambda x: (lambda y: (y[0::2, 0::2] + y[1::2, 0::2] + y[0::2, 1::2] + y[1::2, 1::2]) / 4)(np.pad(x, ((0, x.shape[0] % 2), (0, x.shape[1] % 2), (0, 0)), 'edge')); lv.append(tuple(h(x) for x in lv[-1]))
     out = lv[-1][0] / np.maximum(lv[-1][1], 1e-6)
@@ -169,7 +185,7 @@ def color(F, c, q, top=None):      # colors run on under the cut-out parts, so t
 def both(F, d, s, size=1):      # the pictures of a surface (color, nr) into a pack. A prop's meta.json may say how fine: "pics": {"color": [768, 66], "nr": [512, 64]} (dots, quality)
     say = (json.loads((d / 'meta.json').read_text()) if (d / 'meta.json').exists() else {}).get('pics') if s or d.name.startswith('out_') else None; say = say if isinstance(say, dict) else {}; right = lambda v: isinstance(v, list) and len(v) == 2 and all(isinstance(x, (int, float)) for x in v); w = {k: say[k] if right(say.get(k)) else [1024 if s else fine(size), None] for k in ('color', 'nr')}; c = pics(d, s, w['color'][0])[0]; nr = pics(d, s, w['nr'][0])[1]; out = {}
     if c is not None: q = w['color'][1]; out['color'] = color(F, c, q or 76, None if q else 45000 if s or size < 0.7 else 90000)
-    if nr is not None: q = w['nr'][1]; out['nr'] = F.pic(nr, q or 72, top=None if q else 22000 if s or size < 0.7 else 50000)
+    if nr is not None: q = w['nr'][1]; out['nr'] = F.shot(nr, (q or 72) - 26, None if q else 15500 if s or size < 0.7 else 34000, '4:4:4', 36)
     return out, c
 
 
@@ -189,28 +205,81 @@ def whole(me):      # a mesh as arrays (kit.arrays), cut into triangles as well:
     a = kit.arrays(me); me.calc_loop_triangles(); n = len(me.loop_triangles); t, f = np.empty(n * 3, 'i4'), np.empty(n, 'i4'); me.loop_triangles.foreach_get('loops', t); me.loop_triangles.foreach_get('polygon_index', f); a['tri'], a['trif'] = t.reshape(-1, 3), f; return a
 
 
-def walk(tri, n, keep=16):      # triangles in an order in which each stands near the one before (Sander, Nehab, Barczak: tipsify): the graphics card has less to do, and the numbers get smaller
-    T = tri.tolist(); at = [[] for _ in range(n)]; [at[v].append(i) for i, t in enumerate(T) for v in t]; live = [len(a) for a in at]; seen = [0] * n; s = keep + 1; out, done, dead, cur, f = [], [False] * len(T), [], 0, 0 if n else -1
-    while f >= 0:
-        near = []
-        for t in at[f]:
-            if not done[t]:
-                done[t] = True; out.append(t)
-                for v in T[t]:
-                    near.append(v); dead.append(v); live[v] -= 1
-                    if s - seen[v] > keep: seen[v] = s; s += 1
-        f, m = -1, -1
-        for v in near:
-            if live[v] > 0:
-                k = s - seen[v]; k = k if k + 2 * live[v] <= keep else 0
-                if k > m: m, f = k, v
-        while f < 0 and dead: v = dead.pop(); f = v if live[v] > 0 else -1
-        while f < 0 and cur < n: f = cur if live[cur] > 0 else -1; cur += 1
+def strip(T, W):      # triangles in an order in which each shares a side with the one before wherever it can (T: their points, W: the place of each point): the numbers get small, and the next point can be guessed
+    n = len(T); w = W[T].tolist(); E = {}
+    for i, (a, b, c) in enumerate(w):
+        for e in ((a, b), (b, c), (c, a)): E.setdefault(e, []).append(i)
+    done, out, stack, cur, i = [False] * n, [], [], 0, None; free = lambda i: [k for a, b in zip(w[i], w[i][1:] + w[i][:1]) for k in E.get((b, a), ()) if not done[k]]
+    while len(out) < n:
+        while i is None and stack: k = stack.pop(); i = None if done[k] else k
+        while i is None: i = None if done[cur] else cur; cur += 1
+        done[i] = True; out.append(i); L = free(i)
+        if len(L) > 1: L.sort(key=lambda k: len(free(k))); stack += L[:0:-1]
+        i = L[0] if L else None
     return np.array(out, 'i8')
 
 
+def angle(c): a = abs(c); r = math.sqrt(1 - a) * (1.5707288 + a * (-0.2121144 + a * (0.074261 - 0.0187293 * a))) if a < 1 else 0.0; return 3.14159265 - r if c < 0 else r      # from its cosine: near enough, and the same to the last digit wherever it is worked out
+def faces(T, P, dull):      # which way each point looks, going by the triangles around it, written as `octa` does: a first guess. unknit() in 53_pack.js does the same, step by step
+    P = [tuple(map(float, p)) for p in P]; S = [[0.0, 0.0, 0.0] for _ in P]; sq = math.sqrt; m, top = (63.5, 63) if dull else (127, 127)
+    for t in T:
+        (ax, ay, az), (bx, by, bz), (cx, cy, cz) = P[t[0]], P[t[1]], P[t[2]]; e = (bx - ax, by - ay, bz - az), (cx - bx, cy - by, cz - bz), (ax - cx, ay - cy, az - cz); u, v = e[0], e[1]; x, y, z = u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]; l = sq(x * x + y * y + z * z)
+        if not l: continue
+        x, y, z = x / l, y / l, z / l; d = [sq(u[0] * u[0] + u[1] * u[1] + u[2] * u[2]) for u in e]
+        for j in (0, 1, 2): i = (j + 2) % 3; u, v = e[j], e[i]; w = angle(-(u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / (d[j] * d[i])); s = S[t[j]]; s[0] += x * w; s[1] += y * w; s[2] += z * w
+    out = []; f = lambda v: max(-top, min(top, math.floor(v * m + 0.5)))
+    for x, y, z in S:
+        l = abs(x) + abs(y) + abs(z); a, b = (x / l, y / l) if l > 1e-9 else (0.0, 0.0)
+        if z < 0: a, b = (1 - abs(b)) * (1 if a >= 0 else -1), (1 - abs(a)) * (1 if b >= 0 else -1)
+        out.append((f(a), f(b)))
+    return out
+
+
+def knit(F, T, r, bare, lit, many, dull):      # the shape of a mesh in as few bytes as it will go: whatever can be guessed from what went before is written as the difference from that guess, which the reader makes as well (unknit() in 53_pack.js). T: triangles in the order of `strip`, r: a row for each point (place, direction, uv, piece of the light map, material, tone) -> what the pack says, the points in their new order
+    num, rows, G, side, third, free, prev = {}, [], [], [], [], [], (-1, -2, -3)
+    for t in T.tolist():      # which side it shares with the triangle before (1 to 3; 0: none), then what is not known by that. Points are numbered in the order in which they come up; a corner is written as the distance from the next new number
+        a, b, c = t; q = None
+        for i in (0, 1, 2):
+            x, y = prev[(i + 1) % 3], prev[i]; q = (a, b, c) if x == a and y == b else (b, c, a) if x == b and y == c else (c, a, b) if x == c and y == a else None
+            if q: break
+        hit = i + 1 if q else 0; h = len(rows)
+        if not q: s = [num.get(v, 1 << 30) for v in t]; k = s.index(max(s)); k = k if s[(k + 1) % 3] <= h else (k + 1) % 3 if s[(k + 2) % 3] <= h else k; q = (t[(k + 1) % 3], t[(k + 2) % 3], t[k])      # (new ones last)
+        side.append(hit)
+        for j, v in enumerate(q):
+            if v not in num: num[v] = len(rows); rows.append(v)
+            if not hit: free.append(h - num[v]); h = max(h, num[v] + 1)
+            elif j == 2: third.append(h - num[v])
+        G.append(tuple(num[v] for v in q)); prev = q
+    r = r[rows]; P, N, Q, L, mi, tone = r[:, :3].tolist(), r[:, 3:5].tolist(), r[:, 5:7].tolist(), r[:, 7].tolist(), r[:, 8].tolist(), r[:, 9].tolist(); flat = [v for q in G for v in q]; at, part, W, U, E = {}, {}, [], [], {}; again, dp, dn, dq, dt, dl, dm = [], [], [], [], [], [], []; hi = 0
+    for i, q in enumerate(G):
+        for j in (0, 1, 2):
+            v = q[j]
+            if v < hi: continue
+            x, y = q[(j + 1) % 3], q[(j + 2) % 3]; kx, ky = x < hi, y < hi; hi = v + 1; near = y if ky else x if kx else v - 1; c = -1
+            if kx and ky: c = E.get((W[y], W[x]), -1); c = E.get((W[x], W[y]), -1) if c < 0 else c      # (the triangle on the other side of the edge between the two that are known: its third corner)
+            n = len(U); k = at.setdefault(tuple(P[v]), n); again.append(n - k); W.append(k)
+            if k == n:      # (a place where no point has been yet)
+                g = (0, 0, 0) if near < 0 else U[W[near]]; p = P[v]; U.append(p)
+                if c >= 0: a, b, o = U[W[x]], U[W[y]], U[W[flat[c]]]; g = (a[0] + b[0] - o[0], a[1] + b[1] - o[1], a[2] + b[2] - o[2])
+                dp.append((p[0] - g[0], p[1] - g[1], p[2] - g[2]))
+            g = (0, 0) if near < 0 else Q[near]
+            if c >= 0:
+                k = c - c % 3; a, b = flat[k + (c + 1) % 3], flat[k + (c + 2) % 3]
+                if a == y and b == x or a == x and b == y: o = Q[flat[c]]; g = (Q[x][0] + Q[y][0] - o[0], Q[x][1] + Q[y][1] - o[1])
+            dq.append((Q[v][0] - g[0], Q[v][1] - g[1])); g = (0, 0) if near < 0 else N[near]; dn.append((N[v][0] - g[0], N[v][1] - g[1])); dt.append(tone[v] - (255 if near < 0 else tone[near]))
+            if not (kx or ky): n = len(part); dl.append(n - part.setdefault(L[v], n)); dm.append(mi[v])
+        a, b, c = q; E[W[a], W[b]] = i * 3 + 2; E[W[b], W[c]] = i * 3; E[W[c], W[a]] = i * 3 + 1
+    tries = [np.array(dn, 'i8'), r[:, 3:5] - np.array(faces(G, P, dull), 'i8')]; size = [len(zlib.compress(F.near('i8', q)[0], 6)) for q in tries]; k = size[1] < size[0]
+    M = dict(n=len(r), side=F.put('u8', np.array(side, 'u1'), len(side), 1), third=F.diff('i16', third), free=F.diff('i16', free), again=F.diff('i16', again), dp=F.diff('i16', dp, 3), dn=F.diff('i8', tries[k], 2), by=int(k) + 2 * dull)
+    if not bare: M['dq'] = F.diff('i16', dq, 2)
+    if lit: M['dl'] = F.diff('i16', dl)
+    if many: M['dm'] = F.put('u8', np.array(dm, 'u1'), len(dm), 1)
+    if (r[:, 9] < 255).any(): M['dt'] = F.diff('i8', dt)
+    return M, r, np.array(G, 'i8'), list(part)
+
+
 def meshes(F, parts, step, extra=(), folder=None, table=None):      # parts: [(arrays, [materials]), ...], each perhaps with its place in the light map (lit) -> the meshes of a pack: one for everything that can be drawn at once
-    T = table if table is not None else F.J.setdefault('mats', []); G, seen = {}, {}
+    T = F.table = table if table is not None else F.J.setdefault('mats', []); G, seen = {}, {}
     for a, ms in parts:
         ms = list(ms) or [None]; mi = np.minimum(a['mi'], len(ms) - 1)[a['trif']]
         for i in np.unique(mi):
@@ -232,20 +301,20 @@ def meshes(F, parts, step, extra=(), folder=None, table=None):      # parts: [(a
 
 
 def mesh(F, co, nor, uv, lm, tone, mi, used, step, key, piece, a0):
+    co, nor, uv, tone = [np.nan_to_num(q, nan=v, posinf=v, neginf=v) for q, v in ((co, 0), (nor, 0), (uv, 0), (tone, 1))]
     P, N = co @ AX.T, nor @ AX.T; at = P.min(0); st = max(step, float((P.max(0) - at).max()) / 65500); p = np.round((P - at) / st).astype('i8'); bare = key[0] in ('plain', 'liquid', 'glass', 'contact'); uv = np.clip(uv, 0, 1) if key[0] == 'show' else uv * 0 if bare else uv - np.floor(uv.min(0))
-    u0 = uv.min(0); size = min([F.sizes.get(i, 1) for i in used] or [1]); ust = max(1 / 4096 if key[0] == 'show' or np.abs(uv).max() <= 1.001 else min(0.001, max(0.0002, size / 1024)), float((uv.max(0) - u0).max()) / 65500); q = np.round((uv - u0) / ust).astype('i8'); lit = lm is not None and key[0] not in ('glass', 'contact'); l = lm[0] if lit else np.zeros(len(p), 'i8')
-    row = np.concatenate([p, octa(N), q, l[:, None], mi[:, None], np.round(tone * 255).astype('i8')[:, None]], 1); _, first, ix = np.unique(row, axis=0, return_index=True, return_inverse=True); ix = ix.reshape(-1, 3); w = np.unique(p, axis=0, return_inverse=True)[1].reshape(-1, 3); ok = (w[:, 0] != w[:, 1]) & (w[:, 1] != w[:, 2]) & (w[:, 0] != w[:, 2])      # (triangles that have no area any more are left out)
+    u0 = uv.min(0); size = min([F.sizes.get(i, 1) for i in used] or [1]); ust = max(1 / 2048 if key[0] == 'show' or np.abs(uv).max() <= 1.001 else min(0.002, max(0.0004, size / 512)), float((uv.max(0) - u0).max()) / 65500); q = np.round((uv - u0) / ust).astype('i8'); lit = lm is not None and key[0] not in ('glass', 'contact'); l = lm[0] if lit else np.zeros(len(p), 'i8')
+    n = octa(N); dull = not F.shiny(used); n = np.floor(n / 2 + 0.5).astype('i8').clip(-63, 63) if dull else n      # (on what is dull nobody sees a direction that is one degree off: half as fine)
+    row = np.concatenate([p, n, q, l[:, None], mi[:, None], np.round(tone * 255).astype('i8')[:, None]], 1); _, first, ix = np.unique(row, axis=0, return_index=True, return_inverse=True); ix = ix.reshape(-1, 3); w = np.unique(p, axis=0, return_inverse=True)[1].reshape(-1, 3); ok = (w[:, 0] != w[:, 1]) & (w[:, 1] != w[:, 2]) & (w[:, 0] != w[:, 2])      # (triangles that have no area any more are left out)
     ix, piece = ix[ok], piece[ok]; out = []; todo = [np.arange(len(ix))]
     while todo:      # no more than 65,535 points in one mesh, and every piece of the light map in one of them
         k = todo.pop(0); i = ix[k]; pts, f, inv = np.unique(i.ravel(), return_index=True, return_inverse=True)
         if len(pts) > 65535: o = np.argsort(l[first[i[:, 0]]], kind='stable'); e = l[first[i[o, 0]]]; c = len(k) // 2; c = int(np.searchsorted(e, e[c])) or int(np.searchsorted(e, e[c], 'right')) if lit else c; todo = [k[o[:c]], k[o[c:]]] + todo; continue
-        inv = inv.reshape(-1, 3); e = piece[k]; o = np.concatenate([np.nonzero(e == j)[0][walk(inv[e == j], len(pts))] for j in np.unique(e)]); k, inv = k[o], inv[o]; _, f = np.unique(inv.ravel(), return_index=True)
-        o = np.argsort(f, kind='stable'); rank = np.empty(len(o), 'i8'); rank[o] = np.arange(len(o)); r = row[first[pts[o]]]; M = dict(m=used, at=R4(at), step=round(st, 7), p=F.run('u16', r[:, :3], 3), n=F.run('i8', r[:, 3:5], 2))
-        if len(used) > 1: M['mi'] = F.run('u8', r[:, 8])
-        if not bare: M.update(uv=F.run('u16', r[:, 5:7], 2), uvat=R4(u0), uvstep=round(ust, 7))
-        if lit: _, f, c = np.unique(r[:, 7], return_index=True, return_inverse=True); o = np.argsort(f, kind='stable'); n = np.empty(len(o), 'i8'); n[o] = np.arange(len(o)); pt = lm[1][r[np.sort(f), 7]]; F.rects.append(pt[:, 1:]); M.update(pc=F.run('u16', n[c.ravel()]), pt=F.run('u16', pt, 5), dots=lm[2])
-        if (r[:, 9] < 255).any(): M['tone'] = F.run('u8', r[:, 9])
-        M['tri'] = F.tri(rank[inv.ravel()])
+        inv = inv.reshape(-1, 3); e = piece[k]; r = row[first[pts]]; place = np.unique(r[:, :3], axis=0, return_inverse=True)[1].ravel(); o = np.concatenate([np.nonzero(e == j)[0][strip(inv[e == j], place)] for j in np.unique(e)]); k = k[o]
+        M, r, G, seen = knit(F, inv[o], r, bare, lit, len(used) > 1, dull); M.update(m=used, at=R4(at), step=round(st, 7))
+        if not bare: M.update(uvat=R4(u0), uvstep=round(ust, 7))
+        if lit: pt = lm[1][seen]; F.rects.append(pt[:, 1:]); M.update(pt=F.run('u16', pt, 5), dots=lm[2])
+        if F.check is not None: F.check.append((M, r, G, lm if lit else None))      # (for tests: what must come out again)
         if a0.get('part'): M.update(part=a0['part'], pivot=R4(AX @ np.array(a0['pivot'])))
         if piece.any(): e = piece[k]; M['pieces'] = [[int((e < j).sum()) * 3, int((e == j).sum()) * 3] for j in range(int(piece.max()) + 1)]
         out.append(M)
@@ -268,14 +337,14 @@ def tile(me, meta=None):      # how the light on a prop is laid out: a: its arra
 OURS = 'v kind name need pics own mats meshes light tile tris src source what box slots at'.split()      # (what a pack says itself; the rest of a prop's meta.json is passed on)
 def fit(t): return hashlib.sha1(t['a']['pt'].astype('i4').tobytes() + t['a']['pc'].astype('i4').tobytes()).hexdigest()[:8]      # how its light is laid out: a room baked with another shape of the prop does not fit it (the page then takes the light of the air for its copies, table() says so)
 def prop(F, me, meta, table=None, folder=None):      # a prop into a pack
-    t = tile(me, meta); a, W, H = t['a'], t['W'], t['H']; size = a['co'].max(0) - a['co'].min(0); d = {k: v for k, v in meta.items() if k not in OURS and v is not None}; d.update(size=R3(meta.get('size') or size), light=t['how'], tris=len(a['tri']), meshes=meshes(F, [(a, me.materials)], min(0.0005, max(0.0001, float(size.max()) / 4096)), True, folder, table)); W and d.update(tile=[W, H], fit=fit(t)); return d
+    t = tile(me, meta); a, W, H = t['a'], t['W'], t['H']; size = a['co'].max(0) - a['co'].min(0); d = {k: v for k, v in meta.items() if k not in OURS and v is not None}; d.update(size=R3(meta.get('size') or size), light=t['how'], tris=len(a['tri']), meshes=meshes(F, [(a, me.materials)], min(0.001, max(0.0002, float(size.max()) / 2048)), True, folder, table)); W and d.update(tile=[W, H], fit=fit(t)); return d
 
 
 def pack_prop(name, out=OUT):
     d = kit.LIB / 'props' / name
     if not (d / 'prop.blend').exists(): print('(no "%s" in the library yet)' % name); return None
     with bpy.data.libraries.load(str(d / 'prop.blend')) as (src, dst): dst.objects = kit.named(src.objects)
-    F = File('prop', name); F.J['src'] = stamp(d); F.J.update(prop(F, dst.objects[0].data, json.loads((d / 'meta.json').read_text()) if (d / 'meta.json').exists() else {}, folder=name)); return F.write(out)
+    F = File('prop', name); F.J['src'] = stamp(d, more=KNIT); F.J.update(prop(F, dst.objects[0].data, json.loads((d / 'meta.json').read_text()) if (d / 'meta.json').exists() else {}, folder=name)); return F.write(out)
 
 
 def home(name):      # the folder and the first part of the file names of a surface: mats/<name>/, or a set of pictures that several props share
@@ -292,7 +361,7 @@ def pack_mat(name, out=OUT):
     return F.write(out)
 
 
-def stamp(d, s=''): h = hashlib.sha1((str(SAME) + (json.dumps(json.loads((d / 'meta.json').read_text()).get('pics')) if s and (d / 'meta.json').exists() else '')).encode()); [h.update(p.name.encode() + p.read_bytes()) for p in sorted(d.glob(s + '*')) if p.is_file() and p.name not in ('look.png',) and p.suffix != '.blend1']; return h.hexdigest()[:10]
+def stamp(d, s='', more=''): h = hashlib.sha1((str(SAME) + str(more) + (json.dumps(json.loads((d / 'meta.json').read_text()).get('pics')) if s and (d / 'meta.json').exists() else '')).encode()); [h.update(p.name.encode() + p.read_bytes()) for p in sorted(d.glob(s + '*')) if p.is_file() and p.name not in ('look.png',) and p.suffix != '.blend1']; return h.hexdigest()[:10]
 
 
 # ------------------------------------------------------------------------- a room, as it stands in the kit
@@ -318,7 +387,7 @@ def layout(K, px=22, wide=1024):      # where everything lies in the room's ligh
 
 def pack_room(K, LOOKS=(), plan=None, light=None, out=OUT, front=False):      # light: a function that puts the light into the file (bake.py), or None. front: only what stands in the street, as a pack of its own (room_<name>_front), so that it can be there long before the room (and stays when the room comes: a front that is said to be `own` is not in the room's pack as well)
     F = File('room', K.name + '_front' * front); J = F.J; J.update(w=K.w, d=K.d, h=K.h, front=K.front, mats=[]); extra = {s for L in LOOKS for s, v in L.items() if isinstance(v, dict) and 'lib' in v}; plan = plan or layout(K); names, made = [], {}; own = not front and bool((K.front or {}).get('own')); copies = [c for c in plan['copies'] if (c['t']['how'] == 'street' if front else not own or c['t']['how'] != 'street')]; props = [c['o'] for c in copies]; K.outline and J.update(outline=[R3(q) for q in K.outline])
-    J['meshes'] = meshes(F, [(dict(a, co=a['co'] - a['pivot']) if a.get('part') else a, s['o'].data.materials) for s in ([] if front else plan['shell']) + ([] if own else plan['outer']) for a in [s['a']]], 0.00025, extra)
+    J['meshes'] = meshes(F, [(dict(a, co=a['co'] - a['pivot']) if a.get('part') else a, s['o'].data.materials) for s in ([] if front else plan['shell']) + ([] if own else plan['outer']) for a in [s['a']]], 0.0005, extra)
     shell = list(F.rects); [names.append(o['prop']) for o in props if o['prop'] not in names]
     for n in names:
         me, meta = K.kept['prop:' + n]
@@ -356,7 +425,7 @@ def bring(names, out=OUT, force=False):      # packs surfaces and props that hav
         n = todo.pop(0)
         if n in done or n.startswith('room_'): continue
         done.add(n); kind, name = n.split('_', 1); p = out / f'{n}.bin'; d, s = (kit.LIB / 'props' / name, '') if kind == 'prop' else home(name)
-        if force or not p.exists() or d and d.is_dir() and read(p)[0].get('src') != stamp(d, s): p = (pack_prop if kind == 'prop' else pack_mat)(name, out); p and new.append(n)
+        if force or not p.exists() or d and d.is_dir() and read(p)[0].get('src') != stamp(d, s, KNIT if kind == 'prop' else ''): p = (pack_prop if kind == 'prop' else pack_mat)(name, out); p and new.append(n)
         if p and p.exists(): todo += read(p)[0]['need']
     return new
 
@@ -366,7 +435,7 @@ def table(out=OUT):
     for p in sorted(out.glob('*.bin')):
         b = p.stat().st_size; tot += b; k = p.stem.split('_')[0]
         if k not in ('room', 'prop', 'mat'): print('%-26s %7.1f KB' % (p.stem, b / 1000)); continue
-        J, num, pic = read(p); top = {'room': 300, 'prop': 45, 'mat': 130}[k]; n = lambda q: sum(m['tri'][2] // 3 for m in q.get('meshes', []))
+        J, num, pic = read(p); top = {'room': 300, 'prop': 45, 'mat': 130}[k]; n = lambda q: sum(m['side'][2] if 'side' in m else m['tri'][2] // 3 for m in q.get('meshes', []))
         if k == 'room':
             draws, tris, old = len(J['meshes']), n(J), []
             for i, name in enumerate(J['props']):

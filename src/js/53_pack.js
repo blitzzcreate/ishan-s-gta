@@ -14,16 +14,17 @@ const PACKS = (() => {
 
   // ---- what the worker does. It stands alone: nothing in here may use anything of the page
   function shop() {
-    // a row of numbers as it is written: [type, where, how many things, numbers to each]. Every number is the difference from the one before, so that they are small; those of 16 bits come as all low bytes, then all high ones
+    // a row of numbers as it is written: [type, where, how many things, numbers to each]. Every number is the difference from the one before, so that they are small (d8, d16: from a guess that unknit makes; they are not added up); those of 16 bits come as all low bytes, then all high ones
     function run(b, [t, at, n, per]) {
       const N = n * per; if (t === 'tri') { const o = new Uint16Array(N); let hi = 0; for (let k = 0; k < N; k++) { const c = b[at + k] | b[at + N + k] << 8; o[k] = hi - c; if (!c) hi++; } return o; }      // (corners come in the order in which triangles first use them: how far below the highest so far)
-      const two = t[1] !== '8', o = new ({ u8: Uint8Array, i8: Int8Array, u16: Uint16Array, i16: Int16Array, f16: Uint16Array })[t](N);
+      const two = t[1] !== '8', o = new ({ u8: Uint8Array, i8: Int8Array, u16: Uint16Array, i16: Int16Array, f16: Uint16Array, d8: Int8Array, d16: Int16Array })[t](N);
+      if (t[0] === 'd') { for (let c = 0, k = at; c < per; c++) for (let i = 0, q = c; i < n; i++, k++, q += per) { const z = two ? b[k] | b[k + N] << 8 : b[k]; o[q] = (z >>> 1) ^ -(z & 1); } return o; }
       for (let c = 0, k = at; c < per; c++) for (let i = 0, v = 0, q = c; i < n; i++, k++, q += per) { const z = two ? b[k] | b[k + N] << 8 : b[k]; o[q] = v += (z >>> 1) ^ -(z & 1); }
       return o;
     }
     // where the points of a mesh lie in the light map: it is cut into pieces that lie flat, each as seen along one axis (0: x, 1: up, 2: z). pc: the piece of each point, pt: of each piece the axis, its place and its size in dots. The edge of a piece lies on the middle of its outermost dots
-    function lay(b, m, p) {
-      const c = run(b, m.pc), t = run(b, m.pt), n = c.length, e = new Int32Array(m.pt[2] * 4), A = [2, 1, 0, 2, 0, 1], L = new Uint16Array(n * 2); for (let i = 0; i < e.length; i++) e[i] = i & 2 ? -1 : 65536;
+    function lay(b, m, p, c = run(b, m.pc)) {
+      const t = run(b, m.pt), n = c.length, e = new Int32Array(m.pt[2] * 4), A = [2, 1, 0, 2, 0, 1], L = new Uint16Array(n * 2); for (let i = 0; i < e.length; i++) e[i] = i & 2 ? -1 : 65536;
       for (let i = 0; i < n; i++) for (let j = 0, q = c[i]; j < 2; j++) { const v = p[i * 3 + A[t[q * 5] * 2 + j]], k = q * 4 + j; if (v < e[k]) e[k] = v; if (v > e[k + 2]) e[k + 2] = v; }
       m.rects = t.filter((_, i) => i % 5); for (let i = 0; i < n; i++) for (let j = 0, q = c[i]; j < 2; j++) { const v = p[i * 3 + A[t[q * 5] * 2 + j]], k = q * 4 + j; L[i * 2 + j] = Math.round(65535 * (t[q * 5 + 1 + j] + 0.5 + (v - e[k]) / (e[k + 2] - e[k] || 1) * (t[q * 5 + 3 + j] - 1)) / m.dots[j]); }
       return L;
@@ -45,12 +46,43 @@ const PACKS = (() => {
         } at += nu * nv;
       } return map;
     }
+    // the shape of a mesh as knit() in tools/rooms/pack.py writes it. The triangles come so that each shares a side with the one before if it can (side: which one; third: the corner that is new to it, free: all three corners where none is shared, each as the distance from the next new number). Points that
+    // stand at the same place share it (again: how many places back, 0: a new one). A new place is guessed from the triangle on the other side of the edge, as if both were halves of a parallelogram, and so is the place in the picture; what is written is how far off that was. Direction: from the point beside it, or
+    // from the triangles around it. Piece of the light map and material are the same for a whole triangle, so only points that hang on to nothing yet say them. Everything must be worked out exactly as it is there
+    function unknit(b, m) {
+      const n = m.n, T = m.side[2], S = b.subarray(m.side[1], m.side[1] + T), third = run(b, m.third), free = run(b, m.free), again = run(b, m.again), dp = run(b, m.dp), dn = run(b, m.dn), dq = m.dq && run(b, m.dq), dt = m.dt && run(b, m.dt), dl = m.dl && run(b, m.dl), at = m.dm && m.dm[1], places = dp.length / 3;
+      const I = new Uint16Array(T * 3), W = new Uint16Array(n), P = new Uint16Array(places * 3), N = new Int8Array(n * 2), Q = new Uint16Array(n * 2), pc = dl && new Uint16Array(n), mi = m.dm && new Uint8Array(n), tone = dt && new Uint8Array(n), first = new Int32Array(places).fill(-1), next = new Int32Array(T * 3), to = new Uint16Array(T * 3), q = [0, 0, 0];
+      const beyond = (x, y) => { for (let k = first[x]; k >= 0; k = next[k]) if (to[k] === y) return k % 3 ? k - 1 : k + 2; return -1; }; let hi = 0, hp = 0, parts = 0, t3 = 0, f3 = 0, s = 0;
+      for (let i = 0, o = 0; i < T; i++, o += 3) {
+        if (S[i]) { q[0] = I[o - 3 + S[i] % 3]; q[1] = I[o - 4 + S[i]]; q[2] = hi - third[t3++] & 65535; } else for (let j = 0, h = hi; j < 3; j++) { const v = q[j] = h - free[f3++] & 65535; if (v >= h) h = v + 1; }
+        for (let j = 0; j < 3; j++) {
+          const v = q[j]; if (v < hi) continue; const x = q[(j + 1) % 3], y = q[(j + 2) % 3], kx = x < hi, ky = y < hi, near = ky ? y : kx ? x : v - 1, X = W[x], Y = W[y], v2 = v * 2, n2 = near * 2; hi = v + 1; let k = -1, w = again[v] & 65535;
+          if (kx && ky) { k = beyond(Y, X); if (k < 0) k = beyond(X, Y); }
+          if (w) w = hp - w; else { w = hp++; const w3 = w * 3, g = near < 0 ? -1 : W[near] * 3, O = k < 0 ? 0 : W[I[k]] * 3; for (let c = 0; c < 3; c++) P[w3 + c] = (k >= 0 ? P[X * 3 + c] + P[Y * 3 + c] - P[O + c] : g < 0 ? 0 : P[g + c]) + dp[w3 + c]; }
+          W[v] = w; if (dq) { let u = near < 0 ? 0 : Q[n2], z = near < 0 ? 0 : Q[n2 + 1]; if (k >= 0) { const e = k - k % 3, a = I[e + (k + 1) % 3], c = I[e + (k + 2) % 3], O = I[k] * 2; if (a === y && c === x || a === x && c === y) { u = Q[x * 2] + Q[y * 2] - Q[O]; z = Q[x * 2 + 1] + Q[y * 2 + 1] - Q[O + 1]; } } Q[v2] = u + dq[v2]; Q[v2 + 1] = z + dq[v2 + 1]; }
+          if (!(m.by & 1)) for (let c = 0; c < 2; c++) N[v2 + c] = (near < 0 ? 0 : N[n2 + c]) + dn[v2 + c]; if (tone) tone[v] = (near < 0 ? 255 : tone[near]) + dt[v];
+          if (kx || ky) { if (pc) pc[v] = pc[near]; if (mi) mi[v] = mi[near]; } else { if (pc) pc[v] = dl[s] ? parts - dl[s] : parts++; if (mi) mi[v] = b[at + s]; s++; }
+        }
+        I[o] = q[0]; I[o + 1] = q[1]; I[o + 2] = q[2]; for (let j = 0; j < 3; j++) { const a = W[q[j]]; to[o + j] = W[q[(j + 1) % 3]]; next[o + j] = first[a]; first[a] = o + j; }
+      }
+      if (m.by & 1) {
+        const D = new Float64Array(n * 3), e = new Float64Array(9), d = [0, 0, 0], top = m.by & 2 ? 63 : 127, M = m.by & 2 ? 63.5 : 127, guess = v => Math.max(-top, Math.min(top, Math.floor(v * M + 0.5))), angle = c => { const a = Math.abs(c), r = a < 1 ? Math.sqrt(1 - a) * (1.5707288 + a * (-0.2121144 + a * (0.074261 - 0.0187293 * a))) : 0; return c < 0 ? 3.14159265 - r : r; };
+        for (let o = 0; o < T * 3; o += 3) {
+          for (let j = 0; j < 3; j++) { const a = W[I[o + j]] * 3, c = W[I[o + (j + 1) % 3]] * 3; for (let k = 0; k < 3; k++) e[j * 3 + k] = P[c + k] - P[a + k]; d[j] = Math.sqrt(e[j * 3] * e[j * 3] + e[j * 3 + 1] * e[j * 3 + 1] + e[j * 3 + 2] * e[j * 3 + 2]); }
+          let x = e[1] * e[5] - e[2] * e[4], y = e[2] * e[3] - e[0] * e[5], z = e[0] * e[4] - e[1] * e[3]; const l = Math.sqrt(x * x + y * y + z * z); if (!l) continue; x /= l; y /= l; z /= l;
+          for (let j = 0; j < 3; j++) { const i = (j + 2) % 3, u = j * 3, v = i * 3, w = angle(-(e[u] * e[v] + e[u + 1] * e[v + 1] + e[u + 2] * e[v + 2]) / (d[j] * d[i])), s = I[o + j] * 3; D[s] += x * w; D[s + 1] += y * w; D[s + 2] += z * w; }
+        }
+        for (let i = 0; i < n; i++) { const x = D[i * 3], y = D[i * 3 + 1], l = Math.abs(x) + Math.abs(y) + Math.abs(D[i * 3 + 2]); let a = l > 1e-9 ? x / l : 0, c = l > 1e-9 ? y / l : 0; if (D[i * 3 + 2] < 0) { const s = (1 - Math.abs(c)) * (a >= 0 ? 1 : -1); c = (1 - Math.abs(a)) * (c >= 0 ? 1 : -1); a = s; } N[i * 2] = guess(a) + dn[i * 2]; N[i * 2 + 1] = guess(c) + dn[i * 2 + 1]; }
+      }
+      if (m.by & 2) for (let i = 0; i < n * 2; i++) N[i] = N[i] > 62 ? 127 : N[i] < -62 ? -127 : N[i] * 2;      // (what is dull has its directions half as fine)
+      const p = new Uint16Array(n * 3); for (let i = 0; i < n; i++) for (let c = 0, w = W[i] * 3; c < 3; c++) p[i * 3 + c] = P[w + c]; return { p, N, Q, pc, mi, tone, I };
+    }
     // a mesh the way the graphics card wants it: P four numbers to a corner (the fourth: which of its materials, and its tone), N two, U and L two
     function mesh(b, m) {
-      const n = m.p[2], p = run(b, m.p), P = new Uint16Array(n * 4), mi = m.mi && run(b, m.mi), tone = m.tone && run(b, m.tone), k = [65535, 65535, 65535, 0, 0, 0];
+      const w = m.side && unknit(b, m), n = w ? m.n : m.p[2], p = w ? w.p : run(b, m.p), P = new Uint16Array(n * 4), mi = w ? w.mi : m.mi && run(b, m.mi), tone = w ? w.tone : m.tone && run(b, m.tone), k = [65535, 65535, 65535, 0, 0, 0];
       for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) { const v = P[i * 4 + c] = p[i * 3 + c]; if (v < k[c]) k[c] = v; if (v > k[c + 3]) k[c + 3] = v; } P[i * 4 + 3] = (mi ? mi[i] : 0) | (tone ? tone[i] : 255) << 8; }
-      const q = run(b, m.n), N = q instanceof Int16Array ? q : Int16Array.from(q, v => Math.round(v / 127 * 32767)); m.P = P; m.N = N; m.U = m.uv ? run(b, m.uv) : new Uint16Array(n * 2); m.L = m.pc ? lay(b, m, p) : m.lm ? run(b, m.lm) : null; m.I = run(b, m.tri); m.n = n; m.t = m.tri[2] / 3;
-      m.box = k.map((v, i) => m.at[i % 3] + m.step * v); for (const w of ['p', 'mi', 'tone', 'uv', 'lm', 'pc', 'pt', 'tri']) delete m[w]; return m;
+      const q = w ? w.N : run(b, m.n), N = q instanceof Int16Array ? q : Int16Array.from(q, v => Math.round(v / 127 * 32767)); m.P = P; m.N = N; m.U = w ? w.Q : m.uv ? run(b, m.uv) : new Uint16Array(n * 2); m.L = w ? w.pc ? lay(b, m, p, w.pc) : null : m.pc ? lay(b, m, p) : m.lm ? run(b, m.lm) : null; m.I = w ? w.I : run(b, m.tri); m.n = n; m.t = m.I.length / 3;
+      m.box = k.map((v, i) => m.at[i % 3] + m.step * v); for (const w of ['p', 'mi', 'tone', 'uv', 'lm', 'pc', 'pt', 'tri', 'side', 'third', 'free', 'again', 'dp', 'dn', 'dq', 'dt', 'dl', 'dm', 'by']) delete m[w]; return m;
     }
     // a pack is text in the page: its length, a colon, and 13 bits to every two of 91 letters (text91 in tools/build.py); the bench writes base64
     const D = new Uint8Array(128); for (let c = 33, i = 0; c < 127; c++) if (c !== 34 && c !== 60 && c !== 92) D[c] = i++;

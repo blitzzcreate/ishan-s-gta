@@ -53,7 +53,7 @@ const SHOPFRONT = (() => {
   #endif
   radiance = mix( radiance, irradiance * RECIPROCAL_PI * 0.16 + iblIrradiance * 0.05, k * 0.85 ); }`)
         .replace('#include <premultiplied_alpha_fragment>', `
- { float fz = 0.082 + 0.918 * pow( 1.0 - clamp( abs( dot( normalize( vViewPosition ), normal ) ), 0.0, 1.0 ), 5.0 ); fz = min( fz, 0.94 );
+ { float fz = 0.14 + 0.86 * pow( 1.0 - clamp( abs( dot( normalize( vViewPosition ), normal ) ), 0.0, 1.0 ), 5.0 ); fz = min( fz, 0.94 );
   if ( uMirK > 0.0 && gl_FrontFacing ) { vec4 q = uMirM * vec4( vPW, 1.0 ); vec2 u = q.xy / q.w * 0.5 + 0.5; vec3 fl = normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) ); u += ( normal.xy - fl.xy * sign( dot( fl, normal ) ) ) * 0.35; gl_FragColor.rgb = mix( gl_FragColor.rgb, texture2D( tMir, clamp( u, 0.002, 0.998 ) ).rgb * fz, uMirK ); }
   #ifdef ROOMY
   if ( ! gl_FrontFacing && uRoomN.w > 0.5 ) gl_FragColor.rgb = vec3( 0.0 );      // (by night the room hangs a true mirror of its own there: windows, 53_interior.js)

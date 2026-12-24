@@ -14,7 +14,7 @@ CJK = '御品書お寿司麺飯飲物前菜甘味茶酒福單點心火鍋本日'
 WHOLE = {'playfair_700': ('playfair-display', 'latin-700-normal'), 'playfair_400i': ('playfair-display', 'latin-400-italic'), 'josefin_600': ('josefin-sans', 'latin-600-normal'), 'josefin_400': ('josefin-sans', 'latin-400-normal'), 'slab': ('alfa-slab-one', 'latin-400-normal')}
 # for the names of houses, set as their signs are: letters, figures and what else is in a name
 NAME = ''.join(map(chr, range(0x20, 0x7f))) + 'ÀÂÄÇÈÉÊËÍÎÏÑÓÔÖÚÛÜàâäãçèéêëíîïñóôöúûü\u00a0·–—‘’“”&°'
-WHOLE.update({'dancing_700': ('dancing-script', 'latin-700-normal'), 'limelight': ('limelight', 'latin-400-normal')})
+WHOLE.update({'dancing_700': ('dancing-script', 'latin-700-normal'), 'limelight': ('limelight', 'latin-400-normal'), 'uncial': ('uncial-antiqua', 'latin-400-normal')})
 CUT = {'cormorant_600': ('cormorant-garamond', 'latin-600-normal', LATIN), 'cormorant_500i': ('cormorant-garamond', 'latin-500-italic', LATIN), 'cormorant_600v': ('cormorant-garamond', 'vietnamese-600-normal', VIET), 'oswald_500': ('oswald', 'latin-500-normal', LATIN),
        'caveat_600': ('caveat', 'latin-600-normal', LATIN), 'pacifico': ('pacifico', 'latin-400-normal', LATIN), 'mincho_600': ('shippori-mincho', '*-600-normal', CJK),
        'mont_700': ('montserrat', 'latin-700-normal', NAME), 'mont_400': ('montserrat', 'latin-400-normal', NAME), 'anton': ('anton', 'latin-400-normal', NAME), 'bebas': ('bebas-neue', 'latin-400-normal', NAME), 'inter_700': ('inter', 'latin-700-normal', NAME), 'nunito_800': ('nunito', 'latin-800-normal', NAME),

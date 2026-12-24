@@ -19,7 +19,9 @@ const KITCHEN = (() => {
     ['ramen', 'sticks', 8, 'main', 1, 11], ['pho', 'sticks', 8, 'main', 1, 10], ['noodles', 'sticks', 8, 'main', 1, 10], ['padthai', 'sticks', 8, 'main', 1, 10], ['friedrice', 'spoon', 8, 'main', 1, 9], ['teriyaki', 'sticks', 8, 'main', 1, 10], ['poke', 'sticks', 8, 'main', 0, 8], ['sushi', 'sticks', 8, 'main', 0, 11], ['tempura', 'sticks', 7, 'main', 1, 10], ['dumplings', 'sticks', 6, 'main', 1, 9], ['hotpot', 'sticks', 9, 'main', 1, 10],
     ['croissant', 'hand', 6, 'sweet', 0, 4], ['bagel', 'hand', 6, 'sweet', 0, 6], ['donut', 'hand', 5, 'sweet', 0, 4], ['muffin', 'hand', 5, 'sweet', 0, 4], ['cinnamon', 'fork', 6, 'sweet', 1, 6], ['cake', 'fork', 6, 'sweet', 0, 5], ['cheesecake', 'fork', 6, 'sweet', 0, 5], ['cone', 'hand', 8, 'sweet', 0, 7], ['cup', 'spoon', 7, 'sweet', 0, 7], ['mango', 'spoon', 7, 'sweet', 0, 7]
   ]) FOOD[k] = { food: k, how, bites, course, hot: !!hot, make };
-  const LATER = new Set(['pepperoni', 'cheesecake', 'cinnamon', 'biryani', 'guac', 'tempura']), have = f => !LATER.has(f) || !!document.getElementById('pack:prop_food_' + f);      // plates that may not be there: a line with one of these only counts if its pack has come with the page
+  const LATER = new Set(['pepperoni', 'cheesecake', 'cinnamon', 'biryani', 'guac', 'tempura']), pack = f => !!document.getElementById('pack:prop_food_' + f); let many = null;
+  // Whether a plate can be brought: where the page has packs of most dishes (53_pack.js), only what is among them is on a card; else plain shapes stand in for all but those that do not look like anything without theirs (LATER)
+  const have = f => { if (many === null && document.readyState !== 'loading') many = document.querySelectorAll('script[id^="pack:prop_food_"]').length > 60; return many ? pack(f) : !LATER.has(f) || pack(f); };
 
   // ---- the same plate in other colors: which of its parts (its materials: sauce, scoop, scoop2, glaze, liquid) are what color
   const TINTS = {

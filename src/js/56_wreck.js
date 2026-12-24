@@ -66,6 +66,7 @@ const WRECK = (() => {
       for (const [qb, a, e] of b.faces) if (e > a && qb.made) { const m = faceMesh(lift(qb, a, e, b, keep, true), qb.made.material); g.add(m); made.push(m.geometry); }
       if (b.halo && b.halo[1] > b.halo[0] && POOLS.halo) { const H3 = POOLS.halo.geometry.attributes.position, a = b.halo[0], old = H3.array.slice(a, b.halo[1]); for (let i = a + 1; i < b.halo[1]; i += 3) H3.array[i] = -999; H3.needsUpdate = true; keep.push([H3, a, old]); }   // its glow, out
       if (b.lm !== undefined) LMAP.put(b.lm, false);     // and the light it threw on the ground
+      for (const q of b.hang || []) SQ.put(q, HIDE);     // (what hung on it is gone)
     }
     g.position.set(b.x, b.y, b.z); world.add(g); ogDrop(o);
     const k = Math.min(1, s.go / sp), d = { o, b, s, g, keep, made, dx, dz, px: b.x, pz: b.z, vx: vx * k, vz: vz * k, th: 0.02, om: clamp(1.8 * sp / (b.H * b.H), 0.25, 3), yaw: 0, yt: 0, t: 0, rest: false, hit: false, look: 0, len: b.H * s.len * Math.sin(s.lie) };
@@ -85,7 +86,7 @@ const WRECK = (() => {
   function restore(d) {          // standing again, as it was
     const b = d.b; world.remove(d.g); for (const g of d.made) g.dispose();
     for (const [attr, a, old] of d.keep) { attr.array.set(old, a); attr.needsUpdate = true; } if (b.lm !== undefined) LMAP.put(b.lm, true);
-    if (b.tree) { SQ.put(b.tree, b.tree.m); for (const m of d.g.children) m.dispose && m.dispose(); }
+    for (const q of b.hang || []) SQ.put(q, q.m); if (b.tree) { SQ.put(b.tree, b.tree.m); for (const m of d.g.children) m.dispose && m.dispose(); }
     ogAdd(d.o); b.out = null; const i = down.indexOf(d); if (i >= 0) down.splice(i, 1);
   }
   // ---- what is down is still there to be driven over. A wheel that meets a pole or a bare trunk lying on the ground is lifted over it (60_car.js: curbs)
