@@ -3,7 +3,7 @@ import math
 import counters as C, dining as D, parts as P, xkit as X
 from parts import At, own
 
-H, BACK, Y = 3.35, 5.26, 2.6      # Y: the face of the long counter
+H, BACK, Y = 3.35, 5.21, 2.6      # Y: the face of the long counter. (BACK: not deeper, or a strip of what hangs behind the neighbor's window shows before this wall)
 ROOM = dict(panes=[], air=(1.0, 0.8), w=19.8, d=5.3, h=H, seed=27, outline=[[-8.6, 0], [8.6, 0], [9.9, 0], [9.9, BACK], [-8.6, BACK]], front=dict(glass=[-8.6, 8.6], sill=0.0, head=2.95, door=[-6.1, -4.6], gates=[dict(a=[-8.5, 0], b=[8.5, 0]), dict(a=[-8.6, 4.5], b=[-8.6, 0.1])], hinge='l', leaves=0, wall=0.24))
 
 LOOKS = [dict(id='beechers', lamps=1.0, warm='#ffe6cc')]

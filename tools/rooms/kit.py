@@ -276,7 +276,7 @@ class Kit:
 
     # ------------------------------------------------------------------------- light
     # kind: 'bulb' (all round, r: how big), 'spot' (deg: how wide), 'panel' (w x d, facing down unless aim), 'strip' (from a to b: use panel with d 0.02). lm: lumens; k: kelvin. aim: a point it looks at
-    def lamp(K, kind, x, y, z, lm=800, k=2900, r=0.03, deg=60, soft=0.35, w=0.3, d=0.3, aim=None, group='main'):
+    def lamp(K, kind, x, y, z, lm=800, k=2900, r=0.03, deg=60, soft=0.35, w=0.3, d=0.3, aim=None, group='main'):      # deg: how far a spot is open. It only cuts: a narrower one of as many lumens is no brighter here (in life it would be), it needs more of them
         lt = bpy.data.lights.new(kind, {'bulb': 'POINT', 'spot': 'SPOT', 'panel': 'AREA'}[kind]); c = kelvin(k); lt.color = c; lum = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
         lt.energy = lm / 683 / lum * (4 if kind == 'spot' else 1) * 10      # (Blender's watts are light, not electricity. Ten times the real thing: a room lit like a real one, some 150 lux, then looks right without any other exposure)
         if kind == 'panel': lt.shape = 'RECTANGLE'; lt.size, lt.size_y = w, d

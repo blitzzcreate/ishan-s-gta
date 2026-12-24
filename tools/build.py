@@ -35,7 +35,7 @@ CSS = ['10_hud', '20_home', '25_arrive', '30_city', '32_storymap', '34_talk', '3
 TOWNS = ['kirkland', 'redmond', 'bellevue']
 
 # Runs once.
-SHARED = ['10_core', '11_unpack', '12_render', '13_skins', '14_surfaces', '16_decals', '17_walls', '18_solid', '15_towninfo', '15_links', '20_environment', '21_around', '36_houses', '36_square', '37_likeness', '37_twins', '37_places', '37_mall', '37_signs', '38_frontkit', '38_mallfront', '38_mallinside', '38_mallsigns', '38_mallguide', '42_facade', '43_flora', '44_carbody', '45_carparts', '46_police',
+SHARED = ['10_core', '11_unpack', '12_render', '13_skins', '14_surfaces', '16_decals', '17_walls', '18_solid', '15_towninfo', '15_links', '20_environment', '21_around', '36_houses', '36_square', '37_likeness', '37_twins', '37_places', '37_mall', '37_signs', '38_frontkit', '38_mallmore', '38_mallfront', '38_mallinside', '38_mallsigns', '38_mallguide', '42_facade', '43_flora', '44_carbody', '45_carparts', '46_police',
           '47_carkit', '48_carfleet', '49_human', '49_people', '49_avatar', '49_avatar_skin', '49_avatar_flesh', '49_avatar_cloth', '49_avatar_move', '49_avatar_body', '49_avatar_face', '49_avatar_head', '49_avatar_hair', '49_avatar_styles', '49_avatar_brows', '49_avatar_wear', '49_avatar_tops', '49_avatar_coats', '49_avatar_legs', '49_avatar_shoes', '49_avatar_extras', '49_avatar_looks', '49_avatar_work', '49_avatar_apron',
           '49_people_draw', '49_people_cast', '49_people_atelier',
           '53_pack', '53_interior', '53_interior_art', '53_interior_prints', '53_interior_goods', '53_interior_store', '54_mallthings', '55_art',

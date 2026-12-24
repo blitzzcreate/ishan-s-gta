@@ -39,6 +39,7 @@ Some things to know:
 - Something a room needs many times and nobody else needs at all (a booth, a screen) is made once with `K.own` and then put down like any other prop.
 - A place that is laid from the start (plate, napkin, cutlery) gets an id that begins with `set_`. The game takes it away when somebody is served there.
 - What has `o['shade'] = 1` (or `K.put(..., shade=1)`) is there for the light only. It throws its shadow and its color, but the game never sees it: a stand-in for what the game puts there itself.
+- `m['back'] = '#90a6ab'` on a material names the color it throws back, where that should not be its own: a floor that lies half under things the game puts there would tint a whole room.
 
 ## A hall
 
@@ -92,7 +93,7 @@ A store that opens into a hall has no window to the street. `panes=[]` says so: 
 
 ### A hall
 
-A hall has several floors, skylights and more than one way in. It says where it lies with `box=(x0, y0, x1, y1)`, has `front=False`, and is built in arms: `o['cell'] = 'N1.2'` on everything, none longer than 65 meters. Each arm is drawn by itself, so the game can leave out those nobody sees. `o['z0']` is how high the floor of a thing lies, `o['px']` how much finer its light is than that of the rest.
+A hall has several floors, skylights and more than one way in. It says where it lies with `box=(x0, y0, x1, y1)`, has `front=False`, and is built in arms: `o['cell'] = 'N1.2'` on everything, none longer than 65 meters. Each arm is drawn by itself, so the game can leave out those nobody sees. Which ones are seen from where, `see()` in `rooms/mall.py` works out with rays, partly by chance. An arm that is missing there leaves a hole one sees the sky through, so after a change look at the list again: it should not have become shorter. `o['z0']` is how high the floor of a thing lies, `o['px']` how much finer its light is than that of the rest.
 
 - A skylight is a pane that lies overhead: `dict(quad=[...])` with its four corners, or `dict(disc=[x, y, z, radius])`. It shines evenly, like milky glass. With `suns=[]` the sun never gets in, and one set of light is saved.
 - Points in the air are worked out only where a floor is straight below them, `air=(2.2, 1.35)` meters apart.

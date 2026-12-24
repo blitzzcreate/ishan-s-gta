@@ -20,7 +20,7 @@
   def('mall_chair_two', { make: s => wickerChair(s, 1.45), sit: [[-0.31, 0.08, 0.44, 0, 'r'], [0.31, 0.08, 0.44, 0, 'l']], foot: [1.45, 0.88], tall: 0.88 });
   // a block of wood standing on its end grain
   const block = (s, h) => { const w = 0.21, b = s.l ? 0 : 0.012, c = w - b; s.on('block').box(-w, 0, -w, w, h - b, w, 0, 1, '-y+y'); s.on('blocktop'); flat(s, -c, -c, c, c, h, 0, 0, 0.42, 0.42); if (b) for (let i = 0; i < 4; i++) s.at(0, 0, 0, i * 90, s => { const n = V.nor([0, 1, 1]); s.quad(s.v([-w, h - b, w], n, 0, 0), s.v([w, h - b, w], n, 0.42, 0), s.v([c, h, c], n, 0.41, 0.02), s.v([-c, h, c], n, 0.01, 0.02)); }); };
-  def('mall_cube', { make: s => block(s, 0.42), sit: [[0, 0, 0.42, 0, '']], foot: [0.42, 0.42], tall: 0.42 }); def('mall_cube_low', { make: s => block(s, 0.28), foot: [0.42, 0.42], tall: 0.28 });
+  def('mall_cube', { make: s => block(s, 0.42), sit: [[0, 0, 0.42, 0, '']], foot: [0.42, 0.42], tall: 0.42 }); def('mall_cube_low', { make: s => block(s, 0.28), foot: [0.42, 0.42], tall: 0.35 });      // (told a little higher than it is: whatever is no higher than 0.3 stops nobody)
   def('mall_table_glass', { foot: [0.95, 0.65], tall: 0.42, make: s => {
     s.on('wicker'); legs(s, 0.435, 0.285, 0.41, 0.075, 0.008); for (const i of [-1, 1]) { s.box(-0.40, 0.33, i * 0.285 - 0.03, 0.40, 0.41, i * 0.285 + 0.03, 0.006, 0, '-x+x'); s.box(i * 0.435 - 0.03, 0.33, -0.25, i * 0.435 + 0.03, 0.41, 0.25, 0.006, 2, '-z+z'); } if (s.l < 2) s.box(-0.42, 0.10, -0.27, 0.42, 0.125, 0.27, 0, 0, '-x+x-z+z');
     s.on('glass2').box(-0.465, 0.41, -0.315, 0.465, 0.418, 0.315, 0, 0, '-y');

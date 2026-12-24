@@ -3,7 +3,7 @@ import math
 import counters as C, dining as D, parts as P
 from parts import At, own
 
-x0, x1, DEEP, H = -7.15, 7.36, 9.23, 3.3
+x0, x1, DEEP, H = -7.15, 7.36, 9.18, 3.3      # (DEEP: not deeper, or a strip of what hangs behind the neighbor's window shows before this wall)
 ROOM = dict(panes=[], air=(1.0, 0.8), w=14.72, d=DEEP, h=H, seed=73, outline=[[x0, 0], [x1, 0], [x1, DEEP], [x0, DEEP]], front=dict(glass=[-7.15, 7.15], sill=0.0, head=3.0, door=[-0.6, 2.2], hinge='l', leaves=0, wall=0.24))
 LOOKS = [dict(id='what_the_pho', metal='#17181a', wood='#d9b27c', lamps=0.85)]
 

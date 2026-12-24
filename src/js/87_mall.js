@@ -37,6 +37,8 @@ const HALL = (() => {
     for (const w of MALL.walls) {
       if (w.door && GATES.some(g => g.id === w.door)) continue; const q = wall(w.a, w.b, w.z0, w.z1, { thin: w.thin || 0 }); if (w.store) (stores.get(w.store) || stores.set(w.store, []).get(w.store)).push(q);
     }
+    // what stands out into the walk before a store (38_mallmore.js)
+    for (const o of MALL.fronts || []) for (const [u, v, d] of o.juts || []) { const at = (x, z) => MALL.from(o, x, z), z0 = o.z - 0.2, z1 = o.z + 2.6; wall(at(u, -d), at(v, -d), z0, z1); for (const e of [u, v]) wall(at(e, 0), at(e, -d), z0, z1); }
     // an entrance: what stands still of it, and before each pair of doors a wall that is there while they are shut
     for (const g of GATES) { const at = (u, v = 0) => [g.hx + g.ux * u + g.ix * v, g.hy + g.uy * u + g.iy * v]; const z = g.z0; let u = -g.w / 2; for (const q of g.gaps) { if (q.u - q.half - u > 0.05) wall(at(u), at(q.u - q.half), z - 0.2, z + 4); q.walls = [wall(at(q.u - q.half), at(q.u + q.half), z - 0.2, z + 4, { r: 0.2 })]; u = q.u + q.half; } if (g.w / 2 - u > 0.05) wall(at(u), at(g.w / 2), z - 0.2, z + 4); }
     // what the hall brings along (columns, cheeks of stairs), and what is set up in it (MALLTHINGS.solid: planters, benches, stands. h: where its front looks, which is +y in its own measure). (The ways through the hall go round all of it: 37_mall.js, standing)

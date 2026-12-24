@@ -111,7 +111,7 @@ What it's built from:
 
 What one sees in there:
 
-- `38_mallfront` (`MALLKIT`) builds the fronts from the parts of `38_frontkit`, `38_mallsigns` writes the names, `38_mallguide` draws the maps on the stands. To change how a store looks from outside, change its line in `mall_stores.jsonl`.
+- `38_mallfront` (`MALLKIT`) builds the fronts from the parts of `38_frontkit`, `38_mallsigns` writes the names, `38_mallguide` draws the maps on the stands. To change how a store looks from outside, change its line in `mall_stores.jsonl`. What only one store has before its front stands in `38_mallmore`, by the name its line gives (`more`).
 - `54_mallthings` (`MALLTHINGS`): chairs, trees, planters, lamps, kiosks. To move something, change `tools/rooms/props/mall/spots.js` and run it. `87_mallfolk` (`MALLFOLK`): the people. There are only as many as can be seen from where the player is.
 - From the Friday after Thanksgiving to January 6 the mall is decorated, going by the date on the player's computer (`MALLTHINGS.fest`; `TEST.fest` on a test page).
 - The hall is cut into arms (`N1`, `C`, `W` and so on), and only what one can see from the arm one stands in is drawn. Whatever you add to the hall should say its arm, or ask `INTERIOR.sees(arm)`.
