@@ -18,7 +18,7 @@ GIFT = [('box_low', 0.27, GREEN + SAND + ['#c9582f'], 'Gift set', 65), ('box_up'
 
 
 def build(K):
-    m = dict(K=K, T=At(K), f=P.fixtures(K), floor=K.paint('#d6c8b4', 0.42), sand=K.paint('#e4d3b9', 0.85), white=K.paint('#faf8f3', 0.45), black=K.paint('#18181a', 0.4), green=K.paint('#24402f', 0.6), deep=K.paint('#1c3325', 0.6), led=K.glow('#fff3e0', 5.0), stone=K.paint('#f4f2ec', 0.3, coat=0.2), concrete=K.mat('concrete_wall', tint='#d8d6d0'), chrome=K.paint('#cfd1d2', 0.15, 1.0), dark=K.paint('#26241f', 0.7))
+    m = dict(K=K, T=At(K), f=P.fixtures(K), floor=K.paint('#d3b69b', 0.42), sand=K.paint('#e4d3b9', 0.85), white=K.paint('#faf8f3', 0.45), black=K.paint('#18181a', 0.4), green=K.paint('#24402f', 0.6), deep=K.paint('#1c3325', 0.6), led=K.glow('#fff3e0', 5.0), stone=K.paint('#f4f2ec', 0.3, coat=0.2), concrete=K.mat('concrete_wall', tint='#d8d6d0'), chrome=K.paint('#cfd1d2', 0.15, 1.0), dark=K.paint('#26241f', 0.7))
     for part in (shell, shelves, block, table, pictures, bar, salon, overhead): part(**m)
     ways(K); B.brighter(K, 0.79, 40, 3400); P.wear(K, 0.07); P.tidy(K)
     K.cam('a', (5.55, 1.75, 1.6), (2.3, 5.4, 1.35), 20); K.cam('b', (-3.9, 1.0, 1.6), (4.9, 6.0, 1.25), 18); K.cam('c', (3.0, 1.9, 1.6), (-3.6, 5.6, 1.2), 18); K.cam('d', (4.6, 2.9, 1.55), (5.8, 7.0, 1.3), 22); K.cam('e', (4.9, 5.5, 1.5), (2.3, 6.6, 1.25), 24); K.cam('w', (9.0, -2.0, 1.55), (3.2, 4.0, 1.5), 24)

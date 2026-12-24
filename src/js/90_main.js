@@ -45,7 +45,7 @@ if (TEST.cam) $('bCam').firstChild.textContent = 'Camera: ' + CAM_NAMES[camMode]
       const away = LRT.on(); updateEnv(dt, simT, away ? camera.position.x : -P.x, away ? camera.position.z : P.z); GU.uWet.value = TOD.wet;
       if (MODE === 'drive' && !away) { LRT.signs(dt); updateHUD(dt, simT); if ((miniTick++ & 1) === 0) drawMini(); }
       else if (MODE === 'race') { updateDash(dt); if ((miniTick++ & 1) === 0) RACE.mini(); }
-      audioUpdate(); INSIDE.frame(raw); WARES.frame(raw); DWELL.frame(raw);
+      audioUpdate(); INSIDE.frame(raw); WARES.frame(raw); DWELL.frame(raw); if (opened || window.TEST) ART.frame(raw);
       if (BIGMAP.isOpen() && frames % 3 === 0) BIGMAP.draw();
       if (MODE === 'drive' && frames % 2 === 0) BIGMAP.halfDraw(); BIGMAP.halfView();
       if (world.visible) { cullTown(INSIDE.through()); ROADSIDE.update(Math.min(0.1, Math.max(0.001, raw)), simT); ROADSIDE.cull(); SIGNWORK.update(Math.min(0.1, Math.max(0.001, raw))); } else { GU.uLampK.value.set(0, 0, 0, 0); ROADSIDE.away(); if (!away) RACE.cull(); }

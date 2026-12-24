@@ -111,8 +111,13 @@ ${HEX}`;
   }
   const START = fill => `
 uniform highp sampler2D tWho; uniform int uBase; flat out int vRow; flat out float vFade; mat4 gPlace;
+#ifdef MANY_LOTS
+#define LOT gl_DrawID
+#else
+#define LOT 0
+#endif
 void manFetch() {
-	int i = uBase + gl_InstanceID; vec4 w = texelFetch( tWho, ivec2( i & 63, i >> 6 ), 0 ); gRow = vRow = int( w.x ); vFade = w.y;
+	int q = uBase + LOT, i = int( texelFetch( tWho, ivec2( q & 63, q >> 6 ), 0 ).z ) + gl_InstanceID; vec4 w = texelFetch( tWho, ivec2( i & 63, i >> 6 ), 0 ); gRow = vRow = int( w.x ); vFade = w.y;
 	gPos = position + aF * manAt( ${LINE.face + 2} ).w;      // (how heavy they are)
 	vec4 a = manAt( 0 ), b = manAt( 1 ), c = manAt( 2 ); gPlace = mat4( a.x, b.x, c.x, 0.0, a.y, b.y, c.y, 0.0, a.z, b.z, c.z, 0.0, a.w, b.w, c.w, 1.0 );
 	${fill}
@@ -137,13 +142,15 @@ vec3 manDye( float i ) { if ( ! gGot ) { gGot = true; manFetch(); } int k = int(
   function many(m) { const was = m.onBeforeCompile, key = m.customProgramCacheKey(); m.onBeforeCompile = sh => { was.call(m, sh); adapt(sh); }; m.customProgramCacheKey = () => key + ' many'; m.many = true; return m; }
 
   // ----------------------------------------------------------------------------- one mesh, many short draws
-  // three.js draws a mesh in one go. For ours it is asked to draw nothing, which leaves everything ready on the graphics card, and then each stretch is drawn for its people
+  // three.js draws a mesh in one go. For ours it is asked to draw nothing, which leaves everything ready on the graphics card, and then each stretch is drawn for its people: all stretches of a mesh in one call where the browser has a word for that (MULTI), else one
+  // after the other. Which people a stretch is for is told by the third number of its row in tWho
   if (OK) {
-    const direct = renderer.renderBufferDirect, seat = new WeakMap(), NONE = [{ start: 0, count: 3, base: 0, n: 1 }];      // (NONE: one triangle of no size, for a mesh that is drawn for the first time and has nobody in it: 89_ready.js)
+    const direct = renderer.renderBufferDirect, seat = new WeakMap(), NONE = [{ start: 0, count: 3, lot: 0, n: 1 }]; let lots = [0, 1, 2].map(() => new Int32Array(64));      // (NONE: one triangle of no size, for a mesh that is drawn for the first time and has nobody in it: 89_ready.js)
     renderer.renderBufferDirect = function (cam, sc, geo, mat, obj, grp) {
       const D = obj.crowd; if (!D) return direct.call(this, cam, sc, geo, mat, obj, grp); if (!obj.lots.length && !obj.fresh) return; const L = obj.lots.length ? obj.lots : NONE; obj.fresh = false;
       direct.call(this, cam, sc, geo, mat, obj, grp); const p = gl.getParameter(gl.CURRENT_PROGRAM); let s = seat.get(p); if (!s) seat.set(p, s = [gl.getUniformLocation(p, 'uBase'), gl.getUniformLocation(p, 'tMan'), gl.getUniformLocation(p, 'tWho')]); D.bind(s); const info = renderer.info.render;
-      for (const l of L) { gl.uniform1i(s[0], l.base); gl.drawElementsInstanced(gl.TRIANGLES, l.count, gl.UNSIGNED_SHORT, l.start * 2, l.n); info.calls++; info.triangles += l.count / 3 * l.n; }
+      if (MULTI && !TEST.oneByOne) { const n = L.length; if (n > lots[0].length) lots = lots.map(() => new Int32Array(n * 2)); let i = 0, t = 0; for (const l of L) { lots[0][i] = l.count; lots[1][i] = l.start * 2; lots[2][i++] = l.n; t += l.count / 3 * l.n; } gl.uniform1i(s[0], L[0].lot); MULTI.multiDrawElementsInstancedWEBGL(gl.TRIANGLES, lots[0], 0, gl.UNSIGNED_SHORT, lots[1], 0, lots[2], 0, n); info.calls++; info.triangles += t; return; }
+      for (const l of L) { gl.uniform1i(s[0], l.lot); gl.drawElementsInstanced(gl.TRIANGLES, l.count, gl.UNSIGNED_SHORT, l.start * 2, l.n); info.calls++; info.triangles += l.count / 3 * l.n; }
     };
   }
   // the two small textures of a crowd: floating numbers, written anew for each picture (rows: how many of them are in use)
@@ -174,7 +181,8 @@ vec3 manDye( float i ) { if ( ! gGot ) { gGot = true; manFetch(); } int k = int(
     end() {
       let n = 0; for (const L of [this.used, this.shade]) for (const r of L) n += r.rows.length / 2; let h = this.who.h; if (n > h * 64) { while (n > h * 64) h *= 2; drop(this.who); this.who = table(64, h); } const W = this.who.data; let base = 0;
       for (const [L, c] of [[this.used, false], [this.shade, true]]) for (const r of L) { const k = r.rows.length / 2; for (let i = 0; i < k; i++) { W[(base + i) * 4] = r.rows[i * 2]; W[(base + i) * 4 + 1] = r.rows[i * 2 + 1]; } this.of(r.page, c).lots.push({ start: r.start, count: r.count, base, n: k }); base += k; r.rows.length = 0; }
-      this.used.length = this.shade.length = 0; for (const m of this.mesh.values()) m.visible = m.lots.length > 0; if (n) { up(this.man, this.n); up(this.who, Math.ceil(n / 64)); }
+      this.used.length = this.shade.length = 0; let lot = 0; for (const m of this.mesh.values()) { m.visible = m.lots.length > 0; for (const l of m.lots) { l.lot = lot; W[lot++ * 4 + 2] = l.base; } }      // (the stretches of a mesh one after the other)
+      if (n) { up(this.man, this.n); up(this.who, Math.ceil(n / 64)); }
     }
     hide() { for (const m of this.mesh.values()) m.visible = false; }
   }

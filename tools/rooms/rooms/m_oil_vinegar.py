@@ -5,12 +5,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent)); import dining as D, larder as L, parts as P, stores as S
 from parts import At
 s, ROOM = L.store('oil_vinegar', h=3.9, seed=79, door=(-2.16, -0.36))
-LOOKS = [dict(id='own', lamps=0.9, suits=['oil_vinegar'], art1='olive')]
+LOOKS = [dict(id='own', lamps=0.78, suits=['oil_vinegar'], art1='olive')]
 
 
 def build(K):
     w, d, h = s['w'] / 2, K.d, K.h; f = P.fixtures(K); T = At(K)
-    m = dict(K=K, T=T, f=f, w=w, d=d, h=h, r=K.rnd, floor=K.mat('wood_ash', tint='#857567', rough=1.0), wall=K.paint('#c9c1a8', 0.8), white=K.paint('#f1ecdf', 0.6), oak=K.mat('wood_oak', tint='#d0a56c'), post=K.mat('wood_ash', tint='#857a6c'), back=K.paint('#b7ae94', 0.8), zinc=K.mat('steel_brushed', tint='#aeb0b0'), dark=K.paint('#2c2723', 0.5), wicker=K.mat('wood_weave', tint='#5d4634'), black=K.paint('#1a1917', 0.5), line=K.glow('#ffedca', 6.0), lens=K.glow('#ffe9c6', 12.0), clear=K.glass('#f3f7f2'), dye=K.paint('#ffffff', 0.16, slot='tint', coat=0.5), cork=K.paint('#b58a5a', 0.85), steel=K.paint('#c9ccd0', 0.25, 1.0), green=K.paint('#5e7356', 0.6))
+    m = dict(K=K, T=T, f=f, w=w, d=d, h=h, r=K.rnd, floor=K.mat('wood_floor', tint='#7a6c60', rough=1.0), wall=K.paint('#c9c1a8', 0.8), white=K.paint('#f1ecdf', 0.6), oak=K.mat('wood_oak', tint='#d0a56c'), post=K.mat('wood_ash', tint='#857a6c'), back=K.paint('#b7ae94', 0.8), zinc=K.mat('steel_brushed', tint='#aeb0b0'), dark=K.paint('#2c2723', 0.5), wicker=K.mat('wood_weave', tint='#5d4634'), black=K.paint('#1a1917', 0.5), line=K.glow('#ffedca', 6.0), lens=K.glow('#ffe9c6', 12.0), clear=K.glass('#f3f7f2'), dye=K.paint('#ffffff', 0.16, slot='tint', coat=0.5), cork=K.paint('#b58a5a', 0.85), steel=K.paint('#c9ccd0', 0.25, 1.0), green=K.paint('#5e7356', 0.6))
     for part in (shell, shelves, balloons, table, desk, lamps): part(**m)
     L.ways(K, [(-1.26, 0), (-1.26, 1.7), (-1.75, 2.4), (-1.75, 5.6), (0.2, 5.75), (1.55, 5.2), (1.75, 2.4), (-1.26, 1.7)], staff=[(1.55, 5.2), (3.3, 5.35), (3.3, 6.6)]); L.about(K, (-1.6, 3.6, 270), (0.2, 5.5, 0)); K.mark('staff', 0, 0, 0, 0, top='#2f3a2c', legs='#23231f', apron='#5e7356'); P.tidy(K); P.wear(K, much=0.09)
     K.cam('a', (-0.9, 0.35, 1.60), (-1.0, 6.4, 1.3), 17); K.cam('b', (1.4, 4.8, 1.60), (-3.8, 3.6, 1.2), 18); K.cam('c', (-1.6, 4.4, 1.60), (3.8, 3.2, 1.3), 18)

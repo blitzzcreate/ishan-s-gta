@@ -441,9 +441,10 @@ def together(K, plan, folder):      # -> the light of the whole hall as pack_lig
     return {k: (L, g, c) for k, (L, g, c) in out.items()}, known, over
 
 
-def from_hall(K, lm=70):      # a store in a hall gets light from there through its glass, about as much as falls on the fronts in the hall: without it whatever looks out (the back of a show box, a mannequin) is black from there. It stands a hand before the glass, counts as one of the lamps, and the page is told nothing of it. Where the store's script has set such a lamp itself, that one counts
+def from_hall(K):      # a store in a hall gets light from there through its glass: without it whatever looks out (the back of a show box, a mannequin) is black from there. For each square meter of glass three tenths of what its own lamps give for each square meter of floor, since the game shows all stores equally bright, but at least 70 lumens, about what falls on the fronts in the hall, and at most 140. It stands a hand before the glass, counts as one of the lamps, and the page is told nothing of it. Where the store's script has set such a lamp itself, that one counts
     f = K.front
-    if K.panes != [] or K.air or not f: return
+    if K.panes != [] or not f: return
+    O = K.outline or [[-K.w / 2, 0], [K.w / 2, 0], [K.w / 2, K.d], [-K.w / 2, K.d]]; area = abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(O, O[1:] + O[:1]))) / 2; own = sum(l['lm'] * (2 * (1 - math.cos(math.radians(l['deg']) / 2)) if l['kind'] == 'spot' else 1) for l in K.lamps) / max(area, 1); lm = min(140, max(70, 0.3 * own))      # (a spot gives only what falls into its cone)
     for p in f.get('sides') or [dict(a=[f['glass'][1], 0], b=[f['glass'][0], 0], z0=f.get('sill') or 0, z1=f['head'])]:
         a, b = Vector((*p['a'], 0)), Vector((*p['b'], 0)); w, h = (b - a).length, p['z1'] - p['z0']; u = (b - a).normalized(); n = Vector((u.y, -u.x, 0)); c = kit.kelvin(3800)
         if any(o.data.type == 'AREA' and (o.location - a).dot(n) < 0.12 and -0.5 < (o.location - a).dot(u) < w + 0.5 and o.data.size * o.data.size_y > 0.2 * w for o in K.col['lamps'].objects): continue

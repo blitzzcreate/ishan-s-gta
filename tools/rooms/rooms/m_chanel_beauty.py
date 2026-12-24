@@ -38,7 +38,7 @@ def walls(K, black, satin, white, led, pane, glass, brass, **_):      # black fr
         for i in range(n):
             if i % 2 == 0: B.sign(A, 'word%d' % w[i], (i + 1) * BW, TOP + 0.055, 1.1, 0.10, -0.3605)
             q = A.p((i + 0.5) * BW, -0.05); K.lamp('panel', q.x, q.y, 1.52, lm=950, k=3900, w=BW - 0.2, d=1.3, aim=tuple(A.p((i + 0.5) * BW, -2, 1.45)))
-        for i in range(3): c = (i * 2 + 1) * BW; A.box('frame', c - BW + 0.06, -0.03, TOP + 0.24, c + BW - 0.06, 0, H - 0.10, black, 0.002); A.pic('art%d' % ((1, 1, 3) if s < 0 else (1, 2, 3))[i], c, (TOP + H) / 2 + 0.07, 2 * BW - 0.20, H - TOP - 0.42, -0.031)
+        for i in range(3): c = (i * 2 + 1) * BW; A.box('frame', c - BW + 0.06, -0.03, TOP + 0.24, c + BW - 0.06, 0, H - 0.10, black, 0.002); A.pic('art%d' % ((1, 1, 3) if s < 0 else (1, 2, 3))[i], c, (TOP + H) / 2 + 0.07, 2 * BW - 0.20, H - TOP - 0.42, -0.0335)
         p, q = A.p(0, -0.26), A.p(n * BW, -0.26); B.line(K, p.x, p.y, q.x, q.y, TOP - 0.06, 2600, 3700, aim=(s * 0.2, 0, -0.7))
 
 

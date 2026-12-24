@@ -6,7 +6,7 @@ from parts import At, own
 W, DEEP, H = 11.08, 8.0, 3.4; x = W / 2
 ROOM = dict(panes=[], air=(1.0, 0.8), w=W, d=DEEP, h=H, seed=31, outline=[[-x, 0], [-2.6, 0], [3.5, 0], [x, 0], [x, DEEP], [-x, DEEP]], front=dict(glass=[-2.6, 3.5], sill=0.0, head=3.0, door=[-1.05, 3.4], hinge='l', leaves=0, wall=0.24))
 
-LOOKS = [dict(id='starbucks', lamps=0.75)]
+LOOKS = [dict(id='starbucks', lamps=1.1, warm='#ffd4ab')]      # (warm: golden, as one sees it from the hall; the page takes part of the warm light for white)
 
 def build(K):
     M = C.Stuff(K, lit='#ffcd8e', floor=('tile_jura', dict(tint='#fbf4e8')), ceil=('#f3ece0', 0.9), plaster=('plaster_lime', dict(tint='#efdcbd')), walnut=('wood_walnut', dict(tint='#ffe9d2')), dark=('#3a2a20', 0.8), sand=('tile_finger', dict(tint='#f0dcba')), top=('#e9e1d2', 0.22), cup=('#f7f5ef', 0.5), hide=('leather', dict(tint='#7b5a40')), oak=('wood_oak', dict(tint='#d6a878')))
@@ -14,7 +14,7 @@ def build(K):
 
     # ---- the counter: a flat curve that comes toward one at the left, there with a case of glass in it
     q = [[-3.86, 4.22], [-3.4, 4.35], [-0.4, 5.0], [1.9, 5.3], [4.25, 5.35]]; A1, l1, lay = C.case(K, (-5.50, 3.74), (-3.88, 4.21), M, 0.42, 1.32, 0.80, (0.72, 1.0), body=M.dark, kind='square'); C.counter(K, q, M, ('slats', M.walnut, M.dark, 0.036, 0.022), M.top, z=1.05, deep=0.74, r=1.2, ends=True, toe_mat=M.dark)
-    C.line_of_light(K, q, M, 0.004, 0.992, 170); L = [('pastry_croissant', 'pastry_muffin', 'pastry_donut'), ('pastry_bagel', 'pastry_cookie', 'pastry_donut_choc'), ('pastry_loaf', 'pastry_cake_carrot', 'pastry_cinnamon')]
+    C.line_of_light(K, q, M, 0.004, 0.992, 170); L = [('pastry_croissant', 'pastry_muffin', 'pastry_donut'), ('pastry_bagel', 'pastry_cookie', 'pastry_donut_choc'), ('pastry_cookie', 'pastry_croissant', 'pastry_cinnamon')]
     for (h, d, _), n3 in zip(lay, L):
         for i, n in enumerate(n3): a = 0.06 + (l1 - 0.12) * i / 3; big = 'cake' in n or 'loaf' in n; C.tray(A1, a + 0.01, a + 0.48, d - 0.15, d + 0.15, h, M.black, 0.01); C.rows(A1, n, a + 0.02, a + 0.47, d, h + 0.006, 1 if big else 3, deep=1 if big else 2, step=0.14)
     a, b = q[1], q[2]; on = lambda n, u, v, h=180, z=1.05: C.run(K, a, b).put(n, u, v, z, h, solid=False); c, d = q[2], q[3]; on2 = lambda n, u, v, h=180, z=1.05: C.run(K, c, d).put(n, u, v, z, h, solid=False); e, f = q[3], q[4]; on3 = lambda n, u, v, h=180, z=1.05: C.run(K, e, f).put(n, u, v, z, h, solid=False)
@@ -36,6 +36,6 @@ def build(K):
     C.bench(K, 'sb_bench', 2.9, M.hide, M.walnut, M.dark, high=0.98, channels=0.36); K.put('sb_bench', -x + 0.02, 1.86, h=90)
     [C.table(K, 's%d' % i, -4.62, y, 'table_marble', sit=((90, None), (270, 'chair_curve'))) for i, y in enumerate((1.05, 2.60))]; [C.table(K, 't%d' % i, 4.62, y, 'table_marble', sit=((0, 'chair_curve'), (180, 'chair_curve')) if i else ((90, 'chair_curve'), (180, 'chair_curve'))) for i, y in enumerate((1.05, 3.1))]; K.put('plant_rubber', 5.0, 0.45, h=40)
     C.ropes(K, [(-0.25, 1.20), (-0.30, 2.35), (-0.35, 3.50)], M, 'rope', post=M.brass)
-    C.cans(K, C.grid(-5.0, 5.2, 0.3, 4.2, 5, 2), lm=1000, k=2750); C.cans(K, [(u, v) for u, v in ((-4.4, 6.2), (-1.8, 6.6), (1.0, 6.7), (3.6, 6.7))], lm=850, k=2750); C.small(K, -5.0, 5.0, 0.5, 4.0, 2); C.gain(K, 0.42); C.hall(K, -1.1, 3.4)
+    C.cans(K, C.grid(-5.0, 5.2, 0.3, 4.2, 5, 2), lm=1000, k=2750); C.cans(K, [(u, v) for u, v in ((-4.4, 6.2), (-1.8, 6.6), (1.0, 6.7), (3.6, 6.7))], lm=850, k=2750); C.small(K, -5.0, 5.0, 0.5, 4.0, 2); C.gain(K, 0.42); C.hall(K, -1.1, 3.4, 2900)
     g = C.faces(a, b); C.serve(K, (*C.pt(a, b, 1.5, -0.62), g), C.pt(a, b, 1.70, 0.17), (*C.pt(a, b, 1.05, 1.12), (g + 180) % 360), [(*C.pt(c, d, 0.85, 1.12), (C.faces(c, d) + 180) % 360, 'barista'), (*C.pt(e, f, 0.55, 1.12), (C.faces(e, f) + 180) % 360, 'barista')], (*C.pt(a, b, 1.45, -1.45), 0, 3), [[C.pt(a, b, 0.2, 1.2), C.pt(a, b, 1.05, 1.2), C.pt(c, d, 0.85, 1.2), C.pt(e, f, 0.55, 1.2), (4.8, 6.6), (4.95, 7.6)]], [[(-0.72, 0.0), (-0.95, 1.4), (-1.5, 2.7), C.pt(a, b, 1.5, -0.7), (0.4, 4.3), (1.4, 4.45), (3.2, 4.5)], [(1.6, 0.0), (1.4, 1.4), (1.4, 4.45)], [(1.4, 1.4), (3.4, 1.9), (3.2, 4.5)], [(-0.95, 1.4), (-3.35, 1.3), (-3.35, 3.3)]]); K.mark('idle', 2.9, 4.55, h=0, role='wait', n=2)
     K.cam('a', (1.2, -4.6, 1.6), (0.2, 4.4, 1.65), 24); K.cam('b', (3.0, 0.4, 1.62), (-2.4, 5.2, 1.4), 20); K.cam('c', (-4.0, 0.5, 1.62), (1.2, 5.4, 1.4), 20)

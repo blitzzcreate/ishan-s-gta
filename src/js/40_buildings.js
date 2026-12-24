@@ -26,8 +26,8 @@ for (const b of BLD) {
     b.roof = 'gable'; b.hip = q.t[0] === 'h'; b.roofc = roofLike(c); b.h = Math.max(b.lv * 2.6, ...(b.open || []).map(o => Math.max(o.top + 0.7, o.up + (o.room.h || 3.6) + 0.6)), b.h * 0.74); b.gf = Math.min(b.gf, b.h);
   } else if (q.t[0] === 'g' && b.front !== undefined) b.gab = c;
 }
-// Stretches of wall that belong to a place whose whole outside was built after the real one (37_twins.js: [[wall, from, to (m along it), up to which height], ...]): nothing of ours is put there
-{ const L = typeof TWINS === 'undefined' || TEST.nogate ? [] : TWINS.of(TOWN_ID) || []; for (const t of L) { const b = BLD.find(q => q.id === String(t.b)); if (!b || !t.cut) continue; const A = b.P.away || (b.P.away = {}); for (const [i, s0, s1, y1] of t.cut) (A[i] || (A[i] = [])).push([s0, s1, y1]); } }
+// Stretches of wall that belong to a place whose whole outside was built after the real one (37_twins.js), or behind which one looks into a hall (40_halls.js: [[wall, from, to (m along it), up to which height], ...]): nothing of ours is put there
+{ const L = [...(typeof TWINS === 'undefined' || TEST.nogate ? [] : TWINS.of(TOWN_ID) || []), ...(HALLS ? HALLS.cut(TOWN_ID) : [])]; for (const t of L) { const b = BLD.find(q => q.id === String(t.b)); if (!b || !t.cut) continue; const A = b.P.away || (b.P.away = {}); for (const [i, s0, s1, y1] of t.cut) (A[i] || (A[i] = [])).push([s0, s1, y1]); } }
 const away = (P, i, s, w = 0) => !!(P.away && P.away[i] && P.away[i].some(q => s > q[0] - w && s < q[1] + w)), left = (P, i, L, y) => { let F = [[0, L]]; for (const [a, b, h, d] of [...(P.away && P.away[i] || []), ...(P.over && P.over[i] || [])]) if (d ? y > d : y < h) F = F.flatMap(([p, q]) => [[p, Math.min(q, a)], [Math.max(p, b), q]].filter(v => v[1] - v[0] > 0.05)); return F; };      // left: what is left of a wall at height y: [[from, to], ...]. P.over: stretches where the front of one shop goes on above the edge of the roof, [from, to, 0, from what height]
 TRIM.ring = function (P, prof, c, on) { if (!P.away && !P.over) return PB.prototype.ring.call(this, P, prof, c, on); const y = Math.min(...prof.map(q => q[1])), W = P.map((q, i) => i).filter(i => (!on || on(i)) && (P.away && P.away[i] && P.away[i].some(q => y < q[2]) || P.over && P.over[i] && y > P.over[i][0][3])); PB.prototype.ring.call(this, P, prof, c, i => (!on || on(i)) && !W.includes(i)); for (const i of W) { const w = wallOf(P, i); for (const [a, b] of left(P, i, w.L, y)) PB.prototype.ring.call(this, [w.at(a), w.at(b), w.at(b, -1), w.at(a, -1)], prof, c, k => k === 0); } };
 // What stands between them: banks, salons, offices and shops one cannot go into, those with a name on the map and, along a wall that has shops in it, others that nobody has noted. They get fronts from the same kit (38_frontkit.js), so that a street is of one piece.
@@ -83,6 +83,7 @@ function put(a, b, y0, y1, kind, tint) {
   const O = OUT; if (!O || y1 <= O.y + 0.02) return facB.quad(a, b, y0, y1, kind, tint); const q = p => [p[0] + O.nx * O.d, p[1] + O.nz * O.d]; if (y0 < O.y - 0.02) { if (!/^plain$|lank$/.test(FACADE.name[kind])) return facB.quad(a, b, y0, y1, kind, tint); facB.quad(a, b, y0, O.y, kind, tint); y0 = O.y; }
   return facB.quad(q(a), q(b), y0, y1, kind, tint);
 }
+const sliver = (a, c, L, y0, y1, kind, tint, skin) => { if (L < 0.02) return; const k = facB.skin; facB.skin = skin; facB.quad(a, c, y0, y1, kind, tint); facB.skin = k; };      // a step in the outline too short for a wall with anything in it: bare, or one would see the sky through the corner
 function fq(a, b, y0, y1, kind, tint) {
   if (HERE && HERE.away) for (const i in HERE.away) {
     const w = wallOf(HERE, +i), off = p => Math.abs((p[0] - w.a[0]) * w.dz - (p[1] - w.a[1]) * w.dx), u = p => (p[0] - w.a[0]) * w.dx + (p[1] - w.a[1]) * w.dz; if (off(a) > 0.06 || off(b) > 0.06) continue; const s = u(a), e = u(b); if (e <= s) continue;
@@ -215,14 +216,14 @@ function modernWalls(b, r) {
   const topC = at === 't' ? c1 : !H.w && b.top !== undefined ? col(b.top) : null, baseC = (b.base === 'brick' || b.base === 'pier') ? clay(b.cb || 0x8f4a3c) : col(0xb9b6ae), rail = H.r === 'w' ? 'w' : H.r === 'g' ? 'g' : H.r ? '' : b.rail, railC = rail === 'w' ? col(0xe4e4e0) : rail === 'g' ? col(0x86aac6) : dark, bars = H.r ? H.r !== 'g' : b.rail !== 'g' && b.rail !== undefined || hashStr(b.id + 'rail') < 0.55, awC = b.aw !== undefined ? col(b.aw) : null; let mod = 0;
   const seed0 = Math.floor(hashStr(b.id) * 1e9), copC = TRIMC[hashStr(b.id + 'k') < 0.6 ? 1 : 3]; b.st = P.map(() => false); coping(P, b.h + 0.02, b.h + 0.75, copC, col(0xb9b6ae));
   for (let i = 0; i < n; i++) {
-    const a = P[i], c = P[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 0.35) continue;
+    const a = P[i], c = P[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 0.35) { sliver(a, c, L, base, b.h + 0.75, N.ap_blank, c0, k0); continue; }
     const blank = L < 2.6, nb = blank ? 1 : Math.max(1, Math.round(L / 3.5)), nx = (c[1] - a[1]) / L, nz = -(c[0] - a[0]) / L, ry = Math.atan2(nx, nz), bw = L / nb;
-    const street = !blank && facesStreet((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, nx, nz), isFront = i === b.front, w = wallOf(P, i), out = !garage && L > 11 && lv > 2 ? (hotel ? 0.22 : 0.42) : 0; if (street) b.st[i] = true;      /* (out: how far some of the bays stand out from the wall, from the second floor up) */
+    const street = !blank && facesStreet((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, nx, nz), isFront = i === b.front, w = wallOf(P, i), clad = HALLS && HALLS.clad(b, i), out = !garage && !clad && L > 11 && lv > 2 ? (hotel ? 0.22 : 0.42) : 0; if (street) b.st[i] = true;      /* (out: how far some of the bays stand out from the wall, from the second floor up) */
     for (let j = 0; j < nb; j++, mod++) {
       const pa = [lerp(a[0], c[0], j / nb), lerp(a[1], c[1], j / nb)], pb = [lerp(a[0], c[0], (j + 1) / nb), lerp(a[1], c[1], (j + 1) / nb)], mx = (pa[0] + pb[0]) / 2, mz = (pa[1] + pb[1]) / 2;
       const g = Math.floor(mod / (pat === 'halves' ? 8 : 2)), hsh = mulberry(seed0 + g * 7919)(), strip = pat === 'strips' && mod % 3 === 1;
       const bc = (pat === 'solid' || pat === 'strips' || pat === 'bands') ? c0 : pat === 'halves' ? (g % 2 ? c1 : c0) : hsh < 0.5 ? c0 : hsh < 0.82 ? c1 : c2;
-      const balc = !hotel && !garage && !strip && !blank && (bal >= 3 || (bal === 2 && mod % 2 === 0) || (bal === 1 && mod % 4 === 0));
+      const balc = !hotel && !garage && !strip && !blank && !clad && (bal >= 3 || (bal === 2 && mod % 2 === 0) || (bal === 1 && mod % 4 === 0));
       const same = (k, d) => { const e = mod + d; return k + d >= 0 && k + d < nb && Math.floor(e / (pat === 'halves' ? 8 : 2)) % 2 === 1; }, o = out && (pat === 'halves' ? nb > 9 : true) && g % 2 === 1 && !strip ? out : 0, qa = w.at(L * j / nb, o), qb = w.at(L * (j + 1) / nb, o), yo = base + (base ? 0 : gf);
       for (let f = 0; f < lv; f++) {
         const y0 = base + (f === 0 ? 0 : gf + up * (f - 1)), y1 = base + (f === 0 ? gf : gf + up * f); let name, tc = bc; facB.skin = tc === c1 && c1 !== c0 ? k1 : k0;
@@ -242,13 +243,14 @@ function modernWalls(b, r) {
           name = strip ? 'ap_s' + lit : balc && !name1 ? (real ? 'ap_d' : 'ap_b') + lit : (!street && r() < 0.14) ? 'ap_blank' : 'ap_w' + Math.floor(r() * 4);
           if (real) { const sc = (b.tintK || (b.tintK = {}))[tc.getHex()] || (b.tintK[tc.getHex()] = tc.clone().multiplyScalar(0.72)); balcony(w, L * (j + 0.5) / nb, o, y0 + 0.05, Math.min(bw - 0.7, 2.7), 1.15, sc, railC, bars); }      /* the slab takes the colour of its wall, a shade darker, so that from above the wall still reads as its own colour */
         }
+        if (clad && f) { tc = f > 1 || !clad.low ? clad.c : clad.low; facB.skin = clad.k; if (f === 1 && clad.low) name = 'og_glass'; }      // (of something else than the rest of the house: 40_halls.js)
         if (o && (f > 0 || base)) fq(qa, qb, y0, y1, N[name], tc); else fq(pa, pb, y0, y1, N[name], tc);
         if (/ap_sf[0d]|sf_[012]/.test(name) && f === 0 && (name !== 'ap_sf1')) spill(pa, pb, [0.62, 0.50, 0.36]);
       }
       const pc = garage ? c0 : topC || bc; facB.skin = pc === c1 && c1 !== c0 ? k1 : k0; if (o) {
         fq(qa, qb, b.h, b.h + 0.75, N.ap_blank, pc); if (!same(j, -1)) fq(pa, qa, yo, b.h + 0.75, N.ap_blank, bc); if (!same(j, 1)) fq(qb, pb, yo, b.h + 0.75, N.ap_blank, bc);
         const m = w.at(L * (j + 0.5) / nb, o / 2), e = w.at(L * (j + 0.5) / nb, o + 0.03); TRIM.as('paint').quad([pa[0], yo, pa[1]], [pb[0], yo, pb[1]], [qb[0], yo, qb[1]], [qa[0], yo, qa[1]], shade(bc, 0.8)); TRIM.as('pmetal').box(m[0], b.h + 0.83, m[1], bw, 0.05, o + 0.1, ry, copC); TRIM.box(e[0], b.h + 0.8, e[1], bw + 0.04, 0.12, 0.06, ry, copC);
-      } else fq(pa, pb, b.h, b.h + 0.75, N.ap_blank, pc);
+      } else { if (clad) facB.skin = clad.k; fq(pa, pb, b.h, b.h + 0.75, N.ap_blank, clad ? clad.c : pc); }
     }
     if (street && awC && L > 5) { for (let j = 0; j < nb; j++) if ((j % 2 === 0 || nb < 3) && !inOpening(b, i, L * (j + 0.5) / nb, bw / 2)) awning(lerp(a[0], c[0], (j + 0.5) / nb), lerp(a[1], c[1], (j + 0.5) / nb), nx, nz, Math.min(bw - 0.5, 3.4), gf - 1.15, awC); }
     else if (street && b.base === 'retail' && L > 6) for (const [s0, s1] of FRONTKIT.free(b, i, 0.6, L - 0.6)) canopy(w, s0, s1, gf - 0.82, 1.5, dark);     // over the shop fronts
@@ -267,7 +269,7 @@ function towerWalls(b, r) {
   const lv = Math.max(1, b.lv), gf = Math.min(b.gf, b.h - base), up = lv > 1 ? (b.h - base - gf) / (lv - 1) : 0, plant = lv >= 12, bw0 = pat === 'punched' ? 3.5 : pat === 'resi' ? 3.4 : 3.1, litP = home ? 0.42 : 0.3;
   b.wallC = wall;
   for (let i = 0; i < n; i++) {
-    const a = P[i], c = P[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 0.35) continue;
+    const a = P[i], c = P[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 0.35) { sliver(a, c, L, base, b.h + 1.1, N.panelBlank, wall, kw); continue; }
     const blank = L < 2.2, nb = blank ? 1 : Math.max(1, Math.round(L / bw0)), nx = (c[1] - a[1]) / L, nz = -(c[0] - a[0]) / L, street = !blank && !base && facesStreet((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, nx, nz);
     for (let j = 0; j < nb; j++) {
       const pa = [lerp(a[0], c[0], j / nb), lerp(a[1], c[1], j / nb)], pb = [lerp(a[0], c[0], (j + 1) / nb), lerp(a[1], c[1], (j + 1) / nb)], balc = (i + j) % 3 !== 1;
@@ -361,7 +363,7 @@ for (const b of BLD) {
   else if (TOWER[b.style]) towerWalls(b, r);
   else if (MODERN[b.style]) modernWalls(b, r);
   else for (let i = 0; i < n; i++) {
-    const a = P[i], c = P[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 0.35) continue;
+    const a = P[i], c = P[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 0.35) { sliver(a, c, L, base, b.h + (flat ? 0.5 : 0), N[st[0]], W0.c, W0.k); continue; }
     const blank = L < 2.3, nb = blank ? 1 : Math.max(1, Math.round(L / st[1])), nx = (c[1] - a[1]) / L, nz = -(c[0] - a[0]) / L;
     const shopSide = mall && angDiff((Math.atan2(nx, nz) / D2R + 360) % 360, b.fascia) <= 55;      /* a shopping centre's shops look over its car park, whichever way the street is */
     const street = !blank && (mall ? shopSide : facesStreet((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, nx, nz)), isFront = mall ? false : i === b.front;
@@ -422,6 +424,7 @@ for (const b of BLD) {
     TRIM.as('seam').quad(e0, ap, bp, b0, col(0x5a5f63)); TRIM.quad(ap, e1, b1, bp, col(0x5a5f63)); TRIM.as('paint'); for (const [q, t] of [[e0, ap], [ap, e1]]) TRIM.pipe([q, t], 0.07, wc, 6);
   }
 }
+if (HALLS) { HALLS.build(); HALLS.mesh(); }
 yield;
 {
   for (const m of facB.mesh(world)) SQ.part(m); yield;

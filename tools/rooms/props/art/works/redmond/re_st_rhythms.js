@@ -1,0 +1,3 @@
+// Five wild, crowded paintings of round heads like copper bowls, in porcelain enamel, on the backs of the posts of 'Butterfly Garden'. (Our own version: same place, size, kind, palettes and motion; heads, stars and strokes are set by our own dice, see re_st_rhythms.py; the masks belong to nobody.)
+const P = require('./works/redmond/_posts.js');
+work('re_st_rhythms', { posts: [[258.4, -154.4, 288], [268.8, -158.1, 288], [279.2, -161.9, 288], [289.6, -165.5, 288], [300.1, -169.5, 288]], own: 1, title: 'Rhythms of Emotion', by: 'Abraham Awalom, 2023', place: 'Downtown Redmond Station', plate: P.PLATE }, s => { P.back(s); s.picture({ part: 'p' + s.post, r: 0.14, c: P.WHITE }); P.face(s); });

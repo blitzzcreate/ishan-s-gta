@@ -1,0 +1,19 @@
+// The six plinths of the sculpture gallery in Park Lane, empty: blocks of weathered concrete with a steel plate and four bolts on top, to which the works of a show are screwed, and a small blank plate in front.
+// (Moved 0.36 m: the fourth, off a bicycle rack of ours. The works of the show of 2025 to 2027 are not here: nobody has photographs of them yet. The plinths stand where the lines ki_pl1 to ki_pl6 of the list have them; block and plate are common pieces, how weathered each one is is made up)
+const HIGH = [0.60, 0.60, 0.50, 0.60, 0.60, 0.50];
+work('ki_park_lane_plinths', { posts: [[236.5, -45.0, 160], [273.9, -34.8, 160], [291.7, -37.0, 342], [329.2, -14.5, 162], [332.5, -12.5, 150], [351.4, -7.8, 270]], title: 'Six empty plinths', place: 'Park Lane', was: ['art 7', 'art 9', 'art 8'], round: [[-0.25, -0.275, 0.25, 0.275, 0.62]], plate: 0 }, s => {
+  const k = s.post, H = HIGH[k], r = mulberry(40 + k), X = 0.25, Z = 0.275, e = 0.011 + 0.006 * r(), S = 0.55, T = 0.62; s.at(0, 0, 0, (r() - 0.5) * 3, s => {
+    // the block: its four sides from the picture, each plinth in another order; its edges broken, paler where people sit
+    const pic = () => s.picture({ r: 0.95, skin: 'concrete' }), order = [0, 1, 2, 3].map(i => (i * (k % 2 ? 3 : 1) + k) % 4), sides = [[[-X, Z], [X, Z]], [[X, Z], [X, -Z]], [[X, -Z], [-X, -Z]], [[-X, -Z], [-X, Z]]], n = i => [[0, 0, 1], [1, 0, 0], [0, 0, -1], [-1, 0, 0]][i];
+    const along = (i, t, y, inn = 0) => { const [a, b] = sides[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], m = n(i); return [a[0] + u[0] * (t < 0 ? l + t : t) - m[0] * inn, y, a[1] + u[1] * (t < 0 ? l + t : t) - m[2] * inn]; };
+    for (let i = 0; i < 4; i++) { const u0 = order[i] / 4 + 0.004, u1 = u0 + (i % 2 ? 0.55 : 0.50) / S / 4 - 0.008, w1 = 1, w0 = 1 - H / T; pic(); s.tone = 0.42 + 0.2 * r(); s.face(along(i, e, 0), along(i, -e, 0), along(i, -e, H - e), along(i, e, H - e), u0, w0, u1, w1); }
+    s.tone = 0.5; s.paint('#949085', { r: 0.95, skin: 'concrete', c2: '#625e55', much: 0.5 }); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; s.face(along(i, -e, 0), along(j, e, 0), along(j, e, H - e), along(i, -e, H - e)); s.face(along(i, e, H - e), along(i, -e, H - e), along(i, -e, H, e), along(i, e, H, e)); const A = along(i, -e, H - e), B = along(j, e, H - e), C = along(i, -e, H, e), m = V.nor(V.crs(V.sub(B, A), V.sub(C, A))); s.I.push(s.v(A, m, 0, 0), s.v(B, m, 0.02, 0), s.v(C, m, 0, 0.02)); }
+    s.face(along(0, e, H, e), along(0, -e, H, e), along(2, e, H, e), along(2, -e, H, e));
+    // the steel plate in its bed of mortar, four bolts; on some of them the ring where the last work stood
+    s.paint('#7d796f', { r: 0.95, skin: 'concrete' }).box(-0.218, H - 0.001, -0.243, 0.218, H + 0.010, 0.243, 0, 0, '-y'); const [a, c] = k % 3 === 0 ? [0.262, 0.288] : [0.232, 0.257]; s.paint(k % 2 ? '#8d8b88' : '#9c9590', { r: 0.55, k: 0.3, skin: 'cast', c2: '#6e5540', much: 0.55 }).box(-a, H + 0.010, -c, a, H + 0.021, c, 0.002, 0);
+    const y = H + 0.021; for (const [x, z] of [[-0.19, -0.215], [0.19, -0.215], [0.19, 0.215], [-0.19, 0.215]]) { s.paint('#9a9c9d', { r: 0.45, k: 0.8, skin: 'cast', c2: '#7a5230', much: 0.6 }).at(x, y, z, r() * 60, s => { const h = 0.020 + 0.014 * r(); s.lathe([[0.017, 0], [0.017, 0.013], [0.0085, 0.013], [0.0085, h], [0, h + 0.001]], 6); }); }
+    if (k % 2 === 0) s.paint('#a3a4a4', { r: 0.62, k: 0.45 }).lathe([[0.128 - 0.02 * r(), y + 0.0012], [0.105, y + 0.0012]], 20);
+    // the blank plate
+    const b = H - 0.15; s.on(k % 3 === 1 ? 'bronze_worn' : 'steel_brushed').box(-0.08, b - 0.05, Z - 0.001, 0.08, b + 0.05, Z + 0.004, 0.0015, 0, '-z'); s.on('steel_dark'); for (const q of [-1, 1]) s.box(q * 0.068 - 0.003, b - 0.003, Z + 0.004, q * 0.068 + 0.003, b + 0.003, Z + 0.0055, 0, 0, '-z');
+  }, (r() - 0.5) * 0.9, (r() - 0.5) * 0.9);
+});

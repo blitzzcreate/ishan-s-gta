@@ -13,8 +13,9 @@ PLAN = Path(os.environ.get('MALL') or Path(__file__).resolve().parents[2] / 'src
 
 
 # ------------------------------------------------------------------------- the true size and shape of a store, out of the plan of the mall
-def store(id, deep=None, inset=0.05, main=None, door=(-1.5, 1.5)):
+def store(id, deep=None, inset=0.05, main=None, door=(-1.5, 1.5), cut=False):
     # door: from where to where the way in reaches along the main front (the front that is drawn opens there as well). main: which part of its front has the way in, if that is not the one the plan says. deep: how far back customers get; what lies behind that is the store's back room and is not built. -> P: the outline of the room (counterclockwise, y = 0 along its main front, x = 0 the middle of that), the numbers of its sides that are glass (opened) and that are walls (closed),
+    # cut: a front that turns the corner by a step or two only (a side of 19 m with 1.6 m of front on it): that side is cut where the front ends, and the rest of it is wall. Without it all of the side counts as open
     # w, d: how big it is all in all, h: up to its ceiling, front: what the kit and the game want to know of its open sides (sides: the glass of each, if there are several), panes: none, for no daylight gets into a store in the mall
     J = json.loads(PLAN.read_text()); lv, s = next((l, s) for l in J['levels'] for s in l['stores'] if s['id'] == id); F = [q for q in lv['fronts'] if q['store'] == id]; m = next(q for q in F if (q['main'] if not main else (q.get('part') or [1])[0] == main)); level = lv.get('level') or J['levels'].index(lv) + 1
     a = OUT.get(m['side'], m['side']); f, r = (-math.sin(a * D2R), -math.cos(a * D2R)), (-math.cos(a * D2R), math.sin(a * D2R)); mx, my = (m['x0'] + m['x1']) / 2, (m['y0'] + m['y1']) / 2      # f: the way into the store, r: to the right of it
@@ -26,9 +27,17 @@ def store(id, deep=None, inset=0.05, main=None, door=(-1.5, 1.5)):
     def on(a, b):      # is this side of the outline a front, and which?
         l, u = way(a, b); off = lambda c: abs((c[0] - a[0]) * u[1] - (c[1] - a[1]) * u[0]); al = lambda c: (c[0] - a[0]) * u[0] + (c[1] - a[1]) * u[1]
         return next((v for p, q, v in fr if off(p) < 0.06 and off(q) < 0.06 and min(al(p), al(q)) > -0.3 and max(al(p), al(q)) < l + 0.3), None)
+    even = [False] * n      # (the wall that is left of such a side goes on in the line of its front, without a step)
+    if cut:
+        R, even = [], []
+        for i in range(n):
+            a, b = Q[i], Q[(i + 1) % n]; v = on(a, b); R.append(a); l, u = way(a, b)
+            t = [e for e in sorted((c[0] - a[0]) * u[0] + (c[1] - a[1]) * u[1] for c in (here(v['x0'], v['y0']), here(v['x1'], v['y1']))) if 0.6 < e < l - 0.6] if v and v is not m else []      # (beside the main front the wall belongs to the store front)
+            R += [[a[0] + u[0] * e, a[1] + u[1] * e] for e in t]; even += [bool(t)] * (len(t) + 1)
+        Q = R; n = len(Q)
     side = [on(Q[i], Q[(i + 1) % n]) for i in range(n)]; lines = []
     for i in range(n):      # every side moved inward: the fronts by the thickness of a front, the walls by a hand
-        a, b = Q[i], Q[(i + 1) % n]; u = way(a, b)[1]; o = WALL if side[i] else inset; lines.append((a[0] - u[1] * o, a[1] + u[0] * o, u))
+        a, b = Q[i], Q[(i + 1) % n]; u = way(a, b)[1]; o = WALL if side[i] or even[i] else inset; lines.append((a[0] - u[1] * o, a[1] + u[0] * o, u))
     P = []
     for i in range(n):
         (ax, ay, u), (bx, by, v) = lines[i - 1], lines[i]; k = u[0] * v[1] - u[1] * v[0]

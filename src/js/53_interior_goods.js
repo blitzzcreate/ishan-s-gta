@@ -230,9 +230,11 @@
   const PAINT = { cover, spine, brick, game, doll, puzzle, blind, phone, tablet, laptop, watch, carton, print, word }, NEEDS = { st_covers: 'didone playfair anton cormorant bebas slab pacifico mont montL oswald josefinB engraved round caveat inter', st_spines: 'playfair mont oswald cormorant inter josefinB slab bebas', st_boxes: 'round anton slab pacifico mont', st_screens: 'inter montL bebas', st_cartons: 'mont montL', st_prints: 'playfair mont slab pacifico montL round cormorant caveat engraved josefinB oswald cormorantI', st_words: 'montL inter round oswald' };
   for (const s in SHEETS) {
     const high = SHEETS[s].reduce((a, q) => a + q[2], 0);
-    A[s] = (g, w, h, L) => Promise.all(NEEDS[s].split(' ').map(f => PRINT.load(f))).then(() => {      // (the same in every store: seeds of its own, not the place's)
-      const more = [], count = {}; let y = 0; g.save(); g.scale(w / 2048, h / high); SHEETS[s].forEach(([kind, n, tall], row) => { for (let i = 0; i < n; i++) { const k = count[kind] = (count[kind] === undefined ? -1 : count[kind]) + 1; g.save(); g.translate(i * 2048 / n, y); g.beginPath(); g.rect(0, 0, 2048 / n, tall); g.clip(); const p = PAINT[kind](g, 2048 / n, tall, mulberry(k * 7919 + row * 31 + 11), kind === 'spine' ? i : k, row, L); if (p && p.then) more.push(p); g.restore(); g.shadowColor = '#00000000'; g.shadowBlur = 0; } y += tall; }); g.restore(); return Promise.all(more);
-    });
-    A[s].dots = 2048;
+    A[s] = (g, w, h, L) => Promise.all(NEEDS[s].split(' ').map(f => PRINT.load(f))).then(() => new Promise(ok => {      // (the same in every store: seeds of its own, not the place's)
+      const todo = [], more = [], count = {}; let y = 0; SHEETS[s].forEach(([kind, n, tall], row) => { const top = y; y += tall; for (let i = 0; i < n; i++) { const k = count[kind] = (count[kind] === undefined ? -1 : count[kind]) + 1; todo.push(() => { g.save(); g.scale(w / 2048, h / high); g.translate(i * 2048 / n, top); g.beginPath(); g.rect(0, 0, 2048 / n, tall); g.clip(); const p = PAINT[kind](g, 2048 / n, tall, mulberry(k * 7919 + row * 31 + 11), kind === 'spine' ? i : k, row, L); if (p && p.then) more.push(p); g.restore(); g.shadowColor = '#00000000'; g.shadowBlur = 0; }); } });
+      // (a few at a time: all of them at once would hold the picture up for a fifth of a second)
+      const go = () => { try { for (const t = performance.now(); todo.length && performance.now() - t < 3;) todo.shift()(); } catch (e) { todo.length = 0; console.error(e); } if (todo.length) setTimeout(go, 4); else ok(Promise.all(more)); }; go();
+    }));
+    A[s].dots = 2048; A[s].tall = high / 2048;
   }
 })();

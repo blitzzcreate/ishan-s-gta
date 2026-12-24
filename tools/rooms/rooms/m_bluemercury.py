@@ -16,7 +16,7 @@ BATH = [('candle_big', 0.33, PALE + NIGHT, 'Scented candle', 78), ('soap_foam', 
 
 
 def build(K):
-    m = dict(K=K, T=At(K), f=P.fixtures(K), floor=K.mat('wood_floor', tint='#e4d2b8', rough=0.95), wall=K.paint('#f6efe2', 0.85), white=K.paint('#fbf9f5', 0.28, coat=0.2), oak=K.mat('wood_oak', tint='#cfa675'), navy=K.paint('#141d4a', 0.25, coat=0.3), stone=K.mat('marble_white', tint='#ffffff', rough=0.7), brass=K.paint('#b8935a', 0.26, 1.0), glass=K.paint('#dfeeec', 0.06, coat=0.8), led=K.glow('#fff3df', 6.0), dark=K.paint('#8a7f70', 0.7))
+    m = dict(K=K, T=At(K), f=P.fixtures(K), floor=K.mat('wood_floor', tint='#efc7a0', rough=0.95), wall=K.paint('#f6efe2', 0.85), white=K.paint('#fbf9f5', 0.28, coat=0.2), oak=K.mat('wood_oak', tint='#cfa675'), navy=K.paint('#141d4a', 0.25, coat=0.3), stone=K.mat('marble_white', tint='#ffffff', rough=0.7), brass=K.paint('#b8935a', 0.26, 1.0), glass=K.paint('#dfeeec', 0.06, coat=0.8), led=K.glow('#fff3df', 6.0), dark=K.paint('#8a7f70', 0.7))
     for part in (shell, walls, horseshoe, cloud, islands, bar, rear, overhead): part(**m)
     ways(K); B.brighter(K, 0.4, 45, 3000); P.wear(K, 0.08); P.tidy(K)
     K.cam('a', (0.1, 0.5, 1.62), (0.0, 9.0, 1.35), 19); K.cam('b', (-3.2, 2.2, 1.62), (3.6, 9.5, 1.3), 20); K.cam('c', (2.9, 14.6, 1.62), (-2.0, 4.0, 1.3), 19); K.cam('d', (2.6, 5.8, 1.6), (4.9, 7.4, 1.4), 26); K.cam('e', (-1.5, 9.4, 1.6), (0.3, 11.8, 1.0), 24); K.cam('w', (0.0, -4.4, 1.62), (0.0, 6.0, 1.5), 24)

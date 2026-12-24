@@ -319,7 +319,8 @@ void RE_Direct_Skin( const in IncidentLight L, const in GeometricContext g, cons
 
   // ----------------------------------------------------------------------------- who somebody is
   // whether everybody has the colors of a living being (test pages: said on the console, where the checks see it)
-  function sound(w) { const bad = [], s = C(w.col[COLOR.skin]); if (!(s.r > s.g * 1.2 && s.g > s.b * 1.1)) bad.push('skin'); for (const k of ['hair', 'tips', 'beard', 'brows']) { const c = C(w.col[COLOR[k]]); if (c.b > c.r * 1.25 + 0.01 || c.g > c.r * 1.2 + 0.01) bad.push(k); } if (bad.length) console.error('people: no color for ' + bad.join(', ') + ': ' + w.key); }
+  function sound(w) { const bad = [], s = C(w.col[COLOR.skin]); for (const k in COLOR) { const v = COLOR[k] < 16 ? w.col[COLOR[k]] : undefined; if (v !== undefined && !(v >= 0 && v <= 0xffffff)) bad.push(k + ' (' + v + ')'); }      // (a color nobody has chosen is written -1: three.js takes that for white, the shader for turquoise)
+    if (!(s.r > s.g * 1.2 && s.g > s.b * 1.1)) bad.push('skin'); for (const k of ['hair', 'tips', 'beard', 'brows']) { const c = C(w.col[COLOR[k]]); if (c.b > c.r * 1.25 + 0.01 || c.g > c.r * 1.2 + 0.01) bad.push(k); } if (bad.length) console.error('people: no color for ' + bad.join(', ') + ': ' + w.key); }
   const BAGS = [0x3a2a1e, 0x1d1d20, 0x5a4330, 0x2b3346, 0x6b5a45, 0x4a4f3a, 0x6a2a26, 0x8a6a48];
   const WHO = new Map(), lum = h => { const c = C(h); return 0.3 * c.r + 0.59 * c.g + 0.11 * c.b; }, luck = MAN.luck, one = (s, L) => L[Math.floor(luck(s) * L.length * 0.99999)];
   function who(look, d, seed) {

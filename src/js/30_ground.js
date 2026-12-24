@@ -137,15 +137,17 @@ yield;
 yield; MT.paintW = paintMat(0xf2f2ec); MT.paintY = paintMat(0xe0a512);
 {
   const W = new Ribbon(), Y = new Ribbon(), y = 0.012;
-  for (const l of D.marks.yc) Y.line(pairs(l), 0.11, y);
+  const left = l => ART.cut(TOWN_ID, pairs(l));      // (what is left of a line where somebody has painted a crosswalk: 55_art.js)
+  for (const l of D.marks.yc) for (const P of left(l)) Y.line(P, 0.11, y);
   if (TOWN_ID === 'bellevue') { const P = BELSQ.drive.mid.map(q => BELSQ.at(...q)); for (const o of [-0.15, 0.15]) Y.line(P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [p[0] + (b[1] - a[1]) / l * o, p[1] - (b[0] - a[0]) / l * o]; }), 0.1, y); }      // (the drive west of Bellevue Square, of which the map has no lines: 36_square.js)
-  for (const l of D.marks.ye) Y.line(pairs(l), 0.12, y);
-  for (const l of D.marks.yd || []) Y.line(pairs(l), 0.11, y, 3.05, 9.15);   // the broken yellow line inside a shared turning lane
-  for (const l of D.marks.ws) W.line(pairs(l), 0.15, y);
-  for (const l of D.marks.wd) W.line(pairs(l), 0.12, y, 3.05, 9.15);
+  for (const l of D.marks.ye) for (const P of left(l)) Y.line(P, 0.12, y);
+  for (const l of D.marks.yd || []) for (const P of left(l)) Y.line(P, 0.11, y, 3.05, 9.15);   // the broken yellow line inside a shared turning lane
+  for (const l of D.marks.ws) for (const P of left(l)) W.line(P, 0.15, y);
+  for (const l of D.marks.wd) for (const P of left(l)) W.line(P, 0.12, y, 3.05, 9.15);
   for (const s of D.stopbars) W.seg([s[0], s[1]], [s[2], s[3]], 0.5, y);
   for (const s of D.stallLines) W.seg([s[0], s[1]], [s[2], s[3]], 0.1, y);
-  for (const x of D.xwalks) {
+  for (const [i, x] of D.xwalks.entries()) {
+    if (ART.gone(TOWN_ID, 'xwalk ' + i)) continue;      // (one that somebody has painted: 55_art.js)
     const a = x.a, b = x.b, L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1) continue; const cx = (b[0] - a[0]) / L, cz = (b[1] - a[1]) / L, px = cz, pz = -cx;
     if (x.style === 'zebra') for (let t = 0.6; t < L - 0.3; t += 1.25) { const mx = a[0] + cx * t, mz = a[1] + cz * t; W.seg([mx - px * 1.5, mz - pz * 1.5], [mx + px * 1.5, mz + pz * 1.5], 0.62, y); }
     else for (const o of [-1.5, 1.5]) W.seg([a[0] + px * o, a[1] + pz * o], [b[0] + px * o, b[1] + pz * o], 0.3, y);

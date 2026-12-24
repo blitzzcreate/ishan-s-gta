@@ -136,7 +136,7 @@ def column(K, x, y, w, d, h, mats, band=0.0, r=0.0, z=0.0):      # a column; wit
 
 def pill(w, h, n=8): return [(sx * (w / 2 - h / 2) + h / 2 * math.cos(math.radians(t + 180 * i / n)), h / 2 * math.sin(math.radians(t + 180 * i / n))) for sx, t in ((1, -90), (-1, 90)) for i in range(n + 1)]
 def sign(A, key, a, c, w, h, b=0.0, glow=0, edge=None, deep=0.02, form=None):      # words the game writes (a look says which: key = dict(text=, face=, ink=, back=)). edge: it is a flat box with sides of that stuff; form: another outline, points round its middle
-    q = form or [(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)]
+    q = form or [(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)]; b -= 0.003      # (3 mm before what it hangs on: a pack knows places only to half a millimeter, and what lies closer shows through)
     if edge: n = len(q); A.mesh('edge', [(a + x, b - (deep if t else 0), c + z) for t in (0, 1) for x, z in q], [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], edge, smooth=True, sharp=40); b -= deep
     return A.mesh('slot_' + key, [(a + x, b, c + z) for x, z in q], [tuple(range(len(q)))], A.K.slot(key, w, h, 0.5, glow), uv=[(x / w + 0.5, z / h + 0.5) for x, z in q])
 

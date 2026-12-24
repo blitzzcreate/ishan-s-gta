@@ -191,6 +191,7 @@ const RW = (() => {
   }
 
   (D.canopies || []).forEach((c, id) => {
+    { const L = ART.took(TOWN_ID, 'canopy ' + id); if (L) { OBST.push(...L); return; } }      // (a work of art: 55_art.js)
     if (c.k === 'transit') return transit(c, id); const P0 = pairs(c.pts), fu = c.k === 'fuel', posts = []; let cx = 0, cz = 0; for (const p of P0) { cx += p[0]; cz += p[1]; } cx /= P0.length; cz /= P0.length;
     let last = null, n = 0;      // where the posts stand: along the edge, set in a little
     for (const p of P0) { if (last && Math.hypot(p[0] - last[0], p[1] - last[1]) < (fu ? 9 : 4.5)) continue; if (n++ >= 12) break; last = p; const d = Math.hypot(cx - p[0], cz - p[1]) || 1, k = Math.min(fu ? 3.2 : 0.5, d * 0.4), x = p[0] + (cx - p[0]) / d * k, z = p[1] + (cz - p[1]) / d * k; if (onRoad(x, z) && !fu) continue; posts.push([x, z]); OBST.push({ x, z, r: fu ? 0.5 : 0.25 }); }
@@ -198,5 +199,5 @@ const RW = (() => {
   });
 }
 // how low the roof over a place is, for the camera that follows the car (60_car.js): it ducks under one it would otherwise run into. Carports are the only ones as low as that
-const LOW = (D.canopies || []).filter(c => c.h < 3.4).map(c => ({ y: CURB + c.h, P: pairs(c.pts) }));
+const LOW = (D.canopies || []).filter((c, i) => c.h < 3.4 && !ART.took(TOWN_ID, 'canopy ' + i)).map(c => ({ y: CURB + c.h, P: pairs(c.pts) }));
 function lidAt(x, z) { for (const q of LOW) if (inPoly(x, z, q.P)) return q.y; return 99; }

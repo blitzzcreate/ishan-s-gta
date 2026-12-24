@@ -3,7 +3,7 @@
 // It adds to GUESTS (87_guests.js): WORK (work at a stand: [how long, (who, t) -> where the hands are, what is in them, what they look at]), TOUCH (the same for customers before a rack), WEAR (colors), and a few small things for the hands.
 // A store in the hall of the mall says what it sells (MALL.fronts: trade); any other by its kind of room.
 // =====================================================================================
-if (typeof GUESTS !== 'undefined' && GUESTS) (() => {
+if (typeof GUESTS !== 'undefined' && GUESTS && GUESTS.OURS) (() => {      // (without WebGL 2 there are no rooms, and nobody works in them)
   const { WORK, TOUCH, WEAR, AS, OURS } = GUESTS, stuff = c => new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.5 }, c)), SM = smooth01, D = Math.PI / 180;
   const lathe = (P, n = 24) => new THREE.LatheGeometry(P.map(q => new THREE.Vector2(q[0], q[1])), n), slab = (w, h, d, x = 0, y = 0, z = 0) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return g; };
 

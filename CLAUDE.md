@@ -126,6 +126,16 @@ The stores:
 
 `TEST.nogate` and `TEST.noinside` leave the inside out.
 
+## The art in the streets
+
+Works of art stand where they stand in life: panels and glass at the stations, crosswalks, painted cabinets, benches, stone lions. Most of them belong to living artists, and the game is public. So ours have the same spot, size, kind, subject, material and colors, but the pose, the composition and every shape are our own. The test: lay ours over a photograph of the original, from the side everybody knows. If the outlines fall on each other, or the parts follow each other one by one, it's too close and stays out. A mirrored copy is a copy too. Plain things such as clocks, plinths and buildings may look like the real ones. There are no signatures, no emblems and no faces of real people. `CREDITS.md` names every work and its artist. Keep to that when you add one, unless the artist allows a copy.
+
+- `tools/rooms/props/art` makes them, in Node and Python, without Blender. Start with `HOWTO.md` there. Each work is one file in `works/<town>/`, and a second one paints its picture if it has one. `pack.js` puts a town together: it writes `src/data/art.json`, the packs `pic_art*` and the list in `CREDITS.md`, so don't edit those by hand.
+- `55_art` (`ART`) draws them, all of a town in one call and what is glass in a second one. Each work has three versions, for close by, across the street and far off. From a car one mostly sees the second, so look at that one too. Without its packs a town keeps the plain shapes of the map.
+- A work can take the place of a plain shape of the map (`was`), and what a car runs into moves along with it. New obstacles are `soft`: the player's car hits them, traffic doesn't know them and drives as before. People walk around what a work lists in `round`.
+- `40_halls` (`HALLS`): halls behind glass that one only looks into, such as the lobby on Bellevue Way.
+- `TEST.noart` leaves the art out.
+
 ## People
 
 Everybody is built on one real human body: the player's character, the people in the streets, and those in cars and trains. The body and its skin come from MakeHuman, which is free for any use (CC0). Hair, clothes, eyes and movement are code.
@@ -229,6 +239,8 @@ The gates that used to join the towns are gone, and so are `73_gate`, `19_tunnel
 - Outside the town files, names like `TRAF` and `OGRID` mean the town being played and change when the player goes to another one. Don't keep a copy. If you need to react to the change, add a function to `TOWN_HOOKS`. It gets the new town, the old one and `over`. With `over` the car is on the road between the two: everything has moved by `over.dx` and `over.dz`, and whatever is under way goes on. Without it the player was put down somewhere new, by the train, the story or the R key.
 - The game runs in sloppy mode. There is a `'use strict'` in the output, but it isn't the first statement, so it does nothing. Moving it to the top would change how the code runs.
 - x is mirrored on screen: +x is east, +z is north, units are meters. See the top of `10_core.js`.
+- Without WebGL 2 there are no rooms, and parts of `INTERIOR`, `GUESTS` and `HALL` are missing. A file that uses them at its top level has to ask first, or the whole script stops there and the game doesn't start.
+- three.js tells only its lit materials and `ShaderMaterial` where the camera is. If you add a shader that uses `cameraPosition` to a `MeshBasicMaterial` or a `PointsMaterial`, hand it over yourself (`EYE` in `38_mallinside.js`). Otherwise it is drawn for an eye in the middle of the world.
 - The `TEST.something` checks are debug switches read from `window.TEST`, which has to be set before the game script runs. Some comments mention `tools/run.sh`, which isn't in this project.
 - A page with `TEST` set builds only the town it starts in (`TEST.town`) and the next one when the car gets there. `TEST.warm` makes it build everything, as a player's page does, and `TEST.nogate` leaves the roads between the towns out.
 - For testing the look: `TEST.quality` (0 to 4) fixes the quality level, `TEST.bake` (0.25 or 0.5) makes smaller textures so the page loads faster, `TEST.plain` turns the picture effects off, and `TEST.eye` (`[x, y, z, lookX, lookY, lookZ, fov]`) puts the camera anywhere. With `TEST` set, the game doesn't adjust quality by itself.

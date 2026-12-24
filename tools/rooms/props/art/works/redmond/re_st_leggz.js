@@ -1,0 +1,3 @@
+// Five pictures like photographs, in porcelain enamel on the art posts at the east end of the station: a break dancer, three times side by side in the course of one move, glowing against dark warm ground. (Our own version: same place, size, kind, ground and light; the dancer is made up, his build, clothes and all fifteen poses are ours, see re_st_leggz.py.)
+const P = require('./works/redmond/_posts.js');
+work('re_st_leggz', { posts: [[545.7, -257.9, 283], [555.8, -261.7, 286], [564.9, -267.2, 288], [573.3, -274.1, 290], [579.0, -279.0, 290]], own: 1, title: 'Johnny Leggz', by: 'Ken Gonzales-Day, 2023', place: 'Downtown Redmond Station', round: P.LOW, plate: P.PLATE }, s => { P.post(s); s.picture({ part: 'p' + s.post, r: 0.13, c: P.WHITE }); P.face(s); });

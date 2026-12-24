@@ -38,12 +38,12 @@ TOWNS = ['kirkland', 'redmond', 'bellevue']
 SHARED = ['10_core', '11_unpack', '12_render', '13_skins', '14_surfaces', '16_decals', '17_walls', '18_solid', '15_towninfo', '15_links', '20_environment', '21_around', '36_houses', '36_square', '37_likeness', '37_twins', '37_places', '37_mall', '37_signs', '38_frontkit', '38_mallfront', '38_mallinside', '38_mallsigns', '38_mallguide', '42_facade', '43_flora', '44_carbody', '45_carparts', '46_police',
           '47_carkit', '48_carfleet', '49_human', '49_people', '49_avatar', '49_avatar_skin', '49_avatar_flesh', '49_avatar_cloth', '49_avatar_move', '49_avatar_body', '49_avatar_face', '49_avatar_head', '49_avatar_hair', '49_avatar_styles', '49_avatar_brows', '49_avatar_wear', '49_avatar_tops', '49_avatar_coats', '49_avatar_legs', '49_avatar_shoes', '49_avatar_extras', '49_avatar_looks', '49_avatar_work', '49_avatar_apron',
           '49_people_draw', '49_people_cast', '49_people_atelier',
-          '53_pack', '53_interior', '53_interior_art', '53_interior_prints', '53_interior_goods', '53_interior_store', '54_mallthings',
+          '53_pack', '53_interior', '53_interior_art', '53_interior_prints', '53_interior_goods', '53_interior_store', '54_mallthings', '55_art',
           '51_train', '60_car', '61_driver']
 
 # Wrapped together in makeTownInner(), which runs once for each town. It stops after each file (a `yield` goes between
 # them), so that the loading screen stays alive while the towns are built: see 74_towns.js.
-TOWN = ['22_towncore', '24_light', '26_trim', '29_ends', '30_ground', '40_square', '40_buildings', '41_fronts', '49_furniture', '49_sidewalk', '50_props', '32_meadow', '34_outskirts', '51_roofs', '52_railway',
+TOWN = ['22_towncore', '24_light', '26_trim', '29_ends', '30_ground', '40_square', '40_halls', '40_buildings', '41_fronts', '49_furniture', '49_sidewalk', '50_props', '32_meadow', '34_outskirts', '51_roofs', '52_railway',
         '55_towncoll', '56_wreck', '70_traffic', '72_townmap']
 
 # Runs once, after the towns' code.
@@ -70,7 +70,7 @@ def js(names, between='\n\n'):
 def check_lists():
     """A file that is in src/ but in no list would be left out without a word."""
     for folder, ext, listed in (('js', 'js', ['00_loaderror'] + SHARED + TOWN + GAME),
-                                ('css', 'css', CSS), ('data', 'json', TOWNS + ['mall', 'mall_things'])):
+                                ('css', 'css', CSS), ('data', 'json', TOWNS + ['mall', 'mall_things', 'art'])):
         stray = {p.stem for p in (SRC / folder).glob(f'*.{ext}')} - set(listed)
         if stray:
             sys.exit(f'build: in src/{folder} but not listed in tools/build.py: {", ".join(sorted(stray))}')
@@ -177,6 +177,16 @@ def told(p):
     return text
 
 
+def art():
+    """The works of art in the streets (src/data/art.json, written by tools/rooms/props/art/pack.js), as much of it as the game asks for (55_art.js): who made them is said in CREDITS.md. A town without its pack keeps the plain shapes of the map."""
+    p = SRC / 'data' / 'art.json'
+    if not p.exists():
+        return 'const ART_DATA = null;'
+    A = json.loads(p.read_text(encoding='utf-8')); there = [t for t in TOWNS if (SRC / 'data' / 'rooms' / f'pic_art_{t}.bin').exists()]
+    works = [{k: v for k, v in w.items() if k not in ('by', 'place')} for w in A['works'] if w['town'] in there]
+    return 'const ART_DATA = ' + json.dumps({'gone': {t: v for t, v in A['gone'].items() if t in there}, 'works': works}, ensure_ascii=False, separators=(',', ':')) + ';'
+
+
 def pack_head(p):
     """What a pack says about itself, before its numbers."""
     b = p.read_bytes()
@@ -233,6 +243,7 @@ def game():
         people_data(later=True),
         rooms(),
         mall(),
+        art(),
         '',
         '// ----- the town in play: its data, its 3D group, and the things the rest of the game uses from it (see tools/build.py)',
         f'let D = null, world = null, TOWN = null; let {names};',

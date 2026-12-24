@@ -16,7 +16,7 @@ BODY = [('bt_pump', 0.25, INK, 'Black sesame shampoo', 21), ('bt_pump', 0.25, WA
 
 
 def build(K):
-    cream = K.paint('#f1e6b4', 0.85); m = dict(K=K, T=At(K), f=P.fixtures(K), cream=cream, floor=K.mat('terrazzo', tint='#fffdf9', rough=0.8, size=0.5), green=K.paint('#93b873', 0.6), leaf=K.paint('#a9c98c', 0.5), tube=K.paint('#a8cf9b', 0.35), pink=K.paint('#eeb4bd', 0.42), rose=K.paint('#f3c9cc', 0.6), white=K.paint('#f6f4ee', 0.4), oak=K.mat('wood_oak', tint='#d8b98f', rough=0.95), led=K.glow('#fff2b8', 4.0), line=K.glow('#fffbe6', 6.0), dark=K.paint('#5b5148', 0.8))
+    cream = K.paint('#efc863', 0.85); m = dict(K=K, T=At(K), f=P.fixtures(K), cream=cream, floor=K.mat('terrazzo', tint='#fffdf9', rough=0.8, size=0.5), green=K.paint('#a3bf5f', 0.6), leaf=K.paint('#b3cd78', 0.5), tube=K.paint('#b2d27f', 0.35), pink=K.paint('#eeb4bd', 0.42), rose=K.paint('#f3c9cc', 0.6), white=K.paint('#f6f4ee', 0.4), oak=K.mat('wood_oak', tint='#d8b98f', rough=0.95), led=K.glow('#fff2b8', 4.0), line=K.glow('#fffbe6', 6.0), dark=K.paint('#5b5148', 0.8))
     for part in (shell, overhead, right, left, islands, drum, bins, desk): part(**m)
     ways(K); B.brighter(K, 0.95, 50, 4200); P.wear(K, 0.07); P.tidy(K)
     K.cam('a', (1.9, 0.5, 1.62), (-0.4, 9.0, 1.5), 19); K.cam('b', (3.1, 11.9, 1.62), (-1.6, 20.0, 1.5), 19); K.cam('c', (-2.7, 15.2, 1.62), (1.4, 6.5, 1.5), 19); K.cam('d', (-0.2, 6.9, 1.6), (4.3, 4.0, 1.45), 22); K.cam('e', (2.7, 9.6, 1.6), (-4.3, 7.0, 1.4), 20); K.cam('w', (-0.8, -4.2, 1.62), (0.4, 6.0, 1.7), 24); K.cam('f', (0.6, 15.9, 1.6), (-0.1, 20.4, 1.5), 22)
@@ -110,7 +110,7 @@ def left(K, T, green, leaf, pink, rose, white, line, led, tube, dark, **_):
 def islands(K, T, pink, white, dark, line, **_):      # two pink islands with round ends, a light under them, goods on steps
     top = K.paint('#f8e6e4', 0.12, coat=0.6); B.isle(K, 'isle_pink', 1.02, 3.1, 0.92, pink, top, 0.50, 0.09, dark, 0.012, 0.03, seams=0.62, glow=line, n=7)
     for n, (x, y) in enumerate(((-1.45, 4.55), (1.25, 5.15))):
-        K.put('isle_pink', x, y); A = At(K, x, y, 180, 0.92); B.step(A, 0.46, 2.3, 0, 0.13, pink, 0.06); B.step(A, 0.20, 2.0, 0.13, 0.12, pink, 0.05); M = (CARE, MAKE)[n]
+        K.put('isle_pink', x, y); B.skin(At(K, x, y), 'glow_foot', B.grow(B.rr(1.0, 3.08, 0.5, 7), -0.028), 0.004, 0.082, K.glow('#ffd27a', 4.0)); A = At(K, x, y, 180, 0.92); B.step(A, 0.46, 2.3, 0, 0.13, pink, 0.06); B.step(A, 0.20, 2.0, 0.13, 0.12, pink, 0.05); M = (CARE, MAKE)[n]
         for h in (90, 270):
             R = S.Rack(K, 'E%d%s' % (n, 'ab'[h > 180]), 'table', *D.to(x, y, h, -0.55), h, 1.0, 2.2, (x, y)); B.stock(K, D.to(x, y, h, -0.50, -1.15), h, 0.92, 2.3, [m for m in M if m[0] in ('box_up', 'tube_up', 'bt_slim', 'lip_tray', 'jar_low')], R, 0.09, (2, 3)); B.stock(K, D.to(x, y, h, -0.23, -1.05), h, 1.05, 2.1, [m for m in M if m[0] not in ('lip_tray', 'box_low')], R, 0.06, (1, 2)); R.done()
         for v, s in ((-1.25, 180), (1.25, 0)): K.put('mirror_table', x, y + v, 0.92, h=s, solid=False); K.mark('mirror', x, y + v + (-0.014 if s == 180 else 0.014), 1.22, s, w=0.22, hh=0.22, round=1)

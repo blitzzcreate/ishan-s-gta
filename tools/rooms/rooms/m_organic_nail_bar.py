@@ -9,7 +9,7 @@ LOOKS = [dict(id='nailbar', cap='#f7f5f1', script=dict(text='Organic\nNail Bar',
 
 
 def build(K):
-    m = dict(K=K, T=At(K), f=P.fixtures(K), floor=K.mat('wood_floor', tint='#8d857d', rough=0.9), wall=K.paint('#e4e1da', 0.8), gray=K.paint('#6f7075', 0.8), white=K.paint('#f6f5f2', 0.3, coat=0.2), steel=K.paint('#c9cbcc', 0.25, 1.0), old=[K.mat('wood_floor', tint=c) for c in ('#6d5a4c', '#8f7a68', '#4d423b', '#a8967f', '#7c6f66', '#5c4a40')], cube=K.mat('cloth', tint='#77787c'), led=K.glow('#fff4e4', 5.0), dark=K.paint('#3a3836', 0.7), tin=K.mat('tin_ceiling', tint='#d2d1cc'))
+    m = dict(K=K, T=At(K), f=P.fixtures(K), floor=K.mat('wood_floor', tint='#635f61', rough=0.9), wall=K.paint('#e4e1da', 0.8), gray=K.paint('#6f7075', 0.8), white=K.paint('#f6f5f2', 0.3, coat=0.2), steel=K.paint('#c9cbcc', 0.25, 1.0), old=[K.mat('wood_floor', tint=c) for c in ('#6d5a4c', '#8f7a68', '#4d423b', '#a8967f', '#7c6f66', '#5c4a40')], cube=K.mat('cloth', tint='#77787c'), led=K.glow('#fff4e4', 5.0), dark=K.paint('#3a3836', 0.7), tin=K.mat('tin_ceiling', tint='#d2d1cc'))
     for part in (shell, polish, tables, chairs, desk, window, overhead): part(**m)
     ways(K); B.brighter(K, 1.5, 60, 3800); P.wear(K, 0.10); P.tidy(K)
     K.cam('a', (0.0, 0.4, 1.6), (0.0, 9.0, 1.25), 19); K.cam('b', (0.9, 9.4, 1.6), (-1.6, 1.0, 1.2), 19); K.cam('c', (0.3, 3.0, 1.6), (-3.4, 5.4, 1.3), 22); K.cam('w', (0.0, -4.4, 1.6), (0.0, 5.0, 1.4), 24)

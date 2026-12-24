@@ -46,6 +46,9 @@ const renderer = new THREE.WebGLRenderer({ antialias: !HDR_OK || !!TEST.plain, p
 // Three numbers of 16 bits in the room of four (the colors of the big batches: slim) are told to the graphics card as four; no shader sees the last one. For three of them many cards have no format, and their driver then makes a copy of the whole batch
 // for every mesh that is cut out of it: gigabytes in a town. (three.js itself has to take them for three, else it reads the fourth as how solid something is)
 { const gl = renderer.getContext(), f = gl.vertexAttribPointer; gl.vertexAttribPointer = (i, n, type, norm, stride, at) => f.call(gl, i, n === 3 && type === gl.UNSIGNED_SHORT && stride === 8 ? 4 : n, type, norm, stride, at); }
+// Many stretches of one mesh in a single call (49_people_draw.js), where the browser can do that. A shader that asks at which of them it is (gl_DrawID) has to say so before anything else
+const MULTI = renderer.capabilities.isWebGL2 && !TEST.nolots && renderer.getContext().getExtension('WEBGL_multi_draw') || null;
+if (MULTI) { const gl = renderer.getContext(), f = gl.shaderSource; gl.shaderSource = (s, t) => f.call(gl, s, /\bgl_DrawID\b/.test(t) ? t.replace(/^\s*#version[^\n]*\n/, l => l + '#extension GL_ANGLE_multi_draw : require\n#define MANY_LOTS\n') : t); }
 let pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
 renderer.setPixelRatio(pixelRatio); renderer.setSize(innerWidth, innerHeight);
 renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.6;

@@ -136,7 +136,8 @@ if (HILL) ROADSIDE.part('hill', k => {
   function tree(x, z, y, kind, H, name) {
     let q = name ? F[name] : FLORA.pick(kind, x, z), w = H * (kind === 1 ? 0.94 + 0.22 * r() : 0.88 + 0.26 * r()); const g = FLORA.GREEN[kind], s = L.find(x, z, q0), a = s ? Math.abs(s.d) - edge(s.s) : 99; if (HILL.trail && HILL.trail(x, z, H)) return;      // (it would stand in the way of the trail: 88_ends.js)
     if (a < 14) { const e = s.d < 0 ? -1 : 1, room = a - 0.1 - (SIGNS[e].some(v => (s.s - v) * e > -52 && (s.s - v) * e < 2) ? 1.1 : 0); if (w * REACH[q.name] > room) { if (kind === 1 && !name) q = F.spire; w = Math.min(w, room / REACH[q.name]); H = Math.min(H, w * (kind === 1 ? 2.1 : 1.45)); } if (H < 2.2) return; }
-    (a > 13 ? far : near).push({ x, z, k: q, c: q.name === 'cherry' ? FLORA.tintOf(q, col(g[0])) : col(g[Math.floor(r() * g.length)]).clone().multiplyScalar(0.70 + 0.24 * r()), m: mtx(x, y - 0.2, z, r() * 6.283, w, H, w) }); under(x, z, kind === 1 ? H * 0.20 : H * 0.42, kind === 1 ? 0.55 : 0.42);
+    const gone = ART.beside(L, x, z, 0.8 + H * 0.16, 9);      // (in a work of art, or before it: it is counted, so that every other tree stays as it is, but not planted. 55_art.js)
+    (a > 13 ? far : near).push({ gone, x, z, k: q, c: q.name === 'cherry' ? FLORA.tintOf(q, col(g[0])) : col(g[Math.floor(r() * g.length)]).clone().multiplyScalar(0.70 + 0.24 * r()), m: mtx(x, y - 0.2, z, r() * 6.283, w, H, w) }); if (!gone) under(x, z, kind === 1 ? H * 0.20 : H * 0.42, kind === 1 ? 0.55 : 0.42);
   }
   function bush(x, z, y, name, w, h) { const T = { fern: [0x8aa05a, 0x7c9450, 0x94a862, 0x6f8a48], tuft: [0x6c6846, 0x59633c, 0x726c4c], shrub: [0x5f7d46, 0x6b8a4e, 0x54723f], bloom: [0x6f8c50, 0x7a9458] }[name]; low.push({ x, z, k: F[name], c: col(T[Math.floor(r() * T.length)]), m: mtx(x, y - 0.03, z, r() * 6.283, w, h, w) }); }
   HILL.tree = tree; HILL.bush = bush; HILL.busy = busy; HILL.wood = wood; HILL.plants = { near, far, low, shade };
@@ -531,7 +532,7 @@ if (HILL) ROADSIDE.part('hill', k => {
   const { near, far, low } = HILL.plants, K = HILL.kit, { DS } = HILL, o = { sq: k.sq, parent: k.G }, over = n => ({ polygonOffset: true, polygonOffsetFactor: -n, polygonOffsetUnits: -n * 2 }); 
   // The plants have squares of their own, small ones: so only the few close by are drawn leaf for leaf, and none that is out of view, but for the shadows of the trees by the road
   const see = new Squares(24, k.G), shade = new Squares(24, k.G), both = { add(meshes, ...o) { (meshes[0].castShadow ? shade : see).add(meshes, ...o); } };
-  FLORA.plant(near, both, k.G); FLORA.plant(far, both, k.G, true); FLORA.plant(low, both, k.G); both.due();
+  FLORA.plant(near.filter(q => !q.gone), both, k.G); FLORA.plant(far.filter(q => !q.gone), both, k.G, true); FLORA.plant(low, both, k.G); both.due();
   // (Seen from high above no tree is close by, and the flat pictures that stand for the far ones are made to be looked at from the side: then all of them are the simpler model)
   for (const S of see.sets) { if (S.far === 70) S.far = 105; if (S.near === 70) S.near = 105; }      // (the woods are looked at from closer by than what FLORA calls away)
   let above = false; const was = see.sets.map(S => [S.near, S.far]), high = { [FLORA.FULL]: -1e9, [FLORA.LOW]: -1e9, 105: 190, [FLORA.LITE]: 190 };      // (the distances where one gives way to the next: 43_flora.js)

@@ -5,7 +5,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent)); import larder as L, parts as P, stores as S
 from parts import At
 s, ROOM = L.store('sleep_number', h=4.0, seed=59, door=(-1.3, 1.3))
-LOOKS = [dict(id='own', lamps=0.85, suits=['sleep_number'], art1='photo_lake', art2='photo_pines')]
+LOOKS = [dict(id='own', lamps=0.65, suits=['sleep_number'], art1='photo_lake', art2='photo_pines')]
 WY, XL, XR, XB = 5.7, -8.625, 8.625, 11.505      # the wall one looks at from the way in; the walls left and right, and the right one behind the corner, where the store grows wider
 
 

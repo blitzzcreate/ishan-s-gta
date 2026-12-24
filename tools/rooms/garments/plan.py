@@ -49,9 +49,9 @@ THICK = dict(rods=0.45, hanging=0.62, ledges=0.32, slat=0.40, shelves=0.36, bare
 OAK = 'wood_oak#d2b48c'
 
 
-def make(id, deep, left=(), right=(), back=(), rear='c3 d', mid='', ceil=('cans', 330, 3300), h=None, way=3.0, at=0.0, x0=None, x1=None, gate=None, seed=None, more=None, hall=70, desk='wood', deskw=3.0, cab=1.26, pitch=2.45, name=1.8, word='women', shelf_n=(), band=None, rear_h=None, first=None,
+def make(id, deep, left=(), right=(), back=(), rear='c3 d', mid='', ceil=('cans', 330, 3300), h=None, way=3.0, at=0.0, x0=None, x1=None, gate=None, cut=False, seed=None, more=None, hall=70, desk='wood', deskw=3.0, cab=1.26, pitch=2.45, name=1.8, word='women', shelf_n=(), band=None, rear_h=None, first=None,
          wall='#f1ede5~0.86', wall2='#e6dfd2~0.86', top='#f3f1ec~0.9', floor='wood_floor#e6d3b6~0.5', wood=OAK, panel='#8d7b66~0.6', metal='#1d1e20~0.4~0.7', stone='#e4ddd0~0.6', cloth='linen#cdbfa6', skirt=None, seat='#e9e4da', ink='#2b2622', paper='#f3efe6', dolls=True):
-    ROOM = G.room(id, deep, h=h, seed=seed or sum(map(ord, id)), way=way, at=at, x0=x0, x1=x1, gate=gate); plain = lambda s: s if s[0] == '#' and '~' not in s else '#' + s.split('#')[1].split('~')[0]
+    ROOM = G.room(id, deep, h=h, seed=seed or sum(map(ord, id)), way=way, at=at, x0=x0, x1=x1, gate=gate, cut=cut); plain = lambda s: s if s[0] == '#' and '~' not in s else '#' + s.split('#')[1].split('~')[0]
     LOOKS = [dict(id='house', wood=surface_look(wood), metal=plain(metal), tile=plain(stone), seat=seat, cloth=plain(cloth), stock=word, nameInk=ink, nameBack=paper)]
 
     def build(K):

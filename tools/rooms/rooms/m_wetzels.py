@@ -17,8 +17,8 @@ def build(K):
     C.put_warmer(A, -2.35, 0.36, 1.05, M, 0.92, lm=260); C.put_warmer(A, -1.38, 0.36, 1.05, M, 0.92, lm=260); C.guard(K, [[-0.80, Y], [0.95, Y]], M, 1.05, 1.46, out=0.05, every=0.9)
     if D.have('pastry_pretzel'):
         for a0 in (-2.35, -1.38):
-            for s, n in ((0.05, 4), (0.30, 4)): [A.put('pastry_pretzel' if a0 < -2 or s > 0.2 or not D.have('pastry_dog') else 'pastry_dog', a0 - 0.33 + 0.22 * i, 0.36, 1.05 + s + 0.014, 180 + (i * 37) % 11, solid=False, tilt=(18, 0)) for i in range(n)]
-    C.tray(A, -0.74, 0.04, 0.12, 0.56, 1.05, M.steel); C.tray(A, 0.10, 0.88, 0.12, 0.56, 1.05, M.steel); C.rows(A, 'pastry_pretzel' if D.have('pastry_pretzel') else 'pastry_bagel', -0.70, 0.0, 0.34, 1.058, 4, deep=2, step=0.20, turn=14); C.rows(A, 'pastry_dog' if D.have('pastry_dog') else 'pastry_donut', 0.14, 0.84, 0.34, 1.058, 5, deep=2, step=0.20, h=90, turn=8)
+            for s in (0.05, 0.30): dogs = a0 > -2 and s < 0.2 and D.have('pastry_dog'); [A.put('pastry_dog' if dogs else 'pastry_pretzel', a0 - 0.34 + 0.17 * i, 0.24 + 0.075 * j, 1.05 + s + 0.002, 180 + (i * 37 + j * 5) % 9, solid=False) if dogs else A.put('pastry_pretzel', a0 - 0.36 + 0.144 * i, 0.27 + 0.15 * j, 1.05 + s + 0.014, 180 + (i * 37 + j * 5) % 11, solid=False, tilt=(18, 0)) for j in range(4 if dogs else 2) for i in range(5 if dogs else 6)]      # (full from side to side, two rows leaning one before the other)
+    C.tray(A, -0.74, 0.04, 0.12, 0.56, 1.05, M.steel); C.tray(A, 0.10, 0.88, 0.12, 0.56, 1.05, M.steel); C.rows(A, 'pastry_pretzel' if D.have('pastry_pretzel') else 'pastry_bagel', -0.71, 0.01, 0.34, 1.058, 5, deep=3, step=0.137, turn=9); C.rows(A, 'pastry_dog' if D.have('pastry_dog') else 'pastry_donut', 0.12, 0.86, 0.34, 1.058, 8, deep=3, step=0.14, h=90, turn=6)
     for n, a, b, h in (('till_shop', 1.45, 0.44, 0), ('card_reader', 1.22, 0.16, 190), ('tip_jar', 1.02, 0.62, 180), ('napkin_dispenser', 1.95, 0.40, 180), ('straws', 2.20, 0.34, 180), ('squeeze_row', 2.30, 0.56, 180)): A.put(n, a, b, 1.05, h, solid=False)
     [D.have('food_bites') and A.put('food_bites', 1.00 + 0.10 * i, 0.22 + 0.07 * (i % 2), 1.05, solid=False) for i in range(1)]
 

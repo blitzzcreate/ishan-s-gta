@@ -12,8 +12,8 @@ CARE = [('jar_low', 0.25, SPA, 'Body scrub', 38), ('bt_pump', 0.25, SPA, 'Body l
 
 
 def build(K):
-    m = dict(K=K, T=At(K), f=P.fixtures(K), floor=K.mat('wood_floor', tint='#8f8a86', rough=0.9), cream=K.paint('#f0e7d2', 0.8), slate=K.paint('#2f5663', 0.8), white=K.paint('#f7f4ec', 0.4), silver=K.paint('#cfd2d3', 0.2, 1.0), led=K.glow('#fff6e8', 5.0), dark=K.paint('#4a443c', 0.7), red=K.mat('wood_oak', tint='#7a2f2a'), milk=K.glow('#dff0ee', 0.9), black=K.paint('#1b1c1e', 0.4))
-    for part in (shell, desk, ladders, cupboard, glassed, doors, overhead): part(**m)
+    m = dict(K=K, T=At(K), f=P.fixtures(K), floor=K.mat('wood_floor', tint='#5a564d', rough=0.9), cream=K.paint('#f0e7d2', 0.8), slate=K.paint('#2f5663', 0.8), white=K.paint('#f7f4ec', 0.4), silver=K.paint('#cfd2d3', 0.2, 1.0), led=K.glow('#fff6e8', 5.0), dark=K.paint('#4a443c', 0.7), red=K.mat('wood_oak', tint='#7a2f2a'), milk=K.glow('#dff0ee', 0.9), black=K.paint('#1b1c1e', 0.4))
+    for part in (shell, desk, ladders, cupboard, glassed, lounge, doors, overhead): part(**m)
     ways(K); B.brighter(K, 1.7, 60, 3400); P.wear(K, 0.08); P.tidy(K)
     K.cam('a', (1.1, 0.4, 1.6), (-0.6, 8.0, 1.3), 18); K.cam('b', (-6.0, 4.9, 1.6), (3.0, 4.6, 1.3), 18); K.cam('c', (2.4, 7.6, 1.6), (-5.0, 1.6, 1.3), 18); K.cam('d', (3.4, 0.5, 1.6), (6.0, 2.7, 1.2), 20); K.cam('w', (-3.4, -5.6, 1.6), (0.6, 5.0, 1.4), 23)
 
@@ -57,6 +57,14 @@ def glassed(K, white, milk, silver, black, cream, **_):      # behind the right 
     A = At(K, 0, YG); A.quad('milk', [(XG + 0.02, -0.02, 0.10), (W - 0.02, -0.02, 0.10), (W - 0.02, -0.02, 2.75), (XG + 0.02, -0.02, 2.75)], milk); [A.box('bar', x - 0.025, -0.05, 0, x + 0.025, -0.021, 2.80, white, 0.002, 2) for x in [XG + 0.03 + i * (W - XG - 0.06) / 4 for i in range(5)]]; [A.box('bar', XG, -0.05, z, W, -0.021, z + 0.05, white, 0.002, 0) for z in (0.05, 2.75)]
     B_ = At(K, 5.05, 2.35); L = Z.cubes(B_, -1.05, 1.05, 0.06, 1.30, 5, 3, 0.34, white, cream); [B.stock(K, (5.05 + a0, 2.35 - 0.32), 0, z, a1 - a0, CARE[:4] + CARE[5:], None, 0.06, (1, 1), (0.03, 0.08)) for a0, a1, z in L]; B_.box('screen', -0.52, -0.22, 1.42, 0.52, -0.18, 2.02, black, 0.004); B_.box('foot', -0.12, -0.28, 1.31, 0.12, -0.10, 1.42, black, 0.002); B.sign(B_, 'tv1', 0, 1.72, 0.98, 0.55, -0.222, 1.0)
     K.put('plant_monstera', 6.25, 1.05, h=40); K.put('armchair', 4.05, 1.15, h=110); K.mark('seat', 4.05, 1.15, 0.44, 110, sort='sofa', role='client', at=[3.30, 0.75])
+
+
+def lounge(K, T, white, slate, **_):      # the middle: a white table of two boards with what the house sells, two armchairs with a small table to wait in, a blue mat before the desk, a tall plant
+    x, y, a, b, h = -0.45, 5.72, 0.85, 0.40, 0.78; A = At(K, x, y); A.box('top', -a, -b, h - 0.035, a, b, h, white, 0.003); A.box('low', -a + 0.05, -b + 0.05, 0.24, a - 0.05, b - 0.05, 0.265, white, 0.002); [A.box('leg', u - 0.025, v - 0.025, 0, u + 0.025, v + 0.025, h - 0.035, white, 0.002, 2) for u in (-a + 0.04, a - 0.04) for v in (-b + 0.04, b - 0.04)]; A.box('step', -0.42, -0.15, h, 0.42, 0.15, h + 0.12, white, 0.003, 0); K.block(x - a, y - b, x + a, y + b, h)
+    for n, g in enumerate((0, 180)): R = S.Rack(K, 'T%d' % n, 'table', *D.to(x, y, g, -b - 0.36), g, h + 0.2, 1.5); B.stock(K, D.to(x, y, g, -b + 0.03, -a + 0.04), g, h, 2 * a - 0.08, CARE, R, 0.06, (1, 2), (0.02, 0.10)); R.done()
+    K.put('vase_hydrangea', x, y, h + 0.12, h=20, solid=False, s=0.8); [K.put('candles_three' if i % 2 else 'candle_big', x + u, y, h + 0.12, solid=False, s=0.8, **({} if i % 2 else dict(tint='#f3ead8'))) for i, u in enumerate((-0.31, 0.32))]; [K.put('towels', x + u, y + v, 0.265, h=q, solid=False, tint=c) for u, v, q, c in ((-0.58, 0.02, 0, '#ffffff'), (-0.14, -0.03, 4, '#c9d8e4'), (0.32, 0.02, 356, '#ffffff'), (0.62, -0.04, 90, '#5b7fa6'))]
+    for u, g, to in ((-4.25, 90, [-3.80, 5.52]), (-2.60, 270, [-3.02, 5.42])): K.put('armchair', u, 6.20, h=g); K.mark('seat', u, 6.20, 0.44, g, sort='sofa', role='client', at=to)
+    K.put('table_side', -3.42, 6.50); K.put('candle_big', -3.42, 6.50, 0.5, solid=False, tint='#c9d8e4'); K.put('plant_ficus', -6.40, 4.85, h=70); K.put('rug_blue', -1.30, 2.45, 0.001, h=8, solid=False, s=0.55)
 
 
 def doors(K, f, white, silver, **_): R = At(K, 0, DEEP); [(P.door(R, x - 0.45, x + 0.45, 2.15, white, silver, white), P.casing(R, x - 0.45, x + 0.45, 2.15, white)) for x in (-5.7, -3.9, 1.95)]; P.exit_sign(R, f, 1.95, 2.5)

@@ -146,11 +146,11 @@ def gain(K, f):      # all lamps hung so far so many times as bright: the number
         if hasattr(getattr(o, 'data', None), 'energy'): o.data.energy = o.data.energy * f
 
 HALL = dict(over=900, inside=70, k=3800)      # the light of the hall as a store gets it through its open front: lumens for each meter of a front with a counter in it (one sees the face of the counter by it), and for each square meter of an opening one walks through
-def hall(K, x0, x1): hall_at(K, (x0, 0.0), (x1, 0.0))
-def hall_at(K, p, q):      # the side that is open from p to q as one stands before it
+def hall(K, x0, x1, k=None): hall_at(K, (x0, 0.0), (x1, 0.0), k)
+def hall_at(K, p, q, k=None):      # the side that is open from p to q as one stands before it. k: the color of its light, if a store is so golden that the hall's own would look blue on its floor
     l = far(p, q); u = ((q[0] - p[0]) / l, (q[1] - p[1]) / l); m = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2); wide = abs(u[0]) > 0.7
-    if K.front.get('counter'): K.lamp('panel', m[0] + u[1] * 1.3, m[1] - u[0] * 1.3, 3.7, lm=HALL['over'] * l, k=HALL['k'], w=l * 0.95 if wide else 1.1, d=1.1 if wide else l * 0.95, aim=(m[0] - u[1] * 0.35, m[1] + u[0] * 0.35, 0.8))
-    else: h = min(2.8, K.front['head'] - 0.1); K.lamp('panel', m[0] + u[1] * 0.02, m[1] - u[0] * 0.02, 0.08 + h / 2, lm=HALL['inside'] * l * h, k=HALL['k'], w=l * 0.97, d=h, aim=(m[0] - u[1], m[1] + u[0], 0.08 + h / 2))
+    if K.front.get('counter'): K.lamp('panel', m[0] + u[1] * 1.3, m[1] - u[0] * 1.3, 3.7, lm=HALL['over'] * l, k=k or HALL['k'], w=l * 0.95 if wide else 1.1, d=1.1 if wide else l * 0.95, aim=(m[0] - u[1] * 0.35, m[1] + u[0] * 0.35, 0.8))
+    else: h = min(2.8, K.front['head'] - 0.1); K.lamp('panel', m[0] + u[1] * 0.02, m[1] - u[0] * 0.02, 0.08 + h / 2, lm=HALL['inside'] * l * h, k=k or HALL['k'], w=l * 0.97, d=h, aim=(m[0] - u[1], m[1] + u[0], 0.08 + h / 2))
 
 def grid(x0, x1, y0, y1, nx, ny): return [(x0 + (x1 - x0) * (i + 0.5) / nx, y0 + (y1 - y0) * (j + 0.5) / ny) for i in range(nx) for j in range(ny)]
 

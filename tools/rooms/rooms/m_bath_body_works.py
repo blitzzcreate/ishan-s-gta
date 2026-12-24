@@ -19,7 +19,7 @@ def wax(c): return [('candle_big', 0.33, c, 'Candle, three wicks', 27), ('candle
 
 
 def build(K):
-    m = dict(K=K, T=At(K), f=P.fixtures(K), floor=K.mat('wood_floor', tint='#d6ad7c', rough=0.9), wall=K.paint('#f1ede5', 0.8), white=K.paint('#f7f5f0', 0.35), oak=K.mat('wood_oak', tint='#c79a66'), brown=K.mat('wood_oak', tint='#5a4030'), led=K.glow('#fff5e6', 5.0), dark=K.paint('#4a4038', 0.8), steel=K.paint('#bfc2c4', 0.28, 1.0), navy=K.paint('#26355c', 0.4), back=K.paint('#fbf9f4', 0.5))
+    m = dict(K=K, T=At(K), f=P.fixtures(K), floor=K.mat('wood_floor', tint='#efb272', rough=0.9), wall=K.paint('#f1ede5', 0.8), white=K.paint('#f7f5f0', 0.35), oak=K.mat('wood_oak', tint='#c79a66'), brown=K.mat('wood_oak', tint='#5a4030'), led=K.glow('#fff5e6', 5.0), dark=K.paint('#4a4038', 0.8), steel=K.paint('#bfc2c4', 0.28, 1.0), navy=K.paint('#26355c', 0.4), back=K.paint('#fbf9f4', 0.5))
     for part in (shell, walls, chests, basin, desk, overhead): part(**m)
     ways(K); B.brighter(K, 1.2, 90, 3050); P.wear(K, 0.10); P.tidy(K)
     K.cam('a', (-0.8, 0.5, 1.62), (0.4, 9.0, 1.25), 19); K.cam('b', (2.0, 3.0, 1.62), (-3.4, 11.0, 1.3), 20); K.cam('c', (-2.6, 14.4, 1.62), (2.0, 4.0, 1.3), 19); K.cam('d', (-1.3, 8.2, 1.6), (4.5, 8.8, 1.4), 22); K.cam('e', (1.7, 7.2, 1.58), (0.0, 9.6, 0.95), 26); K.cam('f', (0.3, 12.2, 1.6), (0.2, 18.6, 1.5), 21); K.cam('w', (-1.4, -4.0, 1.62), (0.6, 6.0, 1.4), 24)
@@ -67,7 +67,7 @@ def chests(K, T, white, oak, dark, led, **_):      # a low chest of oak before a
         c = SCENT[(n * 3) % 8]; M = (wash, wax, body, wax, wash)[n](c + SCENT[(n * 3 + 1) % 8][:2])
         if n == 0:      # the one by the way in: two low chests before two high ones, on both long sides
             for s in (-1, 1): K.put('chest_high', x + s * 0.83, y, h=180); K.put('chest_oak', x + s * 0.83, y - 0.60, h=180); K.put('riser_white', x + s * 0.83, y + 0.02, 0.86, h=180, s=1.0, solid=False)
-            A = At(K, x, y + 0.03, 180, 0.86); A.box('board', -0.95, -0.012, 0.0, 0.95, 0.012, 0.98, white, 0.004); [A.at(0, s * 0.0135 * -1, 180 if s > 0 else 0).pic('art1', 0, 0.50, 1.86, 0.92, 0) for s in (1, -1)]; R = S.Rack(K, 'T0', 'table', x, y - 0.93, 0, 0.8, 2.6, (x, y - 0.4)); RR = S.Rack(K, 'T1', 'table', x, y + 0.36, 180, 0.9, 2.6, (x, y))
+            A = At(K, x, y + 0.03, 180, 0.86); A.box('board', -0.95, -0.012, 0.0, 0.95, 0.012, 0.98, white, 0.004); [A.at(0, s * 0.0155 * -1, 180 if s > 0 else 0).pic('art1', 0, 0.50, 1.86, 0.92, 0) for s in (1, -1)]; R = S.Rack(K, 'T0', 'table', x, y - 0.93, 0, 0.8, 2.6, (x, y - 0.4)); RR = S.Rack(K, 'T1', 'table', x, y + 0.36, 180, 0.9, 2.6, (x, y))
             for s in (-1, 1): load(x + s * 0.83, y - 0.60, 0, 0.55, 1.5, 0.14, body(HILL) + wax(HILL)[:1], R); load(x + s * 0.83, y, 0, 0.86, 1.5, 0.24, wash(HILL) + wax(HILL), R); load(x + s * 0.83, y + 0.02, 0, 0.99, 1.24, 0.10, wax(HILL[:3]), R); load(x + s * 0.83, y, 180, 0.86, 1.5, 0.24, body(HILL), RR); load(x + s * 0.83, y + 0.02, 180, 0.99, 1.24, 0.10, wash(HILL[1:]), RR)
             R.done(); RR.done(); continue
         for i in range(4):      # two by two white cubes, or oak ones
@@ -77,7 +77,7 @@ def chests(K, T, white, oak, dark, led, **_):      # a low chest of oak before a
         K.put('card_stand', x - 0.55, y - 0.81 - 0.27, 0.90, h=180, solid=False)
     def easel(A): A.box('foot', -0.24, -0.16, 0, 0.24, 0.16, 0.02, white, 0.003); A.box('box', -0.22, -0.05, 0.02, 0.22, 0.05, 1.22, white, 0.004)
     P.own(K, 'sign_box', easel, solid=[[-0.24, -0.16, 0.24, 0.16, 1.2]])
-    for x, y in ((3.25, 2.35),): K.put('sign_box', x, y, h=180); A = At(K, x, y - 0.0505); A.pic('art1', 0, 0.86, 0.40, 0.62, 0); B.sign(A, 'deal', 0, 0.36, 0.40, 0.34, 0)
+    for x, y in ((3.25, 2.35),): K.put('sign_box', x, y, h=180); A = At(K, x, y - 0.0505); A.pic('art1', 0, 0.86, 0.40, 0.62, -0.003); B.sign(A, 'deal', 0, 0.36, 0.40, 0.34, 0)
 
 
 def basin(K, T, white, steel, oak, navy, **_):      # an island in gingham tiles with a white basin and a tall tap, soaps to try round it

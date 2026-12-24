@@ -5,13 +5,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent)); import larder as L, parts as P, stores as S
 from parts import At
 s, ROOM = L.store('laderach', h=3.7, seed=43, gate=(1, 2.43, 3.0))
-LOOKS = [dict(id='own', lamps=0.85, suits=['laderach'], nameInk='#241812', letters=1)]
+LOOKS = [dict(id='own', lamps=0.7, suits=['laderach'], nameInk='#241812', letters=1)]
 CY, CD, C0, C1 = 2.75, 0.78, -2.3, 1.72      # the counter: its front, how deep it is, from where to where
 
 
 def build(K):
     w, d, h = s['w'] / 2, K.d, K.h; f = P.fixtures(K); T = At(K); G = s['gate']; g = ((G['a'][0] + G['b'][0]) / 2, (G['a'][1] + G['b'][1]) / 2)
-    m = dict(K=K, T=T, f=f, w=w, d=d, h=h, r=K.rnd, floor=K.mat('wood_oak', tint='#d3b28c', rough=0.9), wall=K.paint('#cdbfb1', 0.8), black=K.paint('#141416', 0.7), dark=K.mat('wood_walnut', tint='#7a4f3a'), white=K.paint('#f1eeea', 0.4), clay=K.paint('#b07f68', 0.55), top=K.mat('marble_dark'), stone=K.paint('#e9e2d8', 0.6), iron=K.paint('#1a1a1c', 0.45, 0.5), line=K.glow('#ffe6c4', 6.0), pic=K.glow('#eef1fb', 1.7), choc=K.paint('#241009', 0.30, coat=0.4), milk=K.paint('#5c3018', 0.32, coat=0.3))
+    m = dict(K=K, T=T, f=f, w=w, d=d, h=h, r=K.rnd, floor=K.mat('wood_floor', tint='#a78563', rough=0.9), wall=K.paint('#cdbfb1', 0.8), black=K.paint('#141416', 0.7), dark=K.mat('wood_walnut', tint='#7a4f3a'), white=K.paint('#f1eeea', 0.4), clay=K.paint('#b07f68', 0.55), top=K.mat('marble_dark'), stone=K.paint('#e9e2d8', 0.6), iron=K.paint('#1a1a1c', 0.45, 0.5), line=K.glow('#ffe6c4', 6.0), pic=K.glow('#eef1fb', 1.7), choc=K.paint('#241009', 0.30, coat=0.4), milk=K.paint('#5c3018', 0.32, coat=0.3))
     for part in (shell, counter, behind, shelves, lamps): part(**m)
     L.ways(K, [g, (3.2, 2.9), (3.3, 4.6), (7.9, 4.75), (8.6, 4.9)], [(3.2, 2.9), (0.2, 1.85), (-1.7, 1.85)], staff=[(3.3, 4.6), (1.6, 4.35), (-2.0, 4.35)]); L.about(K, (4.9, 4.55, 20), (2.5, 1.6, 300)); P.tidy(K); P.wear(K, much=0.07)
     K.cam('a', (3.9, 1.75, 1.60), (0.6, 5.4, 1.25), 17); K.cam('b', (4.0, 2.2, 1.60), (6.6, 6.1, 1.2), 18); K.cam('c', (0.2, 0.9, 1.60), (-0.6, 5.0, 1.2), 18); K.cam('d', (8.8, 4.6, 1.60), (0.2, 3.4, 1.2), 18)

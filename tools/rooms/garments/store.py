@@ -29,10 +29,11 @@ def ground(K, color, rough=0.5, slot='floor', kinds=('concrete_floor', 'linoleum
         if max(t) <= 1.04 or n == kinds[-1]: return K.mat(n, tint='#' + ''.join('%02x' % round(255 * (1.055 * min(1, v) ** (1 / 2.4) - 0.055)) for v in t), rough=round(0.33 * rough / me.get('rough', 0.33), 3), slot=slot)
 
 
-def room(id, deep, h=None, seed=1, way=3.0, at=0.0, x0=None, x1=None, gate=None, **more):      # ROOM of a store as the plan of the mall has it (stores.py), as far back as `deep`: open toward the hall, the way in `way` wide, its middle at `at`. No daylight: what the hall sends in comes from shell()
+def room(id, deep, h=None, seed=1, way=3.0, at=0.0, x0=None, x1=None, gate=None, cut=False, **more):      # ROOM of a store as the plan of the mall has it (stores.py), as far back as `deep`: open toward the hall, the way in `way` wide, its middle at `at`. No daylight: what the hall sends in comes from shell()
     # x0, x1: a store that spreads behind its neighbors ends there. What it has on this side of its main front is left out
     # gate: (how far its middle is from the left end as seen from the hall, how wide): the way in stands in the corner that is cut off, not in the main front
-    Q = M.store(id, deep); L = [(p, i in Q['opened']) for i, p in enumerate(Q['P'])]; n = len(L); seen = [p[0] for i in Q['opened'] for p in (Q['P'][i], Q['P'][(i + 1) % n]) if Q['P'][i][1] > -0.6 or Q['P'][(i + 1) % n][1] > -0.6] + [v + s for v, s in zip(Q['front']['glass'], (-0.2, 0.2))]
+    # cut: its front turns the corner by a step or two only; the rest of that side is wall (stores.py)
+    Q = M.store(id, deep, cut=cut); L = [(p, i in Q['opened']) for i, p in enumerate(Q['P'])]; n = len(L); seen = [p[0] for i in Q['opened'] for p in (Q['P'][i], Q['P'][(i + 1) % n]) if Q['P'][i][1] > -0.6 or Q['P'][(i + 1) % n][1] > -0.6] + [v + s for v, s in zip(Q['front']['glass'], (-0.2, 0.2))]
     if x0 is None and min(p[0] for p, _ in L) < min(seen) - 0.4: x0 = round(min(seen), 2)      # (what lies behind its neighbors to the left or right, no pane looks into)
     if x1 is None and max(p[0] for p, _ in L) > max(seen) + 0.4: x1 = round(max(seen), 2)
     for ax, lim, up in ((0, x0, 1), (0, x1, -1), (1, 0.0 if min(q[1] for q in Q['P']) < -1 else None, 1)):

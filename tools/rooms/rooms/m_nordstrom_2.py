@@ -5,7 +5,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from garments import store as G
 ROOM = G.room('nordstrom', 22.0, h=4.00, seed=102, way=7.0, x0=-14.0, x1=14.0)
-ROOM['front'].update(glass=[-11.2, 11.2])      # (as on level 1: no wider than the narrower one of its two entrances)
+ROOM['front'].update(glass=[-13.5, 9.3])      # (just as wide as the narrower one of its two entrances: that one lies 2.1 m to the left of the room's middle, so that its doors stand over those of level 1)
 LOOKS = [dict(id='house', wood='#2a2320', metal='#161618', tile='#f3f1ec', seat='#f3f1ec', cloth='#d9d4c9', stock='women', nameInk='#3a3029', nameBack='#f3f1ec')]
 
 

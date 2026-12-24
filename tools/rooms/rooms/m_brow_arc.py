@@ -12,7 +12,7 @@ PINK = ['#f29ab0', '#f7c6d0', '#ffffff', '#e8607e', '#fbe6e6', '#d9c3b0']
 
 
 def build(K):
-    m = dict(K=K, T=At(K), f=P.fixtures(K), floor=K.mat('wood_floor', tint='#c78f62', rough=0.85), wall=K.mat('planks_white', tint='#f6f3ec'), plain=K.paint('#f4f1ea', 0.8), white=K.paint('#f8f7f3', 0.35), black=K.paint('#1b1b1d', 0.45), cloth=K.mat('velvet', tint='#26262a'), led=K.glow('#fff6e8', 5.0), dark=K.paint('#3a332c', 0.7))
+    m = dict(K=K, T=At(K), f=P.fixtures(K), floor=K.mat('wood_floor', tint='#d49465', rough=0.85), wall=K.mat('planks_white', tint='#f6f3ec'), plain=K.paint('#f4f1ea', 0.8), white=K.paint('#f8f7f3', 0.35), black=K.paint('#1b1b1d', 0.45), cloth=K.mat('velvet', tint='#26262a'), led=K.glow('#fff6e8', 5.0), dark=K.paint('#3a332c', 0.7))
     for part in (shell, places, desk, waiting, windows, overhead): part(**m)
     ways(K); B.brighter(K, 1.2, 60, 3800); P.wear(K, 0.10); P.tidy(K)
     K.cam('a', (0.0, 0.4, 1.6), (0.6, 7.0, 1.3), 18); K.cam('b', (-6.6, 1.0, 1.6), (1.6, 6.0, 1.2), 18); K.cam('c', (1.4, 7.0, 1.6), (-5.0, 2.0, 1.2), 18); K.cam('d', (2.0, 0.9, 1.6), (6.4, 2.4, 1.2), 20); K.cam('w', (0.0, -5.4, 1.6), (0.0, 4.0, 1.4), 22)

@@ -15,7 +15,7 @@ MEN = [('tube_up', 0.26, ['#24407a', '#1c1c1e', '#f6f5f0'], 'Shave cream', 26), 
 
 
 def build(K):
-    m = dict(K=K, T=At(K), f=P.fixtures(K), floor=K.mat('wood_floor', tint='#a5673a', rough=0.85), wall=K.paint('#f3f0ea', 0.8), white=K.paint('#f6f5f1', 0.4), black=K.paint('#17171a', 0.4), oak=K.mat('wood_oak', tint='#b98350'), brick=K.mat('brick', tint='#c98a76'), chrome=K.paint('#d3d5d6', 0.12, 1.0), steel=K.mat('steel_brushed', tint='#d5d7d8'), led=K.glow('#fff4e4', 5.0), dark=K.paint('#2a2725', 0.7), rubber=K.paint('#1a1a1a', 0.85), maroon=K.paint('#a3264f', 0.18, coat=0.7))
+    m = dict(K=K, T=At(K), f=P.fixtures(K), floor=K.mat('wood_floor', tint='#955936', rough=0.85), wall=K.paint('#f3f0ea', 0.8), white=K.paint('#f6f5f1', 0.4), black=K.paint('#17171a', 0.4), oak=K.mat('wood_oak', tint='#b98350'), brick=K.mat('brick', tint='#c98a76'), chrome=K.paint('#d3d5d6', 0.12, 1.0), steel=K.mat('steel_brushed', tint='#d5d7d8'), led=K.glow('#fff4e4', 5.0), dark=K.paint('#2a2725', 0.7), rubber=K.paint('#1a1a1a', 0.85), maroon=K.paint('#a3264f', 0.18, coat=0.7))
     for part in (shell, shelves, table, colors, cycle, overhead): part(**m)
     ways(K); B.brighter(K, 0.58, 40, 3500); P.wear(K, 0.12); P.tidy(K)
     K.cam('a', (-2.0, 0.35, 1.6), (0.6, 3.8, 1.35), 18); K.cam('b', (3.4, 3.2, 1.6), (-2.6, 1.6, 1.25), 18); K.cam('c', (-3.3, 3.2, 1.6), (3.0, 1.5, 1.25), 18); K.cam('w', (-2.4, -3.4, 1.6), (0.2, 3.0, 1.45), 22); K.cam('m', (1.9, 2.8, 1.35), (0.35, 0.8, 0.6), 24)

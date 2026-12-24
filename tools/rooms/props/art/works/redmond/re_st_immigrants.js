@@ -1,0 +1,3 @@
+// People side by side, calm, drawn in fine pencil and thin watercolor on strong flat grounds under a net of gray lines; porcelain enamel on the art posts of the east plaza. (Our own version: same place, size, manner, grounds and net; all twelve people are made up, their faces, ages, clothes, groups and gestures are ours, see re_st_immigrants.py.)
+const P = require('./works/redmond/_posts.js');
+work('re_st_immigrants', { posts: [[461.2, -225.0, 288], [472.2, -228.9, 288], [483.7, -233.2, 288], [493.4, -236.7, 288], [503.3, -240.3, 288]], own: 1, title: 'We Are All Immigrants', by: 'Malayka Gormally, 2024', place: 'Downtown Redmond Station', round: P.LOW, plate: P.PLATE }, s => { P.post(s); s.picture({ part: 'p' + s.post, r: 0.15, c: P.WHITE }); P.face(s); });

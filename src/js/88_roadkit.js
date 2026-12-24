@@ -250,16 +250,17 @@ const ROADKIT = (() => {
   // ----------------------------------------------------------------------------- reflectors
   // Nothing by day; in the light of the player's headlamps they shine, all along the road. facing: which way it looks (degrees; the light has to come from there), color: 'white', 'yellow' or 'red'; both: it looks the other way too
   function eye(k, x, y, z, facing, color = 'white', both = false) { kit(k).eyes.push([x, y, z, facing, color, both]); }
+  const EYE = { value: new THREE.Vector3() };      // (where the camera is: three.js tells only lit materials, not dots. Without it their size does not grow as one drives up to them)
   function eyesOf(L) {
     const g = new THREE.BufferGeometry(), K = { white: [1.0, 0.97, 0.90], yellow: [1.0, 0.62, 0.10], red: [1.0, 0.05, 0.03] }, put = (n, k, f) => g.setAttribute(n, new THREE.Float32BufferAttribute(L.flatMap(f), k)); put('position', 3, q => q.slice(0, 3)); put('aC', 3, q => K[q[4]] || K.white); put('aF', 3, q => [...fwd(q[3]), q[5] ? 1 : 0]);
     const m = new THREE.Points(g, once('eyes', () => {
       const a = new THREE.PointsMaterial({ ...ADDED, map: soft(), size: 1, sizeAttenuation: false, fog: false, toneMapped: false }); a.onBeforeCompile = sh => {
-        withGU(sh); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aC, aF; uniform vec4 uHeadP, uHeadD; uniform vec3 uPx; varying vec3 vEC;')
+        withGU(sh); sh.uniforms.cameraPosition = EYE; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aC, aF; uniform vec4 uHeadP, uHeadD; uniform vec3 uPx; varying vec3 vEC;')
           .replace(/void main\(\) *\{/, 'void main() {\n vec3 wp = ( modelMatrix * vec4( position, 1.0 ) ).xyz, hv = wp - uHeadP.xyz, wf = normalize( ( modelMatrix * vec4( aF.x, 0.0, aF.y, 0.0 ) ).xyz ); float hd = max( length( hv ), 0.5 ), hz = dot( hv, uHeadD.xyz ), hs = length( hv.xz - uHeadD.xz * hz ) / max( hz, 0.5 ), fc = - dot( normalize( hv ), wf ); if ( aF.z > 0.5 ) fc = abs( fc );\n float eq = step( 0.0, hz ) * uHeadP.w * smoothstep( 0.05, 0.40, fc ) * exp( - hs * hs * 6.0 ) * smoothstep( 260.0, 90.0, hd ) * smoothstep( 1.5, 5.0, hd ); vEC = aC * eq * ( 0.35 + 24.0 / ( 14.0 + hd ) );')
           .replace('gl_PointSize = size;', 'float ed = max( length( cameraPosition - wp ), 0.1 ); gl_PointSize = clamp( 0.17 * uPx.y / ed, 2.2, 26.0 ) * step( 0.004, eq ); if ( eq < 0.004 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );');
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vEC;').replace('#include <map_particle_fragment>', '#include <map_particle_fragment>\n diffuseColor.rgb = vEC;');
       }; a.customProgramCacheKey = () => 'roadeyes'; return a;
-    })); m.frustumCulled = false; m.renderOrder = 4; return m;
+    })); m.onBeforeRender = (r, s, cam) => { EYE.value.setFromMatrixPosition(cam.matrixWorld); }; m.frustumCulled = false; m.renderOrder = 4; return m;
   }
   // Markers let into the surface along a road or a line, d to its right, every step meters (12.2): small, and bright in the headlamps. o: from, to, step, color, back: they look at those who come the other way, both: at either
   function studs(k, L, d, o = {}) { const D = kit(k).D; for (let s = o.from || 0, e = o.to === undefined ? L.X ? L.S : way(L).len : o.to; s <= e; s += o.step || 12.2) { const p = spot(L, s, val(d, s)); D.as('gloss').box(p[0], p[1] + 0.012, p[2], 0.10, 0.022, 0.085, p[3], col(o.color === 'yellow' ? 0xc98f1c : 0xcfd0cb)); eye(k, p[0], p[1] + 0.05, p[2], p[3] / D2R + (o.back ? 0 : 180), o.color || 'white', o.both); } }
