@@ -48,7 +48,9 @@ This is a draft. With `FULL=1 BL_THREADS=4` in front it is the bake that counts,
 
 The light is kept in a folder `baked` beside the library. If only marks, looks or names have changed since, it isn't worked out again. `baked/look` has small pictures of the room with nothing but the mean color of each thing and its light, from the room's own cameras: the quickest way to see blotches, seams and places that are too dark (`--look` makes them again without working out the light).
 
-`--px` is how many dots of light there are to a meter, 28 in a bake that counts. For a room of more than 200 square meters, 16 to 20 will do. `--keep` packs a room again with the light it has, as long as nothing has changed its shape.
+`--px` is how many dots of light there are to a meter, 28 in a bake that counts. For a room of more than 200 square meters, 16 to 20 will do. `--keep` packs a room again with the light it has, as long as nothing has changed its shape. `--again` works the light out although nothing in the room has changed: needed after a change in `bake.py` itself.
+
+Daylight comes in through the glass of `front` or the openings in `panes`, whose ends `a` and `b` are left and right as seen from inside. If a room has them the other way round, the bake says so and turns them. The line `sky ... in the air` in its output tells whether daylight gets in: 0.1 to 0.5 is right, 0.00 is a mistake.
 
 How it's done: everything in the room becomes one mesh, cut into pieces that are laid out flat, and Blender works out how much light reaches each dot of it. That happens three times: for the lamps, for the sky in the window, and for what the sun's patch on the floor throws back into the room. The game mixes the three by the time of day. The same is done for a net of points in the air, for people and anything else that moves, and for the six sides around each small thing. The noise a path tracer leaves is averaged away over the thing the light falls on: widely where the light changes slowly, narrowly at the edge of a shadow.
 

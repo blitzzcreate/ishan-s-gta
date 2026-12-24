@@ -34,12 +34,12 @@ const FRONTKIT = (() => {
   // A box of which only those sides are made that can be seen (on: f toward the street, b back, l, r, t, u underneath), its edges rounded where two of them meet
   const SIDE = { l: [0, 0], r: [0, 1], u: [1, 0], t: [1, 1], b: [2, 0], f: [2, 1] };
   function face(P, L, N, c, fw) { const o = L.map((p, i) => P.corner(p[0], p[1], p[2], N[i][0], N[i][1], N[i][2], c)); if (fw) { P.face(o[0], o[1], o[2]); P.face(o[0], o[2], o[3]); } else { P.face(o[0], o[2], o[1]); P.face(o[0], o[3], o[2]); } }
-  // (the narrow strips that round an edge of its front or its back are told by shorter normals, 0.5 and 0.6: seen from farther off they take the light like the face beside them, solidMat)
+  // (the narrow strips that round an edge of its front or its back, and the sides of what is hardly thicker than that, are told by shorter normals, 0.5 and 0.6: seen from farther off they take the light like the face beside them, solidMat)
   function slab(P, x0, y0, z0, x1, y1, z1, c, on = 'flrtu', e = 0.004) {
     if (P.none) return;     const H = [[x0, x1], [y0, y1], [z0, z1]], w = x1 - x0, h = y1 - y0, d = z1 - z0; if (w < 2e-4 || h < 2e-4 || d < 2e-4) return; const F = [[0, 0], [0, 0], [0, 0]]; for (const s of on) F[SIDE[s][0]][SIDE[s][1]] = 1; e = Math.min(e, w * 0.45, h * 0.45, d * 0.45); P.ax = (P.mk & 255) > 31 ? P.drip ? 1 + Math.round(P.drip / 0.02) : 0 : h >= w && h >= d ? 0 : w >= d ? 127 : 1;
     const lo = i => H[i][0] + (F[i][0] ? e : 0), hi = i => H[i][1] - (F[i][1] ? e : 0), pt = (k, a, i, b, j, q) => { const v = [0, 0, 0]; v[k] = a; v[i] = b; v[j] = q; return v; }, N = (k, s, l = 1) => { const v = [0, 0, 0]; v[k] = s ? l : -l; return v; };
     for (let k = 0; k < 3; k++) { const i = (k + 1) % 3, j = (k + 2) % 3; for (const s of [0, 1]) if (F[k][s]) {
-      const a = H[k][s], n = N(k, s); face(P, [pt(k, a, i, lo(i), j, lo(j)), pt(k, a, i, hi(i), j, lo(j)), pt(k, a, i, hi(i), j, hi(j)), pt(k, a, i, lo(i), j, hi(j))], [n, n, n, n], c, s);
+      const a = H[k][s], n = N(k, s, k < 2 && d < 0.0165 && F[2][1] ? 0.5 : 1); face(P, [pt(k, a, i, lo(i), j, lo(j)), pt(k, a, i, hi(i), j, lo(j)), pt(k, a, i, hi(i), j, hi(j)), pt(k, a, i, lo(i), j, hi(j))], [n, n, n, n], c, s);
       if (e > 0) for (const q of [0, 1]) if (F[i][q]) { const b = H[i][q], ka = a - (s ? e : -e), ib = b - (q ? e : -e), l = e > 0.006 || k === 0 ? 1 : (k === 2 ? s : q) ? 0.5 : 0.6, m = N(i, q, l), n = N(k, s, l); face(P, [pt(k, a, i, ib, j, lo(j)), pt(k, ka, i, b, j, lo(j)), pt(k, ka, i, b, j, hi(j)), pt(k, a, i, ib, j, hi(j))], [n, m, m, n], c, s === q); }
     } } P.ax = 0;
   }
@@ -151,9 +151,10 @@ const FRONTKIT = (() => {
       } else if (blk) { cast(S); if (q.feet) slab(S, xa - 0.022, y0, za, xb + 0.022, foot, t + proud + 0.024, q.stone, 'flrt', 0.012); if (q.caps && !q.upper) slab(S, xa - 0.016, H1 - 0.02, za, xb + 0.016, H1 + 0.075, t + proud + 0.018, q.stone, 'flrtu', 0.010); }
       else { S.as('paint', 0.6); slab(S, xa - 0.006, y0, za, xb + 0.006, 0.14, t + proud + 0.010, dim(wc, 0.86), 'flrt', 0.004); }
     };
-    pier(o.span[0], x0, t - 0.01); pier(x1, o.span[1], t - 0.01); for (const [l, r] of q.gaps) if (r - l > 0.1) pier(l, r, 0.01); else put(l - 0.004, y0 + 0.02, r + 0.004, hd, true);
+    { const za = pil ? ZC : t - 0.01; pier(o.span[0], x0, za); pier(x1, o.span[1], za); }      // (joiner's piers reach back to the frame: nothing else closes the wall there)
+    for (const [l, r] of q.gaps) if (r - l > 0.1) pier(l, r, 0.01); else put(l - 0.004, y0 + 0.02, r + 0.004, hd, true);
     // the sides of the opening, from the face of the wall back to the frame, and its top
-    if (!pil) { const rc = blk ? wc : wood ? c : dim(c, 1.05), ed = () => blk ? skin(S, K) : S.as(wood ? T.k : 'pmetal', 0.4); ed(); slab(S, x0 - 0.02, y0, ZC, x0 + 0.004, top, t, rc, 'r', 0); slab(S, x1 - 0.004, y0, ZC, x1 + 0.02, top, t, rc, 'l', 0); }
+    if (!pil) { const rc = blk ? wc : wood ? c : dim(c, 1.05), ed = () => blk ? skin(S, K) : S.as(wood ? T.k : 'pmetal', 0.4); ed(); slab(S, x0 - 0.02, y0, ZC, x0 + 0.004, H1, t, rc, 'r', 0); slab(S, x1 - 0.004, y0, ZC, x1 + 0.02, H1, t, rc, 'l', 0); }
     fr(); slab(S, x0, top - 0.012, ZC, x1, top + 0.02, t + 0.004, blk && !wood ? q.stone : c, 'fu', 0.003);
     // ---- the frame round the opening and round each side window, and the posts and rails in them
     const box = (u, v) => { put(u, y0 + 0.02, u + w, hd, true); put(v - w, y0 + 0.02, v, hd, true); put(u, hd, v, top + 0.002, false); };

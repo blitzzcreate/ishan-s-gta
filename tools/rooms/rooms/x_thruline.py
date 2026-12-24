@@ -26,15 +26,15 @@ LA, LB = inside(C0, I0, TD); RA, RB = inside(C1, I1, TD)
 r3 = lambda v: [round(v[0], 3), round(v[1], 3)]
 OUTLINE = [[XL, 0], r3(LA), r3(LB), r3(RB), r3(RA), [XR, 0], [XR, DEND], [HX, DEND], [HX, BACK], [XL, BACK]]
 ROOM = dict(w=round(2 * XR + 0.02, 2), d=DEND + 0.05, h=H, seed=8, outline=OUTLINE, front=dict(glass=[WINL[0], WINR[1]], sill=SILL, head=HEAD, door=list(DOOR), hinge='r', wall=T, own=True, gate=dict(a=[DOOR[0], round(YD + TD, 3)], b=[DOOR[1], round(YD + TD, 3)]), at=dict(b='804714458', wall=0, s=18.3), cuts=[[0, 14.4, 22.95, 99]]))
-LOOKS = [dict(id='thruline', suits=['cafe'], art1='lake', nameBack='#f2f1ec', nameInk='#2a2c2f', boardBack='#17314a', boardInk='#f2f6fa')]
+LOOKS = [dict(id='thruline', suits=['cafe'], art1='lake', nameBack='#f2f1ec', nameInk='#2a2c2f', boardBack='#0d1a28', boardInk='#e8eff6', warm='#ffe6c6', lamps=1.25)]
 SIZES = dict(coffee_grinder=(0.2, 0.25, 0.55), till=(0.34, 0.19, 0.23))
 
 
 GAIN = 1.9      # how much brighter all lamps are than the numbers below say: these only tell what they are to each other. Set beside the photographs: turn this first if the room is too dark or too bright
 def build(K):
     lamp = K.lamp; K.lamp = lambda kind, x, y, z, lm=800, k=2900, **q: lamp(kind, x, y, z, lm=lm * GAIN, k=2750 + (k - 2300) * 0.7, **q)
-    f = P.fixtures(K); cherry = S.dyed(K, 'wood_oak', '#6d2a1c', rough=0.55, coat=0.35, slot='wood')
-    m = dict(K=K, f=f, rnd=K.rnd, cream=K.paint('#ecdcb4', 0.55, slot='wall', name='cream'), dark=K.paint('#3a2f2a', 0.62, slot='ceil', name='brown_dark'), floor=S.dyed(K, 'concrete_stained', '#8a7b5c', slot='floor'), red=S.dyed(K, 'concrete_stained', '#5c2325', slot='floor2'), cherry=cherry, black=K.paint('#17171a', 0.45, name='black'), steel=K.paint('#bcbfc1', 0.27, 1.0, name='steel_satin'), zinc=K.paint('#b3b6b8', 0.40, 0.9, name='zinc'), white=K.paint('#efede7', 0.4, name='white'),
+    f = P.fixtures(K); cherry = S.dyed(K, 'wood_oak', '#5c2217', rough=0.5, coat=0.6, slot='wood')
+    m = dict(K=K, f=f, rnd=K.rnd, cream=K.paint('#ecdcb4', 0.55, slot='wall', name='cream'), dark=K.paint('#3a2f2a', 0.62, slot='ceil', name='brown_dark'), floor=S.dyed(K, 'concrete_stained', '#776a4b', slot='floor'), red=S.dyed(K, 'concrete_stained', '#5c2325', slot='floor2'), cherry=cherry, black=K.paint('#17171a', 0.45, name='black'), steel=K.paint('#bcbfc1', 0.27, 1.0, name='steel_satin'), zinc=K.paint('#b3b6b8', 0.40, 0.9, name='zinc'), white=K.paint('#efede7', 0.4, name='white'),
         coal=K.paint('#3d4147', 0.42, name='charcoal'), coal2=K.paint('#33363b', 0.42, name='charcoal_dark'), door=K.paint('#eae7df', 0.42, name='door_white'), trim=K.paint('#ecebe6', 0.45, name='trim_white'), lap=K.paint('#83868b', 0.6, name='boards_gray'), mustard=K.paint('#e2b63a', 0.5, name='mustard'), ink=K.paint('#26282b', 0.6, name='ink'), glass=K.glass('#f3f8f7', 0.0), darkwood=S.dyed(K, 'wood_oak', '#4a372b', rough=0.8), vinyl=K.mat('vinyl', tint='#55606b'), sun=S.picture(K, 'thru_sun', rough=0.5, fine=(1024, 74)), faces=S.picture(K, 'thru_faces', rough=0.35, fine=(1024, 66)))
     m.update(A=At(K, 0, -T, 180), L=At(K, XL, 0, 90), R=At(K, XR, 0, 270), B=At(K, 0, BACK), F=At(K, 0, BY)); P.ghosts(K, SIZES)
     for part in (shell, windows, niche, eaves, gable, before, frames, bar, behind, sides, tables, lamps): part(**m)
@@ -346,8 +346,8 @@ def flowers(A, glass):      # a glass with yellow and plum daisies and some gree
 
 # ------------------------------------------------------------------------- overhead
 def drum(A, steel):      # a flat drum of yellow cloth, 0.70 wide, 0.32 high, white below; it hangs from a dish on the ceiling by a rod: 0.80 down to its lower edge
-    K = A.K; z = -0.80; R_ = 0.35; h = 0.32; cloth = K.glow('#ffd272', 1.55); A.turn('dish', [[0.0, -0.022], [0.055, -0.020], [0.070, -0.008], [0.072, 0.0]], 0, 0, 0, steel, 20); A.pipe('rod', [(0, 0, -0.02), (0, 0, z + h * 0.7)], 0.006, steel, 6, 1); A.turn('shade', [[R_, z], [R_ + 0.002, z + 0.004], [R_ + 0.002, z + h * 0.5], [R_, z + h]], 0, 0, 0, cloth, 36, smooth=60); A.turn('hem', [[R_ - 0.004, z], [R_ + 0.004, z], [R_ + 0.005, z + 0.012], [R_ + 0.002, z + 0.013]], 0, 0, 0, K.paint('#d9b45c', 0.8, name='hem'), 36)
-    A.turn('lens', [[0.0, z + 0.020], [0.200, z + 0.022]], 0, 0, 0, K.glow('#fff4dc', 5.5), 28); A.turn('pleats', [[0.200, z + 0.022], [R_ - 0.003, z + 0.012]], 0, 0, 0, K.glow('#ffcf72', 1.9), 36); A.turn('lid', [[0.0, z + h - 0.03], [R_ - 0.002, z + h - 0.01]][::-1], 0, 0, 0, K.glow('#ffe0a0', 1.2), 28)
+    K = A.K; z = -0.80; R_ = 0.35; h = 0.32; cloth = K.paint('#ffb840', 0.75, name='shade_cloth'); A.turn('dish', [[0.0, -0.022], [0.055, -0.020], [0.070, -0.008], [0.072, 0.0]], 0, 0, 0, steel, 20); A.pipe('rod', [(0, 0, -0.02), (0, 0, z + h * 0.7)], 0.006, steel, 6, 1); A.turn('shade', [[R_, z], [R_ + 0.002, z + 0.004], [R_ + 0.002, z + h * 0.5], [R_, z + h]], 0, 0, 0, cloth, 36, smooth=60); A.turn('hem', [[R_ - 0.004, z], [R_ + 0.004, z], [R_ + 0.005, z + 0.012], [R_ + 0.002, z + 0.013]], 0, 0, 0, K.paint('#d9b45c', 0.8, name='hem'), 36)
+    A.turn('lens', [[0.0, z + 0.020], [0.200, z + 0.022]], 0, 0, 0, K.glow('#fff4dc', 5.5), 28); A.turn('pleats', [[0.200, z + 0.022], [R_ - 0.003, z + 0.012]], 0, 0, 0, K.paint('#ffc45a', 0.8, name='pleats'), 36); A.turn('lid', [[0.0, z + h - 0.03], [R_ - 0.002, z + h - 0.01]][::-1], 0, 0, 0, K.glow('#ffc766', 0.9), 28)
 
 def lamps(K, steel, zinc, white, black, f, L, R, dark, **_):
     d = P.own(K, 't_drum', lambda A: drum(A, steel))

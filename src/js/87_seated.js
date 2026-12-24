@@ -82,7 +82,7 @@ const SEATED = (() => {
   function cam(dt) {
     if (!own || !S.state) return false; if (view.still > 0) view.still -= dt; const w = shot(dt); blend = Math.min(1, blend + dt / span); const k = ease(blend); for (const q of KEYS) now[q] = blend >= 1 ? w[q] : lerp(old[q], w[q], k);
     camera.up.set(0, 1, 0); camera.position.set(-now.x, now.y, now.z); camera.lookAt(-now.lx, now.ly, now.lz); if (Math.abs(camera.fov - now.fov) > 0.02) { camera.fov = now.fov; camera.updateProjectionMatrix(); } camera.near = 0.03; if (camera.near !== camera._n) { camera._n = camera.near; camera.updateProjectionMatrix(); }
-    camPos.copy(camera.position); GU.uSee.value.set(0, 0, 0, 0); if (S.state !== 'walk') { const e = MANNERS.eyes(F()), w = S.state === 'sit' || !S.where ? null : S.where, p = w ? [w[0], S.seat.up + 1.62 - 0.4 * S.u, w[1]] : pt(e[0], e[1], e[2] - 0.07); bare(clamp((0.52 - Math.hypot(p[0] - now.x, p[1] - now.y, p[2] - now.z)) / 0.20, 0, 1)); } else bare(0); return true;
+    camPos.copy(camera.position); GU.uSee.value.set(0, 0, 0, 0); if (S.state !== 'walk') { const e = MANNERS.eyes(F()), w = S.state === 'sit' || !S.where ? null : S.where, p = w ? [w[0], S.seat.up + 1.62 - 0.4 * S.u, w[1]] : pt(e[0], e[1], e[2] - 0.07); bare(clamp((0.70 - Math.hypot(p[0] - now.x, p[1] - now.y, p[2] - now.z)) / 0.16, 0, 1)); } else bare(0); return true;
   }
 
   // ----------------------------------------------------------------------------- keys and mouse

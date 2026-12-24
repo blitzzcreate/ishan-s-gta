@@ -13,12 +13,12 @@ T, H, LOW, STEP = 0.25, 3.55, 3.43, 3.20      # the wall to the street; the ceil
 X = lambda v: v - 4.225      # from the left end of the house front to the room's x
 WL, WR, D1, D2, HA, HB, DH = X(0.28), X(7.85), 9.0, 8.25, X(4.27), X(5.87), 11.2      # left and right wall; the far wall, the wall with the shelves; the passage between them and how far it goes
 SILL, HEAD = 0.74, 2.90; WIN, DOOR = (X(0.40), X(6.45)), (X(6.66), X(7.72)); OPEN = (X(6.56), X(8.14))
-UP = 4.5      # as high as the street floor of the house goes: above it the town's own wall begins
+UP = 4.36     # as high as the street floor of the house goes (4.5 above the street): there the town's own wall begins
 RY, RZ, RR = 2.90, 2.43, 0.80      # the round window in the left wall: its middle and its radius
 E0, E1, E2, E3, E4 = [Vector(v) for v in ((WL, 1.93), (X(3.01), 2.08), (X(3.56), 2.62), (X(3.56), 4.87), (X(3.56), 5.66))]      # the bar's outer edge: from the left wall round the corner and into the room; from E3 on it is lower
 DEEP, TOP, TOP2 = 0.70, 1.06, 0.93
 OUTLINE = [[WL, 0], [WR, 0], [WR, D2], [HB, D2], [HB, DH], [HA, DH], [HA, D1], [WL, D1]]
-ROOM = dict(w=7.9, d=DH + 0.05, h=H, seed=5, outline=[[round(a, 3), round(b, 3)] for a, b in OUTLINE], front=dict(glass=[round(WIN[0], 3), round(WIN[1], 3)], sill=SILL, head=HEAD, door=[round(v, 3) for v in DOOR], hinge='r', wall=T, own=True, stand=80, at=dict(b='107390089', wall=5, s=4.225), cuts=[[5, 0, 8.46, UP], [4, 14.78 - 5.6, 14.8, UP]]))
+ROOM = dict(w=7.9, d=DH + 0.05, h=H, seed=5, outline=[[round(a, 3), round(b, 3)] for a, b in OUTLINE], front=dict(glass=[round(WIN[0], 3), round(WIN[1], 3)], sill=SILL, head=HEAD, door=[round(v, 3) for v in DOOR], hinge='r', wall=T, own=True, stand=80, at=dict(b='107390089', wall=5, s=4.225), cuts=[[5, 0, 8.46, UP + 0.14], [4, 14.78 - 5.6, 14.8, UP + 0.14]]))
 LOOKS = [dict(id='ladro', suits=['cafe'], art1='forest', art2='leaf', art3='bird', nameBack='#24221f', nameInk='#f0a640', boardBack='#f0dcbe', boardInk='#3a2b22', letters=2)]
 SIZES = dict(coffee_grinder=(0.2, 0.25, 0.55), till=(0.34, 0.19, 0.23))
 
@@ -170,9 +170,9 @@ def bell(A, white, metal):      # a small glass bell on a cloth cord, under a ro
     z = -1.19; A.turn('rose', [[0.0, -0.030], [0.05, -0.030], [0.062, -0.022], [0.07, -0.024], [0.10, -0.016], [0.13, -0.018], [0.15, -0.006], [0.155, 0.0]], 0, 0, 0, A.K.paint('#e7e0cd', 0.7, name='plaster_rose'), 28, smooth=30); A.turn('cap', [[0.0, -0.075], [0.020, -0.070], [0.045, -0.045], [0.05, -0.030]], 0, 0, 0, metal, 18)
     A.pipe('cord', [(0, 0, -0.07), (0, 0, z + 0.16)], 0.0045, metal, 6, 1); A.turn('neck', [[0.0, 0.17], [0.024, 0.165], [0.03, 0.12], [0.036, 0.085], [0.02, 0.08]][::-1], 0, 0, z, metal, 16); A.turn('shade', [[0.072, -0.07], [0.082, -0.066], [0.080, -0.02], [0.066, 0.045], [0.040, 0.088], [0.0, 0.092]], 0, 0, z, A.K.glow('#fff0d2', 3.6), 22); A.turn('mouth', [[0.0, -0.060], [0.074, -0.066]], 0, 0, z, A.K.glow('#fff8e6', 6.0), 18)
 
-def school(A, brass):      # a schoolhouse lamp: a broad shade of yellow glass, white where the light comes through, on a rod; 1.02 m down
+def school(A, brass):      # a schoolhouse lamp: a broad shade of yellow glass (painted, not shining: a shine turns pale where a lot of light falls on it), white where the light comes through, on a rod; 1.02 m down
     z = -1.02; K = A.K; A.turn('rose', [[0.0, -0.02], [0.10, -0.02], [0.115, -0.028], [0.19, -0.022], [0.215, -0.008], [0.22, 0.0]], 0, 0, 0, K.paint('#e7e0cd', 0.7, name='plaster_rose'), 32, smooth=30); A.turn('cup', [[0.0, -0.085], [0.03, -0.080], [0.055, -0.045], [0.058, -0.022]], 0, 0, 0, brass, 20); A.pipe('rod', [(0, 0, -0.08), (0, 0, z + 0.13)], 0.011, brass, 10, 1); A.turn('gallery', [[0.0, 0.14], [0.03, 0.135], [0.055, 0.10], [0.085, 0.086], [0.088, 0.070], [0.0, 0.068]][::-1], 0, 0, z, brass, 24)
-    o = A.turn('shade', [[0.0, -0.145], [0.06, -0.135], [0.098, -0.108], [0.108, -0.088], [0.176, -0.066], [0.190, -0.050], [0.206, 0.020], [0.204, 0.034], [0.150, 0.058], [0.088, 0.074]], 0, 0, z, K.glow('#ffcf20', 1.3), 32); A.turn('white', [[0.0, -0.1462], [0.061, -0.1362], [0.099, -0.1092]], 0, 0, z, K.glow('#fff1c4', 3.6), 28)
+    o = A.turn('shade', [[0.0, -0.145], [0.06, -0.135], [0.098, -0.108], [0.108, -0.088], [0.176, -0.066], [0.190, -0.050], [0.206, 0.020], [0.204, 0.034], [0.150, 0.058], [0.088, 0.074]], 0, 0, z, K.paint('#ffd21e', 0.35, name='glass_yellow'), 32); A.turn('white', [[0.0, -0.1462], [0.061, -0.1362], [0.099, -0.1092]], 0, 0, z, K.glow('#fff1c4', 3.6), 28)
 
 def on_bar(K, F0, F1, F2, F3, steel, chrome, black, white, orange, marble, oak, rnd, dark, f, glass, **m):
     own = lambda n, g: P.own(K, 'l_' + n, g); w = lambda A, n, a, b, h=0, s=1.0, z=TOP, **k: A.put(n, a, b, z, h, s, solid=False, **k); L0, L1, L2 = (E1 - E0).length, (E2 - E1).length, (E3 - E2).length

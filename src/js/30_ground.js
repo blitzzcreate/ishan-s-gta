@@ -66,7 +66,15 @@ const MT = {
   rock: surfMat('rock', { up: false, turn: false, far: 0.4, side: DS }), curbFace: surfMat('concrete', { color: 0xc9c6bd, up: false, turn: false, far: 0.6, side: DS })
 };
 for (const m of [MT.far, MT.hill]) Object.assign(m.userData.surf, { uHomes: homesU, uHomes2: homes2U, uSide: sideU });
-addFlat(D.road.asphalt, 0, MT.asphalt, 1 / 2.7); addFlat(D.road.lot, 0, MT.lot, 1 / 2.7); addFlat(D.road.gutter, 0, MT.gutter, 1 / 3.2); addFlat(D.road.paver, 0, MT.paverRoad, 1 / 1.7);
+addFlat(D.road.asphalt, 0, MT.asphalt, 1 / 2.7); addFlat(D.road.lot, 0, MT.lot, 1 / 2.7); addFlat(D.road.paver, 0, MT.paverRoad, 1 / 1.7);
+{      // The gutters. A curb that is rounded may cut the corner of the gutter it stands in: under all that bend lies a strip of the same concrete, a finger's breadth lower, so that nobody looks into nothing there
+  const g = flatGeom(D.road.gutter || [], 0, 1 / 3.2), at = g.attributes, p = [], I = [], n0 = at.position.count;
+  for (const fl of D.curbLines) { const P = pairs(fl), way = i => Math.atan2(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]), bends = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) > 0.05; for (let i = 0; i + 1 < P.length; i++) {
+    const [ax, az] = P[i], [bx, bz] = P[i + 1], L = Math.hypot(bx - ax, bz - az); if (L < 0.02 || !(i && bends(way(i), way(i - 1)) || i + 2 < P.length && bends(way(i), way(i + 1)))) continue;
+    const dx = (bx - ax) / L, dz = (bz - az) / L, e = 0.3, w = 0.42, k = n0 + p.length / 3; for (const [x, z, s, o] of [[ax, az, -e, -w], [ax, az, -e, w], [bx, bz, e, w], [bx, bz, e, -w]]) p.push(x + dx * s + dz * o, -0.012, z + dz * s - dx * o); I.push(k, k + 1, k + 2, k, k + 2, k + 3); } }
+  const join = (a, b) => { const o = new Float32Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; }, m = p.length / 3, uv = [], nor = []; for (let i = 0; i < m; i++) { uv.push(p[i * 3] / 3.2, p[i * 3 + 2] / 3.2); nor.push(0, at.normal.array[1] < 0 ? -1 : 1, 0); }
+  for (const [k, b, s] of [['position', p, 3], ['uv', uv, 2], ['normal', nor, 3]]) g.setAttribute(k, new THREE.BufferAttribute(join(at[k].array, b), s)); const all = [...g.index.array, ...I]; g.setIndex(n0 + m > 65535 ? new THREE.Uint32BufferAttribute(all, 1) : new THREE.Uint16BufferAttribute(all, 1)); const q = new THREE.Mesh(g, MT.gutter); q.receiveShadow = true; world.add(q);
+}
 yield;
 const UV = { curb: 1 / 3.2, island: 1 / 3.2, walk: 1 / 3.2, paverwalk: 1 / 1.7, brick: 1 / 1.7, pave: 1 / 4.8, gravel: 1 / 2, sand: 1 / 3, dirt: 1 / 3, lawn: 1 / 2.6, park: 1 / 2.6, grass: 1 / 2.6, median: 1 / 2.6, scrub: 1 / 3, far: 1 / 2.6 };
 for (const k in UV) addFlat(k !== 'far' ? D.surf[k] : FAR_LAKE.length ? D.far.map((p, i) => i ? p : p.concat(FAR_LAKE.map(q => q[0]))) : D.far, CURB, MT[k], UV[k]);

@@ -88,7 +88,8 @@ const DINE = (() => {
   // the figure's own space (x to its right, y up from what it stands or sits on, z ahead; MANNERS speaks of that) in the scene
   function own(out) { const f = F(), k = f.tall || 1; out.copy(f.root.matrix); if (f.hip) out.multiply(_i.copy(f.hip).invert()); out.scale(_s.set(1 / k, 1 / k, 1 / k)); out.elements[13] -= ((f.lift || 0) + (f.made ? f.made.kit.sole : 0)) * k; return out.premultiply(world.matrixWorld); }
   let seen = 0; function frame() {
-    const dt = clamp(time - seen, 0, 0.1); seen = time; if (GO.size) {
+    const dt = clamp(time - seen, 0, 0.1); seen = time; if (C) { const on = F().root.visible; for (const o of C.tray ? [C.tray] : C.L.filter(q => q.d.how === 'drink' || !q.d.done).map(q => q.d.G)) o.visible = on; }      // (while they are not to be seen, at a rack of clothes for one, what they carry is not either)
+    if (GO.size) {
       own(_p); for (const [o, g] of GO) {
         if (!o.parent) { GO.delete(o); continue; } g.k = Math.min(1, g.k + dt / g.secs); let p = g.at, q = g.to; if (g.hand) { MANNERS.grip(F(), g.hand[0], g.hand[1], _g); _m.copy(_p).multiply(_g).multiply(MIRROR); if (g.hand[2]) _m.multiply(g.hand[2]); _m.premultiply(_i.copy(o.parent.matrixWorld).invert()).decompose(_u, _q, _s); p = _u; q = _q; }
         const u = ease(g.k); if (u < 1) { o.position.lerpVectors(g.p, p, u); o.quaternion.copy(g.q).slerp(q, u); } else { o.position.copy(p); o.quaternion.copy(q); if (!g.hand) GO.delete(o); }
@@ -414,8 +415,8 @@ const DINE = (() => {
   function seatBy() {
     const p = INSIDE.at; if (!p || !poses() || T || SEATED.on()) return null; const [x, y] = p.toRoom(P.x, P.z); let b = null, bd = 1.05; for (const m of p.marks('seat')) { if (m.table === undefined && !m.plate) continue; const q = m.at || [m.x, m.y], d = Math.min(Math.hypot(q[0] - x, q[1] - y), Math.hypot(m.x - x, m.y - y) + 0.12); if (d < bd && !(people() && GUESTS.taken(m))) { bd = d; b = m; } } return b;
   }
-  function tillBy() { const p = INSIDE.at, o = p && !T && !C && poses() && self(p) ? till1(p) : null; if (!o) return false; const [x, y] = p.toRoom(P.x, P.z); return Math.hypot(o.x - x, o.y - y) < 1.25; }
-  FOOT.offer(() => { if (!INSIDE.at || T) return null; if (tillBy()) return { key: 'E', text: 'Order', go: counter }; const m = seatBy(); return m ? { key: 'E', text: m.sort === 'stool' ? 'Take a seat' : 'Sit down', go: () => begin(m) } : null; });
+  function tillBy() { const p = INSIDE.at, o = p && !T && !(C && (C.tray || !C.out)) && poses() && self(p) ? till1(p) : null; if (!o) return false; const [x, y] = p.toRoom(P.x, P.z); return Math.hypot(o.x - x, o.y - y) < 1.25; }
+  FOOT.offer(() => { if (!INSIDE.at || T) return null; if (tillBy()) return { key: 'E', text: C ? 'Order again' : 'Order', go: () => { if (C) { hit('bin', 0.7); drop(); } counter(); } }; const m = seatBy(); return m ? { key: 'E', text: m.sort === 'stool' ? 'Take a seat' : 'Sit down', go: () => begin(m) } : null; });
   FOOT.offer(() => { const L = T ? [] : sips(); if (!L.length || time < C.busy) return null; const q = L.find(q => !q.d.done); return { key: 'Q', text: !q ? 'Throw it away' : q.d.how === 'drink' ? 'Drink' : 'Take a bite', go: swig }; });
   function update(dt) {
     time += dt; if (C && (!AFOOT || MODE !== 'drive')) drop(); const L = T ? [T.plate, ...T.drinks] : C ? C.L.map(q => q.d) : []; if (T) { if (T.noteT > 0) T.noteT -= dt; if (T.gone && time > T.after) { T.gone.free(); T.gone = null; } } for (const d of L) if (d) { if (d.steam) { d.warm = Math.max(0, d.warm - dt / 150); d.steam.material.uniforms.uT.value = time + 3; d.steam.material.uniforms.uK.value = d.warm; } if (d.sink !== undefined && d.sink < 1) { d.sink = Math.min(1, d.sink + dt / 0.6); level(d.whole, lerp(d.from, d.to, ease(d.sink))); } } work(dt); words(dt); hints();
