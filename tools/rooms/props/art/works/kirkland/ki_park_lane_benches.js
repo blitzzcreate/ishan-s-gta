@@ -1,0 +1,16 @@
+// The two long benches that stand against the third and the sixth plinth of Park Lane, to the right as one stands before them: a low block of the same weathered concrete on small feet, over it on short steel pins a flat seat of gray perforated steel. Common pieces of the street, nobody's art.
+// (Their y = 0 and their middle are those of the plinth: the bench begins where the block of ki_park_lane_plinths ends)
+work('ki_park_lane_benches', { posts: [[291.3, -37.1, 342], [351.4, -7.8, 270]], title: 'Bench of the sculpture gallery', place: 'Park Lane', round: [[0.312, -0.26, 1.600, 0.26, 0.455]], plate: 0 }, s => {
+  const r = mulberry(60 + s.post), X0 = 0.312, X1 = 1.600, Z = 0.245, ZB = 0.262, H = 0.375, F = 0.035, e = 0.012, con = () => s.paint('#949085', { r: 0.95, skin: 'concrete', c2: '#625e55', much: 0.55 }), n = 7, at = i => X0 + (X1 - X0) * i / n, hz = y => ZB + (Z - ZB) * (y - F) / (H - F);
+  // the block, its long sides leaning a little, darker at the foot and where the rain runs; the upper edges broken
+  con(); const row = (z, f) => { for (let i = 0; i < n; i++) { const a = at(i) + (i ? 0 : e), b = at(i + 1) - (i < n - 1 ? 0 : e), Y = [F, 0.11, 0.24, H - e], t = [0.30, 0.44, 0.52, 0.56]; for (let j = 0; j < 3; j++) { const q = [[a, Y[j]], [b, Y[j]], [b, Y[j + 1]], [a, Y[j + 1]]].map(([x, y], k) => { s.tone = t[j + (k > 1 ? 1 : 0)] + 0.07 * noise(x * 5, y * 3, s.post * 3 + f); return s.v([x, y, f * hz(y)], [0, 0.04, f], x, y); }); f > 0 ? s.quad(...q) : s.quad(q[1], q[0], q[3], q[2]); } } }; row(Z, 1); row(Z, -1); s.tone = 0.5;
+  const z1 = hz(H - e); for (const [x, f] of [[X0, -1], [X1, 1]]) s.face(...(f > 0 ? [[x, F, ZB - e], [x, F, -ZB + e], [x, H - e, -z1 + e], [x, H - e, z1 - e]] : [[x, F, -ZB + e], [x, F, ZB - e], [x, H - e, z1 - e], [x, H - e, -z1 + e]]));
+  for (const f of [1, -1]) { s.face(...(f > 0 ? [[X0 + e, H - e, z1], [X1 - e, H - e, z1], [X1 - e, H, z1 - e], [X0 + e, H, z1 - e]] : [[X1 - e, H - e, -z1], [X0 + e, H - e, -z1], [X0 + e, H, -z1 + e], [X1 - e, H, -z1 + e]])); for (const [x, g] of [[X0, 1], [X1, -1]]) { const a = [x, F, f * (ZB - e)], b = [x + g * e, F, f * ZB], c = [x + g * e, H - e, f * z1], d = [x, H - e, f * (z1 - e)]; s.face(...((f > 0) === (g > 0) ? [a, b, c, d] : [b, a, d, c])); } }
+  s.face([X0 + e, H, z1 - e], [X1 - e, H, z1 - e], [X1 - e, H, -z1 + e], [X0 + e, H, -z1 + e]);
+  // the dark gap under it and its feet
+  s.paint('#2b2925', { r: 1 }).box(X0 + 0.05, 0, -ZB + 0.05, X1 - 0.05, F, ZB - 0.05, 0, 0, '-y+y'); s.paint('#8d897e', { r: 0.95, skin: 'concrete' }); for (const x of [X0 + 0.10, (X0 + X1) / 2, X1 - 0.10]) for (const z of [-1, 1]) s.box(x - 0.045, 0, z * 0.215 - 0.04, x + 0.045, F, z * 0.215 + 0.04, 0.004, 0, '-y+y');
+  // the pins, and the seat: a steel sheet full of small holes, its rim bent down
+  s.paint('#8f9396', { r: 0.45, k: 0.7 }); for (const x of [X0 + 0.14, X0 + 0.53, X1 - 0.53, X1 - 0.14]) for (const z of [-0.15, 0.15]) s.rod([[x, H, z], [x, 0.430, z]], 0.009, 6);
+  s.paint('#8b8f91', { r: 0.58, k: 0.35, skin: 'granite', m: 0.05, c2: '#2c2e30', much: 0.78 }).box(X0 + 0.008, 0.427, -Z - 0.004, X1 - 0.004, 0.455, Z + 0.004, 0.004);
+  s.paint('#7d8285', { r: 0.5, k: 0.5 }); for (const z of [1, -1]) s.box(X0 + 0.007, 0.4265, z > 0 ? Z + 0.0035 : -Z - 0.0060, X1 - 0.003, 0.4515, z > 0 ? Z + 0.0060 : -Z - 0.0035, 0.0008);
+});

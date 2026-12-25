@@ -154,12 +154,12 @@ yield; MT.paintW = paintMat(0xf2f2ec); MT.paintY = paintMat(0xe0a512);
   }
   W.mesh(MT.paintW, -1); Y.mesh(MT.paintY, -1);      // (before the traffic's dirt, which lies on it)
   // sidewalk joints, and along the back of each the crack where it meets what is behind it
-  const J = new Ribbon();
+  const J = new Ribbon(), OWN = ART.floors(TOWN_ID);      // (none on the floor that a work of art brings along: 55_art.js)
   for (const e of D.foot.edges) {
     if (e.k !== 0 || e.s !== 0) continue; const P = pairs(e.pts), cum = cumLen(P), L = cum[cum.length - 1], w = (e.w || 2.2) - 0.25;
     // (e.j: how far the concrete goes on to the right and to the left of the walk at each joint, in fifths of a meter: there the joints run on, and others along the street make slabs of it)
     let n = 0, was = null; for (let s = 0.75; s < L; s += 1.52, n += 2) {
-      const q = pointAt(P, cum, s); if (onRoad(q[0], q[1])) { was = null; continue; } const r = rightOf(q[2]), far = i => Math.max(w / 2, (parseInt(e.j && e.j[n + i] || '0', 36) || 0) / 5 - 0.03), at = (A, o) => [A.q[0] + A.r[0] * o, A.q[1] + A.r[1] * o], now = { q, r, a: far(0), b: far(1) };
+      const q = pointAt(P, cum, s); if (onRoad(q[0], q[1]) || OWN.some(Q => inPoly(q[0], q[1], Q))) { was = null; continue; } const r = rightOf(q[2]), far = i => Math.max(w / 2, (parseInt(e.j && e.j[n + i] || '0', 36) || 0) / 5 - 0.03), at = (A, o) => [A.q[0] + A.r[0] * o, A.q[1] + A.r[1] * o], now = { q, r, a: far(0), b: far(1) };
       J.seg(at(now, -now.b), at(now, now.a), 0.022, CURB + 0.004); if (was) for (const [k, sd] of [['a', 1], ['b', -1]]) for (let o = w / 2 + 0.1; o < Math.min(was[k], now[k]) - 0.5; o += 1.52) J.seg(at(was, o * sd), at(now, o * sd), 0.022, CURB + 0.004); was = now;
     }
   }

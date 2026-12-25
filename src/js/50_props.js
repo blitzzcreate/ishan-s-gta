@@ -29,9 +29,9 @@ function nearestRoadDir(x, z, maxd = 40) { for (let d = 1.5; d <= maxd; d += 1.5
     for (const o of D.misc) if (o[0] !== 'hump') move(o, 1, 2); for (const o of D.art) move(o, 'x', 'z'); for (const o of D.busstops) move(o, 'x', 'z');
   }
   const all = [];
-  for (const t of D.trees) {
+  for (const [i, t] of D.trees.entries()) {
     if (long()) yield;
-    const [x, z, kind, sc] = t, rot = r() * 6.283, gc = col(FLORA.GREEN[kind][Math.floor(r() * FLORA.GREEN[kind].length)]), k = SQUARE && kind === 2 && SQUARE.strings(x, z) ? FLORA.by[hashStr(x + 'w' + z) < 0.5 ? 'bare' : 'bare2'] : FLORA.pick(kind, x, z), gone = TAKEN(x, z) || kind === 3 && ART.on(TOWN_ID, x, z, 0.8, 3), stand = (w, H) => { if (kind === 1) w = Math.min(w, Math.max(w * 0.45, (ART.room(TOWN_ID, x, z) - 1.4) / 0.225)); const it = { x, z, k, c: FLORA.tintOf(k, gc), m: mtx(x, CURB, z, rot, w, H, w) }; if (!gone) all.push(it); return it; }, shade = (r1, k1) => { if (!gone) LMAP.tree(x, z, r1, k1); };      // (gone: it would stand on a road out of town, or on its land, or be a bush in a work of art. Its random numbers are drawn all the same, so that every other tree stays as it is. A fir close to a work grows slimmer: its boughs, a good fifth of its width to each side, end before it)
+    const [x, z, kind, sc] = t, rot = r() * 6.283, gc = col(FLORA.GREEN[kind][Math.floor(r() * FLORA.GREEN[kind].length)]), k = SQUARE && kind === 2 && SQUARE.strings(x, z) ? FLORA.by[hashStr(x + 'w' + z) < 0.5 ? 'bare' : 'bare2'] : FLORA.pick(kind, x, z), gone = TAKEN(x, z) || kind === 3 && ART.on(TOWN_ID, x, z, 0.8, 3) || ART.gone(TOWN_ID, 'tree ' + i), stand = (w, H) => { if (kind === 1) w = Math.min(w, Math.max(w * 0.45, (ART.room(TOWN_ID, x, z) - 1.4) / 0.225)); const it = { x, z, k, c: FLORA.tintOf(k, gc), m: mtx(x, CURB, z, rot, w, H, w) }; if (!gone) all.push(it); return it; }, shade = (r1, k1) => { if (!gone) LMAP.tree(x, z, r1, k1); };      // (gone: it would stand on a road out of town, or on its land, or be a bush in a work of art, or that work takes its place. Its random numbers are drawn all the same, so that every other tree stays as it is. A fir close to a work grows slimmer: its boughs, a good fifth of its width to each side, end before it)
     // every tree with a trunk is something to run into (a round obstacle where the trunk is), and something that a car going fast enough breaks off and brings down.
     // (soft: these trees were never something the cars of the traffic steered round, and they still are not, so that the police drive as they always have:
     // one off the lanes goes through a small street tree and brings it down, 70_traffic.js; a big fir it still passes through as it did)
@@ -175,8 +175,8 @@ yield;
   for (const b of D.bins) { foot(b[0], b[1], 0.40); const at = markAt(), ob = { x: b[0], z: b[1], r: 0.35 }; FUR.bin(b[0], b[1]); OBST.push(ob); BRK.push(ob.brk = { ob, kind: 'bin', x: b[0], z: b[1], y: CURB, H: 0.93, out: null, parts: markOf(at), faces: [] }); }   // (a litter bin is knocked over by a car at little more than a walking pace)
   for (const [name, ...a] of ENDS.things) if (name === 'grate') DEC.qb.decal(a[0], a[1], 0, 1.3, 1.3, DEC.uv(15), CURB + 0.008); else FUR[name](...a);      // (on the squares where the roads out of town begin: nobody can drive there)
   for (const rk of D.racks) { const [x, z, h, cap] = rk, n = clamp(Math.ceil(cap / 2), 1, 5), r = rightOf(h); for (let k = 0; k < n; k++) { const o = (k - (n - 1) / 2) * 0.8, cx = x + r[0] * o, cz = z + r[1] * o, hs = hashStr('bk' + cx.toFixed(1) + cz.toFixed(1)); FUR.rack(cx, cz, h); if (hs < 0.42) FUR.bike(cx + r[0] * 0.13, cz + r[1] * 0.13, h + (hs < 0.2 ? 0 : 180), (hs * 97) % 1); } }
-  for (const m of D.misc) {
-    const [k, x, z, h] = m;
+  for (const [i, m] of D.misc.entries()) {
+    const [k, x, z, h] = m, L = ART.took(TOWN_ID, 'misc ' + i); if (L) { OBST.push(...L); continue; }      // (a work of art brings its own: 55_art.js)
     if (k === 'flag') FUR.flag(x, z); else if (FUR[k]) FUR[k](x, z, k === 'hydrant' ? nearestRoadDir(x, z, 12) : h);      // recycle, news, hydrant, table
     OBST.push({ x, z, r: 0.5 });
   }

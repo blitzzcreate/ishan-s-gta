@@ -24,21 +24,26 @@ The works listed here stand where they stand in life, in the size and the kind, 
 ### Kirkland
 
 - Betty Lou, Lisa Sheets, Main Street at Kirkland Avenue
+- Camille Claudel, Patrick Sullivan, Park Lane, plinth 4
 - Centennial Fountain, James FitzGerald, 1972, Marina Park
 - Children's tile wall, children of Kirkland, 2000 to 2006, at the foot of the outdoor steps that go up from the marina parking lot to Central Way
 - Close Quarters, Dan Ostermiller, 1990, Central Way at Lake Street
 - Cow and the Coyote, Brad Rude, 1995, Central Way at Lake Street
+- DNA, Shima Star, 2025, Central Way at 3rd Street
 - Dancer, Don Anderson, Park Lane, plinth 3
 - Ferry Clock, 1935, restored 2013, Kirkland Avenue at Lake Street
 - Giving Back, Kate Martin, 2002, Lake Street at Park Lane
+- Helios, Lin McJunkin and Milo White, Park Lane, plinth 5
+- Intra, Gegham Abrahamyan, Park Lane, plinth 2
 - Kirkland Square clock, about 1989, Central Way
 - Last Gift, Dennis Brown, 2002, Kirkland Avenue
 - Old Kirkland: the view from this corner (cabinet at the Lake and Central lot), Kirkland Heritage Society, photographs of the Anders collection, 2019, southeast corner of Central Way and Lake Street
 - Old Kirkland: the view from this corner (cabinet at the bank), Kirkland Heritage Society, photographs of the Fortescue collection, 2019, southeast corner of Kirkland Avenue and Lake Street
 - Patination, Julie Speidel, 2000, NE 85th Street at Kirkland Way
 - Plaza of Champions, 1988, Marina Park
-- Plinths of the sculpture gallery, Park Lane
 - Puddle Jumpers, Glenna Goodacre, 1989, Marina Park
+- Self-portrait, Matt Babcock, 2023, Park Lane, plinth 6
+- Soar, Ken Barnes, Park Lane, plinth 1
 - The Homecoming, Stanley Bleifeld, 1992, Marina Park, at the city dock
 - The crossing of Lake Street and Kirkland Avenue (pavement pattern), City of Kirkland, designer not named, 2024, the whole crossing of Lake Street and Kirkland Avenue
 - Two cabinets with animals at play, Carmel Mercado, 2023, Central Way across from the offices of Kirkland Urban
@@ -59,6 +64,7 @@ The works listed here stand where they stand in life, in the size and the kind, 
 - Erratic, John Fleming, 2013, Redmond Central Connector at Leary Way
 - Flowers on 162TEN, Joe Nix, by 2023, NE 80th Street at 162nd Avenue NE
 - Fountain, Red160, Redmond Way at 160th Avenue NE
+- Fountain, maker unknown, Zephyr on the Park
 - Hometown, Lynn Colwell, 2022, Leary Way at Cleveland Street
 - I Am Home, This Is Home, Soo Hong, 2022, Leary Way at Cleveland Street
 - Johnny Leggz, Ken Gonzales-Day, 2023, Downtown Redmond Station
@@ -108,6 +114,7 @@ The works listed here stand where they stand in life, in the size and the kind, 
 - Heronious One, Rik Allen, Shelley Muzylowski Allen, 2024, The pavilion beside 555 108th Avenue NE
 - Into The One, Mykal Aubry, 2024, Avenue Bellevue, court between the towers
 - Light Rain, Paul Marioni, 2023, Bellevue Downtown Station, south platform
+- Liquiene Dreams, Mykal Aubry, 2024, Avenue Bellevue, at the drive from NE 8th Street
 - Mountain Song, Gunnar Anderson, 1997, Downtown Park, by the playground
 - Moving, Paul Marioni, 2023, 110th Avenue NE at NE 2nd Place
 - Mural at The Eight, Baso Fibonacci, 2024, The lane beside The Eight, NE 8th Street
@@ -124,5 +131,6 @@ The works listed here stand where they stand in life, in the size and the kind, 
 - Three Brown Trout, Gail Baker, 2022, 108th Ave NE, west sidewalk, south of the corner with NE 4th St
 - Three Graces, Michael Dennis, 1997, Downtown Park, by NE 4th Street
 - Water Lilly, George Tuton, 2022, NE 8th St and Bellevue Way NE, northwest corner
+- Water, Precious Water, Verena Schwippert, 2004, Downtown Park, by the loop path in the southeast
 - Winter Reflections, Mountain Beauty, Teresa D'Ambrosio, 2022, NE 8th St and 108th Ave NE, southeast corner
 - Woven Light, Paul Marioni, 2023, Bellevue Downtown Station, north platform

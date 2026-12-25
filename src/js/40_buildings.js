@@ -12,6 +12,7 @@ const tall = (q, b) => q.h > 45 && b.h < 32 || q.h > 2 * b.h && q.s > 5;
 const EDGE1 = 0.5;      // how far a wall goes up over a flat roof (m)
 for (const b of BLD) {
   const q = b.hs = HOUSES.of(TOWN_ID, b.id) || (b.part && HOUSES.of(TOWN_ID, b.part)) || null, shop = /store|brick|mixed|wood|mall/.test(b.style) || !!q && q.e === 's', low = Math.max(2.8, ...(b.open || []).map(o => Math.max(o.top + 0.7, o.up + (o.room.h || 3.6) + 0.6)));
+  if (q && Array.isArray(q.t) && q.t[0] === 'm' && b.roof === 'gable') { b.roof = 'flat'; b.eave = undefined; }      // (somebody has looked, and it is no gable as the map has it: a house with three corners, whose gable hung over the road)
   if (b.part || b.shell || b.y0 || q && tall(q, b)) continue;      // (tall: a tower that rises from what is only its lowest floors here)
   if (!q || !q.h || q.q < 0.5) { if (shop && b.lv < 2 && b.h > 5.6 && Math.abs(polyArea(b.P)) < 2500 && b.fascia === undefined) { b.h = Math.max(low, 5.2); b.gf = Math.min(4.1, b.h); } continue; }      // (nobody has looked: a single floor of shops is not as high as the map guesses)
   const s = clamp(q.s || b.lv, 1, 40), h = Math.max(q.h - (b.roof === 'gable' ? 0 : EDGE1), low); b.h = h; b.lv = s > 1 ? Math.max(1, Math.min(s, Math.floor(h / 2.6))) : 1;      // (measured to the top of the wall)

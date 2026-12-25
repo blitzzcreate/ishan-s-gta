@@ -31,6 +31,7 @@ bel_heronious_one
 bel_into_the_one
 bel_jeffers_earth
 bel_jeffers_moon
+bel_liquiene_dreams
 bel_love_between
 bel_mountain_song
 bel_piloti
@@ -45,10 +46,12 @@ bel_st_woven_light
 bel_sticken
 bel_three_graces
 bel_tsutakawa_fountain
+bel_water_precious_water
 ki_betty_lou
 ki_box_kirkland_ave
 ki_box_lake_central
 ki_box_mercado
+ki_box_shima_star
 ki_centennial_fountain
 ki_champions
 ki_close_quarters
@@ -59,8 +62,14 @@ ki_giving_back
 ki_homecoming
 ki_kids_tiles
 ki_last_gift
+ki_park_lane_benches
 ki_park_lane_plinths
 ki_patination
+ki_pl1_soar
+ki_pl2_intra
+ki_pl4_claudel
+ki_pl5_helios
+ki_pl6_self_portrait
 ki_puddle_jumpers
 ki_scramble
 ki_square_clock
@@ -79,6 +88,7 @@ re_let_the_sunshine_in
 re_letters
 re_nix_flowers
 re_porch_column
+re_qdoba_wall
 re_red160_fountain
 re_signals
 re_skypainting
@@ -95,3 +105,4 @@ re_st_rhythms
 re_st_traveler
 re_trikonasana
 re_windvane
+re_zephyr_fountain

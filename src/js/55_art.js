@@ -11,6 +11,7 @@
 //   ART.floors(town)             their floors, as outlines: [[[x, z], ...], ...]
 //   ART.cut(town, line)          a line of a road's paint, in pieces that end where somebody has painted a crosswalk
 //   ART.beside(L, x, z, more, front)      the same for a road out of town, in the road's own measure (15_links.js)
+//   ART.plants(town)            what grows in the beds that belong to them: [{ k: a kind of 43_flora.js, x, z, wide, high, c: its color, turn, y, lean: how far it leans that way }, ...]
 //   ART.lamps(town, f)           f(x, z, how far, color, how strong): the light of their own lamps on the ground
 //   ART.ways(D, town, free)      leads the lines people walk along (D.foot) round them; free(x, z): whether one can walk there
 //   ART.frame(dt)                before each picture
@@ -26,8 +27,10 @@ const ART = (() => {
     return (w.round || []).filter(b => b[4] === undefined || b[4] > 0.25).flatMap(([x0, z0, x1, z1]) => { const a = (x1 - x0) / 2, b = (z1 - z0) / 2, r = Math.max(0.2, Math.min(a, b)), l = Math.max(a, b) - r, n = l < 0.2 ? 1 : Math.ceil(l / r / 0.75) + 1; return Array.from({ length: n }, (_, i) => { const t = n > 1 ? -l + 2 * l * i / (n - 1) : 0; return one((x0 + x1) / 2 + (a > b ? t : 0), (z0 + z1) / 2 + (a > b ? 0 : t), r); }); });
   };
   const WAS = {}; for (const t in BY) for (const w of BY[t]) for (const k of [].concat(w.was || [])) (WAS[t + ' ' + k] || (WAS[t + ' ' + k] = [])).push(w); for (const t in DATA.gone) for (const k of DATA.gone[t]) if (!WAS[t + ' ' + k]) WAS[t + ' ' + k] = [];
-  const first = (w, k) => [].concat(w.was)[0] === k, took = (town, k) => { const L = WAS[town + ' ' + k]; return L ? L.filter(w => first(w, k)).flatMap(w => w.at.flatMap(p => stands(w, p, false))) : null; }, gone = (town, k) => !!WAS[town + ' ' + k], more = town => of(town).filter(w => !w.was || /^bridge/.test(w.was)).flatMap(w => w.at.flatMap(p => stands(w, p, true)));
+  const first = (w, k) => [].concat(w.was)[0] === k, took = (town, k) => { const L = WAS[town + ' ' + k]; return L ? L.filter(w => first(w, k)).flatMap(w => w.at.flatMap(p => stands(w, p, false))) : null; }, gone = (town, k) => !!WAS[town + ' ' + k], more = town => of(town).filter(w => !w.was || /^(bridge|tree)/.test(w.was)).flatMap(w => w.at.flatMap(p => stands(w, p, true)));
   const lamps = (town, f) => { for (const w of of(town)) for (const [x, , z, c = '#ffd9a0', k = 1, far = 6] of w.lamps || []) for (const p of w.at) { const q = onMap(p, x, z), e = C(c); f(q[0], q[1], far, [e.r, e.g, e.b], 0.5 * k); } };
+
+  const plants = town => of(town).flatMap(w => (w.plants || []).flatMap(([k, x, z, wide, high, c, turn = 0, y = 0, lean = 0]) => w.at.map(at => { const p = onMap(at, x, z); return { k, x: p[0], z: p[1], wide, high, c, turn: at[2] * D2R - turn, y: (w.y || 0) + y, lean }; })));
 
   // the floors of the works (slabs, courts, beds) as outlines on the map: no grass grows there
   const outlines = (town, flat) => of(town).filter(w => w.floor && !w.flat === !flat).flatMap(w => w.at.flatMap((at, i) => (w.floor[i] || w.floor[0]).map(f => pairs(f).map(p => onMap(at, ...p))))), floors = town => outlines(town), PAINT = {};
@@ -205,5 +208,5 @@ ${ glass ? ' float f = 1.0 - abs( dot( normalize( vNormal ), normalize( vViewPos
     if (S.on && (S.dirty || !(++tick & 3))) choose(S);
   }
   let hidden = false; const show = yes => { hidden = !yes; if (S && S.on) S.dirty = true; };      // (for looking at the same view with and without them)
-  return { of, took, gone, more, on, room, floors, cut, beside, lamps, ways, frame, onMap, show, get state() { return S; } };
+  return { of, took, gone, more, on, room, plants, floors, cut, beside, lamps, ways, frame, onMap, show, get state() { return S; } };
 })();
