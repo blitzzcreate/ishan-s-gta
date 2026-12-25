@@ -20,6 +20,7 @@
     <div class="signs" aria-hidden="true"><i class="pole"></i><span class="blade b1">Market <small>ST</small></span><span class="blade b2">Central <small>WAY</small></span></div>
     <h1 id="homeT">Downtown Kirkland</h1>
     <p class="lede">Pick a car, then follow the arrows to dinner, take it racing, hunt or be hunted after dark, play Grand Thief Auto VII, or <span id="homeG">drive over the hill to Redmond and take the train on to Bellevue</span>.</p>
+    <p class="lede" id="hSoft" hidden>Your browser draws the game without your graphics card, so it is slow and coarse. Turn on graphics acceleration in the browser’s settings, then start the browser again.</p>
     <nav class="menu" aria-label="Start">
       <button id="hDrive" class="go" type="button"><span class="t">Drive</span><span class="d">Explore the town, by car or on foot. Press E to find a restaurant</span><kbd>Enter</kbd></button>
       <button id="hEast" type="button"><span class="t">Grand Thief Auto VII</span><span class="d" id="hEastD">Find your missing brother: one story across three towns</span><span class="pill" id="hEastK">$0</span></button>
@@ -31,7 +32,7 @@
       </div>
       <button id="hGarage" type="button"><span class="t">Garage</span><span class="d" id="hRide">Change your car or your character</span><kbd>G</kbd></button>
     </nav>
-    <div class="chips"><button id="hTime" type="button">Time: sunset</button><button id="hSound" type="button">Sound: on</button><button id="hTraf" type="button">Traffic: medium<kbd>B</kbd></button><button id="hMap" type="button">Full map<kbd>F</kbd></button><button id="hCredits" type="button">Credits</button></div>
+    <div class="chips"><button id="hTime" type="button">Time: sunset</button><button id="hSound" type="button">Sound: on</button><button id="hTraf" type="button">Traffic: medium<kbd>B</kbd></button><button id="hLook" type="button" title="Auto fits the picture to this computer. Best: everything, however slow. Fast: less, but smooth">Graphics: auto</button><button id="hMap" type="button">Full map<kbd>F</kbd></button><button id="hCredits" type="button">Credits</button></div>
     <p class="keys">W A S D or the arrow keys to drive. F gets you out of the car, and in again. Esc brings you back to this screen.</p>
   </div>
 </div>
@@ -231,6 +232,7 @@
 </div>
 <div id="help">
   <dl id="helpC">
+    <dt>Graphics</dt><dd><button class="look" type="button" title="Auto, best or fast">Auto</button> <span class="lookS"></span></dd>
     <dt>W A S D</dt><dd>Drive. On foot, walk: W goes where the camera looks</dd>
     <dt>Shift</dt><dd>Run (on foot)</dd>
     <dt>Mouse</dt><dd>On foot, drag to look around, the wheel for nearer or farther</dd>
@@ -255,6 +257,7 @@
     <dt>Esc</dt><dd>Save and go to the home screen</dd>
   </dl>
   <dl id="helpD">
+    <dt>Graphics</dt><dd><button class="look" type="button" title="Auto, best or fast">Auto</button> <span class="lookS"></span></dd>
     <dt>W / ↑</dt><dd>Accelerate</dd>
     <dt>S / ↓</dt><dd>Brake, then reverse</dd>
     <dt>A D / ← →</dt><dd>Steer</dd>

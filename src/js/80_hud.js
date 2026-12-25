@@ -297,6 +297,10 @@ function nextTraffic() {
   if (HUNT.on() || CHASE.on() || MISSION.on()) { toast('Traffic stays as it is until the ' + (MISSION.on() ? 'job' : CHASE.on() ? 'pursuit' : 'hunt') + ' is over', '#39424e', 2.4); return; }
   const names = Object.keys(TRAFFIC), n = names[(names.indexOf(trafName) + 1) % names.length]; setTraffic(n); STORE.d.traffic = n; STORE.save(); if (MODE === 'drive') toast('Traffic: ' + TRAFFIC_SAYS[n], '#39424e', 2);
 }
+// how fine the picture is (PACE, 12_render.js): a button on the home screen and one in the help, which also says what is being drawn just now
+function lookLabels() { const w = PACE.want; $('hLook').textContent = 'Graphics: ' + w; for (const b of document.querySelectorAll('#help .look')) b.textContent = w[0].toUpperCase() + w.slice(1); for (const q of document.querySelectorAll('#help .lookS')) q.textContent = PACE.says(); }
+for (const b of [$('hLook'), ...document.querySelectorAll('#help .look')]) b.addEventListener('click', () => { PACE.choose(); lookLabels(); b.blur(); });
+if (PACE.soft) { $('hSoft').hidden = false; $('hSoft').previousElementSibling.style.display = 'none'; } lookLabels(); setInterval(() => { if (MODE === 'drive' && !$('help').classList.contains('hide')) lookLabels(); }, 1000);
 function toggleSound() { AUD.want = !AUD.want; if (AUD.want) audioStart(); else audioStop(); $('bSnd').firstChild.textContent = 'Sound: ' + (AUD.want ? 'on' : 'off'); }
 function toggleHelp(force) { const el = $('help'); el.classList.toggle('hide', force === undefined ? !el.classList.contains('hide') : !force); }
 addEventListener('keydown', e => {

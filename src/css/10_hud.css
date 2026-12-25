@@ -43,6 +43,9 @@
   #load small{max-width:440px;text-align:center;opacity:.75;line-height:1.5;padding:0 20px}
   #help .src{opacity:.7;font-size:11px;margin-top:6px}
   #help a{color:#ffc2dc}
+  #help .look{background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:999px;color:var(--ink);font:inherit;padding:0 9px;cursor:pointer}
+  #help .look:hover,#help .look:focus-visible{border-color:var(--pink);outline:none}
+  #help .lookS{opacity:.75}
   #help.hide{display:none}
   #nav{position:fixed;top:58px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 16px 8px 12px;pointer-events:none;backdrop-filter:blur(6px);max-width:min(92vw,460px)}
   #nav.on{display:flex}

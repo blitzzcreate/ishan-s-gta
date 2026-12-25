@@ -20,7 +20,7 @@ python3 -m http.server 8000
 
 It needs WebGL and an internet connection: three.js r128 comes from cdnjs and the Overpass font from Google Fonts. Without the font it falls back to system ones; without three.js it shows an error. Where there is only WebGL 1 it still runs, but without the picture effects (reflections, glow, soft shade and so on).
 
-There is no watch mode and no test suite. After a change, build, reload, and check the browser console. Saved progress is in localStorage under `kirkland-drive-1`, so clear that (or use Reset game on the home screen) to start fresh. The picture quality the game settled on for this computer is kept separately, under `kirkland-drive-look`; clear it to have the game measure again.
+There is no watch mode and no test suite. After a change, build, reload, and check the browser console. Saved progress is in localStorage under `kirkland-drive-1`, so clear that (or use Reset game on the home screen) to start fresh. The picture quality the game settled on for this computer is kept separately, under `kirkland-drive-picture`; clear it to have the game measure again.
 
 ## Layout
 
@@ -37,7 +37,7 @@ There is no watch mode and no test suite. After a change, build, reload, and che
 
 Roads, cars, sky, water and street furniture are made by code while the page loads. People, leaves, outside walls and everything indoors start from models and photographs that come with the page.
 
-- `12_render`: how a picture is drawn: the light, the effects after it, and the film curve. `POST` holds five quality levels, `PACE` picks one to suit the computer and changes it while playing, and `AHEAD` gets shaders ready behind the loading screen.
+- `12_render`: how a picture is drawn: the light, the effects after it, and the film curve. `POST` holds five quality levels. `PACE` goes through a row of steps (a level, and how fine the picture is), picks one to suit the computer, and changes it while playing, down and up again. The Graphics button on the home screen and in the help sets it to auto, best or fast, and the help says what is being drawn. `PACE.state()` in the console tells more, and `AHEAD` gets shaders ready behind the loading screen.
 - `14_surfaces`, `16_decals`, `18_solid`: ground textures, road markings and covers, and the one material for solid things (`KIND` says what each part is made of).
 - `20_environment`, `24_light`: sky, sun and weather for day, sunset and night, and the map of street light and shade over the town. To make a time of day brighter, warmer or hazier, change its line in `TODS` (the race has its own, `RACETODS`).
 - `40_buildings`, `42_facade`, `26_trim`, `51_roofs`: walls, windows with rooms behind them, cornices, canopies and walkways. Buildings and shop fronts have a section of their own below.

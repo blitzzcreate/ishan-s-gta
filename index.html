@@ -51,6 +51,9 @@
   #load small{max-width:440px;text-align:center;opacity:.75;line-height:1.5;padding:0 20px}
   #help .src{opacity:.7;font-size:11px;margin-top:6px}
   #help a{color:#ffc2dc}
+  #help .look{background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:999px;color:var(--ink);font:inherit;padding:0 9px;cursor:pointer}
+  #help .look:hover,#help .look:focus-visible{border-color:var(--pink);outline:none}
+  #help .lookS{opacity:.75}
   #help.hide{display:none}
   #nav{position:fixed;top:58px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 16px 8px 12px;pointer-events:none;backdrop-filter:blur(6px);max-width:min(92vw,460px)}
   #nav.on{display:flex}
@@ -989,6 +992,7 @@
     <div class="signs" aria-hidden="true"><i class="pole"></i><span class="blade b1">Market <small>ST</small></span><span class="blade b2">Central <small>WAY</small></span></div>
     <h1 id="homeT">Downtown Kirkland</h1>
     <p class="lede">Pick a car, then follow the arrows to dinner, take it racing, hunt or be hunted after dark, play Grand Thief Auto VII, or <span id="homeG">drive over the hill to Redmond and take the train on to Bellevue</span>.</p>
+    <p class="lede" id="hSoft" hidden>Your browser draws the game without your graphics card, so it is slow and coarse. Turn on graphics acceleration in the browser’s settings, then start the browser again.</p>
     <nav class="menu" aria-label="Start">
       <button id="hDrive" class="go" type="button"><span class="t">Drive</span><span class="d">Explore the town, by car or on foot. Press E to find a restaurant</span><kbd>Enter</kbd></button>
       <button id="hEast" type="button"><span class="t">Grand Thief Auto VII</span><span class="d" id="hEastD">Find your missing brother: one story across three towns</span><span class="pill" id="hEastK">$0</span></button>
@@ -1000,7 +1004,7 @@
       </div>
       <button id="hGarage" type="button"><span class="t">Garage</span><span class="d" id="hRide">Change your car or your character</span><kbd>G</kbd></button>
     </nav>
-    <div class="chips"><button id="hTime" type="button">Time: sunset</button><button id="hSound" type="button">Sound: on</button><button id="hTraf" type="button">Traffic: medium<kbd>B</kbd></button><button id="hMap" type="button">Full map<kbd>F</kbd></button><button id="hCredits" type="button">Credits</button></div>
+    <div class="chips"><button id="hTime" type="button">Time: sunset</button><button id="hSound" type="button">Sound: on</button><button id="hTraf" type="button">Traffic: medium<kbd>B</kbd></button><button id="hLook" type="button" title="Auto fits the picture to this computer. Best: everything, however slow. Fast: less, but smooth">Graphics: auto</button><button id="hMap" type="button">Full map<kbd>F</kbd></button><button id="hCredits" type="button">Credits</button></div>
     <p class="keys">W A S D or the arrow keys to drive. F gets you out of the car, and in again. Esc brings you back to this screen.</p>
   </div>
 </div>
@@ -1215,6 +1219,7 @@
 </div>
 <div id="help">
   <dl id="helpC">
+    <dt>Graphics</dt><dd><button class="look" type="button" title="Auto, best or fast">Auto</button> <span class="lookS"></span></dd>
     <dt>W A S D</dt><dd>Drive. On foot, walk: W goes where the camera looks</dd>
     <dt>Shift</dt><dd>Run (on foot)</dd>
     <dt>Mouse</dt><dd>On foot, drag to look around, the wheel for nearer or farther</dd>
@@ -1239,6 +1244,7 @@
     <dt>Esc</dt><dd>Save and go to the home screen</dd>
   </dl>
   <dl id="helpD">
+    <dt>Graphics</dt><dd><button class="look" type="button" title="Auto, best or fast">Auto</button> <span class="lookS"></span></dd>
     <dt>W / ↑</dt><dd>Accelerate</dd>
     <dt>S / ↓</dt><dd>Brake, then reverse</dd>
     <dt>A D / ← →</dt><dd>Steer</dd>
@@ -2208,7 +2214,7 @@ const POST = (() => {
     t.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); t.depthTexture.minFilter = t.depthTexture.magFilter = THREE.NearestFilter; return t;
   }
   function targets() {
-    renderer.getDrawingBufferSize(size); const s = Math.min(1, Math.sqrt(MAXPIX / (size.x * size.y))) * Q.scale, w = Math.max(16, Math.round(size.x * s)), h = Math.max(16, Math.round(size.y * s));
+    renderer.getDrawingBufferSize(size); const s = Math.min(1, Math.sqrt(MAXPIX / (size.x * size.y)), Q.scale), w = Math.max(16, Math.round(size.x * s)), h = Math.max(16, Math.round(size.y * s));
     if (T && !dirty && w === W && h === H) return; drop(); dirty = false; W = w; H = h; T = {};
     const samples = Q.msaa > 1 ? Math.min(Q.msaa, SAMPLES) : 0; GU.uCut.value = samples > 1 ? 0.02 : 0.45; GU.uPx.value.set(w / 2, h / 2, samples > 1 ? 0.5 : 0.56); for (const f of SOFT) f(samples > 1);
     T.main = canvas(w, h);
@@ -2389,17 +2395,18 @@ void main() {
     mBack.uniforms.tA.value = T.ldr.texture; mBack.uniforms.uE.value.set(1 / W, 1 / H); FSQ.draw(mBack, T.far); mLens.uniforms.tA.value = T.far.texture; mLens.uniforms.uE.value.set(1 / T.far.width, 1 / T.far.height); FSQ.draw(mLens, T.far2);
     mSoft.uniforms.tA.value = T.far2.texture; mSoft.uniforms.tB.value = T.ldr.texture; mSoft.uniforms.uH.value = H; mSoft.uniforms.uA.value = W / H; mSoft.uniforms.uDim.value = f[2] === undefined ? 1 : f[2]; FSQ.draw(mSoft, T.ldr2); return T.ldr2;
   }
-  // ---- and to the screen: edges that are still stepped are smoothed along their own direction (after Timothy Lottes's FXAA)
+  // ---- and to the screen: edges that are still stepped are smoothed along their own direction (after Timothy Lottes's FXAA). uS: where the picture is coarser than the screen it is drawn up to it, and goes soft; what stands out from its neighbors then stands out a little more, but never more than the brightest or darkest of them
   const mScreen = FSQ.mat(`
-uniform sampler2D tA; uniform vec2 uE;
+uniform sampler2D tA; uniform vec2 uE; uniform float uS;
 void main() {
  vec4 m = texture2D( tA, vU ); float a = texture2D( tA, vU + vec2( -1.0, -1.0 ) * uE ).a, b = texture2D( tA, vU + vec2( 1.0, -1.0 ) * uE ).a, c = texture2D( tA, vU + vec2( -1.0, 1.0 ) * uE ).a, d = texture2D( tA, vU + uE ).a;
  float lo = min( m.a, min( min( a, b ), min( c, d ) ) ), hi = max( m.a, max( max( a, b ), max( c, d ) ) );
- if ( hi - lo < max( 0.045, hi * 0.11 ) ) { gl_FragColor = vec4( m.rgb, 1.0 ); return; }
+ float up = uS > 0.0 ? clamp( m.a + uS * ( m.a - ( a + b + c + d ) * 0.25 ), lo, hi ) / max( m.a, 0.004 ) : 1.0;
+ if ( hi - lo < max( 0.045, hi * 0.11 ) ) { gl_FragColor = vec4( m.rgb * up, 1.0 ); return; }
  vec2 g = vec2( - ( ( a + b ) - ( c + d ) ), ( a + c ) - ( b + d ) ); float r = max( ( a + b + c + d ) * 0.03125, 0.0078125 ), k = 1.0 / ( min( abs( g.x ), abs( g.y ) ) + r ); g = clamp( g * k, vec2( -8.0 ), vec2( 8.0 ) ) * uE;
  vec4 s = 0.5 * ( texture2D( tA, vU + g * ( 1.0 / 3.0 - 0.5 ) ) + texture2D( tA, vU + g * ( 2.0 / 3.0 - 0.5 ) ) ), l = s * 0.5 + 0.25 * ( texture2D( tA, vU - g * 0.5 ) + texture2D( tA, vU + g * 0.5 ) );
  gl_FragColor = vec4( l.a < lo || l.a > hi ? s.rgb : l.rgb, 1.0 );
-}`, { tA: { value: null }, uE: { value: new THREE.Vector2() } });
+}`, { tA: { value: null }, uE: { value: new THREE.Vector2() }, uS: { value: 0 } });
 
   const _v = new THREE.Vector3(), _d = new THREE.Vector3(), sunAt = new THREE.Vector3(); let clock = 0;
   const same = (m, cam, depth) => { const u = m.uniforms; u.tD.value = depth; if (u.uPI) { u.uPI.value.copy(cam.projectionMatrixInverse); u.uNF.value.set(cam.near, cam.far); } };
@@ -2432,7 +2439,7 @@ void main() {
     same(mFinal, cam, depth); U.tC.value = T.main.texture; U.uVI.value.copy(cam.matrixWorld); U.uCam.value.setFromMatrixPosition(cam.matrixWorld); U.uUseAO.value = Q.ao ? 1 : 0; U.uUseS.value = Q.ssr ? 1 : 0; U.uUseH.value = sh > 0 ? 1 : 0; if (sh > 0) { U.tH.value = T.sh.texture; U.uShC.value.setScalar(g.shaft * sh); }
     U.uCon.value = g.con; U.uSat.value = g.sat; U.uStops.value = g.stops || 1; U.uVig.value = g.vig; U.uTint.value.set(...(g.tint.isColor ? [g.tint.r, g.tint.g, g.tint.b] : [g.tint.x, g.tint.y, g.tint.z])).multiplyScalar(o.gain || 1); U.uLift.value = g.lift; const sp = g.split || [[1, 1, 1], [1, 1, 1]]; U.uCool.value.set(...sp[0]); U.uWarm.value.set(...sp[1]); U.uDark.value = g.dark || 0; U.uAO.value = g.ao * (o.ao === undefined ? 1 : o.ao); U.uT.value = clock; U.uA.value = W / H; FSQ.draw(mFinal, T.ldr);
     let last = T.ldr; if (o.focus && o.focus[1] > 0 && Q.ao) last = lens(cam, depth, o.focus); else if (T.far) for (const n of ['far', 'far2', 'ldr2']) { T[n].dispose(); delete T[n]; }
-    mScreen.uniforms.tA.value = last.texture; mScreen.uniforms.uE.value.set(1 / W, 1 / H); FSQ.draw(mScreen, null); renderer.setRenderTarget(null);      // (what is drawn after this without a target of its own goes to the screen)
+    mScreen.uniforms.tA.value = last.texture; mScreen.uniforms.uE.value.set(1 / W, 1 / H); mScreen.uniforms.uS.value = 1.2 * clamp((size.x / W - 1.15) / 0.5, 0, 1); FSQ.draw(mScreen, null); renderer.setRenderTarget(null);      // (what is drawn after this without a target of its own goes to the screen)
   }
   // the programs for a scene, asked for before it is first drawn (AHEAD); with those of the passes over the picture the first time
   let passes = null, nth = 1;
@@ -2479,53 +2486,55 @@ void main() {
 })();
 
 // -------------------------------------------------------------------------------------
-// How much is drawn on this machine (the levels of POST.set). It is found out behind the loading screen, by drawing the street a few times and timing it, and kept for the
-// next visit. While the game is played it is watched: first the finishing touches go, one level at a time, then resolution, then the fine shadow map. What was given up for
-// something that has passed since comes back after a while, and later each time that turns out to be too soon.
+// How much is drawn on this machine. STEPS goes from everything to very little: first the finishing touches go, then the picture gets coarser, and coarser than the dots of a plain screen (SHARP) only where it
+// would be slow otherwise. Where to stand is found out behind the loading screen, by drawing the street a few times and timing it, and kept for the next visit. While the game is played it is watched: too slow, and
+// it is one step less; but a step that made nothing faster is taken back, for then it is not the picture that holds things up. When it has gone well for a while it is one step more again.
+//   PACE.choose()      the next of auto, best, fast -> its name (the home screen and the help have a button for it)
+//   PACE.says()        what is being drawn, in words
 // -------------------------------------------------------------------------------------
 const PACE = (() => {
-  const KEY = 'kirkland-drive-look', gl = renderer.getContext(), px = new Uint8Array(4), GOAL = 0.020;      // (s: what one picture may take, worked out and drawn; the two overlap in play)
-  let wait = 1.5, limit = 0.025, good = 0, since = 99, fails = 0, first = null, sum = 0, n = 0, best = 1e9; const T = [], rest = [], took = [];
-  const level = () => POST.on ? POST.Q.level : 0;
-  const name = (() => { try { const a = String(gl.getParameter(gl.RENDERER)), x = /webkit/i.test(a) && gl.getExtension('WEBGL_debug_renderer_info'); return x ? String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) : a; } catch (e) { return ''; } })();
-  function keep() { if (!window.TEST) try { localStorage.setItem(KEY, JSON.stringify({ name, level: level(), ratio: pixelRatio })); } catch (e) { } }
-  function ratio(q) { pixelRatio = q; renderer.setPixelRatio(q); }
-  if (!window.TEST && !POST.on) POST.set(1);      // (no WebGL 2: an old machine, which draws straight to the page. Far things get simpler sooner there)
-  else if (!window.TEST) {               // where to begin: what did here the last time, or a guess by the name of the graphics hardware
-    let was = null; try { was = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { }
-    if (was && was.name === name && was.level >= 0 && was.level <= 4) { POST.set(Math.round(was.level)); if (was.ratio >= 0.8 && was.ratio < pixelRatio) ratio(was.ratio); }
-    else POST.set(/swiftshader|llvmpipe|software|basic render/i.test(name) ? 0 : /mali|adreno|powervr|intel/i.test(name) ? 2 : 4);
+  const KEY = 'kirkland-drive-picture', gl = renderer.getContext(), px = new Uint8Array(4), GOAL = 0.020, SLOW = 0.040, full = pixelRatio;      // (s: what one picture may take, worked out and drawn; the two overlap in play. SLOW: from here on a coarse picture is better than a slow one)
+  // [level of POST.set, dots of the picture for each dot of a plain screen, each way]
+  const STEPS = [[4, 2], [3, 1.7], [3, 1.4], [2, 1.4], [2, 1.15], [2, 1], [1, 1], [1, 0.85], [0, 0.85], [0, 0.7], [0, 0.55]].map(([l, f]) => [l, Math.min(f, full)]).filter((q, i, L) => !i || q[0] !== L[i - 1][0] || q[1] !== L[i - 1][1]), LAST = STEPS.length - 1, SHARP = STEPS.findIndex(q => q[1] < 1) < 0 ? LAST : STEPS.findIndex(q => q[1] < 1) - 1;
+  const NAMES = ['auto', 'best', 'fast'], fixed = { best: 0, fast: Math.min(SHARP + 1, LAST) };
+  let at = 0, want = 'auto', wait = 1.5, limit = 0.025, good = 0, since = 99, fails = 0, rest = 0, blunt = 0, was = null, pace = 0, sum = 0, n = 0, best = 1e9, shade = 0; const T = [], calm = [], took = [];
+  const name = (() => { try { const a = String(gl.getParameter(gl.RENDERER)), x = /webkit/i.test(a) && gl.getExtension('WEBGL_debug_renderer_info'); return x ? String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) : a; } catch (e) { return ''; } })(), soft = /swiftshader|llvmpipe|software|basic render/i.test(name);      // (soft: the browser draws without the graphics card)
+  function keep() { if (!window.TEST) try { localStorage.setItem(KEY, JSON.stringify({ name, full, at, want })); } catch (e) { } }
+  function go(i) {
+    at = clamp(i, 0, LAST); const [level, fine] = STEPS[at]; if (POST.on) { POST.set(level); POST.tune({ scale: fine / full }); } else { pixelRatio = Math.max(0.8, fine); renderer.setPixelRatio(pixelRatio); }      // (no WebGL 2: it draws straight to the page, and the page itself gets coarser)
   }
-  function less() {                      // one more thing left out; says whether there was one
-    if (pixelRatio > 0.8) { ratio(Math.max(0.8, pixelRatio - 0.25)); return true; } if (sunLight.shadow.mapSize.x <= 1024) return false;
-    for (const l of [sunLight, sunFar]) { l.shadow.mapSize.set(1024, 1024); if (l.shadow.map) { l.shadow.map.dispose(); l.shadow.map = null; } l.shadow.needsUpdate = true; } return true;
+  function shades() {                    // the shadows of the last two steps are coarser as well
+    if (!shade) shade = sunLight.shadow.mapSize.x; const s = at > LAST - 2 && LAST > 2 ? Math.min(1024, shade) : shade; if (sunLight.shadow.mapSize.x === s) return;
+    for (const l of [sunLight, sunFar]) { l.shadow.mapSize.set(s, s); if (l.shadow.map) { l.shadow.map.dispose(); l.shadow.map = null; } l.shadow.needsUpdate = true; }
+  }
+  if (!window.TEST) {                    // where to begin: where it stood the last time, or a guess by the name of the graphics hardware
+    let old = null; try { old = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { } if (old && NAMES.includes(old.want)) want = old.want;
+    if (!POST.on) POST.set(1); go(want !== 'auto' ? fixed[want] : old && old.name === name && old.full === full && old.at >= 0 && old.at <= LAST ? Math.round(old.at) : soft ? LAST : /mali|adreno|powervr|intel/i.test(name) ? Math.min(3, SHARP) : 0);
   }
   return {
     trial(draw) {                        // draws one picture and waits until it is finished, whatever the rate of the display; says whether there is more to find out
-      const a = performance.now(); draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const t = (performance.now() - a) / 1000, lv = level();
-      if (n++ === 0) { sum = 0; return true; } sum += t; if (n % 2 === 0) return true; best = Math.min(best, sum / 2); sum = 0; if (n < 5 && best < GOAL * 2) return true;      // (the first at a level is not counted, it makes its room in memory; the others two by two, as the far shadows are only made for every other one)
-      const q = took[lv] = best; n = 0; best = 1e9;
-      if (q > GOAL) { if (lv > 0) { POST.set(q > GOAL * 4 ? 0 : q > GOAL * 1.7 ? lv - 2 : lv - 1); if (took[level()] === undefined) return true; } else if (POST.on && less()) return true; }
-      else if (lv < 4 && POST.on && took[lv + 1] === undefined && q < GOAL * 0.8) { POST.set(lv + 1); return true; }
-      keep(); return false;
+      shades(); if (want !== 'auto') return false; const a = performance.now(); draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const t = (performance.now() - a) / 1000;
+      if (n++ === 0) { sum = 0; return true; } sum += t; if (n % 2 === 0) return true; best = Math.min(best, sum / 2); sum = 0; if (n < 5 && best < GOAL * 3) return true;      // (the first at a step is not counted, it makes its room in memory; the others two by two, as the far shadows are only made for every other one)
+      const q = took[at] = best, tried = was; n = 0; best = 1e9; was = null; const from = at; if (tried && q > tried.t * 0.95) { go(tried.at); keep(); return false; }      // (nothing gained by it: as below)
+      if (q > (at >= SHARP ? SLOW : GOAL) && at < LAST) go(Math.min(at + (q > GOAL * 4 ? 4 : q > GOAL * 1.7 ? 2 : 1), at < SHARP && q < GOAL * 4 ? SHARP : LAST)); else if (at > 0 && took[at - 1] === undefined && q < GOAL * 0.8) go(at - 1);
+      if (at !== from && took[at] === undefined) { if (at > from) was = { t: q, at: from }; return true; } keep(); return false;
     },
     idle(s) {                            // how fast pictures would come with nothing to draw: a browser that saves the battery asks for 30 a second, and leaving things out would gain nothing there
-      if (rest.push(s) !== 24) return; rest.sort((a, b) => a - b); if (rest[12] > 0.028) limit = Math.min(0.06, rest[12] * 1.25);
+      if (calm.push(s) !== 24) return; calm.sort((a, b) => a - b); if (calm[12] > 0.028) limit = Math.min(0.06, calm[12] * 1.25);
     },
     frame(s) {                           // s: how long since the last picture
-      if (wait > 0) { wait -= Math.min(s, 0.25); sum = 0; return; } T.push(s); sum += s; if (T.length < 60 && (sum < 1.5 || T.length < 10)) return;
-      let t = 0; const m = Math.floor(T.length * 0.8), lv = level(); T.sort((a, b) => a - b); for (let i = 0; i < m; i++) t += T[i] / m; since += sum; good += sum; T.length = sum = 0;      // (the slowest are left out: a hitch while something new is made ready, or a pause with the page in the background)
-      if (t <= limit) {
-        first = null; if (t > Math.max(0.019, limit * 0.84)) good = 0;
-        if (POST.on && lv < 4 && !(took[lv + 1] > GOAL * 1.2) && fails < 4 && good > 8 * Math.pow(3, fails)) { good = since = 0; wait = 1; POST.set(lv + 1); keep(); } return;
+      shades(); if (wait > 0) { wait -= Math.min(s, 0.25); sum = 0; return; } T.push(s); sum += s; if (T.length < 60 && (sum < 1.5 || T.length < 10)) return;
+      let t = 0; const m = Math.floor(T.length * 0.8); T.sort((a, b) => a - b); for (let i = 0; i < m; i++) t += T[i] / m; pace = t; since += sum; good += sum; rest -= sum; T.length = sum = 0; if (want !== 'auto') return;      // (the slowest are left out: a hitch while something new is made ready, or a pause with the page in the background)
+      const tried = was; was = null; if (t <= limit) {
+        if (t > Math.max(0.019, limit * 0.84)) good = 0; if (at > 0 && fails < 5 && good > 3 * Math.pow(3, fails)) { good = since = 0; wait = 1; go(at - 1); keep(); } return;
       }
-      if (since < 25) fails++; since = 99; good = 0; wait = 1; if (!first) first = { t, lv };
-      if (lv > 0) POST.set(lv - (t > 0.05 ? 2 : 1));
-      else if (first.lv > 1 && limit < 0.04 && Math.abs(t - first.t) < 0.0012 && Math.abs(t - 1 / 30) < 0.0015) { limit = 0.0417; POST.set(first.lv); first = null; }      // (the same 30 a second with everything left out: it was the browser after all)
-      else if (pixelRatio > 0.8 || t > 0.04) less();
-      keep();
+      good = 0; if (tried && t > tried.t * 0.95) { rest = 30 * Math.pow(3, blunt++); wait = 1; go(tried.at); keep(); return; }      // (nothing gained: back to where it was, and leave it for a while)
+      if (rest > 0 || at === LAST || at >= SHARP && t < SLOW) return; if (since < 25) fails++; since = 99; wait = 1; was = { t, at }; go(Math.min(at + (t > 0.05 ? 2 : 1), at < SHARP && t < SLOW ? SHARP : LAST)); keep();
     },
-    state: () => ({ name, level: level(), ratio: pixelRatio, shadows: sunLight.shadow.mapSize.x, limit, fails, took: took.map(q => q && +(q * 1000).toFixed(1)) })
+    choose() { want = NAMES[(NAMES.indexOf(want) + 1) % NAMES.length]; go(want === 'auto' ? Math.min(at, SHARP) : fixed[want]); good = fails = blunt = rest = 0; since = 99; was = null; wait = 1; keep(); return want; },
+    get want() { return want; }, soft,
+    says() { const p = POST.state(), g = soft ? 'without your graphics card' : (name.split(', ')[1] || name).replace(/^.*Renderer: |\((R|TM)\)/g, '').replace(/ (Direct3D|\(0x).*$/, '').trim(), w = POST.on ? p.w : Math.round(innerWidth * pixelRatio), h = POST.on ? p.h : Math.round(innerHeight * pixelRatio); return w + ' × ' + h + ', quality ' + (LAST - at + 1) + ' of ' + (LAST + 1) + (pace ? ', ' + Math.round(1 / pace) + ' fps' : '') + (g ? ', ' + g : ''); },
+    state: () => ({ name, want, at, steps: STEPS, level: POST.on ? POST.Q.level : 0, ratio: pixelRatio, shadows: sunLight.shadow.mapSize.x, limit, fails, blunt, took: took.map(q => q && +(q * 1000).toFixed(1)) })
   };
 })();
 
@@ -21576,6 +21585,10 @@ function nextTraffic() {
   if (HUNT.on() || CHASE.on() || MISSION.on()) { toast('Traffic stays as it is until the ' + (MISSION.on() ? 'job' : CHASE.on() ? 'pursuit' : 'hunt') + ' is over', '#39424e', 2.4); return; }
   const names = Object.keys(TRAFFIC), n = names[(names.indexOf(trafName) + 1) % names.length]; setTraffic(n); STORE.d.traffic = n; STORE.save(); if (MODE === 'drive') toast('Traffic: ' + TRAFFIC_SAYS[n], '#39424e', 2);
 }
+// how fine the picture is (PACE, 12_render.js): a button on the home screen and one in the help, which also says what is being drawn just now
+function lookLabels() { const w = PACE.want; $('hLook').textContent = 'Graphics: ' + w; for (const b of document.querySelectorAll('#help .look')) b.textContent = w[0].toUpperCase() + w.slice(1); for (const q of document.querySelectorAll('#help .lookS')) q.textContent = PACE.says(); }
+for (const b of [$('hLook'), ...document.querySelectorAll('#help .look')]) b.addEventListener('click', () => { PACE.choose(); lookLabels(); b.blur(); });
+if (PACE.soft) { $('hSoft').hidden = false; $('hSoft').previousElementSibling.style.display = 'none'; } lookLabels(); setInterval(() => { if (MODE === 'drive' && !$('help').classList.contains('hide')) lookLabels(); }, 1000);
 function toggleSound() { AUD.want = !AUD.want; if (AUD.want) audioStart(); else audioStop(); $('bSnd').firstChild.textContent = 'Sound: ' + (AUD.want ? 'on' : 'off'); }
 function toggleHelp(force) { const el = $('help'); el.classList.toggle('hide', force === undefined ? !el.classList.contains('hide') : !force); }
 addEventListener('keydown', e => {
