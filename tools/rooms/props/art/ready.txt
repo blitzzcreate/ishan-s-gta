@@ -25,6 +25,7 @@ bel_groves_stones_3
 bel_groves_stones_4
 bel_groves_stones_6
 bel_groves_stones_7
+bel_guan_yin
 bel_guardian_lions
 bel_heads_eight
 bel_heronious_one
@@ -36,6 +37,7 @@ bel_love_between
 bel_mountain_song
 bel_piloti
 bel_portholes
+bel_quantum_man
 bel_root
 bel_skanska_mural
 bel_st_cyclorama

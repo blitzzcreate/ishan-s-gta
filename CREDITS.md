@@ -109,6 +109,7 @@ The works listed here stand where they stand in life, in the size and the kind, 
 - Groves and Stones, Julian Watts, 2023, West Main, where the plaza meets the green bed
 - Groves and Stones, Julian Watts, 2023, West Main, by the south tower
 - Groves and Stones, Julian Watts, 2023, West Main, by Bellevue Way and Main Street
+- Guan Yin, Gift of the sister city Hualien, 2006, City Hall, in the round seat of the garden
 - Guardian Lions, Gift of Hualien, Taiwan, 1988, City Hall Plaza
 - Heads, Plaza of The Eight, NE 8th Street
 - Heronious One, Rik Allen, Shelley Muzylowski Allen, 2024, The pavilion beside 555 108th Avenue NE
@@ -120,6 +121,7 @@ The works listed here stand where they stand in life, in the size and the kind, 
 - Mural at The Eight, Baso Fibonacci, 2024, The lane beside The Eight, NE 8th Street
 - Piloti, Marc Fornes / THEVERYMANY, 2023, Downtown Park, northeast gateway
 - Praise for You, Dive with Me, Soo Hong, 2022, NE 7th St and Bellevue Way NE, northeast corner
+- Quantum Man, Julian Voss-Andreae, 2009, The Bravern, upper plaza
 - Ripples, Paul and Marina Marioni, 2023, Bellevue Downtown Station
 - Spectrum, Shima Bhamra, 2022, NE 8th St and 110th Ave NE, southeast corner
 - Sticken, Rik Allen and Shelley Muzylowski Allen, 2023, 555 108th Avenue NE
