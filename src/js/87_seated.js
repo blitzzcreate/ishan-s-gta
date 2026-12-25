@@ -33,7 +33,7 @@ const SEATED = (() => {
   // ----------------------------------------------------------------------------- sitting down and getting up
   function sit(seat, o = {}) {
     if (S.state || !poses() || !AFOOT || FOOT.ME.down) return false; Object.assign(S, { state: 'walk', seat, o, u: 0, at: o.stand ? Object.assign({ high: 0, tall: tall() }, o.stand) : MANNERS.seat(seat.mark, seat.table, tall()), chair: o.stand ? null : chairOf(seat), then: null, where: null }); S.home = S.chair ? S.chair.position.clone() : null; if (!o.stand && typeof GUESTS !== 'undefined' && GUESTS && GUESTS.keep) GUESTS.keep(seat.mark.own || seat.mark, true);
-    FOOT.hold(true); view.k = Math.min(view.k, (o.views || (o.stand ? 3 : 4)) - 1); view.a = view.b = 0; view.zoom = 1; grab(); choose(); glide(o.slow || 1.9);
+    FOOT.hold(true); view.k = Math.min(view.k, (o.views || (o.stand ? 3 : 4)) - 1); view.a = view.b = 0; view.zoom = 1; grab(); choose(); if (view.k === 2 && !o.stand) { S.state = 'sit'; if (close([0, 0.79, 0.09])) view.k = 0; S.state = 'walk'; d1 = 1; } glide(o.slow || 1.9);      // (the view of the last seat stays, unless there is no room for it here)
     const s = Math.sin(seat.h), c = Math.cos(seat.h), dx = P.x - seat.x, dz = P.z - seat.z, side = dx * c - dz * s, ahead = dx * s + dz * c, as = (seat.at[0] - seat.x) * c - (seat.at[1] - seat.z) * s, way = []; if (!o.stand && side * as < 0 && Math.abs(side) > 0.2) { const b = -0.75; way.push([seat.x + c * side + s * Math.min(ahead, b), seat.z - s * side + c * Math.min(ahead, b)], [seat.x + c * as * 1.1 + s * b, seat.z - s * as * 1.1 + c * b]); }      // (from the other side: round the back of the chair)
     way.push([seat.at[0], seat.at[1]]); const w0 = o.stand ? null : MANNERS.way(seat.mark, 0), down = () => { if (S.state !== 'walk' && S.state !== 'before') return; S.state = 'down'; S.u = 0; FOOT.ME.sits = true; keep(); }; S.long = o.stand ? 1 : MANNERS.long(seat.mark);
     FOOT.lead(way, { h: w0 && seat.place ? seat.place.heading(w0[3]) : seat.h, v: 1.25, then: () => { if (S.state !== 'walk') return; if (o.stand) { S.state = 'sit'; FOOT.ME.sits = true; keep(); const then = () => { if (S.state === 'sit' && o.then) o.then(); }; if (o.before) o.before(then); else then(); } else if (o.before) { S.state = 'before'; o.before(down); } else down(); } }); return true;
@@ -55,7 +55,7 @@ const SEATED = (() => {
   function update(dt) {
     if (!S.state) return; if (!AFOOT || !S.seat || (S.seat.place && S.seat.place.state !== undefined && S.seat.place.state !== 'open')) { drop(); return; }
     S.t += dt; const s = S.seat, f = F(); FOOT.dress(); S.mix = Math.max(0, S.mix - dt / 0.35);
-    if (S.state === 'down') { S.u = Math.min(1, S.u + dt / S.long); put(S.u, dt); P.x = s.x; P.z = s.z; P.h = s.h; if (S.u >= 1) { S.state = 'sit'; keep(); dims(true); if (S.o.then) S.o.then(); } }
+    if (S.state === 'down') { S.u = Math.min(1, S.u + dt / S.long); put(S.u, dt); P.x = s.x; P.z = s.z; P.h = s.h; if (S.u >= 1) { S.state = 'sit'; keep(); dims(true); if (view.k === 2 && close()) { view.k = 0; d1 = 1; glide(0.8); } if (S.o.then) S.o.then(); } }
     else if (S.state === 'up') { S.u = Math.max(0, S.u - dt / (S.long * 0.82)); put(S.u, dt); if (S.u <= 0) { const then = S.then; P.x = s.at[0]; P.z = s.at[1]; P.h = s.h; FOOT.ME.way = s.h; F().hip = null; f.go = undefined; FOOT.view.a = s.h; FOOT.view.still = 0.5; camInit = false; over(); const q = FOOT.free(P.x, P.z) ? null : FOOT.loosen(); if (q) FOOT.lead([[q[0], q[1]]], { v: 1.1, then: then || undefined }); else if (then) then(); } }      // (somebody has come there in the meantime: one step aside)
     else if (S.state === 'sit' && S.o.stand) { const m = S.o.mood ? S.o.mood() : null; f.look = m && m.look || S.at.y !== undefined && MANNERS.state(f).see || null; f.move(dt, S.t, { seed: 7 }); if (m && m.talk) MANNERS.speak(f, S.t, m.talk); MANNERS.tote(f, dt, S.t, S.o.tote ? S.o.tote() : {}); if (S.o.pose) S.o.pose(f, dt, S.t); soften(f); f.at(s.x, s.up, s.z, s.h); f.show(true); P.x = s.x; P.z = s.z; P.h = s.h; }
     else if (S.state === 'sit') { MANNERS.sit(f, dt, S.t, S.at, Object.assign({ mood: 'easy' }, S.o.mood ? S.o.mood() : null)); if (S.o.pose) S.o.pose(f, dt, S.t); soften(f); f.at(s.x, s.up + s.high, s.z, s.h); f.show(true); P.x = s.x; P.z = s.z; P.h = s.h; }
@@ -101,7 +101,9 @@ const SEATED = (() => {
   }
 
   // ----------------------------------------------------------------------------- keys and mouse
-  function next() { const n = Math.min(S.o.stand ? 3 : 4, S.o.views || 4); view.k = (view.k + 1) % n; view.a = view.b = 0; view.zoom = 1; d1 = 1; glide(0.8); return NAMES[view.k]; }
+  // (from across the table only where there is room for it: at a bar before a window, or before a kitchen, the camera would hang so close before their face that the head has to go: then the next view comes at once)
+  const close = (e = MANNERS.eyes(F())) => { const w = shot(9), p = pt(e[0], e[1], e[2] - 0.07); return Math.hypot(p[0] - w.x, p[1] - w.y, p[2] - w.z) < 0.70; };
+  function next() { const n = Math.min(S.o.stand ? 3 : 4, S.o.views || 4); view.a = view.b = 0; view.zoom = 1; do { view.k = (view.k + 1) % n; d1 = 1; } while (view.k === 2 && S.state === 'sit' && close()); d1 = 1; glide(0.8); return NAMES[view.k]; }
   const THROUGH = new Set(['KeyT', 'KeyZ', 'KeyB', 'KeyH']);      // (the time of day, the sound, the traffic, the help: as ever)
   function key(e) {                // -> whether it is dealt with
     if (!S.state) return false; const c = e.code; if (THROUGH.has(c)) return false; if (S.o.keys && !e.repeat && S.o.keys(c, e)) return true; if (e.repeat) return true;
