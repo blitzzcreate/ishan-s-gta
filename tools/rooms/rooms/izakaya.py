@@ -143,7 +143,7 @@ def build(K):
     K.pipe('wrail', [(-2.84, 0.075, 0.80), (0.4, 0.075, 0.80)], 0.014, black, 10, res=1); [K.pipe('wpost', [(x, 0.075, 0.44), (x, 0.075, 0.80)], 0.009, black, 8, res=1) for x in (-2.8, -1.75, -0.7, 0.36)]
     for i, x in enumerate((-2.36, -1.22, -0.08)):
         t = 'w%d' % i; K.put('table_square', x, 0.92); K.mark('table', x, 0.92, 0.74, id=t, w=0.7, d=0.7); K.mark('seat', x, 0.27, 0.46, 0, table=t, sort='bench', at=[round(x + 0.57, 3), 1.62], plate=[x, 0.74]); D.seat(K, 'chair_curve', x, 1.27, 180, t, 0.22, at=[x + 0.5, 1.75], deg=9)
-        K.lamp('spot', x, 1.85, H - 0.16, lm=480, k=3000, deg=44, soft=0.7, r=0.025, aim=(x, 0.95, 0.74)); K.put('track_lamp', x, 1.85, H - 0.05, h=180, solid=False)
+        K.lamp('spot', x, 1.85, H - 0.16, lm=480, k=3000, deg=44, soft=0.7, r=0.025, aim=(x, 0.95, 0.74)); K.put('track_lamp', x, 1.85, H - 0.003, h=180, solid=False)
 
     # ---- what stands on the tables
     for i in range(4): D.on(K, -4.42, Y0 + (i + 0.5) * P, 0.742, 270, ('chopstick_jar', 0.20, 0.0), *([('sauce_bottles', -0.02, 0.02, 90)] if i % 2 else [('napkin_holder', -0.1, 0.0, 90)])); D.on(K, -4.3, Y0 + (i + 0.5) * P + 0.05, 0.742, 270, ('menu', 0.05, -0.08, 80 + 20 * i)) if i in (0, 3) else None
@@ -154,7 +154,7 @@ def build(K):
 
     # ---- pictures: two in the booths, a large one by the window with a plant under it
     for i, s, w, h in ((0, 'art2', 0.56, 0.72), (2, 'art1', 0.62, 0.62)): y = Y0 + (i + 0.5) * P + (0.12 if i else -0.1); D.picture(K, s, s, (-W + 0.018, y - w / 2), (-W + 0.018, y + w / 2), 1.28, 1.28 + h, 0.012, frame=ash, wide=0.018)
-    D.picture(K, 'art1b', 'art1', (-W, 1.05), (-W, 2.15), 1.12, 2.62, 0.02, frame=black, wide=0.022, deep=0.035); K.lamp('spot', -2.9, 1.6, H - 0.12, lm=620, k=3000, deg=40, soft=0.7, r=0.025, aim=(-W, 1.6, 1.85)); K.put('track_lamp', -2.9, 1.6, H - 0.05, h=270, solid=False); K.put('plant_rubber', -4.15, 0.45); K.put('umbrella_stand', 2.78, 0.3); K.put('hung_coat', W - 0.15, 2.47, 1.70, h=268, solid=False, tint='#6a5a48'); K.put('backpack', -1.62, 1.78, h=150, solid=False); K.put('ware_handbag', 0.12, 0.30, 0.455, h=175, solid=False)
+    D.picture(K, 'art1b', 'art1', (-W, 1.05), (-W, 2.15), 1.12, 2.62, 0.02, frame=black, wide=0.022, deep=0.035); K.lamp('spot', -2.9, 1.6, H - 0.12, lm=620, k=3000, deg=40, soft=0.7, r=0.025, aim=(-W, 1.6, 1.85)); K.put('track_lamp', -2.9, 1.6, H - 0.003, h=270, solid=False); K.put('plant_rubber', -4.15, 0.45); K.put('umbrella_stand', 2.78, 0.3); K.put('hung_coat', W - 0.15, 2.47, 1.70, h=268, solid=False, tint='#6a5a48'); K.put('backpack', -1.62, 1.78, h=150, solid=False); K.put('ware_handbag', 0.12, 0.30, 0.455, h=175, solid=False)
 
     # ---- by the door: the host in front of a screen, a bench to wait on, the name on the wall
     D.slats(K, 'iz_fence', 1.3, 0.05, 2.25, ash, 0.08, 0.02, 0.045, solid=[[-0.65, -0.04, 0.65, 0.04, 2.2]]); K.put('iz_fence', -0.52, 3.5, h=180); [P_(K, 'fpost', x - 0.03, 3.47, 0, x + 0.03, 3.53, 2.93, ash, 0.003) for x in (-1.2, 0.16)]
@@ -165,7 +165,7 @@ def build(K):
         K.box('book', -0.17, -0.1, 1.095, 0.1, 0.12, 1.112, K.paint('#1c2230', 0.6), 0.002, 1); K.box('page', -0.16, -0.094, 1.112, 0.094, 0.114, 1.116, K.paint('#ece6d8', 0.8))
     K.own('iz_host', host, solid=[[-0.3, -0.24, 0.3, 0.22, 1.1]]); K.put('iz_host', -0.12, 2.72, h=155); D_ = D.to(-0.12, 2.72, 155, 0.215); K.lamp('panel', D_[0], D_[1], 1.05, lm=130, k=2900, w=0.5, d=0.02, aim=(D_[0], D_[1] - 0.0, 0)); D.on(K, 0.02, 2.80, 1.095, 0, ('candle_lamp', 0, 0)); K.mark('stand', -0.3, 3.1, h=155, role='host')
     P_(K, 'bwait', 4.12, 0.45, 0.36, W, 2.2, 0.42, ash, 0.005, 2); [K.box('bleg', 4.16, y, 0, W, y + 0.05, 0.36, black, 0.002) for y in (0.57, 2.03)]; K.block(4.12, 0.45, W, 2.2, 0.44); D.soft(K, 'bpad', 4.13, 0.47, 0.42, W - 0.03, 1.55, 0.475, seat, 0.02, (0, 0, 0.012), n=5, wob=0.004)
-    P_(K, 'signboard', W - 0.03, 0.55, 1.74, W, 2.15, 2.12, dark, 0.004); K.add('sign', [(W - 0.032, 2.05, 1.77), (W - 0.032, 0.65, 1.77), (W - 0.032, 0.65, 2.09), (W - 0.032, 2.05, 2.09)], [(0, 1, 2, 3)], K.slot('name', 1.4, 0.32, glow=0.7)); K.lamp('spot', 3.1, 1.35, H - 0.12, lm=800, k=3000, deg=50, soft=0.7, r=0.03, aim=(W, 1.35, 1.9)); K.put('track_lamp', 3.1, 1.35, H - 0.05, h=90, solid=False)
+    P_(K, 'signboard', W - 0.03, 0.55, 1.74, W, 2.15, 2.12, dark, 0.004); K.add('sign', [(W - 0.032, 2.05, 1.77), (W - 0.032, 0.65, 1.77), (W - 0.032, 0.65, 2.09), (W - 0.032, 2.05, 2.09)], [(0, 1, 2, 3)], K.slot('name', 1.4, 0.32, glow=0.7)); K.lamp('spot', 3.1, 1.35, H - 0.12, lm=800, k=3000, deg=50, soft=0.7, r=0.03, aim=(W, 1.35, 1.9)); K.put('track_lamp', 3.1, 1.35, H - 0.003, h=90, solid=False)
     K.lamp('panel', 3.5, B0 - 0.005, 0.985, lm=420, k=3000, w=2.0, d=0.02, aim=(3.5, B0 + 0.03, 0.4)); K.box('endled', 2.5, B0 - 0.018, 0.992, W - 0.02, B0 + 0.006, 0.9995, K.glow('#ffd9a8', 5)); K.lamp('spot', 3.4, 2.1, H - 0.12, lm=620, k=3000, deg=50, soft=0.7, r=0.03, aim=(3.5, 3.15, 1.06)); K.put('till', 3.45, 3.2, 1.062, h=0, solid=False); K.put('menu_stack', 2.75, 3.18, 1.062, h=170, solid=False); K.put('vase_branch', 4.3, 3.2, 1.062, solid=False); D.on(K, 2.42, 3.2, 1.062, 0, ('candle_lamp', 0, 0)); K.lamp('spot', 2.35, 9.7, H - 0.1, lm=700, k=3000, deg=60, soft=0.8, r=0.03, aim=(2.6, KY, 1.4)); K.lamp('spot', 1.7, 1.3, H - 0.1, lm=900, k=3000, deg=70, soft=0.8, r=0.03)
 
     # ---- the pass and the kitchen
@@ -198,3 +198,7 @@ def build(K):
     K.mark('order', 3.45, 2.5, 1.062, 0, at=[3.3, 3.2]); K.mark('idle', 3.4, 1.7, h=20, role='queue', n=3); K.mark('idle', 1.4, 9.2, h=90, role='bar')
 
     K.cam('a', (1.72, 0.45, 1.6), (0.25, 8.0, 1.25), 20); K.cam('b', (0.75, 10.1, 1.6), (0.3, 1.0, 1.2), 20); K.cam('c', (-4.2, 8.55, 1.15), (1.5, 5.6, 1.3), 24); K.cam('d', (1.0, 3.9, 1.5), (3.7, 6.6, 1.35), 32)
+
+    # what the heat lamps and the coat hang from. Built last: every piece draws from the row of numbers that also moves the chairs a little, and those are to stay where they are
+    K.box('lamp_rail', -2.38, KY + 0.322, 2.56, 0.08, KY + 0.358, 2.596, black, 0.002); [K.pipe('lamp_rod', [(x, KY + 0.34, 2.59), (x, KY + 0.34, 2.986)], 0.007, black, 8, res=1) for x in (-2.28, -1.15, -0.02)]
+    K.pipe('peg', [(W, 2.47, 1.696), (W - 0.15, 2.47, 1.702), (W - 0.165, 2.47, 1.722)], 0.006, black, 8, res=2)

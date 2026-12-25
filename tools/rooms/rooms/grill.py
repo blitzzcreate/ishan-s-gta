@@ -126,7 +126,7 @@ def build(K):
     K.box('kceil', -W, RY + 0.12, 2.985, W, K.d, 3.03, K.paint('#d9d9d6', 0.8)); D.crockery(K); D.line(K, K.d, [('fridge_steel', -2.6), ('prep_table', -1.0), ('fryer', 0.05), ('fryer', 0.48), ('stove_range', 1.2), ('prep_table', 2.5), ('griddle', -1.0, 0.9), ('range_hood_long', 0.6, 2.72), ('shelf_wall_steel', 2.5, 1.55), ('knife_strip', -1.9, 1.6)]); K.put('prep_table', 0.0, 10.24, h=0); K.put('prep_table', 1.6, 10.24, h=0)
     D.on(K, 0.0, 10.24, 0.9, 0, ('tray_stack', -0.5, 0.0), ('dn_plates', 0.0, 0.1), ('containers', 0.45, 0.0)); D.on(K, 1.6, 10.24, 0.9, 0, ('squeeze_row', -0.4, 0.12), ('cutting_board', 0.15, -0.05), ('napkins', 0.55, 0.0)); D.on(K, 2.5, 11.62, 0.9, 180, ('containers', 0.3, 0.0), ('dn_bowls', -0.35, 0.0), ('dn_bowls', -0.55, 0.05))
     for i in range(4): K.put('heat_lamp', -0.6 + i * 1.05, RY + 0.34, 2.5, h=180, solid=False); K.lamp('spot', -0.6 + i * 1.05, RY + 0.08, 1.7, lm=260, k=2600, deg=80, soft=0.6, r=0.03)
-    K.put('order_rail', 0.9, RY + 0.02, 1.86, h=180, solid=False)
+    K.put('order_rail', 0.9, RY + 0.02, 1.927, h=180, solid=False)
 
     # ---- what stands on the tables
     for i in range(3): y = B0 + (i + 0.5) * P; D.on(K, -4.36, y, 0.745, 270, ('squeeze_bottles', 0.1, 0.0), ('napkin_dispenser', -0.12, 0.0))
@@ -148,3 +148,7 @@ def build(K):
     for x, h in ((-0.9, 0), (0.7, 0), (0.6, 180)): K.mark('stand', x + (0.9 if h else 0), 11.08, h=h, role='cook')
 
     K.cam('a', (1.95, 0.4, 1.6), (0.2, 8.0, 1.45), 20); K.cam('b', (0.6, 6.9, 1.6), (-0.6, 0.0, 1.45), 20); K.cam('c', (-4.0, 5.55, 1.15), (0.6, 2.6, 1.35), 22); K.cam('d', (3.1, 5.3, 1.55), (0.6, 8.6, 1.5), 28)
+
+    # what the heat lamps and the boards hang from. Built last: every piece draws from the row of numbers that also moves the chairs a little, and those are to stay where they are
+    K.box('lamp_rail', -0.98, RY + 0.322, 2.5, 2.93, RY + 0.358, 2.536, black, 0.002); [K.pipe('lamp_rod', [(x, RY + 0.34, 2.53), (x, RY + 0.34, 2.986)], 0.007, black, 8, res=1) for x in (-0.88, 0.975, 2.83)]
+    [K.box('upright', x - 0.015, CY + 0.205, 2.045, x + 0.015, CY + 0.235, 2.745, black) for x in (X0 + 0.13, (X0 + 4.4) / 2, 4.27)]

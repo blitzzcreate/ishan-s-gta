@@ -25,7 +25,7 @@ def build(K):
         gray=K.mat('plaster_smooth', tint='#d6d8d8'), floor=K.mat('plaster_lime', tint='#d4b27d', rough=0.27, coat=0.5, bump=0.12, size=3.4), iron=K.paint('#141416', 0.4, 0.6), steel=K.paint('#b5b7b9', 0.3, 1.0), dark=K.paint('#0e0d0d', 0.7), tile=K.mat('tile_white'), brass=f['brass'], strip=K.glow('#ffdcae', 7), white=K.paint('#e9e7e1', 0.85))
     P.ghosts(K, SIZES)
     for part in (shell, bar, shelves, boards, high, dining, wine, kitchen, passage, overhead, street): part(**m)
-    ways(K); P.wear(K, much=0.08); S.finish(K, [dict(a=[DOOR[1] - 0.14, 0], b=[DOOR[0] + 0.14, 0], z0=0.3, z1=1.95)]); P.tidy(K)
+    ways(K); P.wear(K, much=0.08); S.finish(K, [dict(a=[DOOR[1] - 0.14, 0], b=[DOOR[0] + 0.14, 0], z0=0.3, z1=1.95)]); held(**m); P.tidy(K)
     K.cam('a', (-3.48, 3.2, 1.42), (-7.0, 3.35, 1.42), 14); K.cam('b', (1.1, 0.75, 1.6), (-3.6, 5.2, 1.2), 19); K.cam('c', (-1.0, 5.2, 1.3), (-5.6, 1.2, 1.35), 20); K.cam('d', (-3.3, 4.7, 1.4), (-5.9, 2.4, 1.25), 28); K.cam('e', (1.0, 3.4, 1.6), (2.2, 9.8, 1.25), 19); K.cam('f', (-1.4, 8.2, 1.6), (4.2, 5.4, 1.4), 20); K.cam('s', (-9.5, -11.0, 1.6), (1.5, 0, 2.5), 22); K.cam('t', (6.4, -4.6, 1.5), (0.2, 0, 2.9), 20); K.cam('u', (-17.5, -9.5, 1.7), (-6.5, 1.5, 2.4), 22)
 
 
@@ -144,7 +144,7 @@ def wine(K, black, iron, rnd, strip, **_):      # racks on the right wall: bottl
     for i, z in enumerate((0.12, 0.55, 0.98, 1.41, 1.84, 2.2)):
         for a, b in ((a1, (a1 + a2) / 2), ((a1 + a2) / 2, a2)):
             if i: R.box('shelf', a + 0.02, -D + 0.01, z - 0.024, b - 0.02, -0.01, z, black, 0.002, 0)
-            R.put('wine_row', (a + b) / 2 + rnd.uniform(-0.02, 0.02), -0.2, z, 180, solid=False); R.box('strip', a + 0.04, -D + 0.02, (z + (0.43 if i < 5 else 0.36)) - 0.03, b - 0.04, -D + 0.03, (z + (0.43 if i < 5 else 0.36)) - 0.025, strip, 0) if i % 2 else None
+            R.put('wine_row', (a + b) / 2 + rnd.uniform(-0.02, 0.02), -0.2, z, 180, solid=False); R.box('strip', a + 0.04, -D + 0.02, z + (0.40 if i < 5 else 0.355), b - 0.04, -D + 0.03, z + (0.405 if i < 5 else 0.36), strip, 0) if i % 2 else None
     for j in range(4):
         z = 0.12 + j * 0.61; c = (a0 + a1) / 2; [R.pipe('lattice', [(a0 + 0.03, -q, z + (0 if s > 0 else 0.6)), (a1 - 0.03, -q, z + (0.6 if s > 0 else 0))], 0.011, black, 4, 1) for s in (-1, 1) for q in (0.05, 0.3)]; [R.put(own, c, -0.17, z + q, solid=False) for q in (0.02, 0.34)]
     K.lamp('panel', RW - 0.75, 8.55, 2.98, lm=1100, k=2900, w=2.2, d=0.08, aim=(RW - 0.1, 8.55, 1.1))
@@ -210,6 +210,11 @@ def street(K, black, iron, rnd, **_):      # the house from outside: brick piers
         x = X(DOOR[1]) + 0.42; A.box('lamp', x - 0.13, -0.17, 1.98, x + 0.13, -0.02, 2.16, K.glow('#ffb765', 2.4), 0.004); [A.box('cage', x - 0.145 + i * 0.09, -0.185, 1.97, x - 0.128 + i * 0.09, -0.005, 2.17, frame, 0.002) for i in range(4)]; A.box('cap', x - 0.17, -0.21, 2.165, x + 0.17, 0, 2.19, frame, 0.003); A.box('cap', x - 0.15, -0.19, 1.95, x + 0.15, 0, 1.972, frame, 0.003)
         B = A.at(X(-1.15), -1.0, 180, z0); P.planks(B, 'box', -0.85, 0.03, 0.85, 0.7, -0.3, box, 0.13, (0.9, 1.7), back=under, seed=31); [P.planks(B.at(s * 0.85, 0, 270 if s < 0 else 90), 'box', -0.3, 0.03, 0.3, 0.7, 0, box, 0.13, (0.6, 0.7), back=under, seed=32 + s) for s in (-1, 1)]; P.planks(B.at(0, 0.3, 0), 'box', -0.85, 0.03, 0.85, 0.7, 0, box, 0.13, (0.9, 1.7), back=under, seed=35); [B.box('rim', *q, frame, 0.004) for q in ((-0.88, -0.33, 0.69, 0.88, -0.27, 0.75), (-0.88, 0.27, 0.69, 0.88, 0.33, 0.75), (-0.88, -0.27, 0.69, -0.82, 0.27, 0.75), (0.82, -0.27, 0.69, 0.88, 0.27, 0.75))]; B.quad('soil', [(-0.82, -0.27, 0.7), (0.82, -0.27, 0.7), (0.82, 0.27, 0.7), (-0.82, 0.27, 0.7)], K.paint('#2e241c', 0.95, name='soil'))
     for i in range(5): K.put('plant_small_c', -1.15 + (i - 2) * 0.33, -T - 1.0 + (0.1 if i % 2 else -0.1), z0 + 0.36, h=rnd.uniform(0, 360), s=2.3 + 0.35 * (i % 2), solid=False, part='front')      # (their pots are down in the box)
+
+
+def held(K, w, black, iron, **_):      # what the sliding door's rail and the two screens hang from. Built last: every piece draws from the row of numbers that also moves the chairs a little, and those are to stay where they are
+    R = At(K, RW, 0, 270); [R.pipe('spacer', [(q, -0.078, 2.322), (q, 0.002, 2.322)], 0.012, iron, 10, 1) for q in (-3.65, -3.1, -2.5, -1.95)]
+    for y, x in ((0.42, -w + 0.42), (5.62, -w + 0.16)): K.pipe('tv_arm', [(-w, y, 2.42), (x, y, 2.42)], 0.016, black, 10, res=1); K.box('tv_plate', -w, y - 0.06, 2.34, -w + 0.012, y + 0.06, 2.50, black, 0.002)
 
 
 def ways(K):

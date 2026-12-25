@@ -10,7 +10,7 @@
 //   SEATED.pt(x, y, z)           a point as whoever sits there sees it (x to their right, y up from the seat, z ahead) -> [x, y, z] in the town (y: height)
 //   SEATED.glide(secs)           the camera goes over to whatever is wanted next in so many seconds, from where it is now
 //   SEATED.side                  on which side of them the camera is not: 1 to their right (there is room for whoever serves), -1 to their left
-//   SEATED.view                  { k: 0 over the shoulder, 1 their own eyes, 2 from across the table, 3 low over the plate, toward whoever sits opposite, a, b: turned by hand, zoom }
+//   SEATED.view                  { k: 0 over the shoulder (or from above, where there is no room for that), 1 their own eyes, 2 from across the table, 3 low over the plate, toward whoever sits opposite, a, b: turned by hand, zoom }
 //   SEATED.update(dt), SEATED.cam(dt)      each step, and once a picture
 // =====================================================================================
 const SEATED = (() => {
@@ -58,27 +58,37 @@ const SEATED = (() => {
   }
 
   // ----------------------------------------------------------------------------- the camera
-  const view = { k: 0, a: 0, b: 0, zoom: 1, drag: null, still: 0 }, NAMES = ['over the shoulder', 'your own eyes', 'across the table', 'low over the plate'], BASES = [[{ a: -1.02, b: -0.44, d: 1.12, side: 0.12, y: 0.74, z: 0.16, fov: 50 }, { a: 0, b: -0.34, fov: 64 }, { a: 0.34, b: -0.22, d: 1.42, y: 0.56, z: 0.14, fov: 37 }], [{ a: -0.62, b: -0.20, d: 1.55, side: 0.22, y: 1.42, z: 0.20, fov: 50 }, { a: 0, b: -0.22, fov: 64 }, { a: 0.62, b: -0.12, d: 1.55, y: 1.38, z: 0.10, fov: 38 }]], base = k => k === 0 && S.o.back ? S.o.back : BASES[S.o.stand ? 1 : 0][k];      // (seated, and standing at a counter; back: from somewhere else behind them)
+  const view = { k: 0, a: 0, b: 0, zoom: 1, drag: null, still: 0 }, NAMES = ['over the shoulder', 'your own eyes', 'across the table', 'low over the plate'], BASES = [[{ a: -1.02, b: -0.44, d: 1.12, side: 0.12, y: 0.74, z: 0.16, fov: 50 }, { a: 0, b: -0.34, fov: 64 }, { a: 0.34, b: -0.22, d: 1.42, y: 0.56, z: 0.14, fov: 37 }], [{ a: -0.62, b: -0.20, d: 1.55, side: 0.22, y: 1.42, z: 0.20, fov: 50 }, { a: 0, b: -0.22, fov: 64 }, { a: 0.62, b: -0.12, d: 1.55, y: 1.38, z: 0.10, fov: 38 }]], ABOVE = { a: -0.65, b: -1.15, d: 1.22, side: 0.17, y: 0.60, z: 0.19, fov: 52 }, base = k => k === 0 && S.o.back ? S.o.back : k === 0 && S.above ? ABOVE : BASES[S.o.stand ? 1 : 0][k];      // (seated, and standing at a counter; back: from somewhere else behind them. ABOVE: down on them and their plate, past their head when it bows over it; and no farther back than the bench, behind which there are slats)
   const now = { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, fov: 50 }, old = Object.assign({}, now), KEYS = Object.keys(now); let blend = 1, span = 1, own = false, d1 = 1;
   function grab() { const c = camera, v = new THREE.Vector3(); c.getWorldDirection(v); Object.assign(now, { x: -c.position.x, y: c.position.y, z: c.position.z, lx: -(c.position.x + v.x * 1.2), ly: c.position.y + v.y * 1.2, lz: c.position.z + v.z * 1.2, fov: c.fov }); d1 = 1; own = true; }      // from where the camera is when somebody sits down
   function letGo() { own = false; }
   function glide(secs) { Object.assign(old, now); blend = 0; span = Math.max(0.01, secs); }
   const passes = (x, y, z) => { const r = FOOT.room; return !r || !r.passes || r.passes(x, y, z) === 1; };
-  function boom(p, dx, dy, dz, want) { let far = want; for (let d = 0.35; d <= want + 0.12; d += 0.1) if (!passes(p[0] - dx * d, p[1] - dy * d, p[2] - dz * d)) { far = Math.max(0.3, d - 0.14); break; } return far; }      // how far back from a point the camera can go
+  // the same for the look down from above. A room keeps the camera as far up from somebody who sits as from one who stands, and may tell of a bench as one box from the floor to the top of its back, with whoever sits on it inside: over the head of a neighbor, and over their own bench, it is free
+  const overhead = (x, y, z) => {
+    if (passes(x, y, z)) return true; const r = FOOT.room, s = S.seat, h = y - s.up; if (h < s.high + 0.86 || h > 1.95 || !passes(x, s.up + 1.97, z)) return false;
+    const on = (k, x, z) => { const dx = x - k.x, dz = z - k.z; return Math.abs(dx * k.c - dz * k.s) < k.u + 0.12 && Math.abs(dx * k.s + dz * k.c) < k.v + 0.12; }; return !!r.bodies && r.bodies().some(q => q[2] > 0.23 && Math.hypot(q[0] - x, q[1] - z) < q[2] + 0.12) || !!r.blocks && r.blocks.some(k => on(k, s.x, s.z) && on(k, x, z));
+  };
+  function boom(p, dx, dy, dz, want, ok = passes) { let far = want; for (let d = 0.35; d <= want + 0.12; d += 0.1) if (!ok(p[0] - dx * d, p[1] - dy * d, p[2] - dz * d)) { far = Math.max(0.3, d - 0.14); break; } return far; }      // how far back from a point the camera can go
   function shot(dt) {              // where the camera is wanted: what the scene asks for, else the view that is chosen, turned as the player has turned it
     const q = S.o.shot && S.state === 'sit' ? S.o.shot(dt) : null; if (q) return q; const s = S.seat, B = base(Math.min(view.k, 2)), k = tall(), m1 = view.k === 1 ? 1 : flip, low = view.k === 1 && S.o.low ? S.o.low() : 0; bow += (low - bow) * (1 - Math.exp(-dt * 2.5)); const a = s.h + B.a * m1 + view.a + (view.k === 2 ? Math.PI : 0), b = clamp(B.b + view.b + (view.k === 1 ? bow : 0), -1.25, 0.9), cb = Math.cos(b), d = [Math.sin(a) * cb, Math.sin(b), Math.cos(a) * cb];
     if (view.k === 1 && S.state === 'sit') { const e = MANNERS.eyes(F()), p = pt(e[0], e[1], e[2] + 0.035); return { x: p[0], y: p[1], z: p[2], lx: p[0] + d[0], ly: p[1] + d[1], lz: p[2] + d[2], fov: B.fov / Math.sqrt(view.zoom) }; }
     if (view.k === 3) {      // beside the plate, on the side of the hand that rests, a hand's breadth over the table: the plate in front, the other side of the table and the room behind it
       const A = S.at, p = A.plate || [0, 0.45], y = (A.top || 0.74) - (A.high || 0), n = passes(...pt(p[0] - 0.42, y + 0.215, p[1] - 0.29)) ? -1 : 1, e = pt(p[0] + 0.33 * n, y + 0.215, p[1] - 0.29), t = pt(p[0] - 0.13 * n, y + 0.03, p[1] + 0.62), g = Math.atan2(t[0] - e[0], t[2] - e[2]) + view.a, h = clamp(Math.atan2(t[1] - e[1], Math.hypot(t[0] - e[0], t[2] - e[2])) + view.b, -1.1, 0.6), ch = Math.cos(h); return { x: e[0], y: e[1], z: e[2], lx: e[0] + Math.sin(g) * ch, ly: e[1] + Math.sin(h), lz: e[2] + Math.cos(g) * ch, fov: 57 / Math.sqrt(view.zoom) };
     }
-    const r = [Math.cos(a), -Math.sin(a)], c = around(pt(0, (B.y || 0.8) * k, B.z || 0)), p = [c[0] + r[0] * (B.side || 0) * m1, c[1], c[2] + r[1] * (B.side || 0) * m1], want = (B.d || 1) / view.zoom, far = boom(p, d[0], d[1], d[2], want); d1 += (far / want - d1) * (far / want < d1 ? 1 - Math.exp(-dt * 14) : 1 - Math.exp(-dt * 3)); const m = want * d1, lift = 0.35 * clamp((0.8 - m) / 0.5, 0, 1);
+    const r = [Math.cos(a), -Math.sin(a)], c = around(pt(0, (B.y || 0.8) * k, B.z || 0)), p = [c[0] + r[0] * (B.side || 0) * m1, c[1], c[2] + r[1] * (B.side || 0) * m1], want = (B.d || 1) / view.zoom, far = boom(p, d[0], d[1], d[2], want, B === ABOVE ? overhead : passes); d1 += (far / want - d1) * (far / want < d1 ? 1 - Math.exp(-dt * 14) : 1 - Math.exp(-dt * 3)); const m = want * d1, lift = 0.35 * clamp((0.8 - m) / 0.5, 0, 1);
     return { x: p[0] - d[0] * m, y: p[1] - d[1] * m + lift, z: p[2] - d[2] * m, lx: p[0] + d[0] * 0.4, ly: p[1] + d[1] * 0.4, lz: p[2] + d[2] * 0.4, fov: B.fov };
   }
   // what the camera goes round: them, while they are still on the way; then the seat
   function around(c) { if (S.state === 'sit') return c; const w = S.state === 'walk' || S.state === 'before' ? [P.x, P.z] : S.where || [P.x, P.z], u = S.state === 'down' || S.state === 'up' ? ease(clamp(S.u * 1.15 - 0.15, 0, 1)) : 0, y = S.seat.up + 1.36 * tall(); return [lerp(w[0], c[0], u), lerp(y, c[1], u), lerp(w[1], c[2], u)]; }
   // through their own eyes, or with the camera close behind them, the head is not in the picture, only its shadow
-  // to which side of them there is more room for the camera (a wall on their right: then it stands on their left)
-  let flip = 1, bow = 0; function choose() { const s = S.seat, k = tall(); let best = -1; for (const m of [1, -1]) { let q = 0; for (const n of [0, 2]) { const B = base(n), a = s.h + B.a * m + (n ? Math.PI : 0), cb = Math.cos(B.b), c = pt(0, B.y * k, B.z || 0); q += boom(c, Math.sin(a) * cb, Math.sin(B.b), Math.cos(a) * cb, B.d) / B.d; } if (q > best + 0.08) { best = q; flip = m; } } }
+  // to which side of them there is more room for the camera (a wall on their right: then it stands on their left). Where it would come so close over that shoulder that their head has to be taken out of the picture, it is the other side; and with somebody's head on
+  // one side and the wall, or another head, on the other, it looks down on them and their table from above
+  let flip = 1, bow = 0; function choose() {
+    const s = S.seat, k = tall(), free = (B, m, turn = 0, side = 0) => { const a = s.h + B.a * m + turn, cb = Math.cos(B.b), c = pt(0, B.y * k, B.z || 0), e = side * m; return boom([c[0] + Math.cos(a) * e, c[1], c[2] - Math.sin(a) * e], Math.sin(a) * cb, Math.sin(B.b), Math.cos(a) * cb, B.d, B === ABOVE ? overhead : passes) / B.d; };
+    const all = m => free(base(0), m) + free(base(2), m, Math.PI), fits = (B, m, least) => free(B, m, 0, B.side) > least; S.above = false; flip = all(-1) > all(1) + 0.08 ? -1 : 1; if (S.o.stand || fits(base(0), flip, 0.64)) return;
+    if (fits(base(0), -flip, 0.64)) flip = -flip; else if (s.table) for (const m of [flip, -flip]) if (fits(ABOVE, m, 0.8)) { flip = m; S.above = true; return; }
+  }
   let bared = 0; function bare(k) { if (k === bared) return; bared = k; if (F().bare) F().bare(k); }
   function cam(dt) {
     if (!own || !S.state) return false; if (view.still > 0) view.still -= dt; const w = shot(dt); blend = Math.min(1, blend + dt / span); const k = ease(blend); for (const q of KEYS) now[q] = blend >= 1 ? w[q] : lerp(old[q], w[q], k);
