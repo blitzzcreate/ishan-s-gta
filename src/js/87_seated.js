@@ -10,7 +10,7 @@
 //   SEATED.pt(x, y, z)           a point as whoever sits there sees it (x to their right, y up from the seat, z ahead) -> [x, y, z] in the town (y: height)
 //   SEATED.glide(secs)           the camera goes over to whatever is wanted next in so many seconds, from where it is now
 //   SEATED.side                  on which side of them the camera is not: 1 to their right (there is room for whoever serves), -1 to their left
-//   SEATED.view                  { k: 0 over the shoulder (or from above, where there is no room for that), 1 their own eyes, 2 from across the table, 3 low over the plate, toward whoever sits opposite, a, b: turned by hand, zoom }
+//   SEATED.view                  { k: 0 over the shoulder (or from above or from behind, where there is no room for that), 1 their own eyes, 2 from across the table, 3 low over the plate, toward whoever sits opposite, a, b: turned by hand, zoom }
 //   SEATED.update(dt), SEATED.cam(dt)      each step, and once a picture
 // =====================================================================================
 const SEATED = (() => {
@@ -39,7 +39,11 @@ const SEATED = (() => {
     FOOT.lead(way, { h: w0 && seat.place ? seat.place.heading(w0[3]) : seat.h, v: 1.25, then: () => { if (S.state !== 'walk') return; if (o.stand) { S.state = 'sit'; FOOT.ME.sits = true; keep(); const then = () => { if (S.state === 'sit' && o.then) o.then(); }; if (o.before) o.before(then); else then(); } else if (o.before) { S.state = 'before'; o.before(down); } else down(); } }); return true;
   }
   function keep() { S.from.set(F().v); S.mix = 1; }      // the pose they come from: the new one takes over from it softly
-  function up(then) { if (S.state === 'walk' || S.o.stand) { drop(); if (then) then(); return true; } if (S.state !== 'sit') return false; S.then = then || null; S.state = 'up'; S.u = 1; keep(); if (S.o.rise) S.o.rise(); glide(1.1); return true; }
+  // Where they stand once they are up: beside the seat, as ever; and where somebody stands there by now, or the others and the chairs leave no way on from it, the nearest spot of this room that is free and has one (FOOT.loosen looks from where the player is)
+  function spot(s) {
+    const R = FOOT.room; if (!R || !s.place || R.place !== s.place) return; const x = P.x, z = P.z; P.x = s.at[0]; P.z = s.at[1]; const q = FOOT.loosen(); P.x = x; P.z = z; if (q) { s.at = [q[0], q[1]]; s.mark = Object.assign({}, s.mark, { at: s.place.toRoom(q[0], q[1]), own: s.mark.own || s.mark }); }
+  }
+  function up(then) { if (S.state === 'walk' || S.o.stand) { drop(); if (then) then(); return true; } if (S.state !== 'sit') return false; S.then = then || null; spot(S.seat); S.state = 'up'; S.u = 1; keep(); if (S.o.rise) S.o.rise(); glide(1.1); return true; }
   function put(u, dt) {            // on the way between standing and sitting: where the figure is, and the chair with it
     const s = S.seat, p = s.place, f = F(), w = MANNERS.settle(f, u, s.mark, S.at, dt, S.t, { mood: 'easy' }), q = p ? p.toWorld(w[0], w[1]) : [w[0], w[1]]; soften(f); f.at(q[0], s.up + w[2], q[1], p ? p.heading(w[3]) : w[3]); f.show(true); S.where = [q[0], q[1]]; if (S.chair && w[4] !== undefined) { const h = (s.mark.h || 0) * D2R; S.chair.position.set(S.home.x - Math.sin(h) * w[4], S.home.y, S.home.z + Math.cos(h) * w[4]); }
   }
@@ -47,18 +51,18 @@ const SEATED = (() => {
   // whoever sits under the lamp over a table gets used to how bright its top is: the picture is a third of a stop darker then (53_interior.js)
   function dims(on) { const R = S.seat && S.seat.place && S.seat.place.room; if (R) R.seated = on && S.seat.table && !S.o.stand ? (todName === 'day' ? 0.92 : 0.8) : 1; }
   function over() { dims(false); if (S.chair && S.home) S.chair.position.copy(S.home); const s = S.seat; if (s && !S.o.stand && typeof GUESTS !== 'undefined' && GUESTS && GUESTS.keep) GUESTS.keep(s.mark.own || s.mark, false); bare(0); const o = S.o; if (o.stand) { F().look = null; FOOT.view.a = s.h; FOOT.view.still = 0.5; camInit = false; } S.state = ''; S.seat = S.chair = null; S.o = {}; FOOT.ME.sits = false; FOOT.hold(false); letGo(); if (o.gone) o.gone(); }
-  function drop() { if (!S.state) return; const s = S.seat, was = S.state, a = AFOOT && s && was !== 'walk' && was !== 'before' && !S.o.stand; if (a) { P.x = s.at[0]; P.z = s.at[1]; P.h = s.h; } F().hip = null; F().go = undefined; over(); if (a) FOOT.stay && FOOT.stay(); }
+  function drop() { if (!S.state) return; const s = S.seat, was = S.state, a = AFOOT && s && was !== 'walk' && was !== 'before' && !S.o.stand; if (a) { spot(s); P.x = s.at[0]; P.z = s.at[1]; P.h = s.h; } F().hip = null; F().go = undefined; over(); if (a) FOOT.stay && FOOT.stay(); }
   function update(dt) {
     if (!S.state) return; if (!AFOOT || !S.seat || (S.seat.place && S.seat.place.state !== undefined && S.seat.place.state !== 'open')) { drop(); return; }
     S.t += dt; const s = S.seat, f = F(); FOOT.dress(); S.mix = Math.max(0, S.mix - dt / 0.35);
     if (S.state === 'down') { S.u = Math.min(1, S.u + dt / S.long); put(S.u, dt); P.x = s.x; P.z = s.z; P.h = s.h; if (S.u >= 1) { S.state = 'sit'; keep(); dims(true); if (S.o.then) S.o.then(); } }
-    else if (S.state === 'up') { S.u = Math.max(0, S.u - dt / (S.long * 0.82)); put(S.u, dt); if (S.u <= 0) { const then = S.then; P.x = s.at[0]; P.z = s.at[1]; P.h = s.h; FOOT.ME.way = s.h; F().hip = null; f.go = undefined; FOOT.view.a = s.h; FOOT.view.still = 0.5; camInit = false; over(); if (then) then(); } }
+    else if (S.state === 'up') { S.u = Math.max(0, S.u - dt / (S.long * 0.82)); put(S.u, dt); if (S.u <= 0) { const then = S.then; P.x = s.at[0]; P.z = s.at[1]; P.h = s.h; FOOT.ME.way = s.h; F().hip = null; f.go = undefined; FOOT.view.a = s.h; FOOT.view.still = 0.5; camInit = false; over(); const q = FOOT.free(P.x, P.z) ? null : FOOT.loosen(); if (q) FOOT.lead([[q[0], q[1]]], { v: 1.1, then: then || undefined }); else if (then) then(); } }      // (somebody has come there in the meantime: one step aside)
     else if (S.state === 'sit' && S.o.stand) { const m = S.o.mood ? S.o.mood() : null; f.look = m && m.look || S.at.y !== undefined && MANNERS.state(f).see || null; f.move(dt, S.t, { seed: 7 }); if (m && m.talk) MANNERS.speak(f, S.t, m.talk); MANNERS.tote(f, dt, S.t, S.o.tote ? S.o.tote() : {}); if (S.o.pose) S.o.pose(f, dt, S.t); soften(f); f.at(s.x, s.up, s.z, s.h); f.show(true); P.x = s.x; P.z = s.z; P.h = s.h; }
     else if (S.state === 'sit') { MANNERS.sit(f, dt, S.t, S.at, Object.assign({ mood: 'easy' }, S.o.mood ? S.o.mood() : null)); if (S.o.pose) S.o.pose(f, dt, S.t); soften(f); f.at(s.x, s.up + s.high, s.z, s.h); f.show(true); P.x = s.x; P.z = s.z; P.h = s.h; }
   }
 
   // ----------------------------------------------------------------------------- the camera
-  const view = { k: 0, a: 0, b: 0, zoom: 1, drag: null, still: 0 }, NAMES = ['over the shoulder', 'your own eyes', 'across the table', 'low over the plate'], BASES = [[{ a: -1.02, b: -0.44, d: 1.12, side: 0.12, y: 0.74, z: 0.16, fov: 50 }, { a: 0, b: -0.34, fov: 64 }, { a: 0.34, b: -0.22, d: 1.42, y: 0.56, z: 0.14, fov: 37 }], [{ a: -0.62, b: -0.20, d: 1.55, side: 0.22, y: 1.42, z: 0.20, fov: 50 }, { a: 0, b: -0.22, fov: 64 }, { a: 0.62, b: -0.12, d: 1.55, y: 1.38, z: 0.10, fov: 38 }]], ABOVE = { a: -0.65, b: -1.15, d: 1.22, side: 0.17, y: 0.60, z: 0.19, fov: 52 }, base = k => k === 0 && S.o.back ? S.o.back : k === 0 && S.above ? ABOVE : BASES[S.o.stand ? 1 : 0][k];      // (seated, and standing at a counter; back: from somewhere else behind them. ABOVE: down on them and their plate, past their head when it bows over it; and no farther back than the bench, behind which there are slats)
+  const view = { k: 0, a: 0, b: 0, zoom: 1, drag: null, still: 0 }, NAMES = ['over the shoulder', 'your own eyes', 'across the table', 'low over the plate'], BASES = [[{ a: -1.02, b: -0.44, d: 1.12, side: 0.12, y: 0.74, z: 0.16, fov: 50 }, { a: 0, b: -0.34, fov: 64 }, { a: 0.34, b: -0.22, d: 1.42, y: 0.56, z: 0.14, fov: 37 }], [{ a: -0.62, b: -0.20, d: 1.55, side: 0.22, y: 1.42, z: 0.20, fov: 50 }, { a: 0, b: -0.22, fov: 64 }, { a: 0.62, b: -0.12, d: 1.55, y: 1.38, z: 0.10, fov: 38 }]], ABOVE = { a: -0.65, b: -1.15, d: 1.22, side: 0.17, y: 0.60, z: 0.19, fov: 52 }, BEHIND = { a: -0.55, b: -0.50, d: 1.12, side: 0.12, y: 0.74, z: 0.16, fov: 50 }, base = k => k === 0 && S.o.back ? S.o.back : k === 0 && S.spare ? S.spare : BASES[S.o.stand ? 1 : 0][k];      // (seated, and standing at a counter; back: from somewhere else behind them. ABOVE: down on them and their plate, past their head when it bows over it; and no farther back than the bench, behind which there are slats. BEHIND: past their shoulder again, but from farther behind, between them and whoever sits next to them)
   const now = { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, fov: 50 }, old = Object.assign({}, now), KEYS = Object.keys(now); let blend = 1, span = 1, own = false, d1 = 1;
   function grab() { const c = camera, v = new THREE.Vector3(); c.getWorldDirection(v); Object.assign(now, { x: -c.position.x, y: c.position.y, z: c.position.z, lx: -(c.position.x + v.x * 1.2), ly: c.position.y + v.y * 1.2, lz: c.position.z + v.z * 1.2, fov: c.fov }); d1 = 1; own = true; }      // from where the camera is when somebody sits down
   function letGo() { own = false; }
@@ -83,11 +87,11 @@ const SEATED = (() => {
   function around(c) { if (S.state === 'sit') return c; const w = S.state === 'walk' || S.state === 'before' ? [P.x, P.z] : S.where || [P.x, P.z], u = S.state === 'down' || S.state === 'up' ? ease(clamp(S.u * 1.15 - 0.15, 0, 1)) : 0, y = S.seat.up + 1.36 * tall(); return [lerp(w[0], c[0], u), lerp(y, c[1], u), lerp(w[1], c[2], u)]; }
   // through their own eyes, or with the camera close behind them, the head is not in the picture, only its shadow
   // to which side of them there is more room for the camera (a wall on their right: then it stands on their left). Where it would come so close over that shoulder that their head has to be taken out of the picture, it is the other side; and with somebody's head on
-  // one side and the wall, or another head, on the other, it looks down on them and their table from above
+  // one side and the wall, or another head, on the other, it looks down on them and their table from above. Where something hangs over them (the lanterns over the bar at a window), it looks from behind, between two heads
   let flip = 1, bow = 0; function choose() {
     const s = S.seat, k = tall(), free = (B, m, turn = 0, side = 0) => { const a = s.h + B.a * m + turn, cb = Math.cos(B.b), c = pt(0, B.y * k, B.z || 0), e = side * m; return boom([c[0] + Math.cos(a) * e, c[1], c[2] - Math.sin(a) * e], Math.sin(a) * cb, Math.sin(B.b), Math.cos(a) * cb, B.d, B === ABOVE ? overhead : passes) / B.d; };
-    const all = m => free(base(0), m) + free(base(2), m, Math.PI), fits = (B, m, least) => free(B, m, 0, B.side) > least; S.above = false; flip = all(-1) > all(1) + 0.08 ? -1 : 1; if (S.o.stand || fits(base(0), flip, 0.64)) return;
-    if (fits(base(0), -flip, 0.64)) flip = -flip; else if (s.table) for (const m of [flip, -flip]) if (fits(ABOVE, m, 0.8)) { flip = m; S.above = true; return; }
+    const all = m => free(base(0), m) + free(base(2), m, Math.PI), fits = (B, m, least) => free(B, m, 0, B.side) > least; S.spare = null; flip = all(-1) > all(1) + 0.08 ? -1 : 1; if (S.o.stand || fits(base(0), flip, 0.64)) return;
+    if (fits(base(0), -flip, 0.64)) flip = -flip; else if (s.table) for (const B of [ABOVE, BEHIND]) for (const m of [flip, -flip]) if (fits(B, m, 0.8)) { flip = m; S.spare = B; return; }
   }
   let bared = 0; function bare(k) { if (k === bared) return; bared = k; if (F().bare) F().bare(k); }
   function cam(dt) {

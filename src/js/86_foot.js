@@ -82,9 +82,11 @@ const FOOT = (() => {
   }
   // Whether somebody stands in a gap that has no way out, wherever that is (between tubs, behind a kiosk, in a corner full of people): over what is free round them, in steps of STEPS meters, one gets to fewer than OPEN spots. -> the nearest spot from where one gets on: [x, z, how high], or null: they do not
   function loosen() {
-    const STEPS = 0.15, OPEN = 300, wide = (x0, z0, y0) => { if (!free(x0, z0, y0)) return 0; const seen = new Set([0]), Q = [[0, 0, NEXT]]; for (let q = 0; q < Q.length && Q.length < OPEN; q++) { const [i, k, y] = Q[q]; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = (i + a) * 4096 + k + b; if (seen.has(n)) continue; seen.add(n); if (free(x0 + (i + a) * STEPS, z0 + (k + b) * STEPS, y)) Q.push([i + a, k + b, NEXT]); } } return Q.length; };
-    if (wide(P.x, P.z, feet) >= OPEN) return null; const S = room;
-    for (let r = 0.3; r < 5; r += 0.3) for (let n = Math.ceil(r * 8), i = 0; i < n; i++) { const x = P.x + Math.sin(i / n * TAU) * r, z = P.z + Math.cos(i / n * TAU) * r; if (S && !S.holds(x, z) || !free(x, z, feet)) continue; const y = NEXT; if (wide(x, z, feet) >= OPEN) return [x, z, y]; } return null;
+    const STEPS = 0.15, OPEN = 300, S = room, no = new Set(), at = (x, z) => Math.round(x / STEPS) * 1e6 + Math.round(z / STEPS), ask = SITES.filter(s => s.town === TOWN.id && !out4(s.box, P.x, P.z)).map(s => [s, s.bodies]); for (const [s, f] of ask) { const L = f.call(s); s.bodies = () => L; }      // (nobody moves while this is reckoned out: who is where is asked once. no: spots that are known to lead nowhere)
+    const wide = (x0, z0, y0) => { if (!free(x0, z0, y0)) return false; const seen = new Set([0]), Q = [[0, 0, NEXT]]; for (let q = 0; q < Q.length && Q.length < OPEN; q++) { const [i, k, y] = Q[q]; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = (i + a) * 4096 + k + b; if (seen.has(n)) continue; seen.add(n); if (free(x0 + (i + a) * STEPS, z0 + (k + b) * STEPS, y)) Q.push([i + a, k + b, NEXT]); } } if (Q.length >= OPEN) return true; for (const [i, k] of Q) no.add(at(x0 + i * STEPS, z0 + k * STEPS)); return false; };
+    try {
+      if (wide(P.x, P.z, feet)) return null; for (let r = STEPS; r < 5; r += STEPS) for (let n = Math.max(8, Math.ceil(r * 14)), i = 0; i < n; i++) { const x = P.x + Math.sin(i / n * TAU) * r, z = P.z + Math.cos(i / n * TAU) * r; if (S && !S.holds(x, z) || no.has(at(x, z)) || !free(x, z, feet)) continue; const y = NEXT; if (wide(x, z, feet)) return [x, z, y]; } return null;
+    } finally { for (const [s, f] of ask) s.bodies = f; }
   }
   // the same for what does not move, with more meters to spare: for a way that is looked out beforehand (76_nav.js: skirt)
   function roomAt(x, z, more = 0) {
