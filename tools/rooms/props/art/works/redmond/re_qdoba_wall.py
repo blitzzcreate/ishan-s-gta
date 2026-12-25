@@ -39,4 +39,4 @@ def window(p):
     a = p.arr(); y = 1 - np.mgrid[0:p.H, 0:p.W][0][..., None] / p.H; a = (a * 0.62 + a.mean(2, keepdims=True) * 0.30) * np.array([0.69, 0.74, 0.67]) * (0.84 + 0.20 * (1 - y)) + np.array([15, 18, 19]) * (0.25 + 0.75 * p.noise(1.1, 4)[..., None]); p.put(a); p.im = p.im.filter(ImageFilter.GaussianBlur(0.006 * p.k)); p.grain(0.02)
 def paint(p, part):
     if part == 'win': window(p)
-    else: blocks(p, (174, 168, 155) if part == 'block' else (141, 133, 120), part == 'block', 3 if part == 'block' else 8)
+    else: blocks(p, (205, 200, 187) if part == 'block' else (163, 156, 144), part == 'block', 3 if part == 'block' else 8)

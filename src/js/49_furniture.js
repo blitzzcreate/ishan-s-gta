@@ -22,10 +22,11 @@ const FUR = (() => {
     METAL.as('pmetal'); rb(METAL, A(0, 9.005, 2.62), 0.31, 0.10, 0.74, ry, col(0x6e7378), 0.035); rb(METAL, A(0, 9.03, 2.22), 0.13, 0.09, 0.24, ry, dark, 0.02); FINE.as('pmetal'); for (let k = 0; k < 6; k++) bx(FINE, A(0, 9.07, 2.38 + k * 0.095), 0.25, 0.035, 0.014, ry, col(0x5b6065)); const e = A(0, 9.05, 2.86); FINE.cyl(e[0], e[1], e[2], 0.038, 0.07, dark); bx(FINE, A(0, Y + 0.85, 0.092), 0.10, 0.24, 0.02, ry, col(0x767b80));
     bx(GLOW, A(0, 8.945, 2.62), 0.24, 0.02, 0.56, ry, lens);
   }
-  function short(x, z) {
-    PAINT.as('pmetal').turn(x, Y, z, [[0.18, 0], [0.18, 0.05], [0.145, 0.08], [0.13, 0.32], [0.155, 0.36], [0.155, 0.40], [0.10, 0.48], [0.075, 0.62], [0.078, 0.70], [0.062, 0.74], [0.050, 3.28], [0.085, 3.33], [0.060, 3.38], [0.070, 3.46], [0.135, 3.52], [0.135, 3.57], [0.10, 3.585]], black, 10);
-    GLOW.turn(x, Y, z, [[0.095, 3.575], [0.175, 3.68], [0.205, 3.80], [0.185, 3.93], [0.125, 4.03]], lens, 12); PAINT.turn(x, Y, z, [[0.20, 3.955], [0.215, 3.97], [0.15, 4.07], [0.06, 4.13], [0.04, 4.19], [0.052, 4.22], [0.0, 4.30]], black, 10);
-    FINE.as('pmetal'); for (let k = 0; k < 4; k++) { const a = 0.785 + k * 1.5708, s = Math.sin(a), c = Math.cos(a); FINE.pipe([[0.125, 3.57], [0.215, 3.74], [0.222, 3.86], [0.195, 3.97]].map(q => [x + s * q[0], Y + q[1], z + c * q[0]]), 0.010, black, 4); }
+  function short(x, z, look) {      // (look: another color, how much taller)
+    const paint = look ? col(look[0]) : black, k = look ? look[1] : 1, up = L => k === 1 ? L : L.map(([r, y]) => [r * (0.4 + 0.6 * k), y * k]);
+    PAINT.as('pmetal').turn(x, Y, z, up([[0.18, 0], [0.18, 0.05], [0.145, 0.08], [0.13, 0.32], [0.155, 0.36], [0.155, 0.40], [0.10, 0.48], [0.075, 0.62], [0.078, 0.70], [0.062, 0.74], [0.050, 3.28], [0.085, 3.33], [0.060, 3.38], [0.070, 3.46], [0.135, 3.52], [0.135, 3.57], [0.10, 3.585]]), paint, 10);
+    GLOW.turn(x, Y, z, up([[0.095, 3.575], [0.175, 3.68], [0.205, 3.80], [0.185, 3.93], [0.125, 4.03]]), lens, 12); PAINT.turn(x, Y, z, up([[0.20, 3.955], [0.215, 3.97], [0.15, 4.07], [0.06, 4.13], [0.04, 4.19], [0.052, 4.22], [0.0, 4.30]]), paint, 10);
+    FINE.as('pmetal'); for (let i = 0; i < 4; i++) { const a = 0.785 + i * 1.5708, s = Math.sin(a), c = Math.cos(a); FINE.pipe([[0.125, 3.57], [0.215, 3.74], [0.222, 3.86], [0.195, 3.97]].map(q => [x + s * q[0], Y + q[1] * k, z + c * q[0]]), 0.010, paint, 4); }
   }
   // a cloth banner on a lamp post: the town's, one of three for all of them. Its cloth stands out toward the road
   let cloth = null; const NAMES = { kirkland: ['KIRKLAND', '#1c5d7a', '#f3ead2', '#e8a33d'], redmond: ['REDMOND', '#2f6b46', '#f3ead2', '#d9622b'], bellevue: ['BELLEVUE', '#3b2f63', '#f3ead2', '#e0588a'] };

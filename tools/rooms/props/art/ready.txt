@@ -90,6 +90,8 @@ re_let_the_sunshine_in
 re_letters
 re_nix_flowers
 re_porch_column
+re_qdoba_corner
+re_qdoba_east
 re_qdoba_wall
 re_red160_fountain
 re_signals

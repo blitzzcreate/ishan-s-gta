@@ -49,13 +49,13 @@ yield;
 const steel = col(0x8c9196), black = col(0x1b1c1e), footing = col(0xa9a69d);
 const foot = (x, z, r) => { if (onRoad(x, z) || onRoad(x + r, z) || onRoad(x - r, z) || onRoad(x, z + r) || onRoad(x, z - r)) PAINT.as('conc').turn(x, 0, z, [[r + 0.012, 0], [r, CURB - 0.022], [r - 0.018, CURB - 0.004], [0, CURB - 0.004]], footing, 14); };      // what stands out on the asphalt, past the edge of the sidewalk, stands on a block of concrete as high as the curb
 const HUNG = [];      // (flower baskets on lamps)
-for (const l of D.lamps) {
+for (const l of D.lamps) {      // (l: x, z, heading, 0 a tall one or 1 a lantern, 1, and for some [color, how much taller]: a lamp as it stands there in life, with no banner and no flowers)
   foot(l[0], l[1], 0.30);
   const [x, z, h, type] = l, f = fwd(h), ry = h * D2R, at = markAt(), cloth = CLOTH.qb.p.length, h0 = HALOS.length, hs = hashStr('lp' + x.toFixed(0) + z.toFixed(0)); let lm = 0, hang = null;   // (at, cloth, h0: where its parts begin in what they are drawn with)
   if (type === 0) {
     FUR.tall(x, z, h); if (SQUARE) SQUARE.flake(x, z, h); HALOS.push(x + f[0] * 2.6, 8.9, z + f[1] * 2.6); lm = LMAP.lamp(x + f[0] * 2.6, z + f[1] * 2.6, h, 0);
-    if (hs < 0.4 && BLD.some(b => x > b.x0 - 16 && x < b.x1 + 16 && z > b.z0 - 16 && z < b.z1 + 16)) FUR.banner(x, z, h + 180, CURB + 3.3, 0.09);
-  } else { FUR.short(x, z); HALOS.push(x, CURB + 3.8, z); lm = LMAP.lamp(x, z, h, 1); if (hs < 0.5) FUR.banner(x, z, nearestRoadDir(x, z, 12) + 180, CURB + 1.95, 0.06); else hang = FUR.baskets(x, z, nearestRoadDir(x, z, 12)); }
+    if (hs < 0.4 && !l[5] && BLD.some(b => x > b.x0 - 16 && x < b.x1 + 16 && z > b.z0 - 16 && z < b.z1 + 16)) FUR.banner(x, z, h + 180, CURB + 3.3, 0.09);
+  } else { FUR.short(x, z, l[5]); HALOS.push(x, CURB + 3.8 * (l[5] ? l[5][1] : 1), z); lm = LMAP.lamp(x, z, h, 1); if (l[5]) ; else if (hs < 0.5) FUR.banner(x, z, nearestRoadDir(x, z, 12) + 180, CURB + 1.95, 0.06); else hang = FUR.baskets(x, z, nearestRoadDir(x, z, 12)); }
   const ob = { x, z, r: 0.25 }; OBST.push(ob);
   BRK.push(ob.brk = { ob, kind: type === 0 ? 'lampT' : 'lampS', x, z, y: CURB, H: type === 0 ? 9 : 4.2, out: null, arm: type === 0 ? ry : null, parts: markOf(at), faces: [[CLOTH.qb, cloth, CLOTH.qb.p.length]], halo: [h0, HALOS.length], lm, hang }); if (hang) HUNG.push(...hang);
 }
